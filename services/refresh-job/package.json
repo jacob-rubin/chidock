@@ -1,0 +1,16 @@
+{
+  "name": "@chidock/refresh-job",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "start:local": "node --conditions=@chidock/source --import tsx src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@chidock/shared": "workspace:*"
+  }
+}

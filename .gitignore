@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+
+# Local environment files
+.env
+.env.*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*_override.tf
+crash.log
+
+# Firebase emulator
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# GitHub Actions federated credentials
+gha-creds-*.json
+
+# macOS
+.DS_Store

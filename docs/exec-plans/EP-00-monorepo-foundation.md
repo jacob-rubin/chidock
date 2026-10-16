@@ -14,22 +14,34 @@ After this plan, a fresh clone can run `pnpm install && pnpm lint && pnpm typech
 
 ## Progress
 
-- [ ] Create the branch and confirm Node and pnpm versions.
-- [ ] Root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`.
-- [ ] `tsconfig.base.json` with the `@chidock/source` custom condition.
-- [ ] ESLint flat config and Prettier config.
-- [ ] `.gitignore` additions and `firebase.json`.
-- [ ] Package shell `packages/shared` with a placeholder export and test.
-- [ ] Package shells `services/api` and `services/refresh-job`, each with a test that imports `@chidock/shared`.
-- [ ] Install root dev dependencies and generate `pnpm-lock.yaml`.
-- [ ] Run validation; record versions; update the index; open the pull request.
+- [x] (2026-10-16 20:24Z) Created `codex/ep-00-monorepo-foundation` from `main` at `ee536ee`; Node v26.11.1 (sandbox shell) and pnpm 11.25.0. Red baseline: `pnpm test` and `pnpm lint` exit 1 with `ERR_PNPM_NO_IMPORTER_MANIFEST_FOUND`.
+- [x] (2026-10-16 20:25Z) Root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`.
+- [x] (2026-10-16 20:25Z) `tsconfig.base.json` with the `@chidock/source` custom condition.
+- [x] (2026-10-16 20:25Z) ESLint flat config and Prettier config.
+- [x] (2026-10-16 20:25Z) `.gitignore` additions and `firebase.json`.
+- [x] (2026-10-16 20:26Z) Installed root dev dependencies and generated `pnpm-lock.yaml` (TypeScript pinned to `~6.0.3`, `vite` added; see Decision Log).
+- [x] (2026-10-16 20:26Z) Package shell `packages/shared` with a placeholder export and test.
+- [x] (2026-10-16 20:26Z) Package shells `services/api` and `services/refresh-job`, each with a test that imports `@chidock/shared`. Red: with no custom condition in `services/api/vitest.config.ts` and no `packages/shared/dist`, the test failed with `Failed to resolve entry for package "@chidock/shared"`. Green: adding the `@chidock/source` conditions made all three test files pass.
+- [x] (2026-10-16 20:28Z) Ran all six validation checks (evidence in Artifacts and Notes); verified `engineStrict` and the ESLint unused-variable rule with temporary probes.
+- [x] (2026-10-16 20:30Z) Recorded versions; set the index status to `done`.
+- [x] (2026-10-16 20:31Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/4.
 
 ## Surprises & Discoveries
 
-None yet.
+- `typescript@latest` is 7.0.2 (the native compiler), but `typescript-eslint@8.71.2` declares `peerDependencies.typescript: ">=4.8.4 <6.1.0"`. `pnpm peers check` reported `✕ unmet peer typescript  Installed: 7.0.2`. TypeScript 7's `typescript` package exposes only `./lib/version.cjs` and an unstable API, not the compiler API typescript-eslint needs.
+- pnpm 11 replaced `onlyBuiltDependencies` with an `allowBuilds` map in `pnpm-workspace.yaml`. The first install failed with `[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: esbuild@0.28.2, protobufjs@7.6.6, re2@1.27.0` and wrote placeholder entries (`esbuild: set this to true or false`).
+- pnpm 11 reads only registry and auth settings from `.npmrc`. With only `engine-strict=true` there, `pnpm config get engineStrict` printed `undefined`. After adding `engineStrict: true` to `pnpm-workspace.yaml`, it printed `true`, and temporarily setting `engines.node` to `>=99` made `pnpm install` fail with the engines error.
+- `vitest/config` does not re-export Vite's `defaultServerConditions` or `defaultClientConditions`, and `vite` is not resolvable from package directories under pnpm's strict layout unless it is a direct dependency.
+- `eslint@9.39.5` installs with `[WARN] deprecated ... This version is no longer supported` because ESLint 10 is current. The plan names `eslint@^9`, so it stays on 9 here.
+- Agent-sandbox quirks, not repo problems: inside the Codex sandbox, pnpm could not open its global store and created a stray `.pnpm-store/` in the repo root (deleted). `pnpm dev:api` crashed with `EMFILE: too many open files, watch` because the sandbox blocks file watchers, but it ran correctly outside the sandbox. The unsandboxed shell runs Node v24.19.0; the sandbox shell runs v26.11.1.
 
 ## Decision Log
 
+- Decision: pin `typescript` to `~6.0.3` instead of the latest release (7.0.2). Rationale: `typescript-eslint` 8 supports only `<6.1.0`, and the plan requires typescript-eslint. `~` keeps future installs within 6.0.x. Revisit when typescript-eslint supports TypeScript 7. Date: 2026-10-16.
+- Decision: add `vite@^8` as a root dev dependency (it dedupes to the same 8.3.4 Vitest uses). Rationale: each `vitest.config.ts` imports `defaultServerConditions` and `defaultClientConditions` from `vite` as this plan specifies, and pnpm's strict layout requires a direct dependency for that import. Date: 2026-10-16.
+- Decision: configure dependency builds through pnpm 11's `allowBuilds` (`esbuild: true`, `protobufjs: false`, `re2: false`) instead of `onlyBuiltDependencies`. Rationale: `onlyBuiltDependencies` is the pnpm 10 name. esbuild's postinstall verifies the binary used by Vite and tsx. protobufjs's postinstall is only a version check, and re2 is an optional native build inside firebase-tools; `firebase --version` works without either. Date: 2026-10-16.
+- Decision: keep `.npmrc` with `engine-strict=true` and also set `engineStrict: true` in `pnpm-workspace.yaml`. Rationale: pnpm 11 ignores non-auth `.npmrc` settings. EP-05's Dockerfile copies `.npmrc`, so the file must exist. Date: 2026-10-16.
+- Decision: also ignore `.pnpm-store/` in `.gitignore`. Rationale: when pnpm cannot reach its global store (as in agent sandboxes), it creates a store in the repo root, which must never be committed. `.gitignore` is owned by this plan. Date: 2026-10-16.
 - Decision: ignore `gha-creds-*.json` from the foundation onward. Rationale: GitHub Actions federation generates temporary credential files; the owner revised CI/CD on 2026-10-16. EP-05 also excludes them from Docker contexts. Implementation remains not started. Date: 2026-10-16.
 
 - Decision: run each package's own Vitest from root scripts (`pnpm -r run test`) instead of a root Vitest workspace file. Rationale: `vitest.workspace.ts` is deprecated in recent Vitest releases, and per-package configs keep each plan inside its own directory. Date: 2026-10-13.
@@ -38,7 +50,11 @@ None yet.
 
 ## Outcomes & Retrospective
 
-Not started.
+Completed 2026-10-16. The workspace is fully wired. A clean copy passes `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Both services import `@chidock/shared` from TypeScript source through the `@chidock/source` condition in Vitest and in Node (`--conditions=@chidock/source`), with no build of the shared package. The primary approach worked, so neither fallback in Validation and Acceptance (conditions-only or `resolve.alias`) was needed.
+
+Not achieved as written: "latest" TypeScript (held at 6.0.x for typescript-eslint compatibility) and the pnpm 10 `onlyBuiltDependencies` setting (pnpm 11 uses `allowBuilds`).
+
+Lessons: pnpm 11 moved most settings from `.npmrc` into `pnpm-workspace.yaml`, so later plans should put pnpm settings there. When upgrading TypeScript, check typescript-eslint's peer range first.
 
 ## Context and Orientation
 
@@ -180,7 +196,39 @@ All steps are file creation and package installation; re-running them is safe. I
 
 ## Artifacts and Notes
 
-Record the exact versions installed (from `pnpm list -r --depth 0`) here.
+Exact versions installed (from `pnpm list -r --depth 0`, pnpm 11.25.0):
+
+```text
+chidock (root) devDependencies:
+@eslint/js@9.39.5            eslint@9.39.5              eslint-config-prettier@10.1.8
+@types/node@24.19.2          firebase-tools@15.34.0     prettier@3.9.10
+tsx@4.23.15                  typescript@6.0.3           typescript-eslint@8.71.2
+vite@8.3.4                   vitest@5.0.5
+@chidock/api, @chidock/refresh-job: @chidock/shared@link:../../packages/shared
+```
+
+Red, before the custom condition was added to `services/api/vitest.config.ts` (no `packages/shared/dist`):
+
+```text
+ FAIL  test/placeholder.test.ts [ test/placeholder.test.ts ]
+Error: Failed to resolve entry for package "@chidock/shared". The package may have incorrect main/module/exports specified in its package.json.
+ ❯ src/server.ts:1:1
+```
+
+Validation results (2026-10-16):
+
+```text
+1. /tmp clean copy: pnpm install --frozen-lockfile -> Done, exit 0; lint=0 typecheck=0 test=0 build=0
+2. pnpm lint -> "All matched files use Prettier code style!"; typecheck, test, build exit 0;
+   build emits dist/ in packages/shared (incl. dist/testing), services/api, services/refresh-job
+3. rm -rf packages/shared/dist && pnpm --filter @chidock/api test -> Test Files 1 passed (1), exit 0
+4. pnpm dev:api -> "Completed running 'src/server.ts'. Waiting for file changes before restarting..."
+   pnpm job:run -> exit 0, no module-resolution errors
+5. pnpm test:integration -> "Scope: 3 of 4 workspace projects", exit 0
+6. git status: only source/config files untracked; node_modules/ and dist/ are ignored
+```
+
+Extra checks: an ESLint probe file with `const unusedProbe = 1; const _ignoredProbe = 2;` reported only `'unusedProbe' is assigned a value but never used`. Setting `engines.node` to `>=99` made `pnpm install` fail with the engines error.
 
 Example of the expected test summary:
 

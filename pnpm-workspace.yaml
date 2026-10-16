@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - services/*
+
+# pnpm 11 reads only registry and auth settings from .npmrc, so the engine check is set here too.
+engineStrict: true
+
+# pnpm 11 blocks dependency build scripts unless they are listed here.
+allowBuilds:
+  esbuild: true
+  protobufjs: false
+  re2: false

@@ -1,0 +1,80 @@
+# ExecPlan Index
+
+Implementation plans for the ChiDock backend MVP. The format and rules are in [PLANS.md](PLANS.md); the decisions they rely on are in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md).
+
+## How to run a plan
+
+Give a coding agent this prompt, replacing `NN`:
+
+> Implement `docs/exec-plans/EP-NN-*.md` following `docs/exec-plans/PLANS.md`.
+
+Start a plan only when every plan in its "Depends on" column is `done`. Plans in different tracks can run at the same time because their owned paths never overlap. A plan may edit a file owned by an earlier plan only when that file is listed under **May also edit** in its header. `pnpm-lock.yaml` is the one shared generated file (see rule 10 in PLANS.md).
+
+## Plans
+
+Status values: `not started`, `in progress`, `done`, `blocked`.
+
+| EP | Title | Depends on | Owned paths | Human steps | Status |
+| --- | --- | --- | --- | --- | --- |
+| [EP-00](EP-00-monorepo-foundation.md) | Monorepo foundation | — | Root config: `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `.nvmrc`, `.gitignore`, `firebase.json`; package shells (`package.json`, `tsconfig*.json`, `vitest.config.ts`, placeholder source and test) in `packages/shared`, `services/api`, `services/refresh-job` | N | not started |
+| [EP-01](EP-01-shared-domain.md) | Shared domain package | EP-00 | `packages/shared/**` | N | not started |
+| [EP-02](EP-02-refresh-job.md) | Station refresh job | EP-01 | `services/refresh-job/**` | N | not started |
+| [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | not started |
+| [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**` | N | not started |
+| [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `Dockerfile`, `.dockerignore`, `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | not started |
+| [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `infra/bootstrap/**`, `infra/ops/**`, `infra/README.md` | Y | not started |
+| [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `infra/modules/environment/**`, `infra/envs/**` | Y | not started |
+| [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `infra/scripts/**` | Y | not started |
+| [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
+
+## Dependencies
+
+```mermaid
+flowchart LR
+    EP00["EP-00 Monorepo foundation"]
+    EP01["EP-01 Shared domain"]
+    EP02["EP-02 Refresh job"]
+    EP03["EP-03 API core"]
+    EP04["EP-04 Maps + trip"]
+    EP05["EP-05 Containers + GitHub Actions"]
+    EP06["EP-06 TF bootstrap + ops"]
+    EP07["EP-07 TF environments"]
+    EP08["EP-08 First rollout"]
+    EP09["EP-09 Apple Maps enablement"]
+
+    EP00 --> EP01
+    EP01 --> EP02
+    EP01 --> EP03
+    EP03 --> EP04
+    EP02 --> EP05
+    EP04 --> EP05
+    EP00 --> EP06
+    EP06 --> EP07
+    EP05 --> EP08
+    EP07 --> EP08
+    EP08 --> EP09
+```
+
+**Tracks.** After EP-00, two tracks run in parallel:
+
+- **Code:** EP-01, then EP-02 and EP-03 in parallel, then EP-04, then EP-05.
+- **Infrastructure:** EP-06, then EP-07.
+
+EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
+
+## Design revision — 2026-10-16
+
+The owner selected GitHub Actions for CI/CD, with dev deployed from `main`, version tags promoting the tested image digests to prod without approval, and Terraform applies remaining manual. EP-05 through EP-08 now describe federation, workflow configuration, digest evidence, authenticated smoke tests, and rollout. EP-00 and EP-03 reserve the credential ignore rule and smoke-test ownership needed by EP-05.
+
+Documentation validation passed: all ten plans retain the required twelve sections, 33 relative Markdown links resolve, seven shell examples parse after substituting documented placeholders, interface names and ownership agree, and legacy CI references are removed. This revision changes documentation only; executable workflows, Terraform, and live verification remain unimplemented, and all plan statuses are preserved.
+
+## Prerequisites on the developer machine
+
+Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google Cloud CLI, Docker, and Java are not.
+
+- **Node.js 24+ and pnpm**: needed from EP-00 on. Node 26 works for local development; production images use Node 24.
+- **Java 21**: needed by the Firestore emulator for integration tests (EP-02, EP-03): `brew install openjdk@21`.
+- **Terraform >= 1.9**: needed for `terraform fmt` and `terraform validate` (EP-06, EP-07): `brew install hashicorp/tap/terraform`.
+- **Google Cloud CLI**: needed only for human steps (EP-06 to EP-09): `brew install --cask google-cloud-sdk`.
+- **GitHub CLI**: needed for human GitHub ID lookup, Actions variable configuration, and workflow inspection in EP-06 to EP-08: `brew install gh`.
+- **Docker**: optional, for local image builds in EP-05. Without it, GitHub Actions builds the images on GitHub-hosted Ubuntu runners.

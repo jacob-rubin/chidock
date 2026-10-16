@@ -1,0 +1,192 @@
+# EP-08: First rollout to dev and prod
+
+- **Depends on:** EP-05, EP-07
+- **Branch:** `codex/ep-08-first-rollout`
+- **Owns:** `infra/scripts/**`
+- **May also edit:** `infra/README.md` (add "First rollout", "Verify", and "Rollback" sections); the `lifecycle.ignore_changes` lists in `infra/modules/environment/*.tf` (only fields shown to change during image deployment)
+- **Human steps:** Yes. A person applies infrastructure, configures GitHub Actions, runs credentialed checks, and reports results; the agent prepares the runbook and verification script.
+
+## Purpose / Big Picture
+
+Prove that Terraform (EP-06/EP-07), GitHub Actions (EP-05), and the application work together. Dev refreshes Divvy station data every minute and serves App Check-protected API requests. A version tag promotes the same API and job image digests to prod, without rebuilding or waiting for approval.
+
+The agent prepares a read-only verification script and the runbook, opens the runbook pull request, and records the person's results and any narrowly scoped drift fixes. The agent never applies infrastructure, configures GitHub settings, pushes release tags, or runs credentialed cloud commands.
+
+## Progress
+
+- [ ] Create the branch; confirm EP-05 and EP-07 are `done`.
+- [ ] Write read-only `infra/scripts/verify-env.sh`.
+- [ ] Write `infra/README.md` rollout, verification, federation troubleshooting, and rollback sections.
+- [ ] Open the runbook pull request; set status `in progress`; hand off the human steps.
+- [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
+- [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
+- [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.
+- [ ] (Human) Step 9: verify federation rejection and promotion failure behavior.
+- [ ] (Human) Step 10: tag `v0.1.0`, verify identical prod digests, enable prod refresh, verify prod and drift.
+- [ ] Record evidence and fixes; set status `done` only when human acceptance passes.
+
+## Surprises & Discoveries
+
+None yet.
+
+## Decision Log
+
+- Decision: merge the runbook before recording rollout results; use follow-up commits for any proven drift fixes. Rationale: the documented rollout must match the configuration on `main`. Date: 2026-10-13.
+- Decision: replace the previous pipeline rollout with GitHub Actions, repository configuration variables, and keyless deployer impersonation. Rationale: owner revised CI/CD on 2026-10-16; implementation remains not started. Date: 2026-10-16.
+- Decision: authenticated smoke is required in both environments; remove the earlier unauthenticated-only fallback. Rationale: EP-07 provisions Firebase app IDs before deployment and EP-05 supplies an explicit federated credential adapter. A missing permission is a rollout failure to fix. Date: 2026-10-16.
+- Decision: keep Terraform applies manual, and promote version tags without a GitHub environment approval gate. Rationale: owner confirmed these choices. Date: 2026-10-16.
+
+## Outcomes & Retrospective
+
+Not started.
+
+## Context and Orientation
+
+Expected inputs after dependencies are implemented:
+
+- The API and refresh job build from the root Dockerfile's `api` / `refresh-job` targets.
+- `.github/workflows/ci.yml` runs `pr-checks`; `deploy-dev.yml` checks, builds, pushes SHA-tagged images, deploys digest references, executes refresh, and smoke-tests; `promote-prod.yml` validates a version tag and a successful dev run for its SHA, then promotes existing digests without rebuilding.
+- `infra/bootstrap` creates the projects and state bucket. `infra/ops` creates Artifact Registry, separate `github-dev` / `github-prod` WIF pools/providers, and `gha-deploy-dev` / `gha-deploy-prod` service accounts. `infra/envs/dev` and `infra/envs/prod` create the runtime resources, Firebase apps, alerts, budgets, and initially paused scheduler.
+- `infra/README.md` documents all four roots. Nothing should be assumed applied until the person confirms it.
+
+**OIDC / WIF** means GitHub issues a short-lived job identity that Google checks before allowing service-account impersonation. The provider condition is restricted to numeric repository/owner IDs and the workflow/event/ref contract in EP-06. Identity resources are global; application resources use `us-central1`.
+
+`api_url`, `project_id`, and `firebase_ios_app_id` are environment outputs. Ops outputs `artifact_registry_repo`, `workload_identity_providers`, and `deployer_service_accounts`; bootstrap outputs `region`. These populate repository-level Actions variables. No stored Google key or GitHub token is part of deployment configuration; workflow GitHub API reads use the built-in `GITHUB_TOKEN`.
+
+## Plan of Work
+
+1. **`infra/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, and scheduler name from the chosen env root; read the signing deployer email from ops `deployer_service_accounts`. Print only PASS/FAIL names, counts, and ages:
+   - Scheduler `station-refresh-every-minute` is `ENABLED`.
+   - Latest job execution succeeded within the last 3 minutes (`gcloud run jobs executions list --job=station-refresh --region=us-central1 --project=<project> --limit=5`).
+   - A masked Firestore REST get of `stations/latest` returns `stationCount >= 1500` and `fetchedAt` younger than 5 minutes. Request only `stationCount` and `fetchedAt`; never print coordinates or full response bodies.
+   - A read-only list of `snapshots` returns at least one document; mask content so station coordinates are not printed.
+   - Run `API_URL=... GCP_PROJECT_ID=... FIREBASE_IOS_APP_ID=... SMOKE_SERVICE_ACCOUNT=<deployer email> pnpm --filter @chidock/api smoke`. The script uses the EP-05 credential adapter and performs authenticated checks. The operator's ADC must have permission to sign as the chosen deployer (`iam.serviceAccounts.signBlob`), in addition to the read permissions above. Document this prerequisite; if absent, the owner must arrange a narrowly scoped Terraform-managed signing grant before running local verification. Never silently downgrade the smoke checks.
+
+   Exit non-zero if any check fails. API requests must not log full URLs, coordinates, search text, raw SDK errors, or tokens. Define parsing of returned timestamps and missing values explicitly in the script; missing data is FAIL rather than a success with empty output.
+
+2. **`infra/README.md`**: include the concrete steps below; variable sources; GitHub workflow URLs/run IDs and rerun commands; and troubleshooting for federation, API enablement, self-signing, App Check, and missing images. Include a human-only negative trust probe procedure as described in step 9. Explain that merges before infrastructure/variables exist may have failed deployment runs; after setup, rerun the appropriate existing `main` run.
+
+3. **Rollback**: show how to list prior API revisions and job digests; move API traffic to the previous revision with `gcloud run services update-traffic chidock-api --to-revisions=<REVISION>=100`; update `station-refresh` to the recorded previous digest. Include region and project on every command. A failed smoke does not automatically restore either resource, and a partly completed deployment may have changed one or both. Pause refresh through `refresh_schedule_enabled = false` and a manual Terraform apply. Do not move/re-push release tags. To stop new deployments, the owner can disable the relevant WIF provider through Terraform; existing short-lived tokens may remain valid until expiry.
+
+4. **Evidence and drift fixes**: record the person's results, commit SHA, both digests, workflow run IDs, dev image manifest, alert timing, and Terraform no-change output here. Add only fields proven to drift to the allowed `ignore_changes` lists, with a reason; never exclude whole templates or runtime environment variables.
+
+## Concrete Steps
+
+Agent, from the repo root:
+
+```sh
+git switch main && git pull --ff-only
+git switch -c codex/ep-08-first-rollout
+# Write the verification script and infra/README.md sections.
+bash -n infra/scripts/verify-env.sh
+# If installed, shellcheck must pass:
+shellcheck infra/scripts/verify-env.sh
+```
+
+Merge the runbook PR, then hand the following **Human steps** to the owner. All commands run from the repo root unless explicitly stated. Do not repeat applies already completed; inspect their outputs instead.
+
+```sh
+# 1. Tools and login
+brew install hashicorp/tap/terraform gh
+brew install --cask google-cloud-sdk
+# Java 21 is needed only for local integration tests; Actions installs it separately.
+gcloud auth login
+gcloud auth application-default login
+gh auth login
+
+# 2. Follow infra/README.md Bootstrap: create projects/state bucket, migrate state, set quota project.
+# 3. Follow Ops: obtain numeric GitHub IDs; apply registry, WIF, deployers.
+#    Follow Environments: apply dev and prod with refresh_schedule_enabled = false.
+
+# 4. Set all ten repository variables from Terraform outputs (no secret values).
+#    Each command is a human action; agents must not execute it.
+gh variable set GCP_REGION --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/bootstrap output -raw region)"
+gh variable set AR_REPO --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/ops output -raw artifact_registry_repo)"
+for ROLL_ENV in dev prod; do
+  ROLL_PREFIX=$(printf '%s' "$ROLL_ENV" | tr '[:lower:]' '[:upper:]')
+  gh variable set "GCP_${ROLL_PREFIX}_PROJECT_ID" --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/envs/$ROLL_ENV output -raw project_id)"
+  gh variable set "GCP_${ROLL_PREFIX}_WIF_PROVIDER" --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/ops output -json workload_identity_providers | jq -r --arg env "$ROLL_ENV" '.[$env]')"
+  gh variable set "GCP_${ROLL_PREFIX}_DEPLOYER_SA" --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/ops output -json deployer_service_accounts | jq -r --arg env "$ROLL_ENV" '.[$env]')"
+  gh variable set "FIREBASE_${ROLL_PREFIX}_IOS_APP_ID" --repo jacob-rubin/chidock --body "$(terraform -chdir=infra/envs/$ROLL_ENV output -raw firebase_ios_app_id)"
+done
+gh variable list --repo jacob-rubin/chidock
+
+# 5. Check PR checks and run dev by merging a PR to main, or rerun an existing failed main run.
+gh workflow list --repo jacob-rubin/chidock
+gh run list --repo jacob-rubin/chidock --workflow ci.yml --event pull_request --limit 5
+gh run list --repo jacob-rubin/chidock --workflow deploy-dev.yml --branch main --event push --limit 5
+# Replace DEV_RUN_ID with the chosen main push run ID; rerun only if needed:
+gh run rerun DEV_RUN_ID --repo jacob-rubin/chidock
+gh run watch DEV_RUN_ID --repo jacob-rubin/chidock --exit-status
+gh run view DEV_RUN_ID --repo jacob-rubin/chidock
+# Record its head SHA, both deployed digests, and authenticated smoke results.
+
+# 6. Set refresh_schedule_enabled = true in ignored infra/envs/dev/terraform.tfvars.
+terraform -chdir=infra/envs/dev apply
+# Wait at least 3 minutes for scheduled executions, then:
+infra/scripts/verify-env.sh dev
+
+# 7. Drift check: must report No changes.
+terraform -chdir=infra/envs/dev plan
+
+# 8. Alert test (dev only): pause and wait about 6-10 minutes for Station data stale email.
+gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 --project=<dev-project>
+terraform -chdir=infra/envs/dev apply  # Run after receiving the email; resumes paused=false.
+
+# 9. Follow the negative trust and promotion checks below; remove the temporary probe branch.
+
+# 10. Tag the exact full SHA of the successful dev run; no rebuild/approval gate.
+git tag v0.1.0 <successful-dev-commit-sha>
+git push origin v0.1.0
+gh run list --repo jacob-rubin/chidock --workflow promote-prod.yml --limit 5
+gh run watch PROD_RUN_ID --repo jacob-rubin/chidock --exit-status
+# Compare recorded dev digests with prod (example API command; also inspect the job):
+gcloud run services describe chidock-api --region=us-central1 --project=<prod-project> --format='value(spec.template.spec.containers[0].image)'
+gcloud run jobs describe station-refresh --region=us-central1 --project=<prod-project> --format='value(spec.template.spec.containers[0].image)'
+# Set refresh_schedule_enabled = true in ignored infra/envs/prod/terraform.tfvars.
+terraform -chdir=infra/envs/prod apply
+# Wait at least 3 minutes, then:
+infra/scripts/verify-env.sh prod
+terraform -chdir=infra/envs/prod plan
+```
+
+The runbook must list `jq` as a prerequisite for these output-to-variable commands (`brew install jq` if absent). The owner can instead copy the same values through GitHub's Variables UI. Do not print or copy ADC files or OIDC tokens.
+
+**Human negative checks (step 9):** include a disposable branch procedure in the runbook, with a minimal temporary workflow that grants `contents: read` / `id-token: write`, checks out the branch, and invokes the same pinned auth action with provider and service account inputs. It must contain no build/push/deploy commands. Trigger it only on pushes to the probe branch. Require token creation via `token_format: access_token` so a mere credential-file write is not mistaken for successful federation. Probe the dev provider/dev account and prod provider/prod account in independent jobs; both must fail to exchange credentials because the ref/workflow is unauthorized. Review the service-account IAM bindings separately to confirm that each pool can impersonate only its matching deployer; a denied branch probe alone does not prove cross-account isolation. Never print token outputs. Delete the branch when done; do not merge the probe. For other-repository/owner IDs and PR events, review the explicit rejection conditions without weakening production trust to manufacture a successful token. Record actual denial messages with tokens and credential paths removed.
+
+Verify invalid version strings and the missing-image path using EP-05's `scripts/ci/test-promotion.sh` harness with mocked registry/GitHub responses; do not delete deployed images or change production variables just to force a failure. Also verify that a version-tag promotion whose SHA has no successful dev run is rejected before authentication. These negative checks must stop before deployment; capture the failure evidence and indicate whether it was local or live.
+
+## Validation and Acceptance
+
+Dev evidence, supplied by the person:
+
+1. A PR runs `pr-checks` without cloud credentials. The `main` push workflow succeeds through image deployment, refresh execution, and all authenticated smoke checks.
+2. `verify-env.sh dev` passes: enabled scheduler, recent successful execution, `stationCount >= 1500`, snapshot younger than 5 minutes, snapshot history present, authenticated endpoint checks. The successful dev run uploads its exact image pair manifest.
+3. Terraform dev plan reports `No changes.` after GitHub Actions deployment.
+4. Pausing refresh produces the stale-data alert within about 10 minutes; applying Terraform resumes refresh.
+5. Live unauthorized-branch/workflow federation probes fail; separate pool-to-account bindings and repository/owner/PR restrictions are reviewed. Invalid tags, missing images, mismatched digests, missing/expired manifests, and absent successful dev runs fail before deployment. Distinguish mocked validation from real cloud-denial evidence.
+
+Prod evidence:
+
+6. `promote-prod` for `v0.1.0` succeeds without building or pushing images and with no approval gate. The API and job digest references both match those recorded from that SHA's successful dev deployment (dev may have advanced since).
+7. `verify-env.sh prod` passes, and Terraform prod plan reports `No changes.`.
+8. Dev/prod budgets are visible in Billing → Budgets & alerts. Record workflow run links, image digests, and results here without secrets or user request data.
+
+## Idempotence and Recovery
+
+All Terraform steps are repeatable. Re-running an existing workflow uses the same commit, with existing images reused. Successful dev reruns publish a fresh tested-image manifest; prod must match it. Expired or mismatched evidence requires a successful dev rerun. Missing variables, propagation delays, or federation/signing failures require fixing configuration/IAM and rerunning the failed workflow, never skipping smoke. Use `gh run view <id> --log-failed` and `gh run rerun <id>` as human troubleshooting commands; avoid copying raw SDK request details into the repo.
+
+If the first deploy fails, keep the scheduler paused until refresh and smoke pass. For a failed later deployment, inspect both API and job; either may already have changed. Restore prior API traffic and job digest separately using the runbook. Rerun the original release workflow or create a new version tag for another commit; never delete/re-push release tags. If images were cleaned up, restore and validate them through dev before retrying prod.
+
+## Artifacts and Notes
+
+Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
+
+This documentation revision does not count as a completed rollout; all human progress checkboxes stay unchecked until verified.
+
+## Interfaces and Dependencies
+
+- **Depends on:** EP-05 (three workflows, shared checks, smoke credential adapter); EP-07 (environments, paused schedulers); transitively EP-00 to EP-04 and EP-06.
+- **Script:** `infra/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses env and ops Terraform outputs plus the person's Google credentials.
+- **GitHub configuration:** repository variables `GCP_REGION`, `AR_REPO`, `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `GCP_DEV_WIF_PROVIDER`, `GCP_PROD_WIF_PROVIDER`, `GCP_DEV_DEPLOYER_SA`, `GCP_PROD_DEPLOYER_SA`, `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID`. EP-06/EP-07 define their sources. No environment approval configuration is needed.
+- **Hands to EP-09:** working dev/prod on `MAPS_PROVIDER=fake`, the empty `apple-maps-private-key` secret, verified Actions deployment, and the rollback path.

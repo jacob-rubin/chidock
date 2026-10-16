@@ -24,7 +24,7 @@ After this plan, a fresh clone can run `pnpm install && pnpm lint && pnpm typech
 - [x] (2026-10-16 20:26Z) Package shells `services/api` and `services/refresh-job`, each with a test that imports `@chidock/shared`. Red: with no custom condition in `services/api/vitest.config.ts` and no `packages/shared/dist`, the test failed with `Failed to resolve entry for package "@chidock/shared"`. Green: adding the `@chidock/source` conditions made all three test files pass.
 - [x] (2026-10-16 20:28Z) Ran all six validation checks (evidence in Artifacts and Notes); verified `engineStrict` and the ESLint unused-variable rule with temporary probes.
 - [x] (2026-10-16 20:30Z) Recorded versions; set the index status to `done`.
-- [ ] Open the pull request.
+- [x] (2026-10-16 20:31Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/4.
 
 ## Surprises & Discoveries
 

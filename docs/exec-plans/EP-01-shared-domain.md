@@ -20,19 +20,24 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-00 is `done`.
-- [ ] Add `zod@^4` as a dependency of `@chidock/shared`.
-- [ ] GBFS schemas and parsers (`src/gbfs.ts`).
-- [ ] Snapshot types, schema, serialization (`src/snapshot.ts`).
-- [ ] Merge (`src/merge.ts`).
-- [ ] Geometry (`src/geo.ts`).
-- [ ] Selection rules and constants (`src/selection.ts`).
-- [ ] Test fixtures and helpers (`src/testing/*`).
-- [ ] Unit tests for every module; validation; index update; pull request.
+- [x] (2026-10-16 23:57Z) Fetched `origin`: EP-00 merged to `main` (PR #4, `52a8f0b`) and is `done` in the index. Fast-forwarded `main` and created `codex/ep-01-shared-domain`. Green baseline: `pnpm test` (3 files), `pnpm typecheck`, and `pnpm lint` pass.
+- [x] (2026-10-16 23:58Z) Added `zod@^4` to `@chidock/shared` (installed 4.6.7).
+- [x] (2026-10-16 23:59Z) Geometry (`src/geo.ts`). Red: 3/3 tests fail on the `Not implemented` stub. Green: 3/3 pass.
+- [x] (2026-10-17 00:00Z) Raw GBFS sample feeds (`src/testing/feeds.ts`, `time.ts`, `freeze.ts`) as test data for the parser tests.
+- [x] (2026-10-17 00:00Z) GBFS schemas and parsers (`src/gbfs.ts`). Red: 41/41 fail. Green: 41/41 pass.
+- [x] (2026-10-17 00:01Z) Snapshot types, schema, serialization (`src/snapshot.ts`). Red: 19/20 fail (the 20th, "rejects invalid JSON", passed only because the stub throws). Green: 19/20, then 20/20 after making the size fixture realistic (see Surprises).
+- [x] (2026-10-17 00:02Z) Merge (`src/merge.ts`, plus the `src/compare.ts` ID comparator). Red: 10/10 fail. Green: 10/10 pass.
+- [x] (2026-10-17 00:03Z) Test helpers (`src/testing/stations.ts`, `src/testing/index.ts`). Red: 9/14 fail (the 5 export-list, no-Vitest, clock, and fixture-coverage checks already held). Green: 14/14 pass.
+- [x] (2026-10-17 00:03Z) Selection rules and constants (`src/selection.ts`). Red: 32/33 fail (constants were declared in the stub). Green: 33/33 pass.
+- [x] (2026-10-17 00:04Z) Entry point (`src/index.ts`), replacing the placeholder test with an export-surface test. Red: 24/25 fail (only the deprecated placeholder existed). Green: 25/25 pass; whole package 146/146.
+- [x] (2026-10-17 00:05Z) Ran Prettier, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` (all exit 0). Smoke-tested the built `dist` output under plain Node. Set the index status to `done`.
+- [ ] Open the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- `pnpm install` fails on Node 26 with `[ERR_PNPM_UNSUPPORTED_ENGINE] ... Your Node version is incompatible with "superstatic@10.0.0" ... Expected version: 20 || 22 || 24, Got: v26.11.1`. `superstatic` comes from `firebase-tools`; root `engineStrict: true` (EP-00) turns its engine range into a hard error. The machine now has only Node 26.11.1 (nvm and Homebrew); EP-00 installed under Node 24.19.0. That contradicts the index's note that "Node 26 works for local development". This plan does not own root config, so the install ran locally as `pnpm install --frozen-lockfile --config.engine-strict=false` with no repo change. Fix in a root-config change, or install Node 24 per `.nvmrc`.
+- The first 2,100-station size fixture serialized to 527,754 bytes and failed the 500 KB check. It used 65-character names and unrounded coordinates (`41.77114 + i / 10000` produces values like `41.98114000000001`), about 250 bytes per station. Live data averages about 151 bytes per station (313 KB for 2,074 in `docs/DIVVY_API.md`). The fixture now uses 40-character names, 6-decimal coordinates, and a third UUID IDs: 474,543 bytes. The assertion is unchanged; production size is far below this pessimistic case.
+- Agent sandbox only, not a repo problem: `.git` is read-only in the sandbox and pnpm needs network and its global store, so `git fetch`/`switch`/`commit` and `pnpm install`/`add` ran with approved escalation.
 
 ## Decision Log
 
@@ -40,10 +45,22 @@ None yet.
 - Decision: `is_renting` and `is_returning` accept `0`, `1`, `true`, or `false`. Rationale: Divvy's GBFS 1.1 sends integers, but GBFS 2.x and later send booleans; accepting both costs nothing. Date: 2026-10-13.
 - Decision: the service-area check counts every station in the snapshot, whatever its status. Rationale: the spec defines the service area by station presence ("no station within about 1.5 km"), not availability. Date: 2026-10-13.
 - Decision: ties in distance are broken by station `id` (ascending string order) so results are deterministic. Date: 2026-10-13.
+- Decision: "ascending string order" compares UTF-16 code units (`<`/`>`, in `src/compare.ts`), not `localeCompare`, for both merge sorting and selection tie-breaks. Rationale: locale-independent and deterministic on every machine. Date: 2026-10-17.
+- Decision: "within" a radius is inclusive (`distance <= NEAR_RADIUS_METERS`, `<= SERVICE_AREA_RADIUS_METERS`). Tests probe 399/401 m and 1,499/1,501 m, since exact-boundary floating-point distances are not reliable. Date: 2026-10-17.
+- Decision: `MergeStats.infoCount` and `statusCount` count valid parsed records; invalid ones are reported separately as `invalidInfo`/`invalidStatus`. Rationale: matches the parsed inputs `mergeFeeds` receives, and raw totals are the sum. Date: 2026-10-17.
+- Decision: `parseSnapshot` (and `SnapshotJsonSchema`) also rejects a `stationCount` that differs from `stations.length`, and strips unknown fields so readers get exactly the `CompactStation` fields. GBFS schemas stay loose, as planned. `fetchedAt` strings must be ISO 8601 with `Z` (Zod's `z.iso.datetime()` default rejects offsets), matching "ISO 8601 UTC". Date: 2026-10-17.
+- Decision: `STALE_SNAPSHOT_SECONDS` lives in `src/snapshot.ts`; the other constants live in `src/selection.ts`. Date: 2026-10-17.
+- Decision: export a few supporting names in addition to the required interface: `GbfsFeed`, `StationInformation`, `StationStatus`, `GbfsEnvelopeSchema`, `StationInformationSchema`, `StationStatusSchema`, `MergeStats`, `NearbyStation` (the `nearbyStations` item type; `Selection` extends it), `SnapshotJson`, and `EARTH_RADIUS_METERS` (used by `offsetMeters`). `@chidock/shared/testing` exports exactly the eight documented names (a test enforces this). Date: 2026-10-17.
+- Decision: the sample feeds are deep-frozen so one test cannot mutate data another test reads; use `structuredClone` to derive variants. Date: 2026-10-17.
+- Decision: for each red step, functions were first added as stubs that throw `Not implemented` with the final signatures. Rationale: the failing tests then fail on missing behavior, not on import errors, as `AGENTS.md` requires. Date: 2026-10-17.
 
 ## Outcomes & Retrospective
 
-Not started.
+Completed 2026-10-17. `@chidock/shared` now provides GBFS parsing (per-station skip-and-count, envelope errors as `GbfsParseError`), the feed merge with join statistics, the versioned snapshot format with JSON (de)serialization, haversine distance, and the station-selection rules (usability, threshold, low-availability and far fallbacks, nearby list, service-area check). The package also exports test helpers at `@chidock/shared/testing`. All 146 shared tests pass (7 files), every Validation case is covered, and the EP-00 service placeholder tests still pass through the deprecated `SHARED_PACKAGE_NAME`.
+
+Not done or out of scope: the Node 26 install failure (see Surprises) needs a root-config fix outside this plan. Duplicate `station_id`s within one feed are not deduplicated; Divvy has none, so this plan does not specify a behavior.
+
+Lesson: size-check fixtures should mirror the live data profile (name length, coordinate precision, ID mix). Otherwise they test the fixture, not the code.
 
 ## Context and Orientation
 
@@ -228,6 +245,34 @@ Example merged station (from the classic sample in `docs/DIVVY_API.md`):
 ```
 
 Record installed versions (`zod`) here.
+
+**Installed versions:** `zod` 4.6.7 (specifier `^4.6.7`). The toolchain is unchanged from EP-00: TypeScript 6.0.3, Vitest 5.0.5, ESLint 9.39.5, Prettier 3.9.10. Run with Node 26.11.1 and pnpm 11.25.0.
+
+**Validation evidence** (2026-10-17, repo root):
+
+```text
+pnpm lint       -> exit 0 ("All matched files use Prettier code style!")
+pnpm typecheck  -> exit 0 (shared, api, refresh-job)
+pnpm test       -> exit 0
+  packages/shared       Test Files 7 passed (7)  Tests 146 passed (146)
+  services/refresh-job  Test Files 1 passed (1)  Tests 1 passed (1)
+  services/api          Test Files 1 passed (1)  Tests 1 passed (1)
+pnpm build      -> exit 0 (packages/shared/dist includes testing/)
+```
+
+Per-file tests: `gbfs` 41, `snapshot` 20, `merge` 10, `geo` 3, `selection` 33, `testing` 14, `index` (export surface) 25.
+
+**Built-output smoke test** (plain Node, no `@chidock/source` condition, importing `@chidock/shared` and `@chidock/shared/testing` from `services/api`): merging the sample feeds gave
+
+```text
+{"infoCount":7,"statusCount":7,"matched":6,"unmatchedInfo":1,"unmatchedStatus":1,"invalidInfo":0,"invalidStatus":1}
+{"id":"1945195957167804800","name":"Knox Ave & Marquette Ave","lat":41.77114,"lng":-87.73774,"capacity":7,"bikes":2,"ebikes":0,"docks":4,"renting":true,"returning":true,"lastReported":1791851617}
+selectStation('pickup', LOOP, 2, ...) -> State St & Randolph St, 743 m, FAR_PICKUP
+snapshotDocumentId(2026-10-12T08:14:00.123Z) -> 2026-10-12T08:14:00Z
+2,100-station synthetic snapshot -> 474,543 bytes
+```
+
+The merged classic station matches the example above exactly.
 
 ## Interfaces and Dependencies
 

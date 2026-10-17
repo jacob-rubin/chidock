@@ -36,6 +36,7 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - [x] (2026-10-17 01:37Z) Red: added version-rejection tests (`'1.1'`, `'3.0'`, `'2.3.1'` for both parsers) and `SUPPORTED_GBFS_VERSION` to the export-surface test. 7/7 new tests fail for the intended reason (`expected undefined to be an instance of GbfsParseError`; `expected undefined to be defined`); the other 66 in those files pass.
 - [x] (2026-10-17 01:39Z) Green: version check in `src/gbfs.ts`, `SUPPORTED_GBFS_VERSION` exported, `rental_methods` removed from `StationInformationSchema`, sample feeds converted to the 2.3 shape, 1.1-dependent tests updated. Whole package 152/152.
 - [x] (2026-10-17 01:45Z) Rewrote `docs/DIVVY_API.md` for 2.3 and switched the URLs in `docs/exec-plans/EP-02-refresh-job.md` and `README.md`; added TD-21 to `docs/TECHNICAL_DECISIONS.md`. Reran `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm --filter @chidock/shared build` (all exit 0).
+- [x] (2026-10-17 01:55Z) Added the concise-comments rule to `AGENTS.md` and trimmed `packages/shared` comments to match (comment-only; no behavior change). Green baseline before editing; afterward `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass (152/152 in the package).
 
 ## Surprises & Discoveries
 
@@ -65,6 +66,7 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - Decision: bike and e-bike counts stay on `num_bikes_available` and `num_ebikes_available`, not `vehicle_types_available`. Rationale: both are present on every 2.3 station, already exclude scooters, and need no third feed (`vehicle_types.json`). Date: 2026-10-17.
 - Decision: `rental_methods` is removed from `StationInformationSchema`. Rationale: 2.3 does not send it, and ChiDock never used it. Unknown fields still pass through. Date: 2026-10-17.
 - Decision: the 2.3 change is folded into this plan's open pull request (#5) at the owner's request, instead of a new ExecPlan. It edits files outside **Owns**: `docs/DIVVY_API.md`, `docs/TECHNICAL_DECISIONS.md` (TD-21), `docs/exec-plans/EP-02-refresh-job.md` (feed URLs and the observed size), and `README.md` (GBFS link). EP-01 stays `done`. Date: 2026-10-17.
+- Decision: the `AGENTS.md` comment rule and the matching comment cleanup are also folded into pull request #5 at the owner's request. `AGENTS.md` is outside **Owns**. Date: 2026-10-17.
 
 ## Outcomes & Retrospective
 

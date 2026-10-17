@@ -9,7 +9,7 @@ const MINIMAL_ID = '1594046383808335100';
 const INVALID_STATUS_ID = '1574435183219330958';
 
 function envelope(stations: unknown[]): unknown {
-  return { last_updated: FIXTURE_NOW_SECONDS, ttl: 60, version: '1.1', data: { stations } };
+  return { last_updated: FIXTURE_NOW_SECONDS, ttl: 60, version: '2.3', data: { stations } };
 }
 
 function statusRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -50,7 +50,7 @@ describe('parseStationInformation', () => {
       lon: -87.73774,
       capacity: 7,
       short_name: 'CHI01847',
-      station_type: 'classic',
+      is_charging: false,
       rental_uris: { ios: 'https://chi.lft.to/lastmile_qr_scan' },
     });
   });
@@ -70,9 +70,7 @@ describe('parseStationInformation', () => {
 
   it('accepts null optional fields', () => {
     const feed = parseStationInformation(
-      envelope([
-        infoRecord({ short_name: null, address: null, region_id: null, rental_methods: null }),
-      ]),
+      envelope([infoRecord({ short_name: null, address: null, region_id: null })]),
     );
     expect(feed.invalidCount).toBe(0);
     expect(feed.stations).toHaveLength(1);
@@ -90,7 +88,6 @@ describe('parseStationInformation', () => {
     ['a longitude below -180', { lon: -180.5 }],
     ['a negative capacity', { capacity: -1 }],
     ['a fractional capacity', { capacity: 1.5 }],
-    ['a non-array rental_methods', { rental_methods: 'KEY' }],
   ])('skips and counts a station with %s', (_label, overrides) => {
     const feed = parseStationInformation(
       envelope([infoRecord(), infoRecord({ station_id: '2', ...overrides })]),
@@ -115,7 +112,14 @@ describe('parseStationStatus', () => {
     const classic = feed.stations.find((s) => s.station_id === '1945195957167804800');
     const minimal = feed.stations.find((s) => s.station_id === MINIMAL_ID);
 
-    expect(classic).toMatchObject({ legacy_id: '1945195957167804800', num_bikes_disabled: 1 });
+    expect(classic).toMatchObject({
+      num_bikes_disabled: 1,
+      vehicle_types_available: [
+        { vehicle_type_id: '1', count: 2 },
+        { vehicle_type_id: '2', count: 0 },
+        { vehicle_type_id: '3', count: 0 },
+      ],
+    });
     expect(minimal).toBeDefined();
     expect(minimal).not.toHaveProperty('num_scooters_available');
   });
@@ -160,13 +164,13 @@ describe.each([
   ['parseStationStatus', parseStationStatus],
 ])('%s envelope validation', (_name, parse) => {
   it.each([
-    ['missing data.stations', { last_updated: 1, ttl: 60, version: '1.1', data: {} }],
+    ['missing data.stations', { last_updated: 1, ttl: 60, version: '2.3', data: {} }],
     [
       'non-array data.stations',
-      { last_updated: 1, ttl: 60, version: '1.1', data: { stations: {} } },
+      { last_updated: 1, ttl: 60, version: '2.3', data: { stations: {} } },
     ],
-    ['missing data', { last_updated: 1, ttl: 60, version: '1.1' }],
-    ['missing last_updated', { ttl: 60, version: '1.1', data: { stations: [] } }],
+    ['missing data', { last_updated: 1, ttl: 60, version: '2.3' }],
+    ['missing last_updated', { ttl: 60, version: '2.3', data: { stations: [] } }],
     ['a null body', null],
     ['a string body', '{"data":{"stations":[]}}'],
     ['an array body', []],
@@ -188,4 +192,19 @@ describe.each([
       invalidCount: 0,
     });
   });
+
+  it.each(['1.1', '3.0', '2.3.1'])(
+    'throws GbfsParseError INVALID_SHAPE for version %s',
+    (version) => {
+      let caught: unknown;
+      try {
+        parse({ last_updated: 1, ttl: 60, version, data: { stations: [] } });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(GbfsParseError);
+      expect((caught as GbfsParseError).reason).toBe('INVALID_SHAPE');
+      expect((caught as GbfsParseError).message).toContain('unsupported GBFS version');
+    },
+  );
 });

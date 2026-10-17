@@ -32,12 +32,20 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - [x] (2026-10-17 00:04Z) Entry point (`src/index.ts`), replacing the placeholder test with an export-surface test. Red: 24/25 fail (only the deprecated placeholder existed). Green: 25/25 pass; whole package 146/146.
 - [x] (2026-10-17 00:05Z) Ran Prettier, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` (all exit 0). Smoke-tested the built `dist` output under plain Node. Set the index status to `done`.
 - [x] (2026-10-17 01:32Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/5.
+- [x] (2026-10-17 01:35Z) GBFS 2.3 only (owner request: use only the latest Divvy API). Compared Divvy's live 1.1 and 2.3 feeds; `gbfs_versions` lists only `v1.1` and `v2.3`, and 3.x URLs return 403.
+- [x] (2026-10-17 01:37Z) Red: added version-rejection tests (`'1.1'`, `'3.0'`, `'2.3.1'` for both parsers) and `SUPPORTED_GBFS_VERSION` to the export-surface test. 7/7 new tests fail for the intended reason (`expected undefined to be an instance of GbfsParseError`; `expected undefined to be defined`); the other 66 in those files pass.
+- [x] (2026-10-17 01:39Z) Green: version check in `src/gbfs.ts`, `SUPPORTED_GBFS_VERSION` exported, `rental_methods` removed from `StationInformationSchema`, sample feeds converted to the 2.3 shape, 1.1-dependent tests updated. Whole package 152/152.
+- [x] (2026-10-17 01:45Z) Rewrote `docs/DIVVY_API.md` for 2.3 and switched the URLs in `docs/exec-plans/EP-02-refresh-job.md` and `README.md`; added TD-21 to `docs/TECHNICAL_DECISIONS.md`. Reran `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm --filter @chidock/shared build` (all exit 0).
 
 ## Surprises & Discoveries
 
 - `pnpm install` fails on Node 26 with `[ERR_PNPM_UNSUPPORTED_ENGINE] ... Your Node version is incompatible with "superstatic@10.0.0" ... Expected version: 20 || 22 || 24, Got: v26.11.1`. `superstatic` comes from `firebase-tools`; root `engineStrict: true` (EP-00) turns its engine range into a hard error. The machine now has only Node 26.11.1 (nvm and Homebrew); EP-00 installed under Node 24.19.0. That contradicts the index's note that "Node 26 works for local development". This plan does not own root config, so the install ran locally as `pnpm install --frozen-lockfile --config.engine-strict=false` with no repo change. Fix in a root-config change, or install Node 24 per `.nvmrc`.
 - The first 2,100-station size fixture serialized to 527,754 bytes and failed the 500 KB check. It used 65-character names and unrounded coordinates (`41.77114 + i / 10000` produces values like `41.98114000000001`), about 250 bytes per station. Live data averages about 151 bytes per station (313 KB for 2,074 in `docs/DIVVY_API.md`). The fixture now uses 40-character names, 6-decimal coordinates, and a third UUID IDs: 474,543 bytes. The assertion is unchanged; production size is far below this pessimistic case.
 - Agent sandbox only, not a repo problem: `.git` is read-only in the sandbox and pnpm needs network and its global store, so `git fetch`/`switch`/`commit` and `pnpm install`/`add` ran with approved escalation.
+- Divvy's 2.3 feed still sends `is_renting`, `is_returning`, and `is_installed` as `0`/`1`, although the 2.3 spec says boolean. The existing `0 | 1 | boolean` flag schema already covers this.
+- In 2.3, `num_bikes_available` excludes scooters (the spec counts all vehicles) and `num_ebikes_available` is a Lyft extension. `vehicle_types_available` disagreed with `num_ebikes_available` on 9 of 2,074 stations and sometimes omits the scooter entry.
+- `https://gbfs.divvybikes.com/gbfs/gbfs.json` (the URL the README linked) still serves the 1.1 discovery file.
+- Merging and serializing the live 2.3 feeds with this package gives 436,607 bytes for 2,074 stations (about 210 bytes per station), not the 313 KB recorded earlier in `docs/DIVVY_API.md`. That is still below the 500 KB size-test fixture (474,543 bytes) and the 900 KiB job limit, but the margin is smaller than the earlier note says.
 
 ## Decision Log
 
@@ -53,6 +61,10 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - Decision: export a few supporting names in addition to the required interface: `GbfsFeed`, `StationInformation`, `StationStatus`, `GbfsEnvelopeSchema`, `StationInformationSchema`, `StationStatusSchema`, `MergeStats`, `NearbyStation` (the `nearbyStations` item type; `Selection` extends it), `SnapshotJson`, and `EARTH_RADIUS_METERS` (used by `offsetMeters`). `@chidock/shared/testing` exports exactly the eight documented names (a test enforces this). Date: 2026-10-17.
 - Decision: the sample feeds are deep-frozen so one test cannot mutate data another test reads; use `structuredClone` to derive variants. Date: 2026-10-17.
 - Decision: for each red step, functions were first added as stubs that throw `Not implemented` with the final signatures. Rationale: the failing tests then fail on missing behavior, not on import errors, as `AGENTS.md` requires. Date: 2026-10-17.
+- Decision: ChiDock reads Divvy's GBFS 2.3 feeds only. `parseStationInformation` and `parseStationStatus` throw `GbfsParseError` (reason `'INVALID_SHAPE'`, message `<feed> feed has unsupported GBFS version <v>; expected 2.3`) when `version !== SUPPORTED_GBFS_VERSION` (`'2.3'`). The match is exact, so `2.3.1` is also rejected. Rationale: the owner wants only the latest Divvy API, and 2.3 is the newest Divvy publishes. Keeping the reason `INVALID_SHAPE` leaves EP-02's error mapping unchanged. A wrong version fails the refresh run, so the previous snapshot stays in place (TD-21). Date: 2026-10-17.
+- Decision: bike and e-bike counts stay on `num_bikes_available` and `num_ebikes_available`, not `vehicle_types_available`. Rationale: both are present on every 2.3 station, already exclude scooters, and need no third feed (`vehicle_types.json`). Date: 2026-10-17.
+- Decision: `rental_methods` is removed from `StationInformationSchema`. Rationale: 2.3 does not send it, and ChiDock never used it. Unknown fields still pass through. Date: 2026-10-17.
+- Decision: the 2.3 change is folded into this plan's open pull request (#5) at the owner's request, instead of a new ExecPlan. It edits files outside **Owns**: `docs/DIVVY_API.md`, `docs/TECHNICAL_DECISIONS.md` (TD-21), `docs/exec-plans/EP-02-refresh-job.md` (feed URLs and the observed size), and `README.md` (GBFS link). EP-01 stays `done`. Date: 2026-10-17.
 
 ## Outcomes & Retrospective
 
@@ -61,6 +73,8 @@ Completed 2026-10-17. `@chidock/shared` now provides GBFS parsing (per-station s
 Not done or out of scope: the Node 26 install failure (see Surprises) needs a root-config fix outside this plan. Duplicate `station_id`s within one feed are not deduplicated; Divvy has none, so this plan does not specify a behavior.
 
 Lesson: size-check fixtures should mirror the live data profile (name length, coordinate precision, ID mix). Otherwise they test the fixture, not the code.
+
+Update 2026-10-17: the package now accepts only GBFS 2.3 feeds (TD-21). The sample feeds use the 2.3 shape, and all 152 shared tests pass. Parsing the live 2.3 feeds with the built package gives 2,074 matched stations and no invalid records, and a live 1.1 feed is rejected with `unsupported GBFS version 1.1; expected 2.3`.
 
 ## Context and Orientation
 
@@ -81,22 +95,22 @@ EP-00 created `packages/shared` with `src/index.ts` (a placeholder constant), `s
 
 Quirks the code and tests must handle (from `docs/DIVVY_API.md` section 5):
 
-1. Join and key on `station_id`, never `legacy_id`. IDs are either 19-digit numeric strings or 36-character UUIDs, and both must work.
+1. Join and key on `station_id` (2.3 has no `legacy_id`). IDs are either 19-digit numeric strings or 36-character UUIDs, and both must work.
 2. Lightweight "Public Rack" stations report `last_reported` months old, so the 60-minute rule excludes them. Do not special-case them.
 3. Some stations are closed (`is_renting = 0`, `is_returning = 0`) yet fresh, so the renting/returning check is required in addition to freshness.
 4. `bikes + docks` can be less than `capacity`. Never derive one count from another.
 5. `num_ebikes_available <= num_bikes_available`. The threshold uses `num_bikes_available`.
-6. `short_name`, `address`, `region_id`, `rental_methods`, `num_scooters_available`, and `num_scooters_unavailable` may be missing.
+6. `short_name`, `address`, `region_id`, `is_charging`, `num_scooters_available`, and `num_scooters_unavailable` may be missing.
 7. Freshness is evaluated per station from `last_reported`, not from the feed's `last_updated`.
 
 ## Plan of Work
 
 1. **`src/gbfs.ts`.** Zod schemas (Zod 4; use `z.looseObject` so unknown fields pass through):
    - `GbfsEnvelopeSchema`: `last_updated` (integer), `ttl` (integer), `version` (string), `data.stations` (array of `unknown`).
-   - `StationInformationSchema`: required `station_id` (non-empty string), `name` (string), `lat` (number from -90 to 90), `lon` (number from -180 to 180), `capacity` (non-negative integer); optional and nullable `short_name`, `address`, `region_id`, `rental_methods`.
+   - `StationInformationSchema`: required `station_id` (non-empty string), `name` (string), `lat` (number from -90 to 90), `lon` (number from -180 to 180), `capacity` (non-negative integer); optional and nullable `short_name`, `address`, `region_id`.
    - `StationStatusSchema`: required `station_id`; non-negative integers `num_bikes_available`, `num_ebikes_available`, `num_docks_available`, `last_reported`; `is_renting` and `is_returning` as `0 | 1 | boolean`, transformed to `boolean`.
 
-   Export `parseStationInformation(json: unknown)` and `parseStationStatus(json: unknown)`. Each returns `{ lastUpdated: number; stations: T[]; invalidCount: number }`. Each throws `GbfsParseError` (exported, with `reason: 'INVALID_SHAPE'`) when the envelope is invalid.
+   Export `parseStationInformation(json: unknown)` and `parseStationStatus(json: unknown)`. Each returns `{ lastUpdated: number; stations: T[]; invalidCount: number }`. Each throws `GbfsParseError` (exported, with `reason: 'INVALID_SHAPE'`) when the envelope is invalid or its `version` is not exactly `SUPPORTED_GBFS_VERSION` (`'2.3'`, exported).
 
 2. **`src/snapshot.ts`.** Export:
    - `CompactStation`: `id`, `name`, `lat`, `lng`, `capacity`, `bikes`, `ebikes`, `docks`, `renting`, `returning`, `lastReported` (Unix seconds).
@@ -190,6 +204,7 @@ Expected: all shared tests pass, and the service placeholder tests from EP-00 st
   - `is_renting: 0/1` and `true/false` both become booleans.
   - The invalid status record is skipped and `invalidCount === 1`.
   - Missing `data.stations`, a non-array `data.stations`, and a non-object body each throw `GbfsParseError` with `reason 'INVALID_SHAPE'`.
+  - A `version` of `'1.1'`, `'3.0'`, or `'2.3.1'` throws `GbfsParseError` with `reason 'INVALID_SHAPE'` and a message containing `unsupported GBFS version`.
 - **Merge**
   - Matched stations have exactly the `CompactStation` fields.
   - A UUID ID survives unchanged.
@@ -274,12 +289,35 @@ snapshotDocumentId(2026-10-12T08:14:00.123Z) -> 2026-10-12T08:14:00Z
 
 The merged classic station matches the example above exactly.
 
+**GBFS 2.3 update evidence** (2026-10-17, repo root):
+
+```text
+Red (packages/shared: vitest run test/gbfs.test.ts test/index.test.ts)
+  × throws GbfsParseError INVALID_SHAPE for version 1.1 / 3.0 / 2.3.1   (x2, both parsers)
+    AssertionError: expected undefined to be an instance of GbfsParseError
+  × exports SUPPORTED_GBFS_VERSION
+    AssertionError: expected undefined to be defined
+  Tests 7 failed | 66 passed (73)
+Green
+pnpm lint       -> exit 0
+pnpm typecheck  -> exit 0 (shared, api, refresh-job)
+pnpm test       -> exit 0
+  packages/shared       Test Files 7 passed (7)  Tests 152 passed (152)
+  services/refresh-job  Test Files 1 passed (1)  Tests 1 passed (1)
+  services/api          Test Files 1 passed (1)  Tests 1 passed (1)
+pnpm --filter @chidock/shared build -> exit 0
+```
+
+Per-file tests now: `gbfs` 46, `index` 26; the others are unchanged.
+
+Live check with the built package against the 2.3 feeds (captured 2026-10-17 01:35Z): `invalidInfo 0`, `invalidStatus 0`, `matched 2074`, no unmatched stations, and `serializeSnapshot` gives 436,607 bytes. Parsing the live 1.1 `station_status` feed throws `GbfsParseError INVALID_SHAPE station_status feed has unsupported GBFS version 1.1; expected 2.3`.
+
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-00 (package shell, export conditions, Vitest config).
 - **Library:** `zod@^4` (also used by the API in EP-03; keep a single major version across the workspace).
 - **Exports from `@chidock/shared`** (EP-02, EP-03, and EP-04 rely on these exact names):
-  - Feeds: `parseStationInformation`, `parseStationStatus`, `GbfsParseError`.
+  - Feeds: `parseStationInformation`, `parseStationStatus`, `GbfsParseError`, `SUPPORTED_GBFS_VERSION` (`'2.3'`).
   - Merge: `mergeFeeds`, `MergeResult`.
   - Snapshot: `CompactStation`, `Snapshot`, `SnapshotJsonSchema`, `serializeSnapshot`, `parseSnapshot`, `snapshotAgeSeconds`, `isSnapshotStale`, `snapshotDocumentId`, `defaultSnapshotFilePath`.
   - Geo: `LatLng`, `haversineMeters`.

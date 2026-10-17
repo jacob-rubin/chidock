@@ -27,6 +27,7 @@ const RUNTIME_EXPORTS = [
   'parseStationInformation',
   'parseStationStatus',
   'GbfsParseError',
+  'SUPPORTED_GBFS_VERSION',
   // Merge
   'mergeFeeds',
   // Snapshot

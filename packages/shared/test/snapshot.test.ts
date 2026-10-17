@@ -85,7 +85,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
     const raw = {
       ...JSON.parse(serializeSnapshot(snapshot([STATION]))),
       extra: 'x',
-      stations: [{ ...STATION, legacy_id: 'x' }],
+      stations: [{ ...STATION, is_charging: false }],
     };
     const parsed = parseSnapshot(raw);
 

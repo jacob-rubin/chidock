@@ -1,13 +1,13 @@
 import { deepFreeze } from './freeze.js';
 import { FIXTURE_NOW_SECONDS } from './time.js';
 
-// Raw GBFS 1.1 payloads shaped like Divvy's live feeds (docs/DIVVY_API.md). Frozen: clone before
+// Raw GBFS 2.3 payloads shaped like Divvy's live feeds (docs/DIVVY_API.md). Frozen: clone before
 // editing, for example with structuredClone().
 //
 // Coverage:
 // - 1945195957167804800: classic sample from docs/DIVVY_API.md, fresh.
 // - 2213470262787437820: lightweight "Public Rack" sample; last report months old.
-// - a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c: UUID station ID (legacy_id differs).
+// - a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c: UUID station ID.
 // - 1448642188027369086: closed (not renting, not returning) but fresh.
 // - 1594046383808335100: every optional field missing in both feeds.
 // - 1673851289893240864: bikes + docks (40) below capacity (47).
@@ -25,7 +25,7 @@ const FRESH_REPORT = FIXTURE_NOW_SECONDS - 83;
 export const sampleStationInformationFeed = deepFreeze({
   last_updated: FIXTURE_NOW_SECONDS - 25,
   ttl: 60,
-  version: '1.1',
+  version: '2.3',
   data: {
     stations: [
       {
@@ -36,13 +36,7 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.77114,
         capacity: 7,
         rental_uris: RENTAL_URIS,
-        rental_methods: ['KEY', 'CREDITCARD', 'TRANSITCARD'],
-        has_kiosk: false,
-        station_type: 'classic',
-        external_id: '1945195957167804800',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
+        is_charging: false,
       },
       {
         station_id: '2213470262787437820',
@@ -52,12 +46,6 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.86043539,
         capacity: 4,
         rental_uris: RENTAL_URIS,
-        has_kiosk: false,
-        station_type: 'lightweight',
-        external_id: '2213470262787437820',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
       },
       {
         station_id: 'a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c',
@@ -67,13 +55,7 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.88462,
         capacity: 27,
         rental_uris: RENTAL_URIS,
-        rental_methods: ['KEY', 'CREDITCARD', 'TRANSITCARD'],
-        has_kiosk: true,
-        station_type: 'classic',
-        external_id: 'a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
+        is_charging: false,
       },
       {
         station_id: '1448642188027369086',
@@ -83,13 +65,7 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.902973,
         capacity: 19,
         rental_uris: RENTAL_URIS,
-        rental_methods: ['KEY', 'CREDITCARD'],
-        has_kiosk: true,
-        station_type: 'classic',
-        external_id: '1448642188027369086',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
+        is_charging: false,
       },
       {
         station_id: '1594046383808335100',
@@ -107,13 +83,7 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.879255,
         capacity: 47,
         rental_uris: RENTAL_URIS,
-        rental_methods: ['KEY', 'CREDITCARD', 'TRANSITCARD'],
-        has_kiosk: true,
-        station_type: 'classic',
-        external_id: '1673851289893240864',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
+        is_charging: false,
       },
       {
         station_id: '1817432018476089798',
@@ -123,13 +93,7 @@ export const sampleStationInformationFeed = deepFreeze({
         lat: 41.883984,
         capacity: 43,
         rental_uris: RENTAL_URIS,
-        rental_methods: ['KEY', 'CREDITCARD', 'TRANSITCARD'],
-        has_kiosk: true,
-        station_type: 'classic',
-        external_id: '1817432018476089798',
-        electric_bike_surcharge_waiver: false,
-        eightd_station_services: [],
-        eightd_has_key_dispenser: false,
+        is_charging: false,
       },
     ],
   },
@@ -138,7 +102,7 @@ export const sampleStationInformationFeed = deepFreeze({
 export const sampleStationStatusFeed = deepFreeze({
   last_updated: FIXTURE_NOW_SECONDS - 20,
   ttl: 60,
-  version: '1.1',
+  version: '2.3',
   data: {
     stations: [
       {
@@ -151,11 +115,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT,
-        legacy_id: '1945195957167804800',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 2 },
+          { vehicle_type_id: '2', count: 0 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 0,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '2213470262787437820',
@@ -167,10 +134,13 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: 1777667705,
-        legacy_id: '2213470262787437820',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 0 },
+          { vehicle_type_id: '2', count: 0 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 0,
         num_scooters_available: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: 'a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c',
@@ -182,11 +152,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT - 40,
-        legacy_id: '35',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 7 },
+          { vehicle_type_id: '2', count: 5 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 5,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '1448642188027369086',
@@ -198,11 +171,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 0,
         is_returning: 0,
         last_reported: FRESH_REPORT - 100,
-        legacy_id: '1448642188027369086',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 3 },
+          { vehicle_type_id: '2', count: 0 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 0,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '1594046383808335100',
@@ -214,9 +190,7 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT - 15,
-        legacy_id: '1594046383808335100',
         num_ebikes_available: 2,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '1673851289893240864',
@@ -228,11 +202,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT - 5,
-        legacy_id: '1673851289893240864',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 6 },
+          { vehicle_type_id: '2', count: 4 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 4,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '1563139088286589020',
@@ -244,11 +221,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT - 60,
-        legacy_id: '1563139088286589020',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 0 },
+          { vehicle_type_id: '2', count: 1 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 1,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
       {
         station_id: '1574435183219330958',
@@ -260,11 +240,14 @@ export const sampleStationStatusFeed = deepFreeze({
         is_renting: 1,
         is_returning: 1,
         last_reported: FRESH_REPORT - 30,
-        legacy_id: '1574435183219330958',
+        vehicle_types_available: [
+          { vehicle_type_id: '1', count: 0 },
+          { vehicle_type_id: '2', count: 0 },
+          { vehicle_type_id: '3', count: 0 },
+        ],
         num_ebikes_available: 0,
         num_scooters_available: 0,
         num_scooters_unavailable: 0,
-        eightd_has_available_keys: false,
       },
     ],
   },

@@ -5,7 +5,10 @@ import { z } from 'zod';
 
 const nonNegativeInt = z.int().nonnegative();
 
-/** Divvy's GBFS 1.1 sends 0/1; GBFS 2.x and later send booleans. Accept both. */
+/** The only GBFS version ChiDock reads (docs/TECHNICAL_DECISIONS.md TD-21). Feeds with any other version are rejected. */
+export const SUPPORTED_GBFS_VERSION = '2.3';
+
+/** The GBFS 2.3 spec says booleans, but Divvy's 2.3 feed still sends 0/1. Accept both. */
 const gbfsFlag = z
   .union([z.literal(0), z.literal(1), z.boolean()])
   .transform((v) => v === 1 || v === true);
@@ -28,7 +31,6 @@ export const StationInformationSchema = z.looseObject({
   short_name: z.string().nullish(),
   address: z.string().nullish(),
   region_id: z.string().nullish(),
-  rental_methods: z.array(z.string()).nullish(),
 });
 
 export const StationStatusSchema = z.looseObject({
@@ -52,7 +54,7 @@ export interface GbfsFeed<T> {
   invalidCount: number;
 }
 
-/** Thrown when a feed's envelope is unusable (not an object, or no `data.stations` array). */
+/** Thrown when a feed's envelope is unusable (not an object, no `data.stations` array, or not GBFS 2.3). */
 export class GbfsParseError extends Error {
   readonly reason = 'INVALID_SHAPE' as const;
 
@@ -66,6 +68,11 @@ function parseFeed<T>(feedName: string, json: unknown, stationSchema: z.ZodType<
   const envelope = GbfsEnvelopeSchema.safeParse(json);
   if (!envelope.success) {
     throw new GbfsParseError(`${feedName} feed has an invalid envelope`, { cause: envelope.error });
+  }
+  if (envelope.data.version !== SUPPORTED_GBFS_VERSION) {
+    throw new GbfsParseError(
+      `${feedName} feed has unsupported GBFS version ${envelope.data.version}; expected ${SUPPORTED_GBFS_VERSION}`,
+    );
   }
 
   const stations: T[] = [];

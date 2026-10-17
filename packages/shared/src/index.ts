@@ -4,6 +4,7 @@
 export {
   GbfsEnvelopeSchema,
   GbfsParseError,
+  SUPPORTED_GBFS_VERSION,
   StationInformationSchema,
   StationStatusSchema,
   parseStationInformation,

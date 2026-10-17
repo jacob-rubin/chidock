@@ -65,10 +65,10 @@ What exists:
 - `services/refresh-job` is a shell from EP-00: `src/main.ts` placeholder, `test/placeholder.test.ts`, scripts `build`, `typecheck`, `test`, `start:local`, `start`.
 - `@chidock/shared` (EP-01) provides `parseStationInformation`, `parseStationStatus`, `GbfsParseError`, `mergeFeeds`, `serializeSnapshot`, `snapshotDocumentId`, `defaultSnapshotFilePath`, and test fixtures `sampleStationInformationFeed` and `sampleStationStatusFeed` from `@chidock/shared/testing`.
 
-Feed URLs (Divvy, public, no auth):
+Feed URLs (Divvy, public, no auth; GBFS 2.3 only, per `docs/TECHNICAL_DECISIONS.md` TD-21; the shared parsers reject any other version):
 
-- `https://gbfs.lyft.com/gbfs/1.1/chi/en/station_information.json`
-- `https://gbfs.lyft.com/gbfs/1.1/chi/en/station_status.json`
+- `https://gbfs.lyft.com/gbfs/2.3/chi/en/station_information.json`
+- `https://gbfs.lyft.com/gbfs/2.3/chi/en/station_status.json`
 
 ## Plan of Work
 
@@ -99,7 +99,7 @@ Feed URLs (Divvy, public, no auth):
    2. `fetchedAt = now()`.
    3. `mergeFeeds(info, status, fetchedAt)`.
    4. If `snapshot.stationCount === 0`, throw `RefreshError('EMPTY_SNAPSHOT')`. If `stationCount < 0.5 * stats.infoCount`, throw `RefreshError('TOO_FEW_MATCHED')`.
-   5. `bytes = Buffer.byteLength(serializeSnapshot(snapshot))`. If `bytes > 900 * 1024`, throw `RefreshError('SNAPSHOT_TOO_LARGE')`. (Firestore's document limit is 1 MiB; the observed size is about 313 KB.)
+   5. `bytes = Buffer.byteLength(serializeSnapshot(snapshot))`. If `bytes > 900 * 1024`, throw `RefreshError('SNAPSHOT_TOO_LARGE')`. (Firestore's document limit is 1 MiB; the observed size is about 437 KB.)
    6. `await writer.write(snapshot)`.
    7. Return `{ stationCount, bytes, fetchedAt, stats, durationMs }`.
 

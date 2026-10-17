@@ -7,11 +7,7 @@ export const LOOP: LatLng = { lat: 41.8781, lng: -87.6298 };
 
 const METERS_PER_DEGREE = (EARTH_RADIUS_METERS * Math.PI) / 180;
 
-/**
- * Moves a point by a distance north and east (negative for south and west), using an
- * equirectangular approximation. Pure north/south offsets are exact under haversineMeters;
- * east/west offsets are accurate to well under a meter at test distances.
- */
+/** Exact for north/south offsets; east/west is within a meter at test distances. */
 export function offsetMeters(point: LatLng, northMeters: number, eastMeters: number): LatLng {
   const metersPerDegreeLng = METERS_PER_DEGREE * Math.cos((point.lat * Math.PI) / 180);
   return {
@@ -20,7 +16,6 @@ export function offsetMeters(point: LatLng, northMeters: number, eastMeters: num
   };
 }
 
-/** A fresh, open station at the Loop, with overrides applied. */
 export function makeStation(overrides: Partial<CompactStation> = {}): CompactStation {
   return {
     id: '1945195957167804800',
@@ -38,7 +33,6 @@ export function makeStation(overrides: Partial<CompactStation> = {}): CompactSta
   };
 }
 
-/** Wraps stations in a valid snapshot. `feedLastUpdated` is the fetch time in Unix seconds. */
 export function makeSnapshot(stations: CompactStation[], fetchedAt: Date = FIXTURE_NOW): Snapshot {
   return {
     schemaVersion: 1,

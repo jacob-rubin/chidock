@@ -22,12 +22,10 @@ import {
   offsetMeters,
 } from '../src/testing/index.js';
 
-/** A station the given distance north of the Loop. */
 function stationAt(northMeters: number, overrides: Partial<CompactStation> = {}): CompactStation {
   return makeStation({ ...offsetMeters(LOOP, northMeters, 0), ...overrides });
 }
 
-/** A station with the given count of bikes (pickup) or docks (dropoff). */
 function withCount(
   mode: StationMode,
   northMeters: number,

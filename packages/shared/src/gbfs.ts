@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
-// Zod schemas for the two Divvy GBFS feeds ChiDock reads (docs/DIVVY_API.md sections 2 and 3).
-// Objects are "loose": fields ChiDock does not use pass through untouched.
-
 const nonNegativeInt = z.int().nonnegative();
 
-/** The only GBFS version ChiDock reads (docs/TECHNICAL_DECISIONS.md TD-21). Feeds with any other version are rejected. */
+/** See docs/TECHNICAL_DECISIONS.md TD-21. */
 export const SUPPORTED_GBFS_VERSION = '2.3';
 
 /** The GBFS 2.3 spec says booleans, but Divvy's 2.3 feed still sends 0/1. Accept both. */
@@ -46,15 +43,13 @@ export const StationStatusSchema = z.looseObject({
 export type StationInformation = z.output<typeof StationInformationSchema>;
 export type StationStatus = z.output<typeof StationStatusSchema>;
 
-/** A parsed feed: valid stations only, plus how many records were skipped as invalid. */
 export interface GbfsFeed<T> {
-  /** The feed's `last_updated`, in Unix seconds. */
+  /** Unix seconds. */
   lastUpdated: number;
   stations: T[];
   invalidCount: number;
 }
 
-/** Thrown when a feed's envelope is unusable (not an object, no `data.stations` array, or not GBFS 2.3). */
 export class GbfsParseError extends Error {
   readonly reason = 'INVALID_SHAPE' as const;
 
@@ -88,12 +83,10 @@ function parseFeed<T>(feedName: string, json: unknown, stationSchema: z.ZodType<
   return { lastUpdated: envelope.data.last_updated, stations, invalidCount };
 }
 
-/** Validates a `station_information` feed. Throws GbfsParseError if the envelope is invalid. */
 export function parseStationInformation(json: unknown): GbfsFeed<StationInformation> {
   return parseFeed('station_information', json, StationInformationSchema);
 }
 
-/** Validates a `station_status` feed. Throws GbfsParseError if the envelope is invalid. */
 export function parseStationStatus(json: unknown): GbfsFeed<StationStatus> {
   return parseFeed('station_status', json, StationStatusSchema);
 }

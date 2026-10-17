@@ -23,14 +23,11 @@ export type ExportedTypes = [
 ];
 
 const RUNTIME_EXPORTS = [
-  // Feeds
   'parseStationInformation',
   'parseStationStatus',
   'GbfsParseError',
   'SUPPORTED_GBFS_VERSION',
-  // Merge
   'mergeFeeds',
-  // Snapshot
   'SnapshotJsonSchema',
   'serializeSnapshot',
   'parseSnapshot',
@@ -38,15 +35,12 @@ const RUNTIME_EXPORTS = [
   'isSnapshotStale',
   'snapshotDocumentId',
   'defaultSnapshotFilePath',
-  // Geo
   'haversineMeters',
-  // Selection
   'availableCount',
   'isUsable',
   'selectStation',
   'nearbyStations',
   'checkServiceArea',
-  // Constants
   'FRESHNESS_SECONDS',
   'NEAR_RADIUS_METERS',
   'SERVICE_AREA_RADIUS_METERS',

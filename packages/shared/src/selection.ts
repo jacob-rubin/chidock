@@ -27,12 +27,11 @@ export interface Selection extends NearbyStation {
   warning: SelectionWarning | null;
 }
 
-/** Bikes (classic and e-bikes together) for pickup; open docks for dropoff. */
+/** `bikes` already includes e-bikes. */
 export function availableCount(station: CompactStation, mode: StationMode): number {
   return mode === 'pickup' ? station.bikes : station.docks;
 }
 
-/** Renting (pickup) or returning (dropoff), with a report at most FRESHNESS_SECONDS old. */
 export function isUsable(station: CompactStation, mode: StationMode, nowSeconds: number): boolean {
   const open = mode === 'pickup' ? station.renting : station.returning;
   return open && station.lastReported >= nowSeconds - FRESHNESS_SECONDS;
@@ -41,7 +40,6 @@ export function isUsable(station: CompactStation, mode: StationMode, nowSeconds:
 const byDistanceThenId = (a: NearbyStation, b: NearbyStation): number =>
   a.distanceMeters - b.distanceMeters || compareIds(a.station.id, b.station.id);
 
-/** Usable stations with their distance from `point`, computed once per station. */
 function usableWithDistance(
   mode: StationMode,
   point: LatLng,
@@ -60,14 +58,6 @@ function nearest(candidates: NearbyStation[]): NearbyStation | undefined {
   );
 }
 
-/**
- * Picks the station for pickup or dropoff near `point`:
- * 1. The nearest usable station with at least `min` available, if within NEAR_RADIUS_METERS.
- * 2. Otherwise the usable station within NEAR_RADIUS_METERS with the most available (at least 1;
- *    ties by distance, then id), with a LOW_AVAILABILITY_* warning.
- * 3. Otherwise the nearest usable station with at least `min` available, with a FAR_* warning.
- * 4. Otherwise null.
- */
 export function selectStation(
   mode: StationMode,
   point: LatLng,
@@ -99,7 +89,6 @@ export function selectStation(
   return null;
 }
 
-/** Usable stations with at least `min` available, nearest first (ties by id), at most `limit`. */
 export function nearbyStations(
   mode: StationMode,
   point: LatLng,
@@ -115,7 +104,6 @@ export function nearbyStations(
     .slice(0, limit);
 }
 
-/** True when any station, whatever its status, is within SERVICE_AREA_RADIUS_METERS of `point`. */
 export function checkServiceArea(point: LatLng, stations: readonly CompactStation[]): boolean {
   return stations.some((station) => haversineMeters(point, station) <= SERVICE_AREA_RADIUS_METERS);
 }

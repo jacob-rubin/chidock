@@ -114,8 +114,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('keeps a 2,100-station snapshot under 500 KB', () => {
-    // Pessimistic but realistic: live stations average about 151 bytes (313 KB for 2,074).
-    // About a third of IDs are UUIDs, names are 40+ characters, coordinates have 6 decimals.
+    // Heavier than live data (about 151 bytes per station), so the budget has headroom.
     const stations = Array.from({ length: 2100 }, (_, i): CompactStation => ({
       id:
         i % 3 === 0

@@ -1,10 +1,7 @@
 import { deepFreeze } from './freeze.js';
 import { FIXTURE_NOW_SECONDS } from './time.js';
 
-// Raw GBFS 2.3 payloads shaped like Divvy's live feeds (docs/DIVVY_API.md). Frozen: clone before
-// editing, for example with structuredClone().
-//
-// Coverage:
+// Frozen; structuredClone() before editing. What each station covers:
 // - 1945195957167804800: classic sample from docs/DIVVY_API.md, fresh.
 // - 2213470262787437820: lightweight "Public Rack" sample; last report months old.
 // - a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c: UUID station ID.

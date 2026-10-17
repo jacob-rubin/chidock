@@ -3,15 +3,10 @@ import type { GbfsFeed, StationInformation, StationStatus } from './gbfs.js';
 import type { CompactStation, Snapshot } from './snapshot.js';
 
 export interface MergeStats {
-  /** Valid `station_information` records. */
   infoCount: number;
-  /** Valid `station_status` records. */
   statusCount: number;
-  /** Stations present in both feeds (the snapshot's stations). */
   matched: number;
-  /** Valid information records with no matching status record. */
   unmatchedInfo: number;
-  /** Valid status records with no matching information record. */
   unmatchedStatus: number;
   invalidInfo: number;
   invalidStatus: number;
@@ -22,10 +17,6 @@ export interface MergeResult {
   stats: MergeStats;
 }
 
-/**
- * Inner-joins the two parsed feeds on `station_id` into a snapshot sorted by station id.
- * `snapshot.feedLastUpdated` comes from `station_status.last_updated`.
- */
 export function mergeFeeds(
   info: GbfsFeed<StationInformation>,
   status: GbfsFeed<StationStatus>,

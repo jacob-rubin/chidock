@@ -1,6 +1,3 @@
-// Public API of @chidock/shared: Divvy GBFS parsing, feed merge, snapshot format, distance, and
-// station selection. Test helpers live in @chidock/shared/testing.
-
 export {
   GbfsEnvelopeSchema,
   GbfsParseError,

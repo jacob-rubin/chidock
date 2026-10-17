@@ -57,6 +57,7 @@ Use red-green-refactor for every feature, bug fix, and behavior change. Work in 
 
 ## Rules
 
+- Keep code comments short. Add one only to explain business logic or a non-obvious reason that the code can't show, such as a Divvy feed quirk or a product rule. Don't write comments that restate the code, narrate steps, or run several lines when one will do.
 - Before creating or updating any ExecPlan, read `docs/exec-plans/PLANS.md` in full. Follow its header format, exact section headings and order, and content requirements. Start new plans from `docs/exec-plans/TEMPLATE.md`, replacing all authoring prompts with concrete details. Keep each plan self-contained and update its Progress, Decision Log, Surprises & Discoveries, Outcomes & Retrospective, and validation evidence during implementation.
 - Work through ExecPlans: one plan per branch (`codex/ep-NN-<slug>`) and pull request. Edit only the paths the plan owns, and keep the plan's Progress and Decision Log current.
 - Never log coordinates, search queries, destinations, or full request URLs. Request logs carry only method, route pattern, status code, and latency.

@@ -66,7 +66,7 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - Decision: bike and e-bike counts stay on `num_bikes_available` and `num_ebikes_available`, not `vehicle_types_available`. Rationale: both are present on every 2.3 station, already exclude scooters, and need no third feed (`vehicle_types.json`). Date: 2026-10-17.
 - Decision: `rental_methods` is removed from `StationInformationSchema`. Rationale: 2.3 does not send it, and ChiDock never used it. Unknown fields still pass through. Date: 2026-10-17.
 - Decision: the 2.3 change is folded into this plan's open pull request (#5) at the owner's request, instead of a new ExecPlan. It edits files outside **Owns**: `docs/DIVVY_API.md`, `docs/TECHNICAL_DECISIONS.md` (TD-21), `docs/exec-plans/EP-02-refresh-job.md` (feed URLs and the observed size), and `README.md` (GBFS link). EP-01 stays `done`. Date: 2026-10-17.
-- Decision: the `AGENTS.md` comment rule and the matching comment cleanup are also folded into pull request #5 at the owner's request. `AGENTS.md` is outside **Owns**. Date: 2026-10-17.
+- Decision: the `AGENTS.md` comment rule, the matching comment cleanup, and the `AGENTS.md` no-new-branches rule are also folded into pull request #5 at the owner's request. `AGENTS.md` is outside **Owns**. Date: 2026-10-17.
 
 ## Outcomes & Retrospective
 

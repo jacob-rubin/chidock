@@ -1,2 +1,4 @@
-// Test helpers for consumers of @chidock/shared. EP-01 fills this module.
-export {};
+// Must not import Vitest.
+export { sampleStationInformationFeed, sampleStationStatusFeed } from './feeds.js';
+export { LOOP, makeSnapshot, makeStation, offsetMeters } from './stations.js';
+export { FIXTURE_NOW, FIXTURE_NOW_SECONDS } from './time.js';

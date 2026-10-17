@@ -17,7 +17,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | EP | Title | Depends on | Owned paths | Human steps | Status |
 | --- | --- | --- | --- | --- | --- |
 | [EP-00](EP-00-monorepo-foundation.md) | Monorepo foundation | — | Root config: `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `.nvmrc`, `.gitignore`, `firebase.json`; package shells (`package.json`, `tsconfig*.json`, `vitest.config.ts`, placeholder source and test) in `packages/shared`, `services/api`, `services/refresh-job` | N | done |
-| [EP-01](EP-01-shared-domain.md) | Shared domain package | EP-00 | `packages/shared/**` | N | not started |
+| [EP-01](EP-01-shared-domain.md) | Shared domain package | EP-00 | `packages/shared/**` | N | done |
 | [EP-02](EP-02-refresh-job.md) | Station refresh job | EP-01 | `services/refresh-job/**` | N | not started |
 | [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | not started |
 | [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**` | N | not started |

@@ -31,7 +31,7 @@ After this plan, `pnpm --filter @chidock/shared test` proves every Divvy data qu
 - [x] (2026-10-17 00:03Z) Selection rules and constants (`src/selection.ts`). Red: 32/33 fail (constants were declared in the stub). Green: 33/33 pass.
 - [x] (2026-10-17 00:04Z) Entry point (`src/index.ts`), replacing the placeholder test with an export-surface test. Red: 24/25 fail (only the deprecated placeholder existed). Green: 25/25 pass; whole package 146/146.
 - [x] (2026-10-17 00:05Z) Ran Prettier, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` (all exit 0). Smoke-tested the built `dist` output under plain Node. Set the index status to `done`.
-- [ ] Open the pull request.
+- [x] (2026-10-17 01:32Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/5.
 
 ## Surprises & Discoveries
 

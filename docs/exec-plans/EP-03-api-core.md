@@ -38,7 +38,7 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - [x] (2026-10-18 21:10Z) Firestore emulator integration test and `test:integration` script. Passed 2 of 2 on first run (store already unit-tested). Mutation check: removing the Timestamp conversion makes it fail with a `ZodError`.
 - [x] (2026-10-18 21:11Z) Validation: lint, typecheck, test, build, built-server guard, and the manual `dev:api` check. The guard check showed a missing-`GCP_PROJECT_ID` message instead of the guard message. Red: a new config test failed with that message. Green: the guard now runs first.
 - [x] (2026-10-18 21:12Z) Plan and index updated.
-- [ ] Pull request.
+- [x] (2026-10-18 21:16Z) Opened pull request [#7](https://github.com/jacob-rubin/chidock/pull/7) against `main`.
 
 ## Surprises & Discoveries
 

@@ -34,7 +34,7 @@ After this plan:
 - [x] (2026-10-18 21:04Z) Entry point (`src/main.ts`); deleted the EP-00 placeholder test and code. Red: 12/12 fail. Green: 12/12 pass; package total 59/59 across 6 files.
 - [x] (2026-10-18 21:05Z) Integration test (`test/integration/firestore.int.test.ts`), `vitest.integration.config.ts`, and the `test:integration` script: 3/3 pass under the emulator. Mutation check: with the `snapshots/` `set` removed from the writer, 3/3 fail (`expected [] to deeply equal [ '2026-10-13T00:35:00Z' ]`). Restored, 3/3 pass.
 - [x] (2026-10-18 21:07Z) Validation: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm test:integration` exit 0. `dist/main.js` against `http://127.0.0.1:9` exits 1 with one ERROR line. Live `SNAPSHOT_WRITER=file pnpm job:run` wrote 2,074 stations (436,591 bytes). Set the index status to `done`.
-- [ ] Open the pull request.
+- [x] (2026-10-18 21:09Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/6.
 
 ## Surprises & Discoveries
 

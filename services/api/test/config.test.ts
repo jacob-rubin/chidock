@@ -1,0 +1,112 @@
+import { defaultSnapshotFilePath } from '@chidock/shared';
+import { describe, expect, it } from 'vitest';
+
+import { ConfigError, loadConfig } from '../src/config.js';
+
+describe('loadConfig', () => {
+  it('applies defaults', () => {
+    const config = loadConfig({ GCP_PROJECT_ID: 'demo-chidock' });
+    expect(config).toEqual({
+      PORT: 8080,
+      GCP_PROJECT_ID: 'demo-chidock',
+      APP_CHECK_ENFORCED: true,
+      MAPS_PROVIDER: 'fake',
+      SNAPSHOT_STORE: 'firestore',
+      SNAPSHOT_FILE: defaultSnapshotFilePath(),
+      APP_VERSION: 'dev',
+      LOG_LEVEL: 'info',
+    });
+  });
+
+  it('parses explicit values', () => {
+    const config = loadConfig({
+      PORT: '9090',
+      APP_CHECK_ENFORCED: 'false',
+      SNAPSHOT_STORE: 'file',
+      SNAPSHOT_FILE: '/tmp/snap.json',
+      APP_VERSION: '1.2.3',
+      LOG_LEVEL: 'debug',
+    });
+    expect(config).toMatchObject({
+      PORT: 9090,
+      APP_CHECK_ENFORCED: false,
+      SNAPSHOT_STORE: 'file',
+      SNAPSHOT_FILE: '/tmp/snap.json',
+      APP_VERSION: '1.2.3',
+      LOG_LEVEL: 'debug',
+    });
+  });
+
+  it('treats empty strings as unset', () => {
+    const config = loadConfig({ APP_CHECK_ENFORCED: '', GCP_PROJECT_ID: 'p', PORT: '' });
+    expect(config.APP_CHECK_ENFORCED).toBe(true);
+    expect(config.PORT).toBe(8080);
+  });
+
+  it('refuses to run on Cloud Run with App Check off, without echoing values', () => {
+    const env = {
+      K_SERVICE: 'chidock-api',
+      APP_CHECK_ENFORCED: 'false',
+      GCP_PROJECT_ID: 'secret-project-name',
+    };
+    expect(() => loadConfig(env)).toThrow(ConfigError);
+    expect(() => loadConfig(env)).toThrow('App Check must be enforced on Cloud Run');
+    const message = captureMessage(() => loadConfig(env));
+    expect(message).not.toContain('chidock-api');
+    expect(message).not.toContain('secret-project-name');
+  });
+
+  it('reports the Cloud Run guard before other configuration problems', () => {
+    expect(() => loadConfig({ K_SERVICE: 'x', APP_CHECK_ENFORCED: 'false' })).toThrow(
+      'App Check must be enforced on Cloud Run',
+    );
+  });
+
+  it('runs on Cloud Run with App Check on', () => {
+    const config = loadConfig({ K_SERVICE: 'chidock-api', GCP_PROJECT_ID: 'p' });
+    expect(config.K_SERVICE).toBe('chidock-api');
+  });
+
+  it('requires GCP_PROJECT_ID for the Firestore store or enforced App Check', () => {
+    expect(() => loadConfig({ APP_CHECK_ENFORCED: 'false' })).toThrow(/GCP_PROJECT_ID/);
+    expect(() => loadConfig({ SNAPSHOT_STORE: 'file' })).toThrow(/GCP_PROJECT_ID/);
+    expect(() => loadConfig({ SNAPSHOT_STORE: 'file', APP_CHECK_ENFORCED: 'false' })).not.toThrow();
+  });
+
+  it('requires all three Apple variables when MAPS_PROVIDER=apple', () => {
+    const base = { GCP_PROJECT_ID: 'p', MAPS_PROVIDER: 'apple' };
+    const message = captureMessage(() => loadConfig({ ...base, APPLE_MAPS_TEAM_ID: 'TEAM123' }));
+    expect(message).toContain('APPLE_MAPS_KEY_ID');
+    expect(message).toContain('APPLE_MAPS_KEY_SECRET');
+    expect(message).not.toContain('APPLE_MAPS_TEAM_ID');
+    expect(message).not.toContain('TEAM123');
+
+    const config = loadConfig({
+      ...base,
+      APPLE_MAPS_TEAM_ID: 'TEAM123',
+      APPLE_MAPS_KEY_ID: 'KEY123',
+      APPLE_MAPS_KEY_SECRET: 'projects/p/secrets/apple-maps-private-key/versions/latest',
+    });
+    expect(config.MAPS_PROVIDER).toBe('apple');
+  });
+
+  it('names invalid variables without their values', () => {
+    const message = captureMessage(() =>
+      loadConfig({ GCP_PROJECT_ID: 'p', PORT: 'not-a-port', APP_CHECK_ENFORCED: 'maybe' }),
+    );
+    expect(message).toContain('PORT');
+    expect(message).toContain('APP_CHECK_ENFORCED');
+    expect(message).not.toContain('not-a-port');
+    expect(message).not.toContain('maybe');
+  });
+});
+
+function captureMessage(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConfigError);
+    return (error as Error).message;
+  }
+  throw new Error('expected loadConfig to throw');
+}

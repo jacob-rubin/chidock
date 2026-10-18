@@ -23,22 +23,35 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-01 is `done`.
-- [ ] Dependencies.
-- [ ] Config with the Cloud Run guard (`src/config.ts`).
-- [ ] Errors and error handler (`src/errors.ts`).
-- [ ] Logging (`src/logging.ts`).
-- [ ] App Check verifier and hook (`src/appCheck.ts`).
-- [ ] Snapshot stores (`src/snapshot/`).
-- [ ] App builder, health route, v1 plugin with rate limiting, station routes.
-- [ ] Server entry point with graceful shutdown.
-- [ ] OpenAPI generation (`src/cli/openapi.ts`) and `docs/api/openapi.json`.
-- [ ] Tests (unit and inject), Firestore emulator integration test.
-- [ ] Validation; index; pull request.
+- [x] (2026-10-18 20:57Z) Created `codex/ep-03-api-core` from `main` at `e98dd90` (equal to `origin/main` after fetch); EP-01 is `done` in the index.
+- [x] (2026-10-18 20:59Z) Dependencies installed; denied the `@firebase/util` install script in `pnpm-workspace.yaml` so `pnpm install` exits 0 (see Surprises and Decision Log).
+- [x] (2026-10-18 21:00Z) Config with the Cloud Run guard (`src/config.ts`). Red: 8 of 8 config tests failed against a stub. Green: 8 passed.
+- [x] (2026-10-18 21:02Z) Errors, error handler, and not-found handler (`src/errors.ts`); logging (`src/logging.ts`); app builder and `/healthz`. Red: 7 of 7 app and logging tests failed against a bare Fastify stub. Green: 7 passed.
+- [x] (2026-10-18 21:04Z) Snapshot stores and `requireSnapshot` (`src/snapshot/`). Red: 7 of 8 failed on missing behavior (after fixing a Vitest resolution error that does not count as red). Green: 8 passed.
+- [x] (2026-10-18 21:05Z) Presenters and shared schemas (`src/presenters.ts`, `src/schemas.ts`). Red: 6 of 6 failed. Green: 6 passed.
+- [x] (2026-10-18 21:06Z) Station routes. Red: 23 of 23 failed (404 before the routes existed). Green: 23 passed. Refactor: replaced the deprecated `disableRequestLogging` option with `LogController`; full suite 53 passed.
+- [x] (2026-10-18 21:07Z) App Check verifier and hook (`src/appCheck.ts`). Red: 8 of 15 failed (200 instead of 401, no startup warning, verifier always true). Green: 15 passed.
+- [x] (2026-10-18 21:08Z) v1 plugin rate limiting. Red: 3 of 4 failed (200 instead of 429). Green: 4 passed. Mutation check: with the plan's literal `trustProxy: 1`, the per-IP test fails.
+- [x] (2026-10-18 21:08Z) Log-privacy and `INTERNAL_ERROR` characterization tests (passed on first run; behavior came from the logging cycle). Mutation check: re-enabling Fastify's request logging makes 2 privacy tests fail.
+- [x] (2026-10-18 21:08Z) Server entry point with graceful shutdown; EP-00 placeholder test deleted. Red: 2 of 2 failed against the placeholder (exit 0, no output). Green: 2 passed (startup test run outside the sandbox; see Surprises).
+- [x] (2026-10-18 21:09Z) OpenAPI generation (`src/openapi.ts`, `src/cli/openapi.ts`) and `docs/api/openapi.json`. Red: 4 of 4 failed against an empty-document stub. Green: 4 passed after `pnpm openapi`; identical SHA-1 on a second run.
+- [x] (2026-10-18 21:10Z) Firestore emulator integration test and `test:integration` script. Passed 2 of 2 on first run (store already unit-tested). Mutation check: removing the Timestamp conversion makes it fail with a `ZodError`.
+- [x] (2026-10-18 21:11Z) Validation: lint, typecheck, test, build, built-server guard, and the manual `dev:api` check. The guard check showed a missing-`GCP_PROJECT_ID` message instead of the guard message. Red: a new config test failed with that message. Green: the guard now runs first.
+- [x] (2026-10-18 21:12Z) Plan and index updated.
+- [ ] Pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- `pnpm install` fails on Node 26 with `[ERR_PNPM_UNSUPPORTED_ENGINE] ... superstatic@10.0.0 ... Expected version: 20 || 22 || 24`, as EP-01 recorded. Installed locally with `--config.engine-strict=false` and no repo change. Root config still needs a fix (or Node 24 per `.nvmrc`).
+- Adding `firebase-admin` made pnpm 11 exit 1 with `[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: @firebase/util@1.15.3`, and it wrote a placeholder `'@firebase/util': set this to true or false` into `pnpm-workspace.yaml`. Its `postinstall.js` only writes web-SDK auto-init config from `FIREBASE_WEBAPP_CONFIG`, which the server never uses. Setting it to `false` makes `pnpm install --frozen-lockfile` exit 0.
+- Fastify 5.12 changed numeric `trustProxy`: `lib/request.js` now returns `function () { return false }` for a number ("Hop-count-only trust cannot validate the immediate peer. Fail closed"). Fastify's types also reject a number. With the plan's `trustProxy: 1`, `request.ip` would be the front end's address and every Cloud Run client would share one rate-limit bucket. Evidence: temporarily restoring `trustProxy: 1` made `keys on the last X-Forwarded-For hop` fail with `expected 429 to be 200`.
+- Fastify 5.12 prints `[FSTDEP023] FastifyDeprecation: disableRequestLogging option is deprecated` (removed in Fastify 6). Its `LogController` also gates the `Route GET:<url> not found`, default error, serializer, and stream log lines, all of which can include the URL.
+- Importing `@google-cloud/firestore` under Vitest failed with `Cannot find module '.../@opentelemetry/api/build/esm/baggage/utils'`. Vite's default conditions include `module`, which `@opentelemetry/api`'s `exports` maps to an ESM build with extensionless imports. Vitest then hands that file to Node, which cannot load it. Node never applies a `module` condition, so production is unaffected.
+- `@fastify/rate-limit` attaches its check as a route-level `onRequest` hook in `onRoute`. Route-level hooks run after scope hooks, so a plain registration would have run App Check verification before the rate limit.
+- `fastify-type-provider-zod` 7 serializes against the Zod output type. `jsonSchemaTransformObject` emits unused `StationInput`, `SnapshotMetaInput`, and `ErrorResponseInput` component copies with no option to turn them off. They are unreferenced and harmless.
+- The Codex sandbox refuses `listen` (`listen EPERM: operation not permitted 0.0.0.0`). `test/server.test.ts`'s startup case and the manual check were run outside the sandbox. GitHub-hosted runners can bind ports.
+- Java 21 (`openjdk@21` 21.0.12.1) was already installed by Homebrew but is keg-only, so `java -version` failed until `/opt/homebrew/opt/openjdk@21/bin` was put on `PATH`.
+- The validation command `K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js` printed `Invalid or missing configuration: GCP_PROJECT_ID` because schema validation ran before the guard. The guard now runs on the raw environment first.
 
 ## Decision Log
 
@@ -49,10 +62,27 @@ None yet.
 - Decision: in addition to the codes in the plan index, the error format includes `NOT_FOUND` (404, unknown route) and `INTERNAL_ERROR` (500). Rationale: every response needs a defined code. Date: 2026-10-13.
 - Decision: station responses include `capacity`, `renting`, and `returning`. `meetsThreshold` appears only when a `mode` is known. Rationale: trip mode re-checks a dropoff with `/stations/:id` and must know whether the station is still returning bikes. Date: 2026-10-13.
 - Decision: the OpenAPI generator lives at `src/cli/openapi.ts`. Rationale: `services/api/scripts/**` belongs to EP-05. Date: 2026-10-13.
+- Decision: `trustProxy` is the function `(_address, hop) => hop === 0` instead of `1`. It trusts only the immediate peer, so `request.ip` is the last `X-Forwarded-For` entry: the same behavior the 2026-10-13 decision intended. Rationale: Fastify 5.12 treats a numeric `trustProxy` as "trust nothing" (see Surprises). Date: 2026-10-18.
+- Decision: Fastify's built-in logging is disabled with `logController: new LogController({ disableRequestLogging: true })` rather than the deprecated top-level `disableRequestLogging`. Rationale: same effect, it also covers Fastify's not-found and error lines, and the old option is removed in Fastify 6. Date: 2026-10-18.
+- Decision: `@fastify/rate-limit` is registered with `global: false`, and the v1 plugin adds `app.rateLimit()` as an `onRequest` hook explicitly before the App Check hook. Requests without a valid token count toward the limit. Rationale: floods of bad tokens are throttled before any call to Firebase (see Surprises). Date: 2026-10-18.
+- Decision: `requireSnapshot(store, log)` takes the request logger. Rationale: it must log the error type on a failed read, and it has no other logger. EP-04 passes `request.log`. Date: 2026-10-18.
+- Decision: `toStationDto(station, options)` takes `now` alongside `mode` and `min` (`{ distanceMeters? } & ({ mode?: undefined } | { mode, min, now })`). Rationale: `meetsThreshold` uses `isUsable`, which needs the current time; the type makes `mode` without `now` impossible. Date: 2026-10-18.
+- Decision: `loadConfig` treats empty-string variables as unset, accepts `PORT=0` (an ephemeral port, used by the server test), limits `LOG_LEVEL` to Pino's levels, and checks the Cloud Run guard before other validation. Rationale: deployment tooling may set empty strings, and the guard is the most important message. Date: 2026-10-18.
+- Decision: `'@firebase/util': false` added to `allowBuilds` in `pnpm-workspace.yaml`, a root file owned by EP-00 and outside this plan's paths. Rationale: without it, every `pnpm install` (including CI) exits 1. AGENTS.md says to make such changes on the current branch and record them here. Date: 2026-10-18.
+- Decision: `services/api/vitest.config.ts` drops Vite's `module` condition. Rationale: it matches Node's real resolution and fixes loading `@google-cloud/firestore` in tests (see Surprises). This file is under `services/api/**`, which this plan owns. Date: 2026-10-18.
+- Decision: the v1 plugin's `onRoute` hook adds `security: [{ AppCheck: [] }]` and the shared `401` and `429` error responses to every `/v1` route; routes declare their own `400`, `404`, and `503` responses. `Station`, `SnapshotMeta`, and `ErrorResponse` are registered with `.meta({ id })` and emitted as `components.schemas` through `jsonSchemaTransformObject`. Rationale: the contract is complete for the app, and EP-04's routes inherit security and shared errors automatically. Date: 2026-10-18.
+- Decision: `renderOpenApi()` in `src/openapi.ts` builds the document from a fixed config (`APP_VERSION` `dev`, log level `silent`); `src/cli/openapi.ts` only writes the file. `test/openapi.test.ts` compares the committed `docs/api/openapi.json` with the generated output. Rationale: the output is deterministic regardless of the caller's environment, and forgetting `pnpm openapi` after a schema change fails the tests. Date: 2026-10-18.
+- Decision: validation error messages read `Invalid <querystring|params>: <fields>`, built from `instancePath` only. Rationale: Zod messages can echo input values such as coordinates. Date: 2026-10-18.
+- Decision: `FirebaseAppCheckVerifier(projectId, client?)` lazily initializes a named Firebase app `chidock-api` on first use and accepts an injected `verifyToken` client for tests. Rationale: startup never touches Firebase, and the named app avoids clashing with a default app (for example, EP-05's smoke script). Date: 2026-10-18.
+- Decision: the server logs `server_started` (with `port` and `version`), `server_stopping`, `config_invalid`, and `startup_failed` events, each as one JSON line. Rationale: the startup test reads the bound port, and failures are one ERROR line that Cloud Logging parses. Date: 2026-10-18.
 
 ## Outcomes & Retrospective
 
-Not started.
+Completed 2026-10-18. The API service builds and serves `/healthz`, `GET /v1/stations/nearby`, and `GET /v1/stations/:id`. It enforces App Check, rate limits per client IP before App Check, logs one privacy-safe line per request in Cloud Logging format, and returns every error as `{ error: { code, message } }`. It reads snapshots from Firestore or a file, and `docs/api/openapi.json` is generated and drift-checked. 79 unit and inject tests and 2 emulator integration tests pass, along with lint, typecheck, and build.
+
+Not done: the Node 26 install failure still needs a root-config fix or Node 24 (unchanged from EP-01). The `*Input` component copies in the OpenAPI document are left as the library emits them.
+
+Lessons: Fastify 5.12 changed two behaviors this plan relied on (numeric `trustProxy` and `disableRequestLogging`). Behavior tests caught the first one, which the type error alone would not have explained. Mutation checks (briefly reverting one line) were a cheap way to prove that first-run-passing guard tests actually detect regressions.
 
 ## Context and Orientation
 
@@ -195,6 +225,8 @@ curl -s localhost:8080/healthz
 curl -s 'localhost:8080/v1/stations/nearby?lat=41.8781&lng=-87.6298&mode=pickup&limit=2'
 ```
 
+On this machine (2026-10-18): `pnpm install` needs `--config.engine-strict=false` under Node 26 (see Surprises), and the emulator needs `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH` because Homebrew's `openjdk@21` is keg-only.
+
 ## Validation and Acceptance
 
 1. Inject tests (`test/*.test.ts`) exist and pass for:
@@ -261,7 +293,57 @@ Example request log line:
 {"severity":"INFO","event":"request","method":"GET","route":"/v1/stations/nearby","statusCode":200,"latencyMs":38}
 ```
 
-Record installed versions here.
+**Installed versions:** `fastify` 5.12.7, `fastify-type-provider-zod` 7.0.0, `zod` 4.6.7, `@fastify/rate-limit` 11.2.1, `@fastify/swagger` 9.9.2, `firebase-admin` 14.5.0, `@google-cloud/firestore` 9.3.1. `pino` was not added; Fastify's types were enough. Toolchain: Node 26.11.1, pnpm 11.25.0, Vitest 5.0.5, TypeScript 6.0.3, `firebase-tools` 15.34.0, OpenJDK 21.0.12.1.
+
+**Red-green evidence** (command: `npx vitest run <file>` in `services/api`; the first failure line of each red run is quoted):
+
+| Behavior | Red (before implementation) | Green |
+| --- | --- | --- |
+| Config (`test/config.test.ts`) | 8 failed: `expected 'not implemented' to contain 'PORT'` | 8 passed |
+| Health, 404 format, logging (`app`, `logging`) | 7 failed: `expected 404 to be 200`; `expected [] to have a length of 1` | 7 passed |
+| Snapshot stores (`snapshot`) | 7 failed: `Error: not implemented`; `expected Error: not implemented to be an instance of ApiError` | 8 passed |
+| Presenters (`presenters`) | 6 failed: `expected {} to deeply equal { id: '42', …(10) }` | 6 passed |
+| Station routes (`stations`) | 23 failed: `expected 404 to be 200` | 23 passed |
+| App Check (`appCheck`) | 8 failed: `expected 200 to be 401`; `expected true to be false` | 15 passed |
+| Rate limit (`rateLimit`) | 3 failed: `expected 200 to be 429` | 4 passed |
+| Server entry (`server`) | 2 failed: `expected +0 to be 1`; `server exited:` (placeholder) | 2 passed |
+| OpenAPI (`openapi`) | 4 failed: `.toMatch() expects to receive a string, but got undefined`; `ENOENT ... docs/api/openapi.json` | 4 passed |
+| Guard precedence (`config`) | 1 failed: `got 'Invalid or missing configuration: GCP…'` | 9 passed |
+
+These passed on the first run as characterization tests, with mutation checks instead of a red run: the log-privacy and `INTERNAL_ERROR` tests (2 privacy tests fail when Fastify's request logging is re-enabled) and the emulator test (fails with a `ZodError` when the Timestamp conversion is removed).
+
+**Final checks (2026-10-18):**
+
+```text
+pnpm lint                      -> All matched files use Prettier code style! (exit 0)
+pnpm typecheck                 -> exit 0
+pnpm test                      -> shared 152 passed; refresh-job 1 passed; api 10 files, 79 passed (exit 0; run outside the sandbox for the port bind)
+pnpm build                     -> exit 0
+pnpm --filter @chidock/api test:integration
+                               -> Test Files 1 passed (1), Tests 2 passed (2); Script exited successfully (code 0)
+pnpm openapi (twice)           -> docs/api/openapi.json SHA-1 57ce6497... both runs; 581 lines
+K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js
+                               -> {"severity":"ERROR","event":"config_invalid","message":"App Check must be enforced on Cloud Run"}  exit=1
+```
+
+**Manual check** (fixture snapshot with fresh timestamps written to `$TMPDIR/chidock-snapshot.json`, then `APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api`):
+
+```text
+GET /healthz -> {"ok":true,"version":"dev"}
+GET /v1/stations/nearby?...&mode=pickup&limit=2 -> 2 stations (distanceMeters 100 and 250, meetsThreshold true),
+    "snapshot":{"fetchedAt":"2026-10-18T21:11:04.431Z","ageSeconds":42,"stale":false}
+GET /v1/stations/nearby?lat=200&... -> {"error":{"code":"VALIDATION_ERROR","message":"Invalid querystring: lat"}}
+```
+
+Server log from that run (no URLs, coordinates, or IPs; `reqId` is Fastify's per-process counter):
+
+```json
+{"severity":"WARNING","time":"2026-10-18T21:11:46.547Z","event":"app_check_disabled","message":"App Check enforcement is disabled"}
+{"severity":"INFO","time":"2026-10-18T21:11:46.573Z","event":"server_started","port":8080,"version":"dev","message":"Server listening"}
+{"severity":"INFO","time":"2026-10-18T21:11:46.801Z","reqId":"req-3","event":"request","method":"GET","route":"/v1/stations/nearby","statusCode":200,"latencyMs":2,"message":"request"}
+{"severity":"INFO","time":"2026-10-18T21:11:46.814Z","reqId":"req-5","event":"request","method":"GET","route":"/v1/stations/nearby","statusCode":400,"latencyMs":1,"message":"request"}
+{"severity":"INFO","time":"2026-10-18T21:11:46.831Z","event":"server_stopping","signal":"SIGTERM","message":"Shutting down"}
+```
 
 ## Interfaces and Dependencies
 
@@ -277,3 +359,14 @@ Record installed versions here.
   - Environment variables listed in step 2.
   - Unauthenticated `GET /healthz`.
 - **Contract for the app:** `docs/api/openapi.json`.
+
+**As implemented** (details EP-04 needs beyond the list above):
+
+- `requireSnapshot(store: SnapshotStore, log: FastifyBaseLogger): Promise<Snapshot>` in `src/snapshot/store.ts`.
+- `toStationDto(station, options?)` in `src/presenters.ts`, where `options` is `{ distanceMeters? }`, optionally with `{ mode, min, now: Date }`. `toSnapshotMeta(snapshot, now)`.
+- `src/schemas.ts` exports `StationDtoSchema`, `SnapshotMetaSchema`, `ErrorResponseSchema`, the `StationDto` and `SnapshotMeta` types, and `errorResponses(...statuses)` for route `response` maps.
+- `src/errors.ts` exports `ApiError(statusCode, code, message)`, `ErrorCode`, `ERROR_CODES`, and `registerErrorHandling`.
+- `src/appCheck.ts` exports `AppCheckVerifier`, `FirebaseAppCheckVerifier`, `AllowAllAppCheckVerifier`, `appCheckHook`, and `APP_CHECK_HEADER_NAME`.
+- `src/routes/v1/index.ts` exports `v1Routes` and `V1Options` (`config`, `snapshotStore`, `appCheck`, `now`). Every route registered inside it gets `security` and `401`/`429` responses automatically.
+- `test/helpers.ts` exports `buildTestApp(options?)` (returns `{ app, config, logs, appCheck }`), `InMemorySnapshotStore`, `StaticAppCheckVerifier`, `LogCapture`, `captureLogger`, `testStations`, `testSnapshot`, `VALID_TOKEN`, `AUTH`, `UUID_STATION_ID`, and `SNAPSHOT_AGE_SECONDS`.
+- `renderOpenApi()` in `src/openapi.ts`; EP-04 must run `pnpm openapi` after adding routes, or `test/openapi.test.ts` fails.

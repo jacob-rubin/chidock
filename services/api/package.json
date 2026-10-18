@@ -7,11 +7,19 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:integration": "firebase --config ../../firebase.json emulators:exec --only firestore --project demo-chidock \"vitest run --config vitest.integration.config.ts\"",
     "dev": "node --conditions=@chidock/source --watch --import tsx src/server.ts",
     "start": "node dist/server.js",
-    "openapi": "node -e \"console.log('openapi: implemented in EP-03')\""
+    "openapi": "node --conditions=@chidock/source --import tsx src/cli/openapi.ts"
   },
   "dependencies": {
-    "@chidock/shared": "workspace:*"
+    "@chidock/shared": "workspace:*",
+    "@fastify/rate-limit": "^11.2.1",
+    "@fastify/swagger": "^9.9.2",
+    "@google-cloud/firestore": "^9.3.1",
+    "fastify": "^5.12.7",
+    "fastify-type-provider-zod": "^7.0.0",
+    "firebase-admin": "^14.5.0",
+    "zod": "^4.6.7"
   }
 }

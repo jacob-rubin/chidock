@@ -1,0 +1,143 @@
+import { Writable } from 'node:stream';
+
+import type { CompactStation, Snapshot } from '@chidock/shared';
+import {
+  FIXTURE_NOW,
+  FIXTURE_NOW_SECONDS,
+  LOOP,
+  makeSnapshot,
+  makeStation,
+  offsetMeters,
+} from '@chidock/shared/testing';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+
+import type { AppCheckVerifier } from '../src/appCheck.js';
+import { buildApp } from '../src/app.js';
+import { loadConfig, type ApiConfig } from '../src/config.js';
+import { loggerOptions } from '../src/logging.js';
+import type { SnapshotStore } from '../src/snapshot/store.js';
+
+export const VALID_TOKEN = 'valid-app-check-token-7f3a';
+export const AUTH = { 'x-firebase-appcheck': VALID_TOKEN };
+
+export class InMemorySnapshotStore implements SnapshotStore {
+  constructor(public snapshot: Snapshot | null = null) {}
+
+  getLatest(): Promise<Snapshot | null> {
+    return Promise.resolve(this.snapshot);
+  }
+}
+
+export class StaticAppCheckVerifier implements AppCheckVerifier {
+  readonly verified: string[] = [];
+
+  constructor(private readonly validTokens: string[]) {}
+
+  verify(token: string): Promise<boolean> {
+    this.verified.push(token);
+    return Promise.resolve(this.validTokens.includes(token));
+  }
+}
+
+export const UUID_STATION_ID = 'a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c';
+
+function stationAt(id: string, north: number, east: number, overrides: Partial<CompactStation>) {
+  return makeStation({
+    id,
+    name: `Station ${id}`,
+    ...offsetMeters(LOOP, north, east),
+    ...overrides,
+  });
+}
+
+/**
+ * Around LOOP. With min 2, pickup order is 1001, UUID, 1003, 1007; dropoff order is 1001, UUID, 1007.
+ * 1004 is closed, 1005 has not reported for over an hour, 1006 is below any threshold of 2.
+ */
+export function testStations(): CompactStation[] {
+  return [
+    stationAt('1001', 100, 0, { bikes: 6, ebikes: 2, docks: 3, capacity: 11 }),
+    stationAt(UUID_STATION_ID, 0, 250, { bikes: 3, ebikes: 0, docks: 12, capacity: 15 }),
+    stationAt('1003', -500, 0, { bikes: 10, ebikes: 4, docks: 1, capacity: 11 }),
+    stationAt('1004', 0, -50, { bikes: 8, docks: 8, renting: false, returning: false }),
+    stationAt('1005', -80, 0, { bikes: 9, docks: 9, lastReported: FIXTURE_NOW_SECONDS - 3601 }),
+    stationAt('1006', 0, -150, { bikes: 1, ebikes: 0, docks: 0, capacity: 1 }),
+    stationAt('1007', 900, 0, { bikes: 4, ebikes: 1, docks: 6, capacity: 10 }),
+  ];
+}
+
+export const SNAPSHOT_AGE_SECONDS = 41;
+
+export function testSnapshot(): Snapshot {
+  return makeSnapshot(
+    testStations(),
+    new Date(FIXTURE_NOW.getTime() - SNAPSHOT_AGE_SECONDS * 1000),
+  );
+}
+
+export class LogCapture extends Writable {
+  readonly lines: string[] = [];
+
+  override _write(chunk: Buffer, _encoding: string, callback: () => void): void {
+    this.lines.push(...chunk.toString('utf8').split('\n').filter(Boolean));
+    callback();
+  }
+
+  get text(): string {
+    return this.lines.join('\n');
+  }
+
+  entries(): Record<string, unknown>[] {
+    return this.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+  }
+
+  requestEntries(): Record<string, unknown>[] {
+    return this.entries().filter((entry) => entry.event === 'request');
+  }
+}
+
+/** A logger configured like the app's, writing to memory. */
+export function captureLogger(): { log: FastifyBaseLogger; logs: LogCapture } {
+  const logs = new LogCapture();
+  const config = loadConfig({ SNAPSHOT_STORE: 'file', APP_CHECK_ENFORCED: 'false' });
+  return { log: Fastify({ logger: loggerOptions(config, logs) }).log, logs };
+}
+
+export interface TestAppOptions {
+  env?: Record<string, string>;
+  snapshot?: Snapshot | null;
+  snapshotStore?: SnapshotStore;
+  appCheck?: AppCheckVerifier;
+  now?: () => Date;
+}
+
+export interface TestApp {
+  app: FastifyInstance;
+  config: ApiConfig;
+  logs: LogCapture;
+  appCheck: AppCheckVerifier;
+}
+
+export async function buildTestApp(options: TestAppOptions = {}): Promise<TestApp> {
+  const config = loadConfig({
+    GCP_PROJECT_ID: 'demo-chidock',
+    APP_CHECK_ENFORCED: 'true',
+    SNAPSHOT_STORE: 'file',
+    APP_VERSION: 'test-version',
+    ...options.env,
+  });
+  const logs = new LogCapture();
+  const appCheck = options.appCheck ?? new StaticAppCheckVerifier([VALID_TOKEN]);
+  const snapshotStore =
+    options.snapshotStore ??
+    new InMemorySnapshotStore(options.snapshot === undefined ? testSnapshot() : options.snapshot);
+  const app = await buildApp({
+    config,
+    snapshotStore,
+    appCheck,
+    now: options.now ?? (() => FIXTURE_NOW),
+    logStream: logs,
+  });
+  await app.ready();
+  return { app, config, logs, appCheck };
+}

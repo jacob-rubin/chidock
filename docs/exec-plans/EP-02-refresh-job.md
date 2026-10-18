@@ -25,29 +25,51 @@ After this plan:
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-01 is `done`.
-- [ ] Add dependencies (`@google-cloud/firestore`).
-- [ ] Config (`src/config.ts`) and structured logger (`src/log.ts`).
-- [ ] Feed fetching with typed failures (`src/fetchFeeds.ts`).
-- [ ] Core run logic (`src/run.ts`) using a `SnapshotWriter` interface.
-- [ ] Firestore writer and file writer (`src/writers/`).
-- [ ] Entry point (`src/main.ts`) with exit codes.
-- [ ] Unit tests; integration test with the Firestore emulator.
-- [ ] Remove EP-00 placeholder test; validation; index; pull request.
+- [x] (2026-10-18 20:57Z) Fetched `origin`; EP-01 is `done` in the index (PR #5 merged, `e98dd90`). Created `codex/ep-02-refresh-job` from `origin/main`. Green baseline: `pnpm test` (shared 152, api 1, refresh-job 1), `pnpm typecheck`, and `pnpm lint` pass.
+- [x] (2026-10-18 20:58Z) Added `@google-cloud/firestore@^9` (9.3.1) and `zod@^4` (4.6.7) to `@chidock/refresh-job`. Installed Java 21 (`brew install openjdk@21`, 21.0.12.1) for the emulator.
+- [x] (2026-10-18 20:59Z) Config (`src/config.ts`), structured logger (`src/log.ts`), and `RefreshError` (`src/errors.ts`). Red: 15/15 fail on the `Not implemented` stubs. Green: 15/15 pass.
+- [x] (2026-10-18 21:00Z) Feed fetching (`src/fetchFeeds.ts`). Red: 13/13 fail. Green: 12/13, then 13/13 after fixing a bug in the timeout test's fake fetch (see Surprises).
+- [x] (2026-10-18 21:01Z) Core run logic (`src/run.ts`) with the `SnapshotWriter` interface (`src/writers/types.ts`). Red: 13/13 fail. Green: 13/13 pass.
+- [x] (2026-10-18 21:03Z) File and Firestore writers (`src/writers/file.ts`, `src/writers/firestore.ts`). The first run failed at import, not on behavior (see Surprises), so `vitest.config.ts` was fixed first. Red: 4/6 fail. The other 2 already held: the rename-failure test passes because the stub throws, and `close` is a no-op. Green: 6/6 pass.
+- [x] (2026-10-18 21:04Z) Entry point (`src/main.ts`); deleted the EP-00 placeholder test and code. Red: 12/12 fail. Green: 12/12 pass; package total 59/59 across 6 files.
+- [x] (2026-10-18 21:05Z) Integration test (`test/integration/firestore.int.test.ts`), `vitest.integration.config.ts`, and the `test:integration` script: 3/3 pass under the emulator. Mutation check: with the `snapshots/` `set` removed from the writer, 3/3 fail (`expected [] to deeply equal [ '2026-10-13T00:35:00Z' ]`). Restored, 3/3 pass.
+- [x] (2026-10-18 21:07Z) Validation: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm test:integration` exit 0. `dist/main.js` against `http://127.0.0.1:9` exits 1 with one ERROR line. Live `SNAPSHOT_WRITER=file pnpm job:run` wrote 2,074 stations (436,591 bytes). Set the index status to `done`.
+- [ ] Open the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- Under Vitest, importing `@google-cloud/firestore` failed with `Cannot find module '.../@opentelemetry/api/build/esm/baggage/utils' imported from .../@opentelemetry/api/build/esm/index.js`. The EP-00 `vitest.config.ts` used Vite's `defaultServerConditions`, which include `module`. That condition makes `@opentelemetry/api` resolve to its bundler-only ESM build (extensionless imports, no `"type": "module"`), which Node cannot load. Plain `node` imports Firestore fine because Node ignores `module`. Fix: drop `module` from the SSR conditions (exported as `serverConditions` and reused by `vitest.integration.config.ts`). EP-03 will hit the same error in `services/api` once it imports Firestore.
+- `pnpm install` still needs `--config.engine-strict=false` on Node 26, as EP-01 recorded (`superstatic` from `firebase-tools` declares `20 || 22 || 24`). No repo change; it needs a root-config fix.
+- Homebrew installs `openjdk@21` keg-only, so `java` is not on `PATH` (`/usr/bin/java` reports "Unable to locate a Java Runtime"). Integration runs used `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`.
+- Under the emulator, the first Firestore call takes about 3 s and prints `MetadataLookupWarning: received unexpected error = All promises were rejected code = ETIMEDOUT, ENOTFOUND`. The Google auth library probes the GCE metadata server, which does not exist locally. Harmless, and on Cloud Run the metadata server exists.
+- The first green run of `fetchFeeds.test.ts` failed on "times out after fetchTimeoutMs". The bug was in the test: its fake fetch stored each call's signal in one shared variable, so the first request rejected with the second signal's still-undefined reason. With a per-call signal it passes, and the assertion is unchanged. Node's `AbortSignal.timeout` reason is a `DOMException` named `TimeoutError` that is `instanceof Error`.
+- The live merged snapshot is 436,591 bytes for 2,074 stations (no unmatched or invalid records), in line with EP-01's 436,607 bytes and below the 900 KiB limit.
 
 ## Decision Log
 
 - Decision: `fetchedAt` is stamped after both feeds have downloaded successfully. Rationale: it marks when the data was obtained. Date: 2026-10-13.
 - Decision: use `@google-cloud/firestore` directly rather than `firebase-admin`. Rationale: the job only needs Firestore, and the plain client is smaller. Date: 2026-10-13.
 - Decision: logs are single-line JSON on stdout with `severity` and `message` fields. Rationale: Cloud Logging parses these into structured entries, and EP-07's log-based metric matches `jsonPayload.event="snapshot_written"`. Date: 2026-10-13.
+- Decision: add `zod@^4` as a direct dependency of `@chidock/refresh-job`. Rationale: the plan parses config with Zod, and pnpm only lets a package import its declared dependencies. Date: 2026-10-18.
+- Decision: `RefreshError` lives in `src/errors.ts` and carries optional `feed` (`station_information` or `station_status`) and `httpStatus` properties. Its reasons are the plan's seven, plus `WRITE_FAILED` and `INVALID_CONFIG`. Rationale: `runRefresh` wraps writer errors as `RefreshError('WRITE_FAILED')`, so `main` maps every error with one `instanceof` check. Date: 2026-10-18.
+- Decision: a config error is also a run failure: `loadConfig` throws `RefreshError('INVALID_CONFIG')`, and `main` logs it as `refresh_failed` and returns 1. The message lists only variable names and Zod's issue text, never values. Rationale: the plan did not cover config failures. Without this, a bad env would print a stack trace instead of the one JSON ERROR line EP-07 alerts on. Date: 2026-10-18.
+- Decision: `FETCH_TIMEOUT_MS` must be all digits and positive. An empty `GCP_PROJECT_ID` counts as missing. Feed URLs must be `http` or `https`. Date: 2026-10-18.
+- Decision: `main(deps)` returns the exit code, and only the direct-execution block sets `process.exitCode = await main()`. Rationale: tests can assert the code without changing the test runner's own exit code. Direct execution is detected by comparing the real paths of `process.argv[1]` and `import.meta.url` (`isEntryPoint`), which works for `node dist/main.js` and `tsx src/main.ts`. Date: 2026-10-18.
+- Decision: if `writer.close()` fails, `main` logs a `WARNING` with `event: 'writer_close_failed'` and keeps the run's exit code. Rationale: after a committed write, the data is already in place, so the run should still count as a success. Date: 2026-10-18.
+- Decision: network failures say `<feed> request timed out` when the error is a `TimeoutError`, and `<feed> request failed` otherwise. The cause's message is never logged, because undici's message can include the host. A body that fails mid-read is also `NETWORK`. A non-2xx body is cancelled unread. Date: 2026-10-18.
+- Decision: the file writer's temp file is `.<basename>.<uuid>.tmp` in the target's directory and is deleted if the write or rename fails. The writer does not create missing directories. Date: 2026-10-18.
+- Decision: `durationMs` is measured with `performance.now()`, not the injected clock, and rounded to whole milliseconds. Rationale: the injected clock is fixed in tests. Date: 2026-10-18.
+- Decision: `services/refresh-job/vitest.config.ts` drops the `module` resolve condition for SSR (see Surprises). This file is inside **Owns**. Date: 2026-10-18.
+- Decision: besides the plan's unit tests, add `config.test.ts`, `log.test.ts`, and a fake-client `FirestoreSnapshotWriter` unit test, so one batch with two `set`s and one `commit` is proven without Java. Shared fakes live in `test/helpers.ts`. Date: 2026-10-18.
+- Decision: the integration test was written after the Firestore writer, whose behavior its unit test had already driven red-to-green. To show the integration test can fail, a mutation check removed the history-document `set` (3/3 failed), then restored it. Date: 2026-10-18.
 
 ## Outcomes & Retrospective
 
-Not started.
+Completed 2026-10-18. `@chidock/refresh-job` now fetches both Divvy GBFS 2.3 feeds in parallel with a timeout and typed failures. It merges them with `@chidock/shared` and rejects empty, poorly matched, or oversized snapshots. It writes either `stations/latest` plus `snapshots/<id>` in one Firestore batch, or an atomically replaced local file. It exits 0 with a `snapshot_written` log line or 1 with a `refresh_failed` line. Unit tests (59, no network or Java) cover every failure path. The emulator integration test (3) proves both documents are written, `expireAt` is exactly 24 h after `fetchedAt`, and a failed run leaves `stations/latest` and the history unchanged. A live run against Divvy wrote 2,074 stations (436,591 bytes) in 219 ms.
+
+Not done: nothing in scope. Outside this plan: the Node 26 `pnpm install` engine failure (root config), and EP-03's Vitest config will need the same `module` condition fix before it imports Firestore.
+
+Lesson: Vite's default `module` condition can resolve dependencies differently from Node, so check that a new runtime dependency imports under Vitest before writing its tests.
 
 ## Context and Orientation
 
@@ -144,6 +166,8 @@ pnpm --filter @chidock/refresh-job add @google-cloud/firestore
 # implement
 pnpm --filter @chidock/refresh-job test
 java -version                     # must be 21+; otherwise: brew install openjdk@21
+# Homebrew's openjdk@21 is keg-only; put it on PATH for this shell:
+export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH
 pnpm --filter @chidock/refresh-job test:integration
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
@@ -191,17 +215,70 @@ Expected failure log line:
 {"severity":"ERROR","message":"station_status returned HTTP 503","event":"refresh_failed","reason":"HTTP_STATUS"}
 ```
 
-Record installed versions here.
+**Installed versions:** `@google-cloud/firestore` 9.3.1 (specifier `^9.3.1`) and `zod` 4.6.7 (`^4.6.7`). Toolchain unchanged from EP-00: TypeScript 6.0.3, Vitest 5.0.5, ESLint 9.39.5, Prettier 3.9.10, `firebase-tools` 15.34.0 (Firestore emulator `cloud-firestore-emulator-v1.22.0.jar`). Run with Node 26.11.1, pnpm 11.25.0, and OpenJDK 21.0.12.1.
+
+**Red/green evidence** (`services/refresh-job`, `npx vitest run <file>`):
+
+```text
+config + log    red 15/15 fail (Error: Not implemented; expected Error: Not implemented to be an instance of RefreshError)  green 15/15
+fetchFeeds      red 13/13 fail (Not implemented)                       green 13/13 (after the timeout-test fix)
+run             red 13/13 fail (Not implemented)                       green 13/13
+writers         import error first (@opentelemetry/api ESM build); after the vitest.config.ts fix: red 4 failed | 2 passed  green 6/6
+main            red 12/12 fail (Not implemented)                       green 12/12
+integration     3/3 pass; mutation (no snapshots/ set): 3/3 fail "expected [] to deeply equal [ '2026-10-13T00:35:00Z' ]"; restored 3/3 pass
+```
+
+**Validation evidence** (2026-10-18, repo root):
+
+```text
+pnpm lint              -> exit 0 ("All matched files use Prettier code style!")
+pnpm typecheck         -> exit 0 (shared, api, refresh-job)
+pnpm test              -> exit 0
+  packages/shared       Test Files 7 passed (7)  Tests 152 passed (152)
+  services/refresh-job  Test Files 6 passed (6)  Tests 59 passed (59)
+  services/api          Test Files 1 passed (1)  Tests 1 passed (1)
+pnpm build             -> exit 0
+pnpm test:integration  -> exit 0 (PATH includes openjdk@21)
+  services/refresh-job  Test Files 1 passed (1)  Tests 3 passed (3)  "Script exited successfully (code 0)"
+```
+
+Per-file unit tests: `config` 12, `log` 3, `fetchFeeds` 13, `run` 13, `writers` 6, `main` 12.
+
+**Unreachable host** (`SNAPSHOT_WRITER=file GBFS_STATION_INFORMATION_URL=http://127.0.0.1:9/station_information.json GBFS_STATION_STATUS_URL=http://127.0.0.1:9/station_status.json node services/refresh-job/dist/main.js`): exit code 1, stdout is one line, stderr is empty, no snapshot file is written:
+
+```json
+{"severity":"ERROR","message":"station_information request failed","event":"refresh_failed","reason":"NETWORK"}
+```
+
+**Missing project ID** (`SNAPSHOT_WRITER=firestore node services/refresh-job/dist/main.js`): exit code 1:
+
+```json
+{"severity":"ERROR","message":"invalid configuration: GCP_PROJECT_ID: required when SNAPSHOT_WRITER is firestore","event":"refresh_failed","reason":"INVALID_CONFIG"}
+```
+
+**Live check** (`SNAPSHOT_WRITER=file pnpm job:run`, 2026-10-18): exit code 0. The file at `$TMPDIR/chidock-snapshot.json` is 436,591 bytes, and `parseSnapshot` reads it back with 2,074 stations:
+
+```json
+{"severity":"INFO","message":"snapshot written","event":"snapshot_written","stationCount":2074,"bytes":436591,"fetchedAt":"2026-10-18T21:06:55.357Z","durationMs":219,"stats":{"infoCount":2074,"statusCount":2074,"matched":2074,"unmatchedInfo":0,"unmatchedStatus":0,"invalidInfo":0,"invalidStatus":0}}
+```
 
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-01 (`@chidock/shared` and `@chidock/shared/testing` exports), EP-00 (scripts, `firebase.json`, root `firebase-tools`).
-- **Library:** `@google-cloud/firestore` (latest).
+- **Libraries:** `@google-cloud/firestore` `^9` and `zod` `^4`.
+- **Modules in `services/refresh-job/src`:**
+  - `config.ts`: `loadConfig(env?): JobConfig`, where `JobConfig` has `snapshotWriter`, `gcpProjectId`, `snapshotFile`, `stationInformationUrl`, `stationStatusUrl`, and `fetchTimeoutMs`. Also exports `DEFAULT_*` constants.
+  - `errors.ts`: `RefreshError` with `reason: RefreshReason`, `feed?`, and `httpStatus?`. `RefreshReason` is one of `INVALID_CONFIG`, `HTTP_STATUS`, `NETWORK`, `INVALID_JSON`, `INVALID_SHAPE`, `EMPTY_SNAPSHOT`, `TOO_FEW_MATCHED`, `SNAPSHOT_TOO_LARGE`, or `WRITE_FAILED`. `main` logs `UNEXPECTED` for any other error.
+  - `log.ts`: `createLogger(sink?)` and `log(severity, message, fields?)`.
+  - `fetchFeeds.ts`: `fetchFeeds(config, fetchImpl?)` returns `{ info, status }`.
+  - `run.ts`: `runRefresh({ config, writer, fetchImpl?, now? })` returns `RefreshResult`. Also exports `MAX_SNAPSHOT_BYTES` (921,600) and `MIN_MATCHED_RATIO` (0.5).
+  - `writers/types.ts` (`SnapshotWriter`), `writers/file.ts` (`FileSnapshotWriter`), and `writers/firestore.ts` (`FirestoreSnapshotWriter`, `SNAPSHOT_TTL_MS`).
+  - `main.ts`: `main(deps?)` returns the exit code; also exports `createWriter(config)` and `isEntryPoint(moduleUrl, argv1)`.
 - **Runtime contract used by EP-05 and EP-07:**
   - Entry point `dist/main.js` (`node dist/main.js`); no HTTP port.
   - Environment variables: `SNAPSHOT_WRITER` (`firestore` in the cloud), `GCP_PROJECT_ID`, `SNAPSHOT_FILE`, `GBFS_STATION_INFORMATION_URL`, `GBFS_STATION_STATUS_URL`, `FETCH_TIMEOUT_MS`.
   - Exit code 0 on success, 1 on any failure.
-  - Log event names: `snapshot_written` (INFO) and `refresh_failed` (ERROR). EP-07's log-based metric filters on `jsonPayload.event="snapshot_written"`.
+  - Log event names: `snapshot_written` (INFO) and `refresh_failed` (ERROR, with `reason`). EP-07's log-based metric filters on `jsonPayload.event="snapshot_written"`. `writer_close_failed` (WARNING) can follow either line and does not change the exit code.
 - **Firestore contract read by EP-03:**
   - `stations/latest` and `snapshots/{YYYY-MM-DDTHH:MM:SSZ}` with fields `schemaVersion` (1), `fetchedAt` (Timestamp), `feedLastUpdated` (number), `stationCount` (number), and `stations` (array of `CompactStation` maps).
   - Snapshots also have `expireAt` (Timestamp).

@@ -26,7 +26,7 @@ After this plan:
 ## Progress
 
 - [x] (2026-10-18 20:57Z) Fetched `origin`; EP-01 is `done` in the index (PR #5 merged, `e98dd90`). Created `codex/ep-02-refresh-job` from `origin/main`. Green baseline: `pnpm test` (shared 152, api 1, refresh-job 1), `pnpm typecheck`, and `pnpm lint` pass.
-- [x] (2026-10-18 20:58Z) Added `@google-cloud/firestore@^9` (9.3.1) and `zod@^4` (4.6.7) to `@chidock/refresh-job`. Installed Java 21 (`brew install openjdk@21`, 21.0.12.1) for the emulator.
+- [x] (2026-10-18 20:58Z) Added `@google-cloud/firestore@^9` (9.3.1) and `zod@^4` (4.6.7) to `@chidock/refresh-job`. Installed Java 21 (`brew install openjdk@21`, 21.0.12.1) for the emulator; replaced later by Temurin (see the last Progress entry).
 - [x] (2026-10-18 20:59Z) Config (`src/config.ts`), structured logger (`src/log.ts`), and `RefreshError` (`src/errors.ts`). Red: 15/15 fail on the `Not implemented` stubs. Green: 15/15 pass.
 - [x] (2026-10-18 21:00Z) Feed fetching (`src/fetchFeeds.ts`). Red: 13/13 fail. Green: 12/13, then 13/13 after fixing a bug in the timeout test's fake fetch (see Surprises).
 - [x] (2026-10-18 21:01Z) Core run logic (`src/run.ts`) with the `SnapshotWriter` interface (`src/writers/types.ts`). Red: 13/13 fail. Green: 13/13 pass.
@@ -35,12 +35,13 @@ After this plan:
 - [x] (2026-10-18 21:05Z) Integration test (`test/integration/firestore.int.test.ts`), `vitest.integration.config.ts`, and the `test:integration` script: 3/3 pass under the emulator. Mutation check: with the `snapshots/` `set` removed from the writer, 3/3 fail (`expected [] to deeply equal [ '2026-10-13T00:35:00Z' ]`). Restored, 3/3 pass.
 - [x] (2026-10-18 21:07Z) Validation: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm test:integration` exit 0. `dist/main.js` against `http://127.0.0.1:9` exits 1 with one ERROR line. Live `SNAPSHOT_WRITER=file pnpm job:run` wrote 2,074 stations (436,591 bytes). Set the index status to `done`.
 - [x] (2026-10-18 21:09Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/6.
+- [x] (2026-10-18 22:10Z) Owner installed Java with `brew install --cask temurin` (Temurin 27, on `PATH` as `/usr/bin/java`); uninstalled Homebrew's `openjdk@21`. `pnpm test:integration` passes 3/3 on Temurin 27 with no `PATH` change.
 
 ## Surprises & Discoveries
 
 - Under Vitest, importing `@google-cloud/firestore` failed with `Cannot find module '.../@opentelemetry/api/build/esm/baggage/utils' imported from .../@opentelemetry/api/build/esm/index.js`. The EP-00 `vitest.config.ts` used Vite's `defaultServerConditions`, which include `module`. That condition makes `@opentelemetry/api` resolve to its bundler-only ESM build (extensionless imports, no `"type": "module"`), which Node cannot load. Plain `node` imports Firestore fine because Node ignores `module`. Fix: drop `module` from the SSR conditions (exported as `serverConditions` and reused by `vitest.integration.config.ts`). EP-03 will hit the same error in `services/api` once it imports Firestore.
 - `pnpm install` still needs `--config.engine-strict=false` on Node 26, as EP-01 recorded (`superstatic` from `firebase-tools` declares `20 || 22 || 24`). No repo change; it needs a root-config fix.
-- Homebrew installs `openjdk@21` keg-only, so `java` is not on `PATH` (`/usr/bin/java` reports "Unable to locate a Java Runtime"). Integration runs used `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`.
+- Homebrew's `openjdk@21` formula is keg-only, so `java` was not on `PATH` (`/usr/bin/java` reported "Unable to locate a Java Runtime") and early integration runs needed `export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`. The owner then installed `brew install --cask temurin`, which registers a system JDK that `/usr/bin/java` finds. The formula was uninstalled.
 - Under the emulator, the first Firestore call takes about 3 s and prints `MetadataLookupWarning: received unexpected error = All promises were rejected code = ETIMEDOUT, ENOTFOUND`. The Google auth library probes the GCE metadata server, which does not exist locally. Harmless, and on Cloud Run the metadata server exists.
 - The first green run of `fetchFeeds.test.ts` failed on "times out after fetchTimeoutMs". The bug was in the test: its fake fetch stored each call's signal in one shared variable, so the first request rejected with the second signal's still-undefined reason. With a per-call signal it passes, and the assertion is unchanged. Node's `AbortSignal.timeout` reason is a `DOMException` named `TimeoutError` that is `instanceof Error`.
 - The live merged snapshot is 436,591 bytes for 2,074 stations (no unmatched or invalid records), in line with EP-01's 436,607 bytes and below the 900 KiB limit.
@@ -62,6 +63,7 @@ After this plan:
 - Decision: `services/refresh-job/vitest.config.ts` drops the `module` resolve condition for SSR (see Surprises). This file is inside **Owns**. Date: 2026-10-18.
 - Decision: besides the plan's unit tests, add `config.test.ts`, `log.test.ts`, and a fake-client `FirestoreSnapshotWriter` unit test, so one batch with two `set`s and one `commit` is proven without Java. Shared fakes live in `test/helpers.ts`. Date: 2026-10-18.
 - Decision: the integration test was written after the Firestore writer, whose behavior its unit test had already driven red-to-green. To show the integration test can fail, a mutation check removed the history-document `set` (3/3 failed), then restored it. Date: 2026-10-18.
+- Decision: use the owner's Temurin cask (Java 27) for the Firestore emulator instead of the `openjdk@21` formula, which was uninstalled. Rationale: owner request; the emulator needs Java 21 or newer, and the cask is on `PATH` without changes. Date: 2026-10-18.
 
 ## Outcomes & Retrospective
 
@@ -79,7 +81,7 @@ Terms:
 
 - **Cloud Run job:** a container that runs to completion (no HTTP server). Exit code 0 means success; non-zero means the execution failed. EP-07 configures a 50-second task timeout and at most one retry.
 - **Firestore:** Google's document database. A *batch* applies several writes atomically: all succeed or none do.
-- **Firestore emulator:** a local Firestore started by `firebase emulators:exec`, which sets `FIRESTORE_EMULATOR_HOST` for the command it runs. The Firestore client library uses that variable automatically. Needs Java 21 (`brew install openjdk@21`). The root `firebase.json` (EP-00) configures it on `127.0.0.1:8080`, and tests use the offline project ID `demo-chidock`.
+- **Firestore emulator:** a local Firestore started by `firebase emulators:exec`, which sets `FIRESTORE_EMULATOR_HOST` for the command it runs. The Firestore client library uses that variable automatically. Needs Java 21 or newer (`brew install --cask temurin`). The root `firebase.json` (EP-00) configures it on `127.0.0.1:8080`, and tests use the offline project ID `demo-chidock`.
 - **TTL policy:** Firestore deletes documents whose `expireAt` timestamp has passed (configured by EP-07 on `snapshots.expireAt`; deletion can lag up to about 24 hours).
 
 What exists:
@@ -165,9 +167,7 @@ git switch -c codex/ep-02-refresh-job
 pnpm --filter @chidock/refresh-job add @google-cloud/firestore
 # implement
 pnpm --filter @chidock/refresh-job test
-java -version                     # must be 21+; otherwise: brew install openjdk@21
-# Homebrew's openjdk@21 is keg-only; put it on PATH for this shell:
-export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH
+java -version                     # must be 21+; otherwise: brew install --cask temurin
 pnpm --filter @chidock/refresh-job test:integration
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
@@ -199,7 +199,7 @@ Expected: one JSON log line with `"event":"snapshot_written"` and `"stationCount
 
 ## Idempotence and Recovery
 
-Runs are idempotent: each overwrites `stations/latest` and adds a new history document keyed by second-precision time. If two runs overlap in the same second, the later write wins, which the spec allows. Tests use the in-memory emulator and temp directories, so re-running is safe. If the emulator fails to start, check Java 21 and that port 8080 is free.
+Runs are idempotent: each overwrites `stations/latest` and adds a new history document keyed by second-precision time. If two runs overlap in the same second, the later write wins, which the spec allows. Tests use the in-memory emulator and temp directories, so re-running is safe. If the emulator fails to start, check that `java -version` reports 21 or newer and that port 8080 is free.
 
 ## Artifacts and Notes
 
@@ -215,7 +215,7 @@ Expected failure log line:
 {"severity":"ERROR","message":"station_status returned HTTP 503","event":"refresh_failed","reason":"HTTP_STATUS"}
 ```
 
-**Installed versions:** `@google-cloud/firestore` 9.3.1 (specifier `^9.3.1`) and `zod` 4.6.7 (`^4.6.7`). Toolchain unchanged from EP-00: TypeScript 6.0.3, Vitest 5.0.5, ESLint 9.39.5, Prettier 3.9.10, `firebase-tools` 15.34.0 (Firestore emulator `cloud-firestore-emulator-v1.22.0.jar`). Run with Node 26.11.1, pnpm 11.25.0, and OpenJDK 21.0.12.1.
+**Installed versions:** `@google-cloud/firestore` 9.3.1 (specifier `^9.3.1`) and `zod` 4.6.7 (`^4.6.7`). Toolchain unchanged from EP-00: TypeScript 6.0.3, Vitest 5.0.5, ESLint 9.39.5, Prettier 3.9.10, `firebase-tools` 15.34.0 (Firestore emulator `cloud-firestore-emulator-v1.22.0.jar`). Run with Node 26.11.1 and pnpm 11.25.0. The emulator ran first on OpenJDK 21.0.12.1 (Homebrew `openjdk@21`), then on Temurin 27+35 (`brew install --cask temurin`); both pass 3/3.
 
 **Red/green evidence** (`services/refresh-job`, `npx vitest run <file>`):
 
@@ -238,7 +238,7 @@ pnpm test              -> exit 0
   services/refresh-job  Test Files 6 passed (6)  Tests 59 passed (59)
   services/api          Test Files 1 passed (1)  Tests 1 passed (1)
 pnpm build             -> exit 0
-pnpm test:integration  -> exit 0 (PATH includes openjdk@21)
+pnpm test:integration  -> exit 0 (Temurin 27, no PATH change)
   services/refresh-job  Test Files 1 passed (1)  Tests 3 passed (3)  "Script exited successfully (code 0)"
 ```
 

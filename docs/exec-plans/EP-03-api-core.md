@@ -2,7 +2,7 @@
 
 - **Depends on:** EP-01
 - **Branch:** `codex/ep-03-api-core`
-- **Owns:** `services/api/**` except `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**` (EP-04) and `services/api/scripts/**`, `services/api/test/smoke/**` (EP-05); also `docs/api/**`
+- **Owns:** `services/api/**` except `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` (EP-04) and `services/api/scripts/**`, `services/api/test/smoke/**` (EP-05); also `docs/api/**`
 - **May also edit:** nothing else
 - **Human steps:** No
 
@@ -41,6 +41,7 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - [x] (2026-10-18 21:16Z) Opened pull request [#7](https://github.com/jacob-rubin/chidock/pull/7) against `main`.
 - [x] (2026-10-25 01:40Z) Merged `origin/main` (EP-02, which added the `AGENTS.md` enum rule and made `@chidock/shared`'s `StationMode` an enum). Resolved the `docs/exec-plans/README.md` conflict with EP-02 and EP-03 both `done`. After the merge, `pnpm typecheck` failed in `services/api`: `Argument of type '"pickup" | "dropoff"' is not assignable to parameter of type 'StationMode'` (`stations.ts`, `presenters.test.ts`).
 - [x] (2026-10-25 01:49Z) Replaced string-literal sets with string enums, per the `AGENTS.md` rule: `ErrorCode` (replaces `ERROR_CODES`), `SnapshotStoreKind`, `MapsProviderKind`, `LogLevel`, and `Severity`. The `mode` query schema now uses the shared `StationMode`, and `Pick<AppCheck, 'verifyToken'>` became an `AppCheckTokenClient` interface. Red: 3 new enum-value tests failed. Green: all checks pass, and `docs/api/openapi.json` regenerates with no diff.
+- [x] (2026-10-25 02:21Z) Moved the station route logic into `src/services/stationService.ts`; `src/routes/v1/stations.ts` keeps the schemas and one-line handlers. Baseline: api 83 of 83 passed. Red: 6 of 6 new service tests failed against a stub that rejects with `not implemented`. Green: 6 passed, `stations.test.ts` unchanged and passing, api 89 passed, and `docs/api/openapi.json` regenerates with no diff. EP-04's plan now follows the same pattern.
 
 ## Surprises & Discoveries
 
@@ -55,6 +56,7 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - Java 21 (`openjdk@21` 21.0.12.1) was already installed by Homebrew but is keg-only, so `java -version` failed until `/opt/homebrew/opt/openjdk@21/bin` was put on `PATH`.
 - The validation command `K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js` printed `Invalid or missing configuration: GCP_PROJECT_ID` because schema validation ran before the guard. The guard now runs on the raw environment first.
 - After merging EP-02, root `pnpm test:integration` runs the API and refresh-job emulator suites in parallel, and one fails with `Could not start Firestore Emulator, port taken.` Both use port 8080 from `firebase.json`. Run one at a time with `--filter`, each passes (2/2 and 3/3).
+- In the Codex app, `pnpm <script>` runs pnpm 11's pre-run dependency check through a bundled pnpm, which fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. Scripts ran with `pnpm --config.verify-deps-before-run=false <script>` after `CI=true pnpm install --frozen-lockfile --config.engine-strict=false`, with no repo change.
 
 ## Decision Log
 
@@ -83,6 +85,9 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - Decision: `Pick<AppCheck, 'verifyToken'>` is replaced by an `AppCheckTokenClient` interface with only `verifyToken`, rather than an enum holding one key. Rationale: the rule covers key lists passed to `Pick`, and a one-method interface states the dependency more simply. Firebase's `AppCheck` still satisfies it structurally. Date: 2026-10-25.
 - Decision: these strings stay literals: `APP_CHECK_ENFORCED`'s `'true'`/`'false'` (they parse to a boolean, so the type is not a string set), log `event` names and the `'unmatched'` route (log values, as EP-02 kept `UNEXPECTED`), and `['SIGTERM', 'SIGINT']` (Node's `Signals` type). Tests keep raw env strings as `loadConfig` inputs and literal strings where they check wire output. Date: 2026-10-25.
 - Decision: EP-04's plan now uses `ErrorCode.NoUsableStation`, `ErrorCode.MapsUpstreamError`, and `MapsProviderKind` for `MapsProvider.name`. That file is outside **Owns**; `AGENTS.md` says to make such changes on the current branch and record them here. Its other string unions (`TransportType`, leg kinds, trip outcomes) are left for EP-04 to convert. Date: 2026-10-25.
+- Decision: station endpoint logic lives in `createStationService({ snapshotStore, now })` (`src/services/stationService.ts`) with `findNearby` and `getStation`; route handlers only pass validated input and `request.log` to it. The service imports only Fastify's logger type, so it is unit-tested without HTTP. Schemas stay in the route file because they describe HTTP input and OpenAPI. `routes/v1/index.ts` and `app.ts` are unchanged; they only wire plugins. Rationale: the owner asked to separate route logic into services. Date: 2026-10-25.
+- Decision: every route service lives in `src/services/` (tests in `test/services/`), one `<name>Service.ts` per router; pure domain logic such as EP-04's `src/trip/planTrip.ts` stays in its own folder. Rationale: the owner chose one shared services folder over per-domain folders. Date: 2026-10-25.
+- Decision: EP-04's plan now has the same rule: handlers call one service method, `src/services/tripService.ts` (`createTripService({ snapshotStore, maps, now })`) wraps `requireSnapshot`, `planTrip`, and `toSnapshotMeta`, and `places.ts` calls the `MapsProvider` directly. EP-04's **Owns** (in its plan and its row in `docs/exec-plans/README.md`) gains `src/services/tripService.ts` and `test/services/tripService.test.ts`, and this plan's **Owns** excludes them. Both files are outside **Owns**; recorded here per `AGENTS.md`. Date: 2026-10-25.
 
 ## Outcomes & Retrospective
 
@@ -185,6 +190,7 @@ The API must never write to Firestore, never call Divvy, and never read `snapsho
      EP-04 adds two `register` lines here.
 
 9. **Station routes (`src/routes/v1/stations.ts`).** Add response schemas so OpenAPI is complete.
+   - The route file holds the Zod schemas and one-line handlers; the logic is in `createStationService` (`src/services/stationService.ts`), created once per plugin from `StationRoutesOptions`.
    - `GET /v1/stations/nearby`:
      - Query: `lat` (-90..90), `lng` (-180..180), `mode` (`pickup` or `dropoff`), `min` (integer `MIN_THRESHOLD`..`MAX_THRESHOLD`, default 2), `limit` (integer 1..20, default 5). Numbers are coerced from strings.
      - Response 200: `{ stations: StationDto[], snapshot: SnapshotMeta }`, built with `nearbyStations`, each station with `distanceMeters` and `meetsThreshold: true`. No match → empty array, still 200.
@@ -374,6 +380,23 @@ K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js
                                -> {"severity":"ERROR","event":"config_invalid","message":"App Check must be enforced on Cloud Run"}  exit=1
 ```
 
+**Station service extraction** (2026-10-25). Baseline before any edit: `pnpm --filter @chidock/api test` → 11 files, 83 passed. Red, with `createStationService` stubbed to reject (`vitest run test/stations` in `services/api`):
+
+```text
+× returns usable pickup stations at the threshold, nearest first, with snapshot meta   Error: not implemented
+× rejects an unknown id with 404 STATION_NOT_FOUND   AssertionError: expected Error: not implemented to be an instance of ApiError
+Tests  6 failed (6)
+```
+
+Green:
+
+```text
+vitest run test/stations test/stations.test.ts -> 2 files, 29 passed
+pnpm lint && pnpm typecheck    -> exit 0
+pnpm test                      -> refresh-job 64, api 12 files, 89 passed (run outside the sandbox for the port bind)
+pnpm openapi                   -> git diff --exit-code docs/api/openapi.json: no diff
+```
+
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-01 (shared exports and fixtures) and EP-00 (scripts, `firebase.json`).
@@ -399,5 +422,6 @@ K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js
 - `src/logging.ts` exports `Severity` (Cloud Logging's `DEFAULT`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`), `loggerOptions`, and `registerRequestLogging`.
 - `src/appCheck.ts` exports `AppCheckVerifier`, `AppCheckTokenClient`, `FirebaseAppCheckVerifier`, `AllowAllAppCheckVerifier`, `appCheckHook`, and `APP_CHECK_HEADER_NAME`.
 - `src/routes/v1/index.ts` exports `v1Routes` and `V1Options` (`config`, `snapshotStore`, `appCheck`, `now`). Every route registered inside it gets `security` and `401`/`429` responses automatically.
+- `src/services/stationService.ts` exports `createStationService({ snapshotStore, now }): StationService` with `findNearby(query: NearbyStationsQuery, log)` → `{ stations, snapshot }` and `getStation(id, query: StationLookupQuery, log)` → `{ station, snapshot }`, plus those query and result types. It throws `ApiError` 404 `STATION_NOT_FOUND` and, through `requireSnapshot`, 503 `SNAPSHOT_UNAVAILABLE`. Route handlers call one service method and return its result; EP-04 follows the same pattern.
 - `test/helpers.ts` exports `buildTestApp(options?)` (returns `{ app, config, logs, appCheck }`), `InMemorySnapshotStore`, `StaticAppCheckVerifier`, `LogCapture`, `captureLogger`, `testStations`, `testSnapshot`, `VALID_TOKEN`, `AUTH`, `UUID_STATION_ID`, and `SNAPSHOT_AGE_SECONDS`.
 - `renderOpenApi()` in `src/openapi.ts`; EP-04 must run `pnpm openapi` after adding routes, or `test/openapi.test.ts` fails.

@@ -2,7 +2,7 @@
 
 - **Depends on:** EP-03
 - **Branch:** `codex/ep-04-maps-and-trip`
-- **Owns:** `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`
+- **Owns:** `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts`
 - **May also edit:** `services/api/src/app.ts` (add `maps` to `AppDeps`), `services/api/src/server.ts` (construct the maps provider), `services/api/src/routes/v1/index.ts` (register the two new routes), `services/api/src/schemas.ts` (add trip and place schemas), `services/api/test/helpers.ts` (default fake maps provider), `services/api/package.json` (dependencies), `docs/api/openapi.json` (regenerate)
 - **Human steps:** No
 
@@ -35,7 +35,7 @@ After this plan:
 - [ ] Search cache wrapper.
 - [ ] Apple token manager, secret loader, and Apple provider.
 - [ ] `createMapsProvider(config)` factory.
-- [ ] Trip planning (`src/trip/planTrip.ts`).
+- [ ] Trip planning (`src/trip/planTrip.ts`) and the trip service (`src/services/tripService.ts`).
 - [ ] Routes `places.ts` and `trip.ts`; wire into the app, server, and v1 plugin.
 - [ ] Tests; regenerate OpenAPI; validation; index; pull request.
 
@@ -49,6 +49,7 @@ None yet.
 - Decision: `walk_instead` responses have `pickup: null`, `dropoff: null`, and a single walking leg from origin to destination. Rationale: the app shows a "walk instead" suggestion, not station cards. Date: 2026-10-13.
 - Decision: maps errors never include request URLs or coordinates in their messages. Rationale: Apple Maps URLs contain coordinates and queries, and errors get logged (TD-19). Date: 2026-10-13.
 - Decision: each maps call logs `{ event: 'maps_request', provider, operation, outcome, latencyMs }`. Rationale: the spec asks to track Apple Maps usage against its quota; EP-07 can count these. Date: 2026-10-13.
+- Decision: route handlers only take validated input, call one service method, and return its result; snapshot reads, selection, presenters, and `ApiError`s live in services. `trip.ts` calls `createTripService`; `places.ts` calls the `MapsProvider` directly because it is already the service. Rationale: EP-03 split `src/routes/v1/stations.ts` the same way (`src/services/stationService.ts`), and this keeps the routes consistent. Date: 2026-10-25.
 
 ## Outcomes & Retrospective
 
@@ -73,6 +74,7 @@ What exists after EP-03:
 - `buildApp(deps)` in `services/api/src/app.ts` and the v1 plugin in `services/api/src/routes/v1/index.ts`, which handles App Check, rate limiting (60 per minute per IP), and station routes.
 - `ApiError` with codes `ErrorCode.MapsUpstreamError` (502, `MAPS_UPSTREAM_ERROR`) and `ErrorCode.NoUsableStation` (503, `NO_USABLE_STATION`) already defined.
 - `requireSnapshot`, `toStationDto`, `toSnapshotMeta`, and the `StationDto` and `SnapshotMeta` schemas in `src/schemas.ts`.
+- The route/service pattern: `src/routes/v1/stations.ts` holds Zod schemas and one-line handlers that call `createStationService({ snapshotStore, now })` from `src/services/stationService.ts`. Every route service goes in `src/services/` (tests in `test/services/`). Services take the per-request logger (`request.log`) as an argument and never see requests or replies.
 - `ApiConfig` with `MAPS_PROVIDER` (a `MapsProviderKind` enum from `src/config.ts`: `Fake = 'fake'`, `Apple = 'apple'`), `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, and `APPLE_MAPS_KEY_SECRET` (validated: all three required when the provider is `apple`).
 - Test helpers in `services/api/test/helpers.ts`.
 
@@ -171,14 +173,17 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
 
    Each leg is `{ kind: 'walk' | 'ride', from: LatLng, to: LatLng, distanceMeters, durationSeconds, polyline, steps }`. `totals` sums the legs. `warnings` collects the non-null selection warnings (pickup first). `pickup` and `dropoff` are `toStationDto(station, { distanceMeters, mode, min })`; with a low-availability warning, `meetsThreshold` is false.
 
+   **Trip service (`src/services/tripService.ts`).** `createTripService({ snapshotStore, maps, now }): TripService`, where `TripService` has `planTrip(query: TripQuery, log: FastifyBaseLogger): Promise<TripResult & { snapshot: SnapshotMeta }>` and `TripQuery` is `{ from: LatLng; to: LatLng; minBikes: number; minDocks: number }`. It calls `requireSnapshot(snapshotStore, log)`, then the pure `planTrip` above with `now()`, and adds `snapshot: toSnapshotMeta(snapshot, now)`. It imports only Fastify's logger type.
+
 7. **Routes.**
+   - Handlers only take validated input, call one service method, and return its result (see `src/routes/v1/stations.ts`). Each route plugin creates its service once from its options.
    - **`src/routes/v1/places.ts`:** `GET /v1/places/search`.
      - Query: `q` (trimmed, 2..100 characters), `near` (optional `"lat,lng"`, default `41.8781,-87.6298`).
      - Response 200: `{ places: Place[] }`.
      - Route-level rate limit: `config: { rateLimit: { max: 20, timeWindow: '1 minute' } }`.
    - **`src/routes/v1/trip.ts`:** `GET /v1/trip`.
      - Query: `from` and `to` as `"lat,lng"` (regex `^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$`, then range-checked), `minBikes` and `minDocks` (integers 1..20, default 2).
-     - Calls `requireSnapshot`, then `planTrip`.
+     - Options `{ snapshotStore, maps, now }`; the handler is `trip.planTrip(request.query, request.log)` on `createTripService(options)`.
      - Response 200: `{ outcome, pickup, dropoff, legs, totals, warnings, snapshot }`.
    - Put the shared `"lat,lng"` parser and the Zod schemas (`PlaceSchema`, `LegSchema`, `TripResponseSchema`) in `src/schemas.ts`.
 
@@ -194,6 +199,7 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
    - `test/maps/appleToken.test.ts`
    - `test/maps/appleClient.test.ts`
    - `test/trip/planTrip.test.ts`
+   - `test/services/tripService.test.ts` (snapshot meta is added; a missing snapshot gives 503 `SNAPSHOT_UNAVAILABLE`)
    - `test/trip/routes.test.ts` (inject tests for `/v1/trip` and `/v1/places/search`)
 
    For Apple tests, generate a key pair with `jose.generateKeyPair('ES256', { extractable: true })` and export it as PKCS8. Verify the signed JWT with the public key.
@@ -278,7 +284,7 @@ Record installed versions here.
 
 - **Depends on:** EP-03 (app, errors, schemas, helpers) and EP-01 (selection functions, fixtures).
 - **Libraries:** `jose`, `lru-cache`, `@google-cloud/secret-manager` (latest).
-- **Exports:** `MapsProvider`, `Place`, `Directions`, `TransportType`, `MapsUpstreamError`, `createMapsProvider` (`src/maps/index.ts`), and `planTrip` and `TripResult` (`src/trip/planTrip.ts`).
+- **Exports:** `MapsProvider`, `Place`, `Directions`, `TransportType`, `MapsUpstreamError`, `createMapsProvider` (`src/maps/index.ts`), `planTrip` and `TripResult` (`src/trip/planTrip.ts`), and `createTripService`, `TripService`, and `TripQuery` (`src/services/tripService.ts`).
 - **HTTP contract added to `docs/api/openapi.json`:** `GET /v1/trip` and `GET /v1/places/search`.
 - **Runtime configuration used by EP-07 and EP-09:**
   - `MAPS_PROVIDER` (`fake` or `apple`), `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, `APPLE_MAPS_KEY_SECRET`.

@@ -1,17 +1,10 @@
-import {
-  DEFAULT_THRESHOLD,
-  MAX_THRESHOLD,
-  MIN_THRESHOLD,
-  StationMode,
-  nearbyStations,
-} from '@chidock/shared';
+import { DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, StationMode } from '@chidock/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { ApiError, ErrorCode } from '../../errors.js';
-import { toSnapshotMeta, toStationDto } from '../../presenters.js';
 import { SnapshotMetaSchema, StationDtoSchema, errorResponses } from '../../schemas.js';
-import { requireSnapshot, type SnapshotStore } from '../../snapshot/store.js';
+import type { SnapshotStore } from '../../snapshot/store.js';
+import { createStationService } from '../../services/stationService.js';
 
 export interface StationRoutesOptions {
   snapshotStore: SnapshotStore;
@@ -53,7 +46,7 @@ const StationResponseSchema = z.object({
 });
 
 export const stationRoutes: FastifyPluginAsyncZod<StationRoutesOptions> = async (app, options) => {
-  const { snapshotStore } = options;
+  const stations = createStationService(options);
 
   app.get(
     '/stations/nearby',
@@ -66,26 +59,7 @@ export const stationRoutes: FastifyPluginAsyncZod<StationRoutesOptions> = async 
         response: { 200: NearbyResponseSchema, ...errorResponses(400, 503) },
       },
     },
-    async (request) => {
-      const { lat, lng, mode, min, limit } = request.query;
-      const snapshot = await requireSnapshot(snapshotStore, request.log);
-      const now = options.now();
-      const nowSeconds = Math.floor(now.getTime() / 1000);
-      const stations = nearbyStations(
-        mode,
-        { lat, lng },
-        min,
-        snapshot.stations,
-        nowSeconds,
-        limit,
-      );
-      return {
-        stations: stations.map(({ station, distanceMeters }) =>
-          toStationDto(station, { distanceMeters, mode, min, now }),
-        ),
-        snapshot: toSnapshotMeta(snapshot, now),
-      };
-    },
+    async (request) => stations.findNearby(request.query, request.log),
   );
 
   app.get(
@@ -100,16 +74,6 @@ export const stationRoutes: FastifyPluginAsyncZod<StationRoutesOptions> = async 
         response: { 200: StationResponseSchema, ...errorResponses(400, 404, 503) },
       },
     },
-    async (request) => {
-      const { mode, min } = request.query;
-      const snapshot = await requireSnapshot(snapshotStore, request.log);
-      const station = snapshot.stations.find((s) => s.id === request.params.id);
-      if (!station) throw new ApiError(404, ErrorCode.StationNotFound, 'Station not found');
-      const now = options.now();
-      return {
-        station: mode ? toStationDto(station, { mode, min, now }) : toStationDto(station),
-        snapshot: toSnapshotMeta(snapshot, now),
-      };
-    },
+    async (request) => stations.getStation(request.params.id, request.query, request.log),
   );
 };

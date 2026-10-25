@@ -7,6 +7,7 @@ engineStrict: true
 
 # pnpm 11 blocks dependency build scripts unless they are listed here.
 allowBuilds:
+  '@firebase/util': false
   esbuild: true
   protobufjs: false
   re2: false

@@ -1,11 +1,16 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAppCheck, type AppCheck } from 'firebase-admin/app-check';
+import { getAppCheck } from 'firebase-admin/app-check';
 import type { onRequestAsyncHookHandler } from 'fastify';
 
-import { ApiError } from './errors.js';
+import { ApiError, ErrorCode } from './errors.js';
 
 export interface AppCheckVerifier {
   verify(token: string): Promise<boolean>;
+}
+
+/** The part of Firebase's `AppCheck` the verifier calls. */
+export interface AppCheckTokenClient {
+  verifyToken(token: string): Promise<unknown>;
 }
 
 export const APP_CHECK_HEADER_NAME = 'X-Firebase-AppCheck';
@@ -13,7 +18,7 @@ const APP_CHECK_HEADER = 'x-firebase-appcheck';
 
 const FIREBASE_APP_NAME = 'chidock-api';
 
-function firebaseAppCheck(projectId: string | undefined): Pick<AppCheck, 'verifyToken'> {
+function firebaseAppCheck(projectId: string | undefined): AppCheckTokenClient {
   const app =
     getApps().find((a) => a.name === FIREBASE_APP_NAME) ??
     initializeApp({ projectId }, FIREBASE_APP_NAME);
@@ -23,7 +28,7 @@ function firebaseAppCheck(projectId: string | undefined): Pick<AppCheck, 'verify
 export class FirebaseAppCheckVerifier implements AppCheckVerifier {
   constructor(
     private readonly projectId: string | undefined,
-    private client?: Pick<AppCheck, 'verifyToken'>,
+    private client?: AppCheckTokenClient,
   ) {}
 
   async verify(token: string): Promise<boolean> {
@@ -52,10 +57,10 @@ export function appCheckHook(
     if (!enforced) return;
     const token = request.headers[APP_CHECK_HEADER];
     if (typeof token !== 'string' || token === '') {
-      throw new ApiError(401, 'APP_CHECK_REQUIRED', 'An App Check token is required');
+      throw new ApiError(401, ErrorCode.AppCheckRequired, 'An App Check token is required');
     }
     if (!(await verifier.verify(token))) {
-      throw new ApiError(401, 'APP_CHECK_INVALID', 'The App Check token is invalid');
+      throw new ApiError(401, ErrorCode.AppCheckInvalid, 'The App Check token is invalid');
     }
   };
 }

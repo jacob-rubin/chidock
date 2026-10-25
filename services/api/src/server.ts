@@ -2,17 +2,18 @@ import { Firestore } from '@google-cloud/firestore';
 
 import { buildApp } from './app.js';
 import { AllowAllAppCheckVerifier, FirebaseAppCheckVerifier } from './appCheck.js';
-import { ConfigError, loadConfig, type ApiConfig } from './config.js';
+import { ConfigError, SnapshotStoreKind, loadConfig, type ApiConfig } from './config.js';
 import { FileSnapshotStore } from './snapshot/fileStore.js';
+import { Severity } from './logging.js';
 import { FirestoreSnapshotStore } from './snapshot/firestoreStore.js';
 import type { SnapshotStore } from './snapshot/store.js';
 
 function logError(event: string, message: string): void {
-  process.stdout.write(`${JSON.stringify({ severity: 'ERROR', event, message })}\n`);
+  process.stdout.write(`${JSON.stringify({ severity: Severity.Error, event, message })}\n`);
 }
 
 function createSnapshotStore(config: ApiConfig): SnapshotStore {
-  return config.SNAPSHOT_STORE === 'file'
+  return config.SNAPSHOT_STORE === SnapshotStoreKind.File
     ? new FileSnapshotStore(config.SNAPSHOT_FILE)
     : new FirestoreSnapshotStore(new Firestore({ projectId: config.GCP_PROJECT_ID }));
 }

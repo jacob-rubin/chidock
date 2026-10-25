@@ -3,7 +3,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import { appCheckHook, type AppCheckVerifier } from '../../appCheck.js';
 import type { ApiConfig } from '../../config.js';
-import { ApiError } from '../../errors.js';
+import { ApiError, ErrorCode } from '../../errors.js';
 import { errorResponses } from '../../schemas.js';
 import type { SnapshotStore } from '../../snapshot/store.js';
 import { stationRoutes } from './stations.js';
@@ -29,7 +29,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1Options> = async (app, options) =
     max: 60,
     timeWindow: '1 minute',
     keyGenerator: (request) => request.ip,
-    errorResponseBuilder: () => new ApiError(429, 'RATE_LIMITED', 'Too many requests'),
+    errorResponseBuilder: () => new ApiError(429, ErrorCode.RateLimited, 'Too many requests'),
   });
   // Rate limit before App Check so floods of bad tokens never reach verification.
   app.addHook('onRequest', app.rateLimit());

@@ -1,9 +1,29 @@
 import { defaultSnapshotFilePath } from '@chidock/shared';
 import { describe, expect, it } from 'vitest';
 
-import { ConfigError, loadConfig } from '../src/config.js';
+import {
+  ConfigError,
+  LogLevel,
+  MapsProviderKind,
+  SnapshotStoreKind,
+  loadConfig,
+} from '../src/config.js';
 
 describe('loadConfig', () => {
+  it('accepts the SNAPSHOT_STORE, MAPS_PROVIDER, and LOG_LEVEL values', () => {
+    expect(SnapshotStoreKind).toEqual({ Firestore: 'firestore', File: 'file' });
+    expect(MapsProviderKind).toEqual({ Fake: 'fake', Apple: 'apple' });
+    expect(LogLevel).toEqual({
+      Fatal: 'fatal',
+      Error: 'error',
+      Warn: 'warn',
+      Info: 'info',
+      Debug: 'debug',
+      Trace: 'trace',
+      Silent: 'silent',
+    });
+  });
+
   it('applies defaults', () => {
     const config = loadConfig({ GCP_PROJECT_ID: 'demo-chidock' });
     expect(config).toEqual({

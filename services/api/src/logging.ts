@@ -1,16 +1,26 @@
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 
-import type { ApiConfig } from './config.js';
+import { LogLevel, type ApiConfig } from './config.js';
 
 type LoggerOptions = Exclude<FastifyServerOptions['logger'], boolean | undefined>;
 
-const SEVERITY: Record<string, string> = {
-  trace: 'DEBUG',
-  debug: 'DEBUG',
-  info: 'INFO',
-  warn: 'WARNING',
-  error: 'ERROR',
-  fatal: 'CRITICAL',
+/** Cloud Logging severity names. */
+export enum Severity {
+  Default = 'DEFAULT',
+  Debug = 'DEBUG',
+  Info = 'INFO',
+  Warning = 'WARNING',
+  Error = 'ERROR',
+  Critical = 'CRITICAL',
+}
+
+const SEVERITY: Record<string, Severity> = {
+  [LogLevel.Trace]: Severity.Debug,
+  [LogLevel.Debug]: Severity.Debug,
+  [LogLevel.Info]: Severity.Info,
+  [LogLevel.Warn]: Severity.Warning,
+  [LogLevel.Error]: Severity.Error,
+  [LogLevel.Fatal]: Severity.Critical,
 };
 
 /** Single-line JSON that Cloud Logging parses into severity, message, and time. */
@@ -20,7 +30,7 @@ export function loggerOptions(config: ApiConfig, stream?: NodeJS.WritableStream)
     messageKey: 'message',
     base: null,
     timestamp: () => `,"time":"${new Date().toISOString()}"`,
-    formatters: { level: (label) => ({ severity: SEVERITY[label] ?? 'DEFAULT' }) },
+    formatters: { level: (label) => ({ severity: SEVERITY[label] ?? Severity.Default }) },
     ...(stream ? { stream } : {}),
   };
 }

@@ -5,6 +5,27 @@ export class ConfigError extends Error {
   override name = 'ConfigError';
 }
 
+export enum SnapshotStoreKind {
+  Firestore = 'firestore',
+  File = 'file',
+}
+
+export enum MapsProviderKind {
+  Fake = 'fake',
+  Apple = 'apple',
+}
+
+/** Pino level names. */
+export enum LogLevel {
+  Fatal = 'fatal',
+  Error = 'error',
+  Warn = 'warn',
+  Info = 'info',
+  Debug = 'debug',
+  Trace = 'trace',
+  Silent = 'silent',
+}
+
 const optionalString = z.string().optional();
 
 const EnvSchema = z
@@ -15,16 +36,14 @@ const EnvSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
-    MAPS_PROVIDER: z.enum(['fake', 'apple']).default('fake'),
-    SNAPSHOT_STORE: z.enum(['firestore', 'file']).default('firestore'),
+    MAPS_PROVIDER: z.enum(MapsProviderKind).default(MapsProviderKind.Fake),
+    SNAPSHOT_STORE: z.enum(SnapshotStoreKind).default(SnapshotStoreKind.Firestore),
     SNAPSHOT_FILE: z.string().default(() => defaultSnapshotFilePath()),
     APPLE_MAPS_TEAM_ID: optionalString,
     APPLE_MAPS_KEY_ID: optionalString,
     APPLE_MAPS_KEY_SECRET: optionalString,
     APP_VERSION: z.string().default('dev'),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
+    LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
     K_SERVICE: optionalString,
   })
   .superRefine((env, ctx) => {
@@ -32,8 +51,10 @@ const EnvSchema = z
       if (env[name] === undefined)
         ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
     };
-    if (env.SNAPSHOT_STORE === 'firestore' || env.APP_CHECK_ENFORCED) requireVar('GCP_PROJECT_ID');
-    if (env.MAPS_PROVIDER === 'apple') {
+    if (env.SNAPSHOT_STORE === SnapshotStoreKind.Firestore || env.APP_CHECK_ENFORCED) {
+      requireVar('GCP_PROJECT_ID');
+    }
+    if (env.MAPS_PROVIDER === MapsProviderKind.Apple) {
       requireVar('APPLE_MAPS_TEAM_ID');
       requireVar('APPLE_MAPS_KEY_ID');
       requireVar('APPLE_MAPS_KEY_SECRET');

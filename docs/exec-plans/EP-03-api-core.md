@@ -39,6 +39,8 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - [x] (2026-10-18 21:11Z) Validation: lint, typecheck, test, build, built-server guard, and the manual `dev:api` check. The guard check showed a missing-`GCP_PROJECT_ID` message instead of the guard message. Red: a new config test failed with that message. Green: the guard now runs first.
 - [x] (2026-10-18 21:12Z) Plan and index updated.
 - [x] (2026-10-18 21:16Z) Opened pull request [#7](https://github.com/jacob-rubin/chidock/pull/7) against `main`.
+- [x] (2026-10-25 01:40Z) Merged `origin/main` (EP-02, which added the `AGENTS.md` enum rule and made `@chidock/shared`'s `StationMode` an enum). Resolved the `docs/exec-plans/README.md` conflict with EP-02 and EP-03 both `done`. After the merge, `pnpm typecheck` failed in `services/api`: `Argument of type '"pickup" | "dropoff"' is not assignable to parameter of type 'StationMode'` (`stations.ts`, `presenters.test.ts`).
+- [x] (2026-10-25 01:49Z) Replaced string-literal sets with string enums, per the `AGENTS.md` rule: `ErrorCode` (replaces `ERROR_CODES`), `SnapshotStoreKind`, `MapsProviderKind`, `LogLevel`, and `Severity`. The `mode` query schema now uses the shared `StationMode`, and `Pick<AppCheck, 'verifyToken'>` became an `AppCheckTokenClient` interface. Red: 3 new enum-value tests failed. Green: all checks pass, and `docs/api/openapi.json` regenerates with no diff.
 
 ## Surprises & Discoveries
 
@@ -52,6 +54,7 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - The Codex sandbox refuses `listen` (`listen EPERM: operation not permitted 0.0.0.0`). `test/server.test.ts`'s startup case and the manual check were run outside the sandbox. GitHub-hosted runners can bind ports.
 - Java 21 (`openjdk@21` 21.0.12.1) was already installed by Homebrew but is keg-only, so `java -version` failed until `/opt/homebrew/opt/openjdk@21/bin` was put on `PATH`.
 - The validation command `K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js` printed `Invalid or missing configuration: GCP_PROJECT_ID` because schema validation ran before the guard. The guard now runs on the raw environment first.
+- After merging EP-02, root `pnpm test:integration` runs the API and refresh-job emulator suites in parallel, and one fails with `Could not start Firestore Emulator, port taken.` Both use port 8080 from `firebase.json`. Run one at a time with `--filter`, each passes (2/2 and 3/3).
 
 ## Decision Log
 
@@ -75,6 +78,11 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - Decision: validation error messages read `Invalid <querystring|params>: <fields>`, built from `instancePath` only. Rationale: Zod messages can echo input values such as coordinates. Date: 2026-10-18.
 - Decision: `FirebaseAppCheckVerifier(projectId, client?)` lazily initializes a named Firebase app `chidock-api` on first use and accepts an injected `verifyToken` client for tests. Rationale: startup never touches Firebase, and the named app avoids clashing with a default app (for example, EP-05's smoke script). Date: 2026-10-18.
 - Decision: the server logs `server_started` (with `port` and `version`), `server_stopping`, `config_invalid`, and `startup_failed` events, each as one JSON line. Rationale: the startup test reads the bound port, and failures are one ERROR line that Cloud Logging parses. Date: 2026-10-18.
+- Decision: fixed string sets in `services/api` are string enums with PascalCase members and unchanged values: `ErrorCode` in `src/errors.ts` (`ERROR_CODES` is removed; the schema uses `z.enum(ErrorCode)`), `SnapshotStoreKind`, `MapsProviderKind`, and `LogLevel` in `src/config.ts` (parsed with `z.enum(...)`), and `Severity` in `src/logging.ts`. The `mode` query uses `z.enum(StationMode)` from `@chidock/shared`. Env var values, error codes, log severities, and the OpenAPI document are unchanged. Rationale: the enum rule in `AGENTS.md`, which reached this branch by merging `origin/main`. Date: 2026-10-25.
+- Decision: the provider enum is `MapsProviderKind`, not `MapsProvider`. Rationale: EP-04 defines a `MapsProvider` interface, and `Kind` matches `SnapshotStoreKind` and EP-02's `SnapshotWriterKind`. Date: 2026-10-25.
+- Decision: `Pick<AppCheck, 'verifyToken'>` is replaced by an `AppCheckTokenClient` interface with only `verifyToken`, rather than an enum holding one key. Rationale: the rule covers key lists passed to `Pick`, and a one-method interface states the dependency more simply. Firebase's `AppCheck` still satisfies it structurally. Date: 2026-10-25.
+- Decision: these strings stay literals: `APP_CHECK_ENFORCED`'s `'true'`/`'false'` (they parse to a boolean, so the type is not a string set), log `event` names and the `'unmatched'` route (log values, as EP-02 kept `UNEXPECTED`), and `['SIGTERM', 'SIGINT']` (Node's `Signals` type). Tests keep raw env strings as `loadConfig` inputs and literal strings where they check wire output. Date: 2026-10-25.
+- Decision: EP-04's plan now uses `ErrorCode.NoUsableStation`, `ErrorCode.MapsUpstreamError`, and `MapsProviderKind` for `MapsProvider.name`. That file is outside **Owns**; `AGENTS.md` says to make such changes on the current branch and record them here. Its other string unions (`TransportType`, leg kinds, trip outcomes) are left for EP-04 to convert. Date: 2026-10-25.
 
 ## Outcomes & Retrospective
 
@@ -124,7 +132,7 @@ The API must never write to Firestore, never call Divvy, and never read `snapsho
 
    **Guard:** if `K_SERVICE` is set and `APP_CHECK_ENFORCED` is false, throw `ConfigError('App Check must be enforced on Cloud Run')`. Config errors list the variable names, never their values.
 
-3. **Errors (`src/errors.ts`).** `ApiError(statusCode, code, message)`, `ErrorCode` union, and `registerErrorHandling(app)`, which sets the error handler and the not-found handler. Every error response is `{ "error": { "code": string, "message": string } }`:
+3. **Errors (`src/errors.ts`).** `ApiError(statusCode, code, message)`, the `ErrorCode` string enum (members such as `ErrorCode.ValidationError = 'VALIDATION_ERROR'`), and `registerErrorHandling(app)`, which sets the error handler and the not-found handler. Every error response is `{ "error": { "code": string, "message": string } }`:
 
    | Status | Code | When |
    | --- | --- | --- |
@@ -345,12 +353,33 @@ Server log from that run (no URLs, coordinates, or IPs; `reqId` is Fastify's per
 {"severity":"INFO","time":"2026-10-18T21:11:46.831Z","event":"server_stopping","signal":"SIGTERM","message":"Shutting down"}
 ```
 
+**Enum refactor** (2026-10-25, after merging `origin/main`). Red, before the enums existed (`npx vitest run test/errors.test.ts test/config.test.ts test/logging.test.ts test/presenters.test.ts` in `services/api`):
+
+```text
+Tests  3 failed | 20 passed (23)
+  AssertionError: expected undefined to deeply equal { …(10) }                     (ErrorCode)
+  AssertionError: expected undefined to deeply equal { Object (Firestore, File) }  (SnapshotStoreKind, MapsProviderKind, LogLevel)
+  AssertionError: expected undefined to deeply equal { Default: 'DEFAULT', …(5) }  (Severity)
+```
+
+Green:
+
+```text
+pnpm lint && pnpm typecheck && pnpm build -> exit 0
+pnpm test                      -> shared 155, refresh-job 64, api 11 files, 83 passed (run outside the sandbox for the port bind)
+pnpm --filter @chidock/api test:integration        -> Tests 2 passed (2)
+pnpm --filter @chidock/refresh-job test:integration -> Tests 3 passed (3)
+pnpm openapi                   -> no diff; docs/api/openapi.json SHA-1 57ce6497..., the same as 2026-10-18
+K_SERVICE=x APP_CHECK_ENFORCED=false node services/api/dist/server.js
+                               -> {"severity":"ERROR","event":"config_invalid","message":"App Check must be enforced on Cloud Run"}  exit=1
+```
+
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-01 (shared exports and fixtures) and EP-00 (scripts, `firebase.json`).
 - **Provides to EP-04:**
   - `ApiConfig` (already includes `MAPS_PROVIDER` and the Apple variables), `loadConfig`.
-  - `ApiError` and the `ErrorCode` union (including `MAPS_UPSTREAM_ERROR` and `NO_USABLE_STATION`).
+  - `ApiError` and the `ErrorCode` enum (including `ErrorCode.MapsUpstreamError` and `ErrorCode.NoUsableStation`).
   - `AppDeps` and `buildApp` in `src/app.ts`; the v1 plugin in `src/routes/v1/index.ts`.
   - `requireSnapshot`, `toStationDto`, `toSnapshotMeta`, `StationDto` and `SnapshotMeta` Zod schemas (export them from `src/schemas.ts` for reuse).
   - Test helpers in `test/helpers.ts`.
@@ -365,8 +394,10 @@ Server log from that run (no URLs, coordinates, or IPs; `reqId` is Fastify's per
 - `requireSnapshot(store: SnapshotStore, log: FastifyBaseLogger): Promise<Snapshot>` in `src/snapshot/store.ts`.
 - `toStationDto(station, options?)` in `src/presenters.ts`, where `options` is `{ distanceMeters? }`, optionally with `{ mode, min, now: Date }`. `toSnapshotMeta(snapshot, now)`.
 - `src/schemas.ts` exports `StationDtoSchema`, `SnapshotMetaSchema`, `ErrorResponseSchema`, the `StationDto` and `SnapshotMeta` types, and `errorResponses(...statuses)` for route `response` maps.
-- `src/errors.ts` exports `ApiError(statusCode, code, message)`, `ErrorCode`, `ERROR_CODES`, and `registerErrorHandling`.
-- `src/appCheck.ts` exports `AppCheckVerifier`, `FirebaseAppCheckVerifier`, `AllowAllAppCheckVerifier`, `appCheckHook`, and `APP_CHECK_HEADER_NAME`.
+- `src/errors.ts` exports `ApiError(statusCode, code: ErrorCode, message)`, the `ErrorCode` enum, and `registerErrorHandling`.
+- `src/config.ts` exports `loadConfig`, `ApiConfig`, `ConfigError`, and the enums `SnapshotStoreKind` (`firestore`, `file`), `MapsProviderKind` (`fake`, `apple`), and `LogLevel` (Pino's level names). `ApiConfig`'s `SNAPSHOT_STORE`, `MAPS_PROVIDER`, and `LOG_LEVEL` have those types.
+- `src/logging.ts` exports `Severity` (Cloud Logging's `DEFAULT`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`), `loggerOptions`, and `registerRequestLogging`.
+- `src/appCheck.ts` exports `AppCheckVerifier`, `AppCheckTokenClient`, `FirebaseAppCheckVerifier`, `AllowAllAppCheckVerifier`, `appCheckHook`, and `APP_CHECK_HEADER_NAME`.
 - `src/routes/v1/index.ts` exports `v1Routes` and `V1Options` (`config`, `snapshotStore`, `appCheck`, `now`). Every route registered inside it gets `security` and `401`/`429` responses automatically.
 - `test/helpers.ts` exports `buildTestApp(options?)` (returns `{ app, config, logs, appCheck }`), `InMemorySnapshotStore`, `StaticAppCheckVerifier`, `LogCapture`, `captureLogger`, `testStations`, `testSnapshot`, `VALID_TOKEN`, `AUTH`, `UUID_STATION_ID`, and `SNAPSHOT_AGE_SECONDS`.
 - `renderOpenApi()` in `src/openapi.ts`; EP-04 must run `pnpm openapi` after adding routes, or `test/openapi.test.ts` fails.

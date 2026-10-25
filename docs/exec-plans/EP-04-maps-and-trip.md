@@ -71,9 +71,9 @@ Terms:
 What exists after EP-03:
 
 - `buildApp(deps)` in `services/api/src/app.ts` and the v1 plugin in `services/api/src/routes/v1/index.ts`, which handles App Check, rate limiting (60 per minute per IP), and station routes.
-- `ApiError` with codes `MAPS_UPSTREAM_ERROR` (502) and `NO_USABLE_STATION` (503) already defined.
+- `ApiError` with codes `ErrorCode.MapsUpstreamError` (502, `MAPS_UPSTREAM_ERROR`) and `ErrorCode.NoUsableStation` (503, `NO_USABLE_STATION`) already defined.
 - `requireSnapshot`, `toStationDto`, `toSnapshotMeta`, and the `StationDto` and `SnapshotMeta` schemas in `src/schemas.ts`.
-- `ApiConfig` with `MAPS_PROVIDER`, `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, and `APPLE_MAPS_KEY_SECRET` (validated: all three required when the provider is `apple`).
+- `ApiConfig` with `MAPS_PROVIDER` (a `MapsProviderKind` enum from `src/config.ts`: `Fake = 'fake'`, `Apple = 'apple'`), `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, and `APPLE_MAPS_KEY_SECRET` (validated: all three required when the provider is `apple`).
 - Test helpers in `services/api/test/helpers.ts`.
 
 From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, `LatLng`, constants, and fixtures (`LOOP`, `offsetMeters`, `makeStation`, `makeSnapshot`, `FIXTURE_NOW`).
@@ -93,7 +93,7 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
      steps: RouteStep[];
    }
    export interface MapsProvider {
-     readonly name: 'fake' | 'apple';
+     readonly name: MapsProviderKind;
      search(q: string, near: LatLng): Promise<Place[]>;
      directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions>;
    }
@@ -159,7 +159,7 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
    ```
 
    1. If `!checkServiceArea(to)`, return outcome `destination_outside_service_area`. Otherwise, if `!checkServiceArea(from)`, return `origin_outside_service_area`. Both have `pickup: null`, `dropoff: null`, `legs: []`, `totals: { distanceMeters: 0, durationSeconds: 0 }`, and `warnings: []`.
-   2. `pickup = selectStation(StationMode.Pickup, from, minBikes, ...)` and `dropoff = selectStation(StationMode.Dropoff, to, minDocks, ...)`. If either is `null`, throw `ApiError(503, 'NO_USABLE_STATION')`.
+   2. `pickup = selectStation(StationMode.Pickup, from, minBikes, ...)` and `dropoff = selectStation(StationMode.Dropoff, to, minDocks, ...)`. If either is `null`, throw `ApiError(503, ErrorCode.NoUsableStation)`.
    3. If `pickup.station.id === dropoff.station.id`, return outcome `walk_instead` with one leg `directions(from, to, 'Walking')`.
    4. Otherwise, fetch three legs in parallel with `Promise.all`:
       - walk: `from` → pickup
@@ -167,7 +167,7 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
       - walk: dropoff → `to`
 
       Return outcome `ok`.
-   5. `MapsUpstreamError` becomes `ApiError(502, 'MAPS_UPSTREAM_ERROR')`.
+   5. `MapsUpstreamError` becomes `ApiError(502, ErrorCode.MapsUpstreamError)`.
 
    Each leg is `{ kind: 'walk' | 'ride', from: LatLng, to: LatLng, distanceMeters, durationSeconds, polyline, steps }`. `totals` sums the legs. `warnings` collects the non-null selection warnings (pickup first). `pickup` and `dropoff` are `toStationDto(station, { distanceMeters, mode, min })`; with a low-availability warning, `meetsThreshold` is false.
 

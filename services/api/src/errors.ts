@@ -1,19 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 
-export const ERROR_CODES = [
-  'VALIDATION_ERROR',
-  'APP_CHECK_REQUIRED',
-  'APP_CHECK_INVALID',
-  'STATION_NOT_FOUND',
-  'NOT_FOUND',
-  'RATE_LIMITED',
-  'MAPS_UPSTREAM_ERROR',
-  'SNAPSHOT_UNAVAILABLE',
-  'NO_USABLE_STATION',
-  'INTERNAL_ERROR',
-] as const;
-
-export type ErrorCode = (typeof ERROR_CODES)[number];
+export enum ErrorCode {
+  ValidationError = 'VALIDATION_ERROR',
+  AppCheckRequired = 'APP_CHECK_REQUIRED',
+  AppCheckInvalid = 'APP_CHECK_INVALID',
+  StationNotFound = 'STATION_NOT_FOUND',
+  NotFound = 'NOT_FOUND',
+  RateLimited = 'RATE_LIMITED',
+  MapsUpstreamError = 'MAPS_UPSTREAM_ERROR',
+  SnapshotUnavailable = 'SNAPSHOT_UNAVAILABLE',
+  NoUsableStation = 'NO_USABLE_STATION',
+  InternalError = 'INTERNAL_ERROR',
+}
 
 export interface ErrorBody {
   error: { code: ErrorCode; message: string };
@@ -69,17 +67,17 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
     if (isValidationFailure(error)) {
       const message = validationMessage(error.validation, error.validationContext);
-      return reply.code(400).send(new ApiError(400, 'VALIDATION_ERROR', message).toBody());
+      return reply.code(400).send(new ApiError(400, ErrorCode.ValidationError, message).toBody());
     }
     const errorType = error instanceof Error ? error.name : typeof error;
     const errorMessage = error instanceof Error ? error.message : '';
     request.log.error({ event: 'unhandled_error', errorType, errorMessage }, 'Unhandled error');
     return reply
       .code(500)
-      .send(new ApiError(500, 'INTERNAL_ERROR', 'Internal server error').toBody());
+      .send(new ApiError(500, ErrorCode.InternalError, 'Internal server error').toBody());
   });
 
   app.setNotFoundHandler((_request, reply) =>
-    reply.code(404).send(new ApiError(404, 'NOT_FOUND', 'Route not found').toBody()),
+    reply.code(404).send(new ApiError(404, ErrorCode.NotFound, 'Route not found').toBody()),
   );
 }

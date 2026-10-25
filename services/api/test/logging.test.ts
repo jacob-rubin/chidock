@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { makeSnapshot, makeStation } from '@chidock/shared/testing';
 
 import { loadConfig } from '../src/config.js';
-import { loggerOptions } from '../src/logging.js';
+import { Severity, loggerOptions } from '../src/logging.js';
 import type { SnapshotStore } from '../src/snapshot/store.js';
 import { AUTH, VALID_TOKEN, buildTestApp, type TestApp } from './helpers.js';
 
@@ -19,6 +19,17 @@ async function build(): Promise<TestApp> {
 }
 
 describe('loggerOptions', () => {
+  it('uses Cloud Logging severity names', () => {
+    expect(Severity).toEqual({
+      Default: 'DEFAULT',
+      Debug: 'DEBUG',
+      Info: 'INFO',
+      Warning: 'WARNING',
+      Error: 'ERROR',
+      Critical: 'CRITICAL',
+    });
+  });
+
   it('uses the configured level and Cloud Logging field names', () => {
     const options = loggerOptions(loadConfig({ GCP_PROJECT_ID: 'p', LOG_LEVEL: 'warn' }));
     expect(options.level).toBe('warn');

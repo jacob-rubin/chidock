@@ -1,8 +1,14 @@
-import { DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, nearbyStations } from '@chidock/shared';
+import {
+  DEFAULT_THRESHOLD,
+  MAX_THRESHOLD,
+  MIN_THRESHOLD,
+  StationMode,
+  nearbyStations,
+} from '@chidock/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { ApiError } from '../../errors.js';
+import { ApiError, ErrorCode } from '../../errors.js';
 import { toSnapshotMeta, toStationDto } from '../../presenters.js';
 import { SnapshotMetaSchema, StationDtoSchema, errorResponses } from '../../schemas.js';
 import { requireSnapshot, type SnapshotStore } from '../../snapshot/store.js';
@@ -13,7 +19,7 @@ export interface StationRoutesOptions {
 }
 
 const ModeSchema = z
-  .enum(['pickup', 'dropoff'])
+  .enum(StationMode)
   .describe('pickup counts available bikes; dropoff counts open docks');
 
 const MinSchema = z.coerce
@@ -98,7 +104,7 @@ export const stationRoutes: FastifyPluginAsyncZod<StationRoutesOptions> = async 
       const { mode, min } = request.query;
       const snapshot = await requireSnapshot(snapshotStore, request.log);
       const station = snapshot.stations.find((s) => s.id === request.params.id);
-      if (!station) throw new ApiError(404, 'STATION_NOT_FOUND', 'Station not found');
+      if (!station) throw new ApiError(404, ErrorCode.StationNotFound, 'Station not found');
       const now = options.now();
       return {
         station: mode ? toStationDto(station, { mode, min, now }) : toStationDto(station),

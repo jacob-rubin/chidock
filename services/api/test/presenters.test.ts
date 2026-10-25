@@ -4,6 +4,7 @@ import {
   makeSnapshot,
   makeStation,
 } from '@chidock/shared/testing';
+import { StationMode } from '@chidock/shared';
 import { describe, expect, it } from 'vitest';
 
 import { toSnapshotMeta, toStationDto } from '../src/presenters.js';
@@ -47,19 +48,21 @@ describe('toStationDto', () => {
 
   it('reports meetsThreshold for the given mode and minimum', () => {
     const now = FIXTURE_NOW;
-    expect(toStationDto(station, { mode: 'pickup', min: 6, now }).meetsThreshold).toBe(true);
-    expect(toStationDto(station, { mode: 'pickup', min: 7, now }).meetsThreshold).toBe(false);
-    expect(toStationDto(station, { mode: 'dropoff', min: 1, now }).meetsThreshold).toBe(true);
-    expect(toStationDto(station, { mode: 'dropoff', min: 2, now }).meetsThreshold).toBe(false);
+    const { Pickup, Dropoff } = StationMode;
+    expect(toStationDto(station, { mode: Pickup, min: 6, now }).meetsThreshold).toBe(true);
+    expect(toStationDto(station, { mode: Pickup, min: 7, now }).meetsThreshold).toBe(false);
+    expect(toStationDto(station, { mode: Dropoff, min: 1, now }).meetsThreshold).toBe(true);
+    expect(toStationDto(station, { mode: Dropoff, min: 2, now }).meetsThreshold).toBe(false);
   });
 
   it('marks closed or silent stations as not meeting the threshold', () => {
     const now = FIXTURE_NOW;
     const notRenting = { ...station, renting: false };
     const silent = { ...station, lastReported: FIXTURE_NOW_SECONDS - 3601 };
-    expect(toStationDto(notRenting, { mode: 'pickup', min: 1, now }).meetsThreshold).toBe(false);
-    expect(toStationDto(notRenting, { mode: 'dropoff', min: 1, now }).meetsThreshold).toBe(true);
-    expect(toStationDto(silent, { mode: 'pickup', min: 1, now }).meetsThreshold).toBe(false);
+    const { Pickup, Dropoff } = StationMode;
+    expect(toStationDto(notRenting, { mode: Pickup, min: 1, now }).meetsThreshold).toBe(false);
+    expect(toStationDto(notRenting, { mode: Dropoff, min: 1, now }).meetsThreshold).toBe(true);
+    expect(toStationDto(silent, { mode: Pickup, min: 1, now }).meetsThreshold).toBe(false);
   });
 });
 

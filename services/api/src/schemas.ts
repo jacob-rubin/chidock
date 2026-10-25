@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ERROR_CODES } from './errors.js';
+import { ErrorCode } from './errors.js';
 
 export const StationDtoSchema = z
   .object({
@@ -36,7 +36,7 @@ export const SnapshotMetaSchema = z
 export type SnapshotMeta = z.output<typeof SnapshotMetaSchema>;
 
 export const ErrorResponseSchema = z
-  .object({ error: z.object({ code: z.enum(ERROR_CODES), message: z.string() }) })
+  .object({ error: z.object({ code: z.enum(ErrorCode), message: z.string() }) })
   .meta({ id: 'ErrorResponse' });
 
 export function errorResponses<S extends number>(

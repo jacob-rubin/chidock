@@ -159,7 +159,7 @@ From `@chidock/shared`: `selectStation`, `checkServiceArea`, `haversineMeters`, 
    ```
 
    1. If `!checkServiceArea(to)`, return outcome `destination_outside_service_area`. Otherwise, if `!checkServiceArea(from)`, return `origin_outside_service_area`. Both have `pickup: null`, `dropoff: null`, `legs: []`, `totals: { distanceMeters: 0, durationSeconds: 0 }`, and `warnings: []`.
-   2. `pickup = selectStation('pickup', from, minBikes, ...)` and `dropoff = selectStation('dropoff', to, minDocks, ...)`. If either is `null`, throw `ApiError(503, 'NO_USABLE_STATION')`.
+   2. `pickup = selectStation(StationMode.Pickup, from, minBikes, ...)` and `dropoff = selectStation(StationMode.Dropoff, to, minDocks, ...)`. If either is `null`, throw `ApiError(503, 'NO_USABLE_STATION')`.
    3. If `pickup.station.id === dropoff.station.id`, return outcome `walk_instead` with one leg `directions(from, to, 'Walking')`.
    4. Otherwise, fetch three legs in parallel with `Promise.all`:
       - walk: `from` → pickup

@@ -1,15 +1,19 @@
-export type RefreshReason =
-  | 'INVALID_CONFIG'
-  | 'HTTP_STATUS'
-  | 'NETWORK'
-  | 'INVALID_JSON'
-  | 'INVALID_SHAPE'
-  | 'EMPTY_SNAPSHOT'
-  | 'TOO_FEW_MATCHED'
-  | 'SNAPSHOT_TOO_LARGE'
-  | 'WRITE_FAILED';
+export enum RefreshReason {
+  InvalidConfig = 'INVALID_CONFIG',
+  HttpStatus = 'HTTP_STATUS',
+  Network = 'NETWORK',
+  InvalidJson = 'INVALID_JSON',
+  InvalidShape = 'INVALID_SHAPE',
+  EmptySnapshot = 'EMPTY_SNAPSHOT',
+  TooFewMatched = 'TOO_FEW_MATCHED',
+  SnapshotTooLarge = 'SNAPSHOT_TOO_LARGE',
+  WriteFailed = 'WRITE_FAILED',
+}
 
-export type FeedName = 'station_information' | 'station_status';
+export enum FeedName {
+  StationInformation = 'station_information',
+  StationStatus = 'station_status',
+}
 
 export interface RefreshErrorOptions extends ErrorOptions {
   feed?: FeedName;

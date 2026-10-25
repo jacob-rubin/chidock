@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 import { Firestore } from '@google-cloud/firestore';
 
-import { loadConfig, type JobConfig } from './config.js';
+import { SnapshotWriterKind, loadConfig, type JobConfig } from './config.js';
 import { RefreshError } from './errors.js';
 import type { FetchImpl } from './fetchFeeds.js';
-import { createLogger, type LineSink } from './log.js';
+import { Severity, createLogger, type LineSink } from './log.js';
 import { runRefresh } from './run.js';
 import { FileSnapshotWriter } from './writers/file.js';
 import { FirestoreSnapshotWriter } from './writers/firestore.js';
@@ -22,7 +22,9 @@ export interface MainDeps {
 }
 
 export function createWriter(config: JobConfig): SnapshotWriter {
-  if (config.snapshotWriter === 'file') return new FileSnapshotWriter(config.snapshotFile);
+  if (config.snapshotWriter === SnapshotWriterKind.File) {
+    return new FileSnapshotWriter(config.snapshotFile);
+  }
   return new FirestoreSnapshotWriter(new Firestore({ projectId: config.gcpProjectId }));
 }
 
@@ -45,7 +47,7 @@ export async function main({
     const config = loadConfig(env);
     writer = makeWriter(config);
     const result = await runRefresh({ config, writer, fetchImpl, now });
-    log('INFO', 'snapshot written', {
+    log(Severity.Info, 'snapshot written', {
       event: 'snapshot_written',
       stationCount: result.stationCount,
       bytes: result.bytes,
@@ -55,7 +57,7 @@ export async function main({
     });
     code = 0;
   } catch (error) {
-    log('ERROR', messageOf(error), {
+    log(Severity.Error, messageOf(error), {
       event: 'refresh_failed',
       reason: error instanceof RefreshError ? error.reason : 'UNEXPECTED',
     });
@@ -66,7 +68,7 @@ export async function main({
     try {
       await writer.close();
     } catch (error) {
-      log('WARNING', `writer close failed: ${messageOf(error)}`, {
+      log(Severity.Warning, `writer close failed: ${messageOf(error)}`, {
         event: 'writer_close_failed',
       });
     }

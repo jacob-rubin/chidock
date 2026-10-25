@@ -6,7 +6,7 @@ import {
 } from '@chidock/shared/testing';
 import { describe, expect, it } from 'vitest';
 
-import { RefreshError, type RefreshReason } from '../src/errors.js';
+import { RefreshError, RefreshReason } from '../src/errors.js';
 import { MAX_SNAPSHOT_BYTES, runRefresh } from '../src/run.js';
 import {
   TEST_CONFIG,
@@ -110,10 +110,10 @@ describe('runRefresh', () => {
   });
 
   it.each([
-    ['HTTP_STATUS', { status: { response: () => new Response('', { status: 503 }) } }],
-    ['NETWORK', { info: { reject: new TypeError('fetch failed') } }],
-    ['INVALID_JSON', { info: { response: () => new Response('nope') } }],
-    ['INVALID_SHAPE', { status: { json: { data: {} } } }],
+    [RefreshReason.HttpStatus, { status: { response: () => new Response('', { status: 503 }) } }],
+    [RefreshReason.Network, { info: { reject: new TypeError('fetch failed') } }],
+    [RefreshReason.InvalidJson, { info: { response: () => new Response('nope') } }],
+    [RefreshReason.InvalidShape, { status: { json: { data: {} } } }],
   ] as const)('fails with %s from fetching and writes nothing', async (reason, replies) => {
     await expectFailure(replies, reason);
   });
@@ -123,15 +123,18 @@ describe('runRefresh', () => {
     const status = structuredClone(sampleStationStatusFeed);
     info.data.stations = [];
     status.data.stations = [];
-    await expectFailure({ info: { json: info }, status: { json: status } }, 'EMPTY_SNAPSHOT');
+    await expectFailure(
+      { info: { json: info }, status: { json: status } },
+      RefreshReason.EmptySnapshot,
+    );
   });
 
   it('fails with EMPTY_SNAPSHOT when no station matches', async () => {
-    await expectFailure({ status: statusKeeping(0) }, 'EMPTY_SNAPSHOT');
+    await expectFailure({ status: statusKeeping(0) }, RefreshReason.EmptySnapshot);
   });
 
   it('fails with TOO_FEW_MATCHED when fewer than half the stations match', async () => {
-    const error = await expectFailure({ status: statusKeeping(3) }, 'TOO_FEW_MATCHED');
+    const error = await expectFailure({ status: statusKeeping(3) }, RefreshReason.TooFewMatched);
     expect(error.message).toBe('only 3 of 7 stations have a status');
   });
 
@@ -148,7 +151,7 @@ describe('runRefresh', () => {
   });
 
   it('fails with SNAPSHOT_TOO_LARGE above 900 KiB and never calls the writer', async () => {
-    const error = await expectFailure(syntheticFeeds(2_000, 500), 'SNAPSHOT_TOO_LARGE');
+    const error = await expectFailure(syntheticFeeds(2_000, 500), RefreshReason.SnapshotTooLarge);
     expect(error.message).toMatch(/^snapshot is \d+ bytes; limit is 921600$/);
   });
 

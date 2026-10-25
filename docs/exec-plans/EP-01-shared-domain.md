@@ -148,7 +148,7 @@ Quirks the code and tests must handle (from `docs/DIVVY_API.md` section 5):
    | `MIN_THRESHOLD` | 1 |
    | `MAX_THRESHOLD` | 20 |
 
-   Types: `StationMode = 'pickup' | 'dropoff'` and `SelectionWarning = 'LOW_AVAILABILITY_PICKUP' | 'LOW_AVAILABILITY_DROPOFF' | 'FAR_PICKUP' | 'FAR_DROPOFF'`.
+   Types: string enums `StationMode` (`Pickup = 'pickup'`, `Dropoff = 'dropoff'`) and `SelectionWarning` (`LowAvailabilityPickup = 'LOW_AVAILABILITY_PICKUP'`, `LowAvailabilityDropoff = 'LOW_AVAILABILITY_DROPOFF'`, `FarPickup = 'FAR_PICKUP'`, `FarDropoff = 'FAR_DROPOFF'`). They were string unions until the enum rule in `AGENTS.md` (recorded in EP-02's Decision Log, 2026-10-25).
 
    Functions:
    - `availableCount(station, mode)`: `bikes` for pickup, `docks` for dropoff.

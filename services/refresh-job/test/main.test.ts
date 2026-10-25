@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { FIXTURE_NOW } from '@chidock/shared/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { JobConfig } from '../src/config.js';
+import { SnapshotWriterKind, type JobConfig } from '../src/config.js';
 import { createWriter, isEntryPoint, main, type MainDeps } from '../src/main.js';
 import { FileSnapshotWriter } from '../src/writers/file.js';
 import { FirestoreSnapshotWriter } from '../src/writers/firestore.js';
@@ -205,7 +205,7 @@ describe('createWriter', () => {
   it('builds a FirestoreSnapshotWriter for the firestore writer', async () => {
     const config: JobConfig = {
       ...TEST_CONFIG,
-      snapshotWriter: 'firestore',
+      snapshotWriter: SnapshotWriterKind.Firestore,
       gcpProjectId: 'demo-chidock',
     };
     const writer = createWriter(config);

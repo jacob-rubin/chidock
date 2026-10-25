@@ -36,6 +36,7 @@ After this plan:
 - [x] (2026-10-18 21:07Z) Validation: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm test:integration` exit 0. `dist/main.js` against `http://127.0.0.1:9` exits 1 with one ERROR line. Live `SNAPSHOT_WRITER=file pnpm job:run` wrote 2,074 stations (436,591 bytes). Set the index status to `done`.
 - [x] (2026-10-18 21:09Z) Opened pull request https://github.com/jacob-rubin/chidock/pull/6.
 - [x] (2026-10-18 22:10Z) Owner installed Java with `brew install --cask temurin` (Temurin 27, on `PATH` as `/usr/bin/java`); uninstalled Homebrew's `openjdk@21`. `pnpm test:integration` passes 3/3 on Temurin 27 with no `PATH` change.
+- [x] (2026-10-25 01:22Z) Replaced string-literal union types with string enums, per the new `AGENTS.md` rule: `RefreshReason`, `FeedName`, `Severity`, `SnapshotWriterKind`, `FeedConfigKey` (the `FeedConfig` key list), and `@chidock/shared`'s `StationMode` and `SelectionWarning`. Green baseline first: shared 152, api 1, refresh-job 59. Red: 8 new enum-value tests fail (`expected undefined to deeply equal …`, `expected undefined to be defined`). Green: shared 155, refresh-job 64, integration 3/3; lint, typecheck, and build exit 0.
 
 ## Surprises & Discoveries
 
@@ -64,6 +65,7 @@ After this plan:
 - Decision: besides the plan's unit tests, add `config.test.ts`, `log.test.ts`, and a fake-client `FirestoreSnapshotWriter` unit test, so one batch with two `set`s and one `commit` is proven without Java. Shared fakes live in `test/helpers.ts`. Date: 2026-10-18.
 - Decision: the integration test was written after the Firestore writer, whose behavior its unit test had already driven red-to-green. To show the integration test can fail, a mutation check removed the history-document `set` (3/3 failed), then restored it. Date: 2026-10-18.
 - Decision: use the owner's Temurin cask (Java 27) for the Firestore emulator instead of the `openjdk@21` formula, which was uninstalled. Rationale: owner request; the emulator needs Java 21 or newer, and the cask is on `PATH` without changes. Date: 2026-10-18.
+- Decision: fixed string sets are TypeScript string enums with PascalCase members, and their values stay the same (`SNAPSHOT_WRITER`, log `severity` and `reason`, and API strings are unchanged). Config parses with `z.enum(SnapshotWriterKind)`. `main`'s `UNEXPECTED` stays a literal because it is a log value, not a `RefreshReason`. Rationale: owner request, now a rule in `AGENTS.md`. This also edited paths outside **Owns**, on this branch per `AGENTS.md`: `AGENTS.md`, `packages/shared/src/selection.ts`, `packages/shared/src/index.ts` (enums are now value exports), their tests, the EP-01 type definitions, and EP-04's `selectStation` calls. Date: 2026-10-25.
 
 ## Outcomes & Retrospective
 
@@ -107,7 +109,7 @@ Feed URLs (Divvy, public, no auth; GBFS 2.3 only, per `docs/TECHNICAL_DECISIONS.
    | `GBFS_STATION_STATUS_URL` | Divvy URL above | |
    | `FETCH_TIMEOUT_MS` | 15000 | Positive integer |
 
-2. **Logger (`src/log.ts`).** `log(severity: 'INFO' | 'WARNING' | 'ERROR', message: string, fields?: Record<string, unknown>)` writes one JSON line: `{ severity, message, ...fields }`. Never log response bodies or headers.
+2. **Logger (`src/log.ts`).** `log(severity: Severity, message: string, fields?: Record<string, unknown>)`, where `Severity` is a string enum of `INFO`, `WARNING`, and `ERROR`, writes one JSON line: `{ severity, message, ...fields }`. Never log response bodies or headers.
 
 3. **Fetching (`src/fetchFeeds.ts`).** `fetchFeeds(config, fetchImpl = globalThis.fetch)`:
    - Requests both URLs in parallel, each with `signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)` and headers `accept: application/json` and `user-agent: chidock-refresh-job`.
@@ -244,6 +246,18 @@ pnpm test:integration  -> exit 0 (Temurin 27, no PATH change)
 
 Per-file unit tests: `config` 12, `log` 3, `fetchFeeds` 13, `run` 13, `writers` 6, `main` 12.
 
+**Enum refactor** (2026-10-25). Red, before the enums existed:
+
+```text
+packages/shared      npx vitest run test/index.test.ts test/selection.test.ts  -> Tests 3 failed | 59 passed
+  AssertionError: expected undefined to be defined (exports StationMode, exports SelectionWarning)
+  AssertionError: expected undefined to deeply equal { Object (Pickup, Dropoff) }
+services/refresh-job npx vitest run test/errors.test.ts test/config.test.ts test/log.test.ts test/fetchFeeds.test.ts -> Tests 5 failed | 28 passed
+  AssertionError: expected undefined to deeply equal { …(9) }   (RefreshReason; likewise FeedName, Severity, SnapshotWriterKind, FeedConfigKey)
+```
+
+Green: `pnpm lint`, `pnpm typecheck`, and `pnpm build` exit 0. `pnpm test`: shared 155, api 1, refresh-job 64 (7 files; new `errors.test.ts` has 2). `pnpm test:integration`: 3/3. The emulator needs to run outside the Codex sandbox; inside it, it fails with "port taken". `dist/main.js` against `http://127.0.0.1:9` still prints `{"severity":"ERROR","message":"station_information request failed","event":"refresh_failed","reason":"NETWORK"}` and exits 1.
+
 **Unreachable host** (`SNAPSHOT_WRITER=file GBFS_STATION_INFORMATION_URL=http://127.0.0.1:9/station_information.json GBFS_STATION_STATUS_URL=http://127.0.0.1:9/station_status.json node services/refresh-job/dist/main.js`): exit code 1, stdout is one line, stderr is empty, no snapshot file is written:
 
 ```json
@@ -267,10 +281,10 @@ Per-file unit tests: `config` 12, `log` 3, `fetchFeeds` 13, `run` 13, `writers` 
 - **Depends on:** EP-01 (`@chidock/shared` and `@chidock/shared/testing` exports), EP-00 (scripts, `firebase.json`, root `firebase-tools`).
 - **Libraries:** `@google-cloud/firestore` `^9` and `zod` `^4`.
 - **Modules in `services/refresh-job/src`:**
-  - `config.ts`: `loadConfig(env?): JobConfig`, where `JobConfig` has `snapshotWriter`, `gcpProjectId`, `snapshotFile`, `stationInformationUrl`, `stationStatusUrl`, and `fetchTimeoutMs`. Also exports `DEFAULT_*` constants.
-  - `errors.ts`: `RefreshError` with `reason: RefreshReason`, `feed?`, and `httpStatus?`. `RefreshReason` is one of `INVALID_CONFIG`, `HTTP_STATUS`, `NETWORK`, `INVALID_JSON`, `INVALID_SHAPE`, `EMPTY_SNAPSHOT`, `TOO_FEW_MATCHED`, `SNAPSHOT_TOO_LARGE`, or `WRITE_FAILED`. `main` logs `UNEXPECTED` for any other error.
-  - `log.ts`: `createLogger(sink?)` and `log(severity, message, fields?)`.
-  - `fetchFeeds.ts`: `fetchFeeds(config, fetchImpl?)` returns `{ info, status }`.
+  - `config.ts`: `loadConfig(env?): JobConfig`, where `JobConfig` has `snapshotWriter` (`SnapshotWriterKind` enum: `firestore` or `file`), `gcpProjectId`, `snapshotFile`, `stationInformationUrl`, `stationStatusUrl`, and `fetchTimeoutMs`. Also exports `DEFAULT_*` constants.
+  - `errors.ts`: `RefreshError` with `reason: RefreshReason`, `feed?: FeedName`, and `httpStatus?`. `RefreshReason` is a string enum of `INVALID_CONFIG`, `HTTP_STATUS`, `NETWORK`, `INVALID_JSON`, `INVALID_SHAPE`, `EMPTY_SNAPSHOT`, `TOO_FEW_MATCHED`, `SNAPSHOT_TOO_LARGE`, and `WRITE_FAILED`. `FeedName` is a string enum of `station_information` and `station_status`. `main` logs `UNEXPECTED` for any other error.
+  - `log.ts`: `Severity` enum, `createLogger(sink?)`, and `log(severity, message, fields?)`.
+  - `fetchFeeds.ts`: `fetchFeeds(config: FeedConfig, fetchImpl?)` returns `{ info, status }`. `FeedConfig` is `Pick<JobConfig, FeedConfigKey>`.
   - `run.ts`: `runRefresh({ config, writer, fetchImpl?, now? })` returns `RefreshResult`. Also exports `MAX_SNAPSHOT_BYTES` (921,600) and `MIN_MATCHED_RATIO` (0.5).
   - `writers/types.ts` (`SnapshotWriter`), `writers/file.ts` (`FileSnapshotWriter`), and `writers/firestore.ts` (`FirestoreSnapshotWriter`, `SNAPSHOT_TTL_MS`).
   - `main.ts`: `main(deps?)` returns the exit code; also exports `createWriter(config)` and `isEntryPoint(moduleUrl, argv1)`.

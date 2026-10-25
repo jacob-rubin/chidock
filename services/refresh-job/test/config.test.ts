@@ -1,7 +1,7 @@
 import { defaultSnapshotFilePath } from '@chidock/shared';
 import { describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../src/config.js';
+import { SnapshotWriterKind, loadConfig } from '../src/config.js';
 import { RefreshError } from '../src/errors.js';
 
 const INFO_URL = 'https://gbfs.lyft.com/gbfs/2.3/chi/en/station_information.json';
@@ -20,6 +20,10 @@ function expectInvalidConfig(env: NodeJS.ProcessEnv, mentions: string): void {
 }
 
 describe('loadConfig', () => {
+  it('accepts the SNAPSHOT_WRITER values', () => {
+    expect(SnapshotWriterKind).toEqual({ Firestore: 'firestore', File: 'file' });
+  });
+
   it('defaults to the firestore writer, Divvy 2.3 URLs, and a 15 s timeout', () => {
     expect(loadConfig({ GCP_PROJECT_ID: 'chidock-dev-ab12' })).toEqual({
       snapshotWriter: 'firestore',

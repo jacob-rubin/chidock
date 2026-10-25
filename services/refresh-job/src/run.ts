@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { mergeFeeds, serializeSnapshot, type MergeStats } from '@chidock/shared';
 
 import type { JobConfig } from './config.js';
-import { RefreshError } from './errors.js';
+import { RefreshError, RefreshReason } from './errors.js';
 import { fetchFeeds, type FetchImpl } from './fetchFeeds.js';
 import type { SnapshotWriter } from './writers/types.js';
 
@@ -41,11 +41,11 @@ export async function runRefresh({
   const { snapshot, stats } = mergeFeeds(info, status, fetchedAt);
 
   if (snapshot.stationCount === 0) {
-    throw new RefreshError('EMPTY_SNAPSHOT', 'merged snapshot has no stations');
+    throw new RefreshError(RefreshReason.EmptySnapshot, 'merged snapshot has no stations');
   }
   if (snapshot.stationCount < MIN_MATCHED_RATIO * stats.infoCount) {
     throw new RefreshError(
-      'TOO_FEW_MATCHED',
+      RefreshReason.TooFewMatched,
       `only ${snapshot.stationCount} of ${stats.infoCount} stations have a status`,
     );
   }
@@ -53,7 +53,7 @@ export async function runRefresh({
   const bytes = Buffer.byteLength(serializeSnapshot(snapshot));
   if (bytes > MAX_SNAPSHOT_BYTES) {
     throw new RefreshError(
-      'SNAPSHOT_TOO_LARGE',
+      RefreshReason.SnapshotTooLarge,
       `snapshot is ${bytes} bytes; limit is ${MAX_SNAPSHOT_BYTES}`,
     );
   }
@@ -62,7 +62,9 @@ export async function runRefresh({
     await writer.write(snapshot);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new RefreshError('WRITE_FAILED', `snapshot write failed: ${detail}`, { cause: error });
+    throw new RefreshError(RefreshReason.WriteFailed, `snapshot write failed: ${detail}`, {
+      cause: error,
+    });
   }
 
   return {

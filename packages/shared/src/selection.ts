@@ -13,10 +13,17 @@ export const DEFAULT_THRESHOLD = 2;
 export const MIN_THRESHOLD = 1;
 export const MAX_THRESHOLD = 20;
 
-export type StationMode = 'pickup' | 'dropoff';
+export enum StationMode {
+  Pickup = 'pickup',
+  Dropoff = 'dropoff',
+}
 
-export type SelectionWarning =
-  'LOW_AVAILABILITY_PICKUP' | 'LOW_AVAILABILITY_DROPOFF' | 'FAR_PICKUP' | 'FAR_DROPOFF';
+export enum SelectionWarning {
+  LowAvailabilityPickup = 'LOW_AVAILABILITY_PICKUP',
+  LowAvailabilityDropoff = 'LOW_AVAILABILITY_DROPOFF',
+  FarPickup = 'FAR_PICKUP',
+  FarDropoff = 'FAR_DROPOFF',
+}
 
 export interface NearbyStation {
   station: CompactStation;
@@ -29,11 +36,11 @@ export interface Selection extends NearbyStation {
 
 /** `bikes` already includes e-bikes. */
 export function availableCount(station: CompactStation, mode: StationMode): number {
-  return mode === 'pickup' ? station.bikes : station.docks;
+  return mode === StationMode.Pickup ? station.bikes : station.docks;
 }
 
 export function isUsable(station: CompactStation, mode: StationMode, nowSeconds: number): boolean {
-  const open = mode === 'pickup' ? station.renting : station.returning;
+  const open = mode === StationMode.Pickup ? station.renting : station.returning;
   return open && station.lastReported >= nowSeconds - FRESHNESS_SECONDS;
 }
 
@@ -79,12 +86,17 @@ export function selectStation(
         availableCount(b.station, mode) - availableCount(a.station, mode) || byDistanceThenId(a, b),
     )[0];
   if (lowAvailability) {
-    const warning = mode === 'pickup' ? 'LOW_AVAILABILITY_PICKUP' : 'LOW_AVAILABILITY_DROPOFF';
+    const warning =
+      mode === StationMode.Pickup
+        ? SelectionWarning.LowAvailabilityPickup
+        : SelectionWarning.LowAvailabilityDropoff;
     return { ...lowAvailability, warning };
   }
 
   if (candidate) {
-    return { ...candidate, warning: mode === 'pickup' ? 'FAR_PICKUP' : 'FAR_DROPOFF' };
+    const warning =
+      mode === StationMode.Pickup ? SelectionWarning.FarPickup : SelectionWarning.FarDropoff;
+    return { ...candidate, warning };
   }
   return null;
 }

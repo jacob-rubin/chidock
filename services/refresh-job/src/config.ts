@@ -1,7 +1,7 @@
 import { defaultSnapshotFilePath } from '@chidock/shared';
 import { z } from 'zod';
 
-import { RefreshError } from './errors.js';
+import { RefreshError, RefreshReason } from './errors.js';
 
 export const DEFAULT_STATION_INFORMATION_URL =
   'https://gbfs.lyft.com/gbfs/2.3/chi/en/station_information.json';
@@ -9,7 +9,10 @@ export const DEFAULT_STATION_STATUS_URL =
   'https://gbfs.lyft.com/gbfs/2.3/chi/en/station_status.json';
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
-export type SnapshotWriterKind = 'firestore' | 'file';
+export enum SnapshotWriterKind {
+  Firestore = 'firestore',
+  File = 'file',
+}
 
 export interface JobConfig {
   snapshotWriter: SnapshotWriterKind;
@@ -25,7 +28,7 @@ const feedUrl = (fallback: string) => z.url({ protocol: /^https?$/ }).default(fa
 
 const EnvSchema = z
   .object({
-    SNAPSHOT_WRITER: z.enum(['firestore', 'file']).default('firestore'),
+    SNAPSHOT_WRITER: z.enum(SnapshotWriterKind).default(SnapshotWriterKind.Firestore),
     GCP_PROJECT_ID: z.string().optional(),
     SNAPSHOT_FILE: z.string().min(1).optional(),
     GBFS_STATION_INFORMATION_URL: feedUrl(DEFAULT_STATION_INFORMATION_URL),
@@ -38,7 +41,7 @@ const EnvSchema = z
       .optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.SNAPSHOT_WRITER === 'firestore' && !env.GCP_PROJECT_ID) {
+    if (env.SNAPSHOT_WRITER === SnapshotWriterKind.Firestore && !env.GCP_PROJECT_ID) {
       ctx.addIssue({
         code: 'custom',
         path: ['GCP_PROJECT_ID'],
@@ -51,7 +54,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): JobConfig {
   const parsed = EnvSchema.safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
-    throw new RefreshError('INVALID_CONFIG', `invalid configuration: ${problems.join('; ')}`);
+    throw new RefreshError(
+      RefreshReason.InvalidConfig,
+      `invalid configuration: ${problems.join('; ')}`,
+    );
   }
   const e = parsed.data;
   return {

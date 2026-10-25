@@ -3,7 +3,7 @@ import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/
 import { describe, expect, it } from 'vitest';
 
 import { RefreshError } from '../src/errors.js';
-import { fetchFeeds } from '../src/fetchFeeds.js';
+import { FeedConfigKey, fetchFeeds } from '../src/fetchFeeds.js';
 import {
   INFO_URL,
   STATUS_URL,
@@ -27,6 +27,14 @@ const http = (status: number) => ({
 });
 
 describe('fetchFeeds', () => {
+  it('reads only the feed URLs and the timeout from the job config', () => {
+    expect(FeedConfigKey).toEqual({
+      StationInformationUrl: 'stationInformationUrl',
+      StationStatusUrl: 'stationStatusUrl',
+      FetchTimeoutMs: 'fetchTimeoutMs',
+    });
+  });
+
   it('returns both parsed feeds', async () => {
     const { info, status } = await fetchFeeds(TEST_CONFIG, fakeFetch().fetchImpl);
     expect(info.stations).toHaveLength(sampleStationInformationFeed.data.stations.length);

@@ -1,4 +1,8 @@
-export type Severity = 'INFO' | 'WARNING' | 'ERROR';
+export enum Severity {
+  Info = 'INFO',
+  Warning = 'WARNING',
+  Error = 'ERROR',
+}
 
 export interface LineSink {
   write(chunk: string): unknown;

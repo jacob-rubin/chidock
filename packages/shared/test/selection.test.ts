@@ -8,7 +8,8 @@ import {
   MIN_THRESHOLD,
   NEAR_RADIUS_METERS,
   SERVICE_AREA_RADIUS_METERS,
-  type StationMode,
+  SelectionWarning,
+  StationMode,
   availableCount,
   checkServiceArea,
   isUsable,
@@ -32,13 +33,13 @@ function withCount(
   count: number,
   overrides: Partial<CompactStation> = {},
 ): CompactStation {
-  const counts = mode === 'pickup' ? { bikes: count, ebikes: 0 } : { docks: count };
+  const counts = mode === StationMode.Pickup ? { bikes: count, ebikes: 0 } : { docks: count };
   return stationAt(northMeters, { id: `${mode}-${northMeters}m`, ...counts, ...overrides });
 }
 
 const MODES = [
-  ['pickup', 'LOW_AVAILABILITY_PICKUP', 'FAR_PICKUP'],
-  ['dropoff', 'LOW_AVAILABILITY_DROPOFF', 'FAR_DROPOFF'],
+  [StationMode.Pickup, SelectionWarning.LowAvailabilityPickup, SelectionWarning.FarPickup],
+  [StationMode.Dropoff, SelectionWarning.LowAvailabilityDropoff, SelectionWarning.FarDropoff],
 ] as const;
 
 describe('constants', () => {
@@ -52,17 +53,29 @@ describe('constants', () => {
   });
 });
 
+describe('enums', () => {
+  it('keep the string values the API returns', () => {
+    expect(StationMode).toEqual({ Pickup: 'pickup', Dropoff: 'dropoff' });
+    expect(SelectionWarning).toEqual({
+      LowAvailabilityPickup: 'LOW_AVAILABILITY_PICKUP',
+      LowAvailabilityDropoff: 'LOW_AVAILABILITY_DROPOFF',
+      FarPickup: 'FAR_PICKUP',
+      FarDropoff: 'FAR_DROPOFF',
+    });
+  });
+});
+
 describe('availableCount', () => {
   it('counts all bikes (including e-bikes) for pickup and open docks for dropoff', () => {
     const station = makeStation({ bikes: 4, ebikes: 3, docks: 9 });
-    expect(availableCount(station, 'pickup')).toBe(4);
-    expect(availableCount(station, 'dropoff')).toBe(9);
+    expect(availableCount(station, StationMode.Pickup)).toBe(4);
+    expect(availableCount(station, StationMode.Dropoff)).toBe(9);
   });
 });
 
 describe('isUsable', () => {
   it('accepts a report exactly FRESHNESS_SECONDS old and rejects one a second older', () => {
-    for (const mode of ['pickup', 'dropoff'] as const) {
+    for (const mode of [StationMode.Pickup, StationMode.Dropoff] as const) {
       expect(isUsable(makeStation({ lastReported: NOW - 3600 }), mode, NOW)).toBe(true);
       expect(isUsable(makeStation({ lastReported: NOW - 3601 }), mode, NOW)).toBe(false);
     }
@@ -72,10 +85,10 @@ describe('isUsable', () => {
     const notRenting = makeStation({ renting: false, returning: true });
     const notReturning = makeStation({ renting: true, returning: false });
 
-    expect(isUsable(notRenting, 'pickup', NOW)).toBe(false);
-    expect(isUsable(notRenting, 'dropoff', NOW)).toBe(true);
-    expect(isUsable(notReturning, 'pickup', NOW)).toBe(true);
-    expect(isUsable(notReturning, 'dropoff', NOW)).toBe(false);
+    expect(isUsable(notRenting, StationMode.Pickup, NOW)).toBe(false);
+    expect(isUsable(notRenting, StationMode.Dropoff, NOW)).toBe(true);
+    expect(isUsable(notReturning, StationMode.Pickup, NOW)).toBe(true);
+    expect(isUsable(notReturning, StationMode.Dropoff, NOW)).toBe(false);
   });
 });
 
@@ -198,54 +211,49 @@ describe('selectStation counts', () => {
     const allEbikesNoDocks = stationAt(100, { id: 'ebikes', bikes: 2, ebikes: 2, docks: 0 });
     const docksOnly = stationAt(200, { id: 'docks', bikes: 0, ebikes: 0, docks: 2 });
 
-    expect(selectStation('pickup', LOOP, 2, [allEbikesNoDocks, docksOnly], NOW)?.station.id).toBe(
-      'ebikes',
-    );
-    expect(selectStation('dropoff', LOOP, 2, [allEbikesNoDocks, docksOnly], NOW)?.station.id).toBe(
-      'docks',
-    );
+    expect(
+      selectStation(StationMode.Pickup, LOOP, 2, [allEbikesNoDocks, docksOnly], NOW)?.station.id,
+    ).toBe('ebikes');
+    expect(
+      selectStation(StationMode.Dropoff, LOOP, 2, [allEbikesNoDocks, docksOnly], NOW)?.station.id,
+    ).toBe('docks');
   });
 });
 
 describe('10. nearbyStations', () => {
   const stations = [
-    withCount('pickup', 800, 5, { id: 'e' }),
-    withCount('pickup', 100, 1, { id: 'below-min' }),
-    withCount('pickup', 200, 5, { id: 'b' }),
-    withCount('pickup', 150, 5, { id: 'stale', lastReported: NOW - 3601 }),
-    withCount('pickup', 300, 5, { id: 'c2' }),
-    withCount('pickup', 300, 5, { id: 'c1' }),
-    withCount('pickup', 250, 5, { id: 'closed', renting: false }),
-    withCount('pickup', 50, 2, { id: 'a' }),
+    withCount(StationMode.Pickup, 800, 5, { id: 'e' }),
+    withCount(StationMode.Pickup, 100, 1, { id: 'below-min' }),
+    withCount(StationMode.Pickup, 200, 5, { id: 'b' }),
+    withCount(StationMode.Pickup, 150, 5, { id: 'stale', lastReported: NOW - 3601 }),
+    withCount(StationMode.Pickup, 300, 5, { id: 'c2' }),
+    withCount(StationMode.Pickup, 300, 5, { id: 'c1' }),
+    withCount(StationMode.Pickup, 250, 5, { id: 'closed', renting: false }),
+    withCount(StationMode.Pickup, 50, 2, { id: 'a' }),
   ];
 
   it('returns usable stations meeting min, sorted by distance then id', () => {
-    const result = nearbyStations('pickup', LOOP, 2, stations, NOW, 10);
+    const result = nearbyStations(StationMode.Pickup, LOOP, 2, stations, NOW, 10);
 
     expect(result.map((r) => r.station.id)).toEqual(['a', 'b', 'c1', 'c2', 'e']);
     expect(result[0]?.distanceMeters).toBeCloseTo(50, 6);
   });
 
   it('respects limit and min', () => {
-    expect(nearbyStations('pickup', LOOP, 2, stations, NOW, 2).map((r) => r.station.id)).toEqual([
-      'a',
-      'b',
-    ]);
-    expect(nearbyStations('pickup', LOOP, 1, stations, NOW, 2).map((r) => r.station.id)).toEqual([
-      'a',
-      'below-min',
-    ]);
-    expect(nearbyStations('pickup', LOOP, 3, stations, NOW, 10).map((r) => r.station.id)).toEqual([
-      'b',
-      'c1',
-      'c2',
-      'e',
-    ]);
-    expect(nearbyStations('pickup', LOOP, 2, stations, NOW, 0)).toEqual([]);
+    expect(
+      nearbyStations(StationMode.Pickup, LOOP, 2, stations, NOW, 2).map((r) => r.station.id),
+    ).toEqual(['a', 'b']);
+    expect(
+      nearbyStations(StationMode.Pickup, LOOP, 1, stations, NOW, 2).map((r) => r.station.id),
+    ).toEqual(['a', 'below-min']);
+    expect(
+      nearbyStations(StationMode.Pickup, LOOP, 3, stations, NOW, 10).map((r) => r.station.id),
+    ).toEqual(['b', 'c1', 'c2', 'e']);
+    expect(nearbyStations(StationMode.Pickup, LOOP, 2, stations, NOW, 0)).toEqual([]);
   });
 
   it('uses the mode for usability and counts', () => {
-    const result = nearbyStations('dropoff', LOOP, 2, stations, NOW, 10);
+    const result = nearbyStations(StationMode.Dropoff, LOOP, 2, stations, NOW, 10);
     expect(result.map((r) => r.station.id)).toEqual([
       'a',
       'below-min',

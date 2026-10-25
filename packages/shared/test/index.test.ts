@@ -48,6 +48,8 @@ const RUNTIME_EXPORTS = [
   'DEFAULT_THRESHOLD',
   'MIN_THRESHOLD',
   'MAX_THRESHOLD',
+  'StationMode',
+  'SelectionWarning',
 ];
 
 describe('@chidock/shared entry point', () => {

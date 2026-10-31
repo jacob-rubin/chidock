@@ -15,6 +15,7 @@ import type { AppCheckVerifier } from '../src/appCheck.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig, type ApiConfig } from '../src/config.js';
 import { loggerOptions } from '../src/logging.js';
+import type { MapsProvider } from '../src/maps/types.js';
 import type { SnapshotStore } from '../src/snapshot/store.js';
 
 export const VALID_TOKEN = 'valid-app-check-token-7f3a';
@@ -107,6 +108,8 @@ export interface TestAppOptions {
   env?: Record<string, string>;
   snapshot?: Snapshot | null;
   snapshotStore?: SnapshotStore;
+  /** Defaults to the app's cached fake provider. */
+  maps?: MapsProvider;
   appCheck?: AppCheckVerifier;
   now?: () => Date;
 }
@@ -134,6 +137,7 @@ export async function buildTestApp(options: TestAppOptions = {}): Promise<TestAp
   const app = await buildApp({
     config,
     snapshotStore,
+    maps: options.maps,
     appCheck,
     now: options.now ?? (() => FIXTURE_NOW),
     logStream: logs,

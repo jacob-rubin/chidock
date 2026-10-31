@@ -28,20 +28,30 @@ After this plan:
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-03 is `done`.
-- [ ] Dependencies (`jose`, `lru-cache`, `@google-cloud/secret-manager`).
-- [ ] `MapsProvider` types and `MapsUpstreamError`.
-- [ ] Fake provider and places fixture.
-- [ ] Search cache wrapper.
-- [ ] Apple token manager, secret loader, and Apple provider.
-- [ ] `createMapsProvider(config)` factory.
-- [ ] Trip planning (`src/trip/planTrip.ts`) and the trip service (`src/services/tripService.ts`).
-- [ ] Routes `places.ts` and `trip.ts`; wire into the app, server, and v1 plugin.
-- [ ] Tests; regenerate OpenAPI; validation; index; pull request.
+- [x] (2026-10-27 00:20Z) Created `codex/ep-04-maps-and-trip` from `main` at `542e0a6`; EP-03 is `done` in the index. Baseline: api 88 of 89 passed in the sandbox; the one failure is `server.test.ts` (`listen EPERM`), which passes outside the sandbox.
+- [x] (2026-10-27 00:21Z) Dependencies installed: `jose` 6.2.12, `lru-cache` 11.5.3, `@google-cloud/secret-manager` 7.2.0.
+- [x] (2026-10-27 00:22Z) `MapsProvider` types, string enums, and `MapsUpstreamError` (`src/maps/types.ts`).
+- [x] (2026-10-27 00:23Z) Fake provider, places fixture, and `maps_request` usage logging. Red: 6 of 6 failed (`Error: Not implemented`). Green: 6 passed.
+- [x] (2026-10-27 00:25Z) Search cache wrapper. Red: 2 of 5 failed against a pass-through stub (`expected "vi.fn()" to be called 1 times, but got 2 times`). Then the TTL test failed against the real cache (`expected 2 times, but got 1`; see Surprises). Green: 5 passed with an injectable clock.
+- [x] (2026-10-27 00:27Z) Secret loader and Apple token manager. Red: 11 of 11 failed (`Error: Not implemented`; `expected Error: Not implemented to be an instance of MapsUpstreamError`). Green: 11 passed.
+- [x] (2026-10-27 00:28Z) Apple provider. Red: 14 of 14 failed. Green: 14 passed.
+- [x] (2026-10-27 00:29Z) `createMapsProvider(config, logger)` factory. Red: 3 of 3 failed (`Error: Not implemented`). Green: 3 passed.
+- [x] (2026-10-27 00:30Z) Trip planning (`src/trip/planTrip.ts`). Red: 13 of 13 failed (`Error: Not implemented`; `expected Error: Not implemented to be an instance of ApiError`). Green: 13 passed. Trip service (`src/services/tripService.ts`): red 3 of 3, green 3 passed.
+- [x] (2026-10-27 00:32Z) Routes `places.ts` and `trip.ts` wired into the app and v1 plugin. Red: 30 of 30 failed (`expected 404 to be 200`). The first green run had 2 failures. One was a test error: `q=o` is below the 2-character minimum, so the cap test now uses its own 12-place fake. The other was `expected 200 to be 429` for the 21st search (see Surprises). Green: 30 passed.
+- [x] (2026-10-27 00:33Z) `test/openapi.test.ts` updated for the new paths, parameters, and schemas. Red: the committed document no longer matched. Green after regenerating `docs/api/openapi.json`: identical SHA-1 (`f8ca2788…`) on two runs.
+- [x] (2026-10-27 00:34Z) Validation: lint, typecheck, test, and build exit 0; manual `curl` check with a live Divvy snapshot and fake maps.
+- [x] (2026-10-27 00:40Z) Plan and index updated.
+- [x] (2026-10-31 19:20Z) Owner approved committing, pushing, and opening the pull request. Revalidated lint, typecheck, all 395 unit tests, build, and deterministic OpenAPI generation before publication.
 
 ## Surprises & Discoveries
 
-None yet.
+- `@fastify/rate-limit` runs at most one limiter per request: each hook checks and sets a shared `rateLimitRan` request flag. The v1 plugin's `app.rateLimit()` hook runs first, so a route-level `config: { rateLimit: { max: 20 } }` was skipped, and the 21st search returned 200 (`expected 200 to be 429`). `app.printRoutes({ includeHooks: true })` showed the route hook was attached; `rateLimitRequestHandler` in `@fastify/rate-limit` 11.2.1 returns early when the flag is set.
+- `lru-cache` 11 never expires an entry whose start time is `0`, because it treats a falsy start as "no TTL". By default it also reuses one clock reading for 1 ms (`ttlResolution`). A Vitest fake clock therefore never expired the entry. The search cache now takes an optional `now` clock, and sets `ttlResolution: 0` when one is given.
+- The Codex sandbox resolves `pnpm` to a bundled copy whose pre-run dependency check fails with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`, as EP-03 recorded. Scripts ran through the nvm pnpm (`~/.nvm/versions/node/v26.11.1/lib/node_modules/pnpm/bin/pnpm.mjs`) outside the sandbox. That also covered the port binding `server.test.ts` needs. In the sandbox, Vitest ran directly (`../../node_modules/.bin/vitest run`).
+- Checked against Apple's documentation on 2026-10-26 ([`/v1/directions`](https://developer.apple.com/documentation/applemapsserverapi/-v1-directions), [`DirectionsResponse`](https://developer.apple.com/documentation/applemapsserverapi/directionsresponse)):
+  - The response has the plan's shape: `routes[].stepIndexes` index the top-level `steps`, `steps[].stepPathIndex` indexes the top-level `stepPaths`, and adjacent step paths share an endpoint.
+  - `transportType` accepts `Automobile` (the default), `Walking`, and `Cycling`. Cycling was added in June 2025.
+  - No field names differ from this plan.
 
 ## Decision Log
 
@@ -50,10 +60,30 @@ None yet.
 - Decision: maps errors never include request URLs or coordinates in their messages. Rationale: Apple Maps URLs contain coordinates and queries, and errors get logged (TD-19). Date: 2026-10-13.
 - Decision: each maps call logs `{ event: 'maps_request', provider, operation, outcome, latencyMs }`. Rationale: the spec asks to track Apple Maps usage against its quota; EP-07 can count these. Date: 2026-10-13.
 - Decision: route handlers only take validated input, call one service method, and return its result; snapshot reads, selection, presenters, and `ApiError`s live in services. `trip.ts` calls `createTripService`; `places.ts` calls the `MapsProvider` directly because it is already the service. Rationale: EP-03 split `src/routes/v1/stations.ts` the same way (`src/services/stationService.ts`), and this keeps the routes consistent. Date: 2026-10-25.
+- Decision: fixed string sets are string enums, not the union types in the Plan of Work. `TransportType { Walking = 'Walking', Cycling = 'Cycling' }` and `MapsOperation` and `MapsRequestOutcome` live in `src/maps/types.ts`. `LegKind { Walk = 'walk', Ride = 'ride' }` and `TripOutcome` (`ok`, `walk_instead`, `destination_outside_service_area`, `origin_outside_service_area`) live in `src/trip/types.ts`, which `planTrip.ts` re-exports. Wire values are unchanged. Rationale: the enum rule in `AGENTS.md`; a separate types file lets `src/schemas.ts` import the enums without a cycle through `planTrip.ts`. Date: 2026-10-27.
+- Decision: `AppDeps.maps` is optional; when omitted, `buildApp` calls `createMapsProvider(config, app.log)`. `src/server.ts` and `src/openapi.ts` are therefore unchanged. Rationale: the provider logs through the app's own logger without building a logger before the app. The OpenAPI document always uses the default fake provider, and the Apple provider still loads its key lazily. Date: 2026-10-27.
+- Decision: `/v1/places/search` has its own 20-per-minute limiter, a route `onRequest` hook built with `app.createRateLimit`, in addition to the v1 limit of 60. A search therefore counts toward both limits, and the 429 carries `Retry-After` and `RATE_LIMITED`. Rationale: the plan's route-level `config.rateLimit` is skipped after the v1 limiter has run (see Surprises). The v1 limiter still runs before App Check, so floods of bad tokens are throttled before verification. Date: 2026-10-27.
+- Decision: `MapsUpstreamError` becomes `ApiError(502, MAPS_UPSTREAM_ERROR)` in one helper, `translateMapsErrors` (`src/maps/errors.ts`). Both `planTrip` and the search route use it. The client message is fixed ("Maps service is unavailable"). Rationale: search errors also need a 502, and `src/errors.ts` is outside this plan's paths. Date: 2026-10-27.
+- Decision: the secret loader is `createSecretTextLoader(name, createClient?)` in `src/maps/apple/secret.ts`. It returns a cached `() => Promise<string>`, creates the Secret Manager client on first use, and rejects an empty secret. The token manager also caches the imported key, and drops it after a failure so the next call retries. Rationale: the plan's `loadSecretText(name)` needs a module-level cache that tests cannot reset; the factory gives each provider its own cache. Date: 2026-10-27.
+- Decision: Apple HTTP failures read `Apple Maps <operation> request failed (status <n>)` for non-2xx responses and `Apple Maps <operation> request failed` for network errors and timeouts. Malformed bodies read `Apple Maps <operation> response was malformed`, and an empty route list reads `No route found`. The original error is not attached as `cause`. Rationale: network errors can embed the request URL, which contains coordinates and queries (TD-19). Date: 2026-10-27.
+- Decision: leg distances and durations are rounded to integers, and `walk_instead` returns no warnings. Rationale: the OpenAPI contract declares integers. A `walk_instead` response shows no station cards, so station warnings do not apply. Date: 2026-10-27.
+- Decision: `services/api/test/openapi.test.ts` changed outside this plan's owned paths. It now lists the two new paths and checks their parameters and the `Trip`, `TripLeg`, `Place`, and `LatLng` schemas. Rationale: it asserts the exact path list, so it must change when routes are added. AGENTS.md says to record such changes here. Date: 2026-10-27.
+- Decision: trip test fixtures live in `services/api/test/trip/fixtures.ts`, and the Apple test key helper lives in `services/api/test/maps/appleKeys.ts`. The secret loader has its own test file (`test/maps/appleSecret.test.ts`), and so does the factory (`test/maps/index.test.ts`). Rationale: all four are under the owned test paths and keep the listed test files focused. Date: 2026-10-27.
 
 ## Outcomes & Retrospective
 
-Not started.
+Implementation complete; the owner approved committing, pushing, and opening a pull request on 2026-10-31. What exists now:
+
+- `GET /v1/trip` returns a pickup station, a dropoff station, walk, ride, and walk legs, totals, warnings, and snapshot metadata.
+- `GET /v1/places/search` searches through the maps provider, with a 24-hour cache and its own rate limit.
+- The fake provider serves both endpoints today.
+- The Apple provider is complete and fully unit-tested with mocked HTTP: token exchange, a retry on 401, timeouts, response mapping, and scrubbed errors. Setting `MAPS_PROVIDER=apple` in EP-09 turns it on.
+
+Every Validation and Acceptance item has a passing automated test. The API suite grew from 89 to 176 tests.
+
+Not done: the Apple provider has not been run against the live Apple Maps Server API, because there are no credentials yet (EP-09).
+
+Lessons: route-level `@fastify/rate-limit` configuration replaces the plugin's limiter rather than adding to it. Caches that read their own clock need an injectable clock to be testable.
 
 ## Context and Orientation
 
@@ -278,13 +308,57 @@ Example `/v1/trip` response (fake maps, abbreviated):
 }
 ```
 
-Record installed versions here.
+**Installed versions:** `jose` 6.2.12, `lru-cache` 11.5.3, `@google-cloud/secret-manager` 7.2.0. Toolchain: Node 26.11.1, pnpm 11.25.0, Vitest 5.0.5, TypeScript 6.0.3.
+
+**Red-green evidence.** Command: `../../node_modules/.bin/vitest run <file>` in `services/api`. Each red run used a stub that threw or rejected `Not implemented`, or a pass-through.
+
+| Behavior | Red (before implementation) | Green |
+| --- | --- | --- |
+| Fake provider (`test/maps/fake.test.ts`) | 6 failed: `Error: Not implemented` | 6 passed |
+| Search cache (`searchCache`) | 2 failed: `expected "vi.fn()" to be called 1 times, but got 2 times`; then the TTL test: `expected 2 times, but got 1` | 5 passed |
+| Secret loader and token manager (`appleSecret`, `appleToken`) | 11 failed: `Error: Not implemented`; `expected Error: Not implemented to be an instance of MapsUpstreamError` | 11 passed |
+| Apple provider (`appleClient`) | 14 failed | 14 passed |
+| Provider factory (`test/maps/index.test.ts`) | 3 failed: `Error: Not implemented` | 3 passed |
+| Trip planning (`planTrip`) | 13 failed: `Error: Not implemented`; `expected Error: Not implemented to be TypeError: bug` | 13 passed |
+| Trip service (`tripService`) | 3 failed: `Error: Not implemented` | 3 passed |
+| Routes (`test/trip/routes.test.ts`) | 30 failed: `expected 404 to be 200`; then `expected 200 to be 429` for the 21st search | 30 passed |
+| OpenAPI (`openapi`) | committed document did not match the generated one | 6 passed after `pnpm openapi` |
+
+**Final checks (2026-10-27, outside the sandbox, through the nvm pnpm):**
+
+```text
+pnpm lint       -> All matched files use Prettier code style! (exit 0)
+pnpm typecheck  -> exit 0
+pnpm test       -> shared 155 passed; refresh-job 64 passed; api 21 files, 176 passed (exit 0)
+pnpm build      -> exit 0
+pnpm openapi    -> twice; docs/api/openapi.json SHA-1 f8ca2788efeadc5d255a0685fbc018e63b1510bc both times
+```
+
+**Publication checks (2026-10-31).** Reran `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` through `node /Users/jacobrubin/.nvm/versions/node/v26.11.1/lib/node_modules/pnpm/bin/pnpm.mjs` outside the sandbox; all exited 0. Unit tests: shared 155, refresh-job 64, API 176 (395 total). Reran `pnpm openapi` twice; both runs produced SHA-1 `f8ca2788efeadc5d255a0685fbc018e63b1510bc`, matching the previously validated contract. No implementation behavior changed during publication, so no new red run was required; the implementation's red-green evidence is recorded above. Live Apple Maps remains unverified until EP-09 supplies credentials.
+
+**Manual check.** `SNAPSHOT_WRITER=file pnpm job:run` wrote a live snapshot of 2,076 stations. Then `APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file MAPS_PROVIDER=fake` started the API, and:
+
+```text
+GET /v1/places/search?q=navy
+{"places":[{"name":"Navy Pier","address":null,"lat":41.8917,"lng":-87.6086}]}
+
+GET /v1/trip?from=41.8781,-87.6298&to=41.8917,-87.6086   (abbreviated)
+outcome ok; pickup "State St & Van Buren St" (6 bikes, 191 m, meetsThreshold true);
+dropoff "Navy Pier" (17 docks, 292 m); legs walk 249 m/178 s, ride 2767 m/615 s, walk 380 m/271 s;
+totals 3396 m/1064 s; warnings []; snapshot ageSeconds 15, stale false
+```
+
+The server's log lines for those calls held only `maps_request` events (`provider`, `operation`, `outcome`, `latencyMs`) and `request` events (method, route pattern, status, latency): no query text and no coordinates.
 
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-03 (app, errors, schemas, helpers) and EP-01 (selection functions, fixtures).
 - **Libraries:** `jose`, `lru-cache`, `@google-cloud/secret-manager` (latest).
-- **Exports:** `MapsProvider`, `Place`, `Directions`, `TransportType`, `MapsUpstreamError`, `createMapsProvider` (`src/maps/index.ts`), `planTrip` and `TripResult` (`src/trip/planTrip.ts`), and `createTripService`, `TripService`, and `TripQuery` (`src/services/tripService.ts`).
+- **Exports:**
+  - `src/maps/index.ts`: `MapsProvider`, `Place`, `RouteStep`, `Directions`, `TransportType`, `MapsUpstreamError`, `createMapsProvider(config, logger, deps?)`.
+  - `src/trip/planTrip.ts`: `planTrip`, `TripResult`, `TripLeg`, `TripOutcome`, `LegKind`.
+  - `src/services/tripService.ts`: `createTripService`, `TripService`, `TripQuery`.
+  - `AppDeps.maps?: MapsProvider` in `src/app.ts`.
 - **HTTP contract added to `docs/api/openapi.json`:** `GET /v1/trip` and `GET /v1/places/search`.
 - **Runtime configuration used by EP-07 and EP-09:**
   - `MAPS_PROVIDER` (`fake` or `apple`), `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, `APPLE_MAPS_KEY_SECRET`.

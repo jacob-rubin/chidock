@@ -12,6 +12,8 @@ import { APP_CHECK_HEADER_NAME, type AppCheckVerifier } from './appCheck.js';
 import type { ApiConfig } from './config.js';
 import { registerErrorHandling } from './errors.js';
 import { loggerOptions, registerRequestLogging } from './logging.js';
+import { createMapsProvider } from './maps/index.js';
+import type { MapsProvider } from './maps/types.js';
 import { healthRoutes } from './routes/health.js';
 import { v1Routes } from './routes/v1/index.js';
 import type { SnapshotStore } from './snapshot/store.js';
@@ -20,6 +22,8 @@ export interface AppDeps {
   config: ApiConfig;
   snapshotStore: SnapshotStore;
   appCheck: AppCheckVerifier;
+  /** Defaults to the provider MAPS_PROVIDER selects, logging through the app's logger. */
+  maps?: MapsProvider;
   now?: () => Date;
   logStream?: NodeJS.WritableStream;
 }
@@ -61,6 +65,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/v1',
     config,
     snapshotStore: deps.snapshotStore,
+    maps: deps.maps ?? createMapsProvider(config, app.log),
     appCheck: deps.appCheck,
     now: deps.now ?? (() => new Date()),
   });

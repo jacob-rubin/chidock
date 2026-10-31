@@ -42,8 +42,10 @@ describe('OpenAPI document', () => {
     const { paths } = await render();
     expect(Object.keys(paths).sort()).toEqual([
       '/healthz',
+      '/v1/places/search',
       '/v1/stations/nearby',
       '/v1/stations/{id}',
+      '/v1/trip',
     ]);
 
     const health = paths['/healthz']?.get;
@@ -53,6 +55,8 @@ describe('OpenAPI document', () => {
     for (const [route, statuses] of [
       ['/v1/stations/nearby', ['200', '400', '401', '429', '503']],
       ['/v1/stations/{id}', ['200', '400', '401', '404', '429', '503']],
+      ['/v1/trip', ['200', '400', '401', '429', '502', '503']],
+      ['/v1/places/search', ['200', '400', '401', '429', '502']],
     ] as const) {
       const op = paths[route]?.get;
       expect(op?.security).toEqual([{ AppCheck: [] }]);
@@ -83,6 +87,37 @@ describe('OpenAPI document', () => {
       maximum: 20,
       default: 5,
     });
+  });
+
+  it('lists the trip and place search parameters', async () => {
+    const { paths } = await render();
+    const trip = Object.fromEntries(
+      (paths['/v1/trip']?.get?.parameters ?? []).map((p) => [p.name, p]),
+    );
+    expect(Object.keys(trip).sort()).toEqual(['from', 'minBikes', 'minDocks', 'to']);
+    expect(trip.from).toMatchObject({ in: 'query', required: true });
+    expect(trip.from?.schema).toMatchObject({ type: 'string', pattern: expect.any(String) });
+    expect(trip.minBikes?.schema).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: 20,
+      default: 2,
+    });
+
+    const search = Object.fromEntries(
+      (paths['/v1/places/search']?.get?.parameters ?? []).map((p) => [p.name, p]),
+    );
+    expect(search.q).toMatchObject({ in: 'query', required: true });
+    expect(search.q?.schema).toMatchObject({ type: 'string', minLength: 2, maxLength: 100 });
+    expect(search.near?.required).not.toBe(true);
+    expect(search.near?.schema).toMatchObject({ default: '41.8781,-87.6298' });
+  });
+
+  it('names the trip and place schemas', async () => {
+    const doc = await render();
+    expect(Object.keys(doc.components.schemas)).toEqual(
+      expect.arrayContaining(['Trip', 'TripLeg', 'Place', 'LatLng']),
+    );
   });
 
   it('is deterministic and matches the committed docs/api/openapi.json', async () => {

@@ -88,6 +88,7 @@ After this plan, a developer can run the refresh job to a file (`SNAPSHOT_WRITER
 - Decision: station endpoint logic lives in `createStationService({ snapshotStore, now })` (`src/services/stationService.ts`) with `findNearby` and `getStation`; route handlers only pass validated input and `request.log` to it. The service imports only Fastify's logger type, so it is unit-tested without HTTP. Schemas stay in the route file because they describe HTTP input and OpenAPI. `routes/v1/index.ts` and `app.ts` are unchanged; they only wire plugins. Rationale: the owner asked to separate route logic into services. Date: 2026-10-25.
 - Decision: every route service lives in `src/services/` (tests in `test/services/`), one `<name>Service.ts` per router; pure domain logic such as EP-04's `src/trip/planTrip.ts` stays in its own folder. Rationale: the owner chose one shared services folder over per-domain folders. Date: 2026-10-25.
 - Decision: EP-04's plan now has the same rule: handlers call one service method, `src/services/tripService.ts` (`createTripService({ snapshotStore, maps, now })`) wraps `requireSnapshot`, `planTrip`, and `toSnapshotMeta`, and `places.ts` calls the `MapsProvider` directly. EP-04's **Owns** (in its plan and its row in `docs/exec-plans/README.md`) gains `src/services/tripService.ts` and `test/services/tripService.test.ts`, and this plan's **Owns** excludes them. Both files are outside **Owns**; recorded here per `AGENTS.md`. Date: 2026-10-25.
+- Decision: EP-05 embeds the full commit SHA as `APP_VERSION` in the Google Buildpacks API launch command, running the compiled service from the workspace root. Rationale: owner's ExecPlan-only build-method revision; the API env contract and completed implementation do not change. Date: 2026-11-01.
 
 ## Outcomes & Retrospective
 
@@ -131,7 +132,7 @@ The API must never write to Firestore, never call Divvy, and never read `snapsho
    | `SNAPSHOT_STORE` | `'firestore'` | `'firestore'` or `'file'` |
    | `SNAPSHOT_FILE` | `defaultSnapshotFilePath()` | |
    | `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, `APPLE_MAPS_KEY_SECRET` | — | All three required when `MAPS_PROVIDER=apple`. `APPLE_MAPS_KEY_SECRET` is a Secret Manager version name such as `projects/<id>/secrets/apple-maps-private-key/versions/latest` |
-   | `APP_VERSION` | `'dev'` | Set in the Docker image by EP-05 |
+   | `APP_VERSION` | `'dev'` | Embedded in the Google Buildpacks image launch command by EP-05 |
    | `LOG_LEVEL` | `'info'` | |
    | `K_SERVICE` | — | Set automatically by Cloud Run |
 
@@ -407,7 +408,7 @@ pnpm openapi                   -> git diff --exit-code docs/api/openapi.json: no
   - `requireSnapshot`, `toStationDto`, `toSnapshotMeta`, `StationDto` and `SnapshotMeta` Zod schemas (export them from `src/schemas.ts` for reuse).
   - Test helpers in `test/helpers.ts`.
 - **Provides to EP-05 and EP-07:**
-  - Container contract: `node dist/server.js`, listening on `PORT` (default 8080) at `0.0.0.0`.
+  - Container contract: compiled `dist/server.js` in the API package, listening on `PORT` (default 8080) at `0.0.0.0`. EP-05's Google Buildpacks image runs `env NODE_ENV=production APP_VERSION=<full-commit-sha> node services/api/dist/server.js` from the workspace root.
   - Environment variables listed in step 2.
   - Unauthenticated `GET /healthz`.
 - **Contract for the app:** `docs/api/openapi.json`.

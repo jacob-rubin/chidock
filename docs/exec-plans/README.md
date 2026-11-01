@@ -21,7 +21,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-02](EP-02-refresh-job.md) | Station refresh job | EP-01 | `services/refresh-job/**` | N | done |
 | [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | done |
 | [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` | N | not started |
-| [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `Dockerfile`, `.dockerignore`, `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | not started |
+| [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | not started |
 | [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `infra/bootstrap/**`, `infra/ops/**`, `infra/README.md` | Y | not started |
 | [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `infra/modules/environment/**`, `infra/envs/**` | Y | not started |
 | [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `infra/scripts/**` | Y | not started |
@@ -68,6 +68,14 @@ The owner selected GitHub Actions for CI/CD, with dev deployed from `main`, vers
 
 Documentation validation passed: all ten plans retain the required twelve sections, 33 relative Markdown links resolve, seven shell examples parse after substituting documented placeholders, interface names and ownership agree, and legacy CI references are removed. This revision changes documentation only; executable workflows, Terraform, and live verification remain unimplemented, and all plan statuses are preserved.
 
+## Design revision — 2026-11-01
+
+The owner selected Google Cloud Buildpacks through `pack` on GitHub Actions for both images. EP-05 replaces Dockerfile targets with an allowlisted pnpm workspace context, pinned Google builder and `pack` release, separate service entrypoints, and an embedded API commit SHA. Artifact Registry storage, federation, SHA tags, and promotion of tested digests remain as planned. The Docker daemon supports `pack`; builds do not use the Cloud Build service.
+
+This revision changes only documents under `docs/exec-plans/`: EP-05, the EP-00/EP-03 handoffs, EP-08, and this index. EP-05's Decision Log records the owner's override of conflicting Dockerfile/base-image requirements in `AGENTS.md` and `docs/TECHNICAL_DECISIONS.md`; those files are intentionally unchanged. Historical decision entries are retained, and all implementation statuses and progress checkbox states are preserved. No implementation, build, cloud operation, branch creation, or commit is part of this revision.
+
+Documentation validation results are recorded in EP-05's Artifacts and Notes. These checks do not establish that a Buildpacks image or workflow works.
+
 ## Prerequisites on the developer machine
 
 Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google Cloud CLI, Docker, and Java are not.
@@ -77,4 +85,4 @@ Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google
 - **Terraform >= 1.9**: needed for `terraform fmt` and `terraform validate` (EP-06, EP-07): `brew install hashicorp/tap/terraform`.
 - **Google Cloud CLI**: needed only for human steps (EP-06 to EP-09): `brew install --cask google-cloud-sdk`.
 - **GitHub CLI**: needed for human GitHub ID lookup, Actions variable configuration, and workflow inspection in EP-06 to EP-08: `brew install gh`.
-- **Docker**: optional, for local image builds in EP-05. Without it, GitHub Actions builds the images on GitHub-hosted Ubuntu runners.
+- **`pack` CLI and Docker daemon**: optional locally, required for actual Google Buildpacks image builds in EP-05. Install `pack` using `brew install buildpacks/tap/pack` and provide a running Docker daemon. `pack` constructs images using Google's builder without a Dockerfile; the daemon also runs and pushes the resulting images. GitHub-hosted runners provide the daemon and EP-05 installs a pinned, checksum-verified `pack` release. Local image acceptance requires `linux/amd64` support; without these tools, run the credential-free stubbed helper checks and record actual builds/runtime checks in EP-08.

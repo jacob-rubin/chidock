@@ -35,6 +35,7 @@ None yet.
 - Decision: replace the previous pipeline rollout with GitHub Actions, repository configuration variables, and keyless deployer impersonation. Rationale: owner revised CI/CD on 2026-10-16; implementation remains not started. Date: 2026-10-16.
 - Decision: authenticated smoke is required in both environments; remove the earlier unauthenticated-only fallback. Rationale: EP-07 provisions Firebase app IDs before deployment and EP-05 supplies an explicit federated credential adapter. A missing permission is a rollout failure to fix. Date: 2026-10-16.
 - Decision: keep Terraform applies manual, and promote version tags without a GitHub environment approval gate. Rationale: owner confirmed these choices. Date: 2026-10-16.
+- Decision: verify Google's Buildpacks images built by `pack` on GitHub-hosted runners, including any real build/runtime checks deferred from EP-05 for missing local tools. Record the pinned builder and `pack` versions with the digest evidence. Rationale: owner's 2026-11-01 build-method revision; registry, federation, rollout, promotion, and Terraform resources remain as planned. This is documentation only; no rollout evidence or completed progress is implied. Date: 2026-11-01.
 
 ## Outcomes & Retrospective
 
@@ -44,7 +45,7 @@ Not started.
 
 Expected inputs after dependencies are implemented:
 
-- The API and refresh job build from the root Dockerfile's `api` / `refresh-job` targets.
+- The API and refresh job build with `scripts/ci/build-image.sh <api|refresh-job> <image-reference> <commit-sha>`, using `pack` and Google's pinned builder on GitHub-hosted runners with a Docker daemon. EP-05 stages the full pnpm workspace, builds compiled shared code, and selects separate service launch commands. The API's full commit SHA is embedded as `APP_VERSION`. There is no Dockerfile or Cloud Build service.
 - `.github/workflows/ci.yml` runs `pr-checks`; `deploy-dev.yml` checks, builds, pushes SHA-tagged images, deploys digest references, executes refresh, and smoke-tests; `promote-prod.yml` validates a version tag and a successful dev run for its SHA, then promotes existing digests without rebuilding.
 - `infra/bootstrap` creates the projects and state bucket. `infra/ops` creates Artifact Registry, separate `github-dev` / `github-prod` WIF pools/providers, and `gha-deploy-dev` / `gha-deploy-prod` service accounts. `infra/envs/dev` and `infra/envs/prod` create the runtime resources, Firebase apps, alerts, budgets, and initially paused scheduler.
 - `infra/README.md` documents all four roots. Nothing should be assumed applied until the person confirms it.
@@ -68,7 +69,7 @@ Expected inputs after dependencies are implemented:
 
 3. **Rollback**: show how to list prior API revisions and job digests; move API traffic to the previous revision with `gcloud run services update-traffic chidock-api --to-revisions=<REVISION>=100`; update `station-refresh` to the recorded previous digest. Include region and project on every command. A failed smoke does not automatically restore either resource, and a partly completed deployment may have changed one or both. Pause refresh through `refresh_schedule_enabled = false` and a manual Terraform apply. Do not move/re-push release tags. To stop new deployments, the owner can disable the relevant WIF provider through Terraform; existing short-lived tokens may remain valid until expiry.
 
-4. **Evidence and drift fixes**: record the person's results, commit SHA, both digests, workflow run IDs, dev image manifest, alert timing, and Terraform no-change output here. Add only fields proven to drift to the allowed `ignore_changes` lists, with a reason; never exclude whole templates or runtime environment variables.
+4. **Evidence and drift fixes**: record the person's results, commit SHA, both digests, workflow run IDs, dev image manifest, pinned Google builder digest, `pack` version, actual Buildpacks/runtime checks deferred from EP-05, alert timing, and Terraform no-change output here. Add only fields proven to drift to the allowed `ignore_changes` lists, with a reason; never exclude whole templates or runtime environment variables.
 
 ## Concrete Steps
 
@@ -119,7 +120,8 @@ gh run list --repo jacob-rubin/chidock --workflow deploy-dev.yml --branch main -
 gh run rerun DEV_RUN_ID --repo jacob-rubin/chidock
 gh run watch DEV_RUN_ID --repo jacob-rubin/chidock --exit-status
 gh run view DEV_RUN_ID --repo jacob-rubin/chidock
-# Record its head SHA, both deployed digests, and authenticated smoke results.
+# Record head SHA, builder digest, pack version, both deployed digests, and authenticated smoke.
+# Confirm any actual Buildpacks/runtime acceptance deferred from EP-05 before promotion.
 
 # 6. Set refresh_schedule_enabled = true in ignored infra/envs/dev/terraform.tfvars.
 terraform -chdir=infra/envs/dev apply
@@ -160,7 +162,7 @@ Verify invalid version strings and the missing-image path using EP-05's `scripts
 
 Dev evidence, supplied by the person:
 
-1. A PR runs `pr-checks` without cloud credentials. The `main` push workflow succeeds through image deployment, refresh execution, and all authenticated smoke checks.
+1. A PR runs `pr-checks` without cloud credentials, including EP-05's stubbed Buildpacks helper checks. The `main` push workflow builds both images with Google's pinned builder through `pack`, then succeeds through image deployment, refresh execution, and all authenticated smoke checks. Record the builder digest and `pack` version. Complete any real image-build/runtime acceptance deferred from EP-05: both images use a non-root user, compiled shared imports resolve after production pruning, the API reports its full commit SHA, and the job fails against an unreachable feed. Image inspection confirms excluded credentials and development tooling are absent; do not treat stubbed helper checks as real image evidence.
 2. `verify-env.sh dev` passes: enabled scheduler, recent successful execution, `stationCount >= 1500`, snapshot younger than 5 minutes, snapshot history present, authenticated endpoint checks. The successful dev run uploads its exact image pair manifest.
 3. Terraform dev plan reports `No changes.` after GitHub Actions deployment.
 4. Pausing refresh produces the stale-data alert within about 10 minutes; applying Terraform resumes refresh.
@@ -180,13 +182,13 @@ If the first deploy fails, keep the scheduler paused until refresh and smoke pas
 
 ## Artifacts and Notes
 
-Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
+Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, Google builder digest and `pack` version, actual Buildpacks/runtime results, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
 
 This documentation revision does not count as a completed rollout; all human progress checkboxes stay unchecked until verified.
 
 ## Interfaces and Dependencies
 
-- **Depends on:** EP-05 (three workflows, shared checks, smoke credential adapter); EP-07 (environments, paused schedulers); transitively EP-00 to EP-04 and EP-06.
+- **Depends on:** EP-05 (Google Buildpacks helper and images, three workflows, shared checks, smoke credential adapter); EP-07 (environments, paused schedulers); transitively EP-00 to EP-04 and EP-06.
 - **Script:** `infra/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses env and ops Terraform outputs plus the person's Google credentials.
 - **GitHub configuration:** repository variables `GCP_REGION`, `AR_REPO`, `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `GCP_DEV_WIF_PROVIDER`, `GCP_PROD_WIF_PROVIDER`, `GCP_DEV_DEPLOYER_SA`, `GCP_PROD_DEPLOYER_SA`, `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID`. EP-06/EP-07 define their sources. No environment approval configuration is needed.
 - **Hands to EP-09:** working dev/prod on `MAPS_PROVIDER=fake`, the empty `apple-maps-private-key` secret, verified Actions deployment, and the rollback path.

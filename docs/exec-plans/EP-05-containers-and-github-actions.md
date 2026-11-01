@@ -2,13 +2,13 @@
 
 - **Depends on:** EP-02, EP-04
 - **Branch:** `codex/ep-05-containers-and-github-actions`
-- **Owns:** `Dockerfile`, `.dockerignore`, `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**`
+- **Owns:** `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**`
 - **May also edit:** `services/api/package.json` (add the `smoke` script and dependencies); `services/api/tsconfig.json` (include `scripts` in type checking); `.gitignore` (ensure `gha-creds-*.json` is ignored)
 - **Human steps:** No (configuration and the first live workflows are verified in EP-08)
 
 ## Purpose / Big Picture
 
-Package the API and refresh job as container images and define three GitHub Actions workflows:
+Package the API and refresh job as container images using Google Cloud Buildpacks through the `pack` CLI on GitHub-hosted runners, and define three GitHub Actions workflows. Google Buildpacks constructs the images without a Dockerfile; `pack` uses the runner's Docker daemon. Builds do not use the Cloud Build service.
 
 - `.github/workflows/ci.yml`: PRs targeting `main` run lint, type checks, unit tests, Firestore emulator integration tests, and credential-free Terraform format/validate checks. Also expose `workflow_call` so dev deployment reuses the checks.
 - `.github/workflows/deploy-dev.yml`: pushes to `main` run CI, build and push both images tagged with the full commit SHA, deploy dev by digest, execute the refresh job once, and smoke-test the API.
@@ -19,11 +19,11 @@ After this plan, both images build, the smoke script passes locally, and the wor
 ## Progress
 
 - [ ] Create the branch; confirm EP-02 and EP-04 are `done`.
-- [ ] `Dockerfile` targets and credential exclusions in `.dockerignore` / `.gitignore`.
-- [ ] Shared check scripts and promotion validation helpers/tests under `scripts/ci/`.
+- [ ] Google Buildpacks helper, clean workspace build context, pinned builder and `pack` version, and credential exclusions.
+- [ ] Shared check scripts, Buildpacks helper tests, and promotion validation helpers/tests under `scripts/ci/`.
 - [ ] Three workflows, pinned external actions, minimal permissions, concurrency, digest promotion.
 - [ ] Smoke script, Google Auth credential adapter, dependencies, and `smoke` package script.
-- [ ] Local checks, YAML/actionlint review, smoke verification, optional Docker builds; index; pull request.
+- [ ] Local checks, YAML/actionlint review, smoke verification, optional local Buildpacks builds; index; pull request.
 
 ## Surprises & Discoveries
 
@@ -36,18 +36,22 @@ None yet.
 - Decision: the owner selected GitHub Actions, version-tag promotion without approval, and manual Terraform applies. This documentation revision replaces the prior pipeline design; implementation remains not started. Rationale: owner's revised requirements. Date: 2026-10-16.
 - Decision: obtain smoke-test OAuth credentials through `google-auth-library` and give Firebase Admin an explicit credential adapter and signing service-account email. Rationale: the auth action documents a Firebase Admin limitation with federated credential files; remote IAM signing avoids private keys. Date: 2026-10-16.
 - Decision: deployed environments require a Firebase app ID and authenticated smoke checks. Rationale: EP-07 creates app IDs before rollout, so missing configuration must fail visibly. Local testing may explicitly turn off App Check. Date: 2026-10-16.
+- Decision: use Google Cloud Buildpacks through `pack` on GitHub Actions, with the runner's Docker daemon and no Dockerfile or Cloud Build service. This owner requirement supersedes the Dockerfile/base-image portions of TD-07, TD-08, and TD-10 in `docs/TECHNICAL_DECISIONS.md`, the target-layout Dockerfile entry in `AGENTS.md`, and this plan's earlier `pnpm deploy --legacy` packaging decision. Node 24 and all other runtime/deployment decisions remain as currently planned; future runtime changes configure Buildpacks rather than a Docker base image. Rationale: the owner selected Google Buildpacks and explicitly chose the GitHub runner with `pack`. Date: 2026-11-01.
+- Decision: stage an allowlisted copy of the full pnpm workspace, let Google's Node.js buildpack install/build/prune it, and select a launch command for each image. Embed `APP_VERSION` in the API launch command instead of changing Cloud Run environment variables. Rationale: both services need compiled `@chidock/shared`; copying either service directory alone loses workspace dependencies. Date: 2026-11-01.
+- Decision: this revision edits only `docs/exec-plans/`, including the EP-00/EP-03 handoffs, EP-08 rollout, and index; leave implementation statuses and progress checkboxes unchanged. Rationale: the owner authorized documentation only, with no implementation, builds, branches, or commits. Conflicting historical requirements outside this directory are superseded above and those files are intentionally unchanged. Date: 2026-11-01.
 
 ## Outcomes & Retrospective
 
-Not started.
+Implementation not started. The 2026-11-01 documentation revision specifies Google Buildpacks and updates downstream handoffs; it does not establish that any helper, workflow, or image build exists or passes.
 
 ## Context and Orientation
 
-Read `docs/TECHNICAL_DECISIONS.md` TD-04, TD-10 to TD-12, and TD-16. The workspace and application exist after EP-00 to EP-04. The API entry is `dist/server.js` (port 8080); the refresh job entry is `dist/main.js`. Terraform may land in parallel, so its check script must tolerate no roots yet.
+Read `docs/TECHNICAL_DECISIONS.md` TD-04, TD-07 to TD-12, and TD-16, applying the owner's 2026-11-01 Buildpacks override in this plan's Decision Log. The workspace and application exist after EP-00 to EP-04. From the workspace root, the API entry is `services/api/dist/server.js` (port 8080); the refresh job entry is `services/refresh-job/dist/main.js`. Both resolve compiled `packages/shared/dist` through pnpm workspace links. Terraform may land in parallel, so its check script must tolerate no roots yet.
 
 Terms:
 
 - **GitHub Actions:** workflows in `.github/workflows/` run jobs on fresh GitHub-hosted Ubuntu runners. Use `ubuntu-24.04`, Node 24, pnpm from `packageManager`, Java Temurin 21, and Terraform 1.x >= 1.9. Resolve and record specific tool versions at implementation time.
+- **Google Cloud Buildpacks / `pack`:** Google's builder image detects Node.js and pnpm, installs dependencies, compiles the workspace, and produces a runnable container image. The `pack` CLI runs this process against the local Docker daemon. Pin a released `pack` version with its download checksum and pin Google's `gcr.io/buildpacks/builder` by immutable digest; resolve and record versions during implementation. The builder must support Node 24 and the exact workspace pnpm version. Neither tool needs Google credentials to build local images from public dependencies.
 - **OIDC (OpenID Connect) / Workload Identity Federation (WIF):** a deployment job exchanges GitHub's short-lived identity token for Google credentials and impersonates its environment's deployer. EP-06 configures trust; no downloaded service-account keys are used.
 - **Artifact Registry:** image names are `${AR_REPO}/api:<sha>` and `${AR_REPO}/refresh-job:<sha>`. A digest such as `sha256:...` identifies immutable image contents; deployment uses `${AR_REPO}/api@sha256:...` rather than a mutable tag.
 - **Cloud Run deployment:** update only the image of service `chidock-api` and job `station-refresh`. EP-07 owns all other settings and ignores image changes in Terraform.
@@ -68,29 +72,25 @@ Map the chosen environment's variables into shell variables `GCP_PROJECT_ID`, `W
 
 ## Plan of Work
 
-1. **`Dockerfile`** (multi-stage):
-   - `base`: `node:24-slim`, `corepack enable`, `WORKDIR /repo`.
-   - `build`:
-     1. Copy `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, and each package's `package.json`.
-     2. `pnpm install --frozen-lockfile`.
-     3. Copy the rest and run `pnpm -r run build`.
-     4. `pnpm --filter @chidock/api deploy --prod --legacy /out/api` and the same for `@chidock/refresh-job` into `/out/refresh-job`. If pnpm rejects `--legacy`, use `--config.force-legacy-deploy=true` and record it.
-   - `api` (final): `node:24-slim`, `ARG APP_VERSION=dev`, `ENV NODE_ENV=production APP_VERSION=$APP_VERSION`, `WORKDIR /app`, `COPY --from=build --chown=node:node /out/api ./`, `USER node`, `EXPOSE 8080`, `CMD ["node", "dist/server.js"]`.
-   - `refresh-job` (final): same pattern from `/out/refresh-job`, `CMD ["node", "dist/main.js"]`, no `EXPOSE`.
+1. **Buildpacks helper.** Add `scripts/ci/build-image.sh <api|refresh-job> <image-reference> <commit-sha>` (bash, `set -euo pipefail`), run from the repo root. Require a nonempty image reference and a lowercase 40-hex commit SHA; reject other service names or malformed inputs before invoking `pack`. Create a temporary directory outside the checkout and remove it on success or failure. Stage the workspace using the allowlist below, then run `pack build` with that directory as `--path` and the pinned Google builder. Build into the local daemon without `--publish`; registry authentication and push belong to the deployment workflow. Use native `linux/amd64` runners; local builds for acceptance also need that architecture or configured emulation.
+   - In the staged root `package.json` only, set `engines.node` to `24.x` and `engines.pnpm` to the exact version parsed from the checked-in `packageManager` (currently `pnpm@11.25.0`); preserve the other fields. Do not modify tracked manifests or regenerate the lockfile. Google's buildpack detects pnpm from `pnpm-lock.yaml` and uses `engines.pnpm` to select its version.
+   - Pass only explicit build variables: `GOOGLE_NODEJS_VERSION=24.x.x`, `GOOGLE_NODE_RUN_SCRIPTS=build`, and `CI=true` so pnpm uses its frozen lockfile behavior. The root `build` script compiles all packages in dependency order. Let the buildpack install development tools for compilation and prune development dependencies afterward; do not set build-time `NODE_ENV=production` and thereby omit TypeScript.
+   - Select `GOOGLE_ENTRYPOINT="env NODE_ENV=production APP_VERSION=${COMMIT_SHA} node services/api/dist/server.js"` for `api` and `GOOGLE_ENTRYPOINT="env NODE_ENV=production node services/refresh-job/dist/main.js"` for `refresh-job`. The validated SHA is substituted while constructing the image, so the API reports the same version after promotion without a deployment-time env override. Use Google's non-root runtime user; do not require the Dockerfile-specific username `node`.
+   - Both images must retain their compiled service and compiled `@chidock/shared`, with production workspace links resolving through the shared package's `default` export condition. Neither image starts through `tsx` or a package-manager wrapper. Check actual pnpm workspace pruning with the pinned builder; mocks alone cannot prove the final images work.
 
-   The deployed package must contain `dist/` and the compiled `@chidock/shared` (`dist/` resolved through the `default` export condition).
+2. **Build context and credentials.** Copy only root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, and, for `packages/shared`, `services/api`, and `services/refresh-job`, each `package.json`, `tsconfig.json`, `tsconfig.build.json`, and `src/**`. Retain their workspace-relative paths. Copy `.npmrc` settings only through a generated credential-free staged file containing `engine-strict=true`; never copy a developer's registry/auth settings. Within `src/**`, reject symlinks and exclude `.env*` and `gha-creds-*.json` at every depth. The allowlist excludes preexisting `node_modules`, `dist`, coverage, tests, fixtures outside `src`, Git/GitHub metadata, CI scripts, infrastructure, docs, and arbitrary root files. Do not rely on `.dockerignore`: `pack` receives only the staged directory. Ensure `.gitignore` still contains `gha-creds-*.json`. Do not forward host environment variables, ADC files, Docker config, or OIDC tokens to `pack`. Credentials must never enter contexts, image layers, build caches, or uploaded artifacts.
 
-2. **Ignore files.** `.dockerignore`: `node_modules`, `**/node_modules`, `**/dist`, `coverage`, `.git`, `.github`, `scripts/ci`, `infra`, `docs`, `*.md`, `.env*`, `gha-creds-*.json`. Ensure `.gitignore` also contains `gha-creds-*.json`; EP-00 should already provide it. Generated credentials must never enter images, caches, or uploaded artifacts.
+   Follow red-green-refactor for the helper with `scripts/ci/test-buildpacks.sh`: use a temporary fixture repo and a stub `pack` executable to inspect the staged tree, manifest, explicit arguments, and entrypoints while the context exists. First demonstrate each missing behavior fails its assertion, then implement it and record the passing result. Cover both services, SHA validation, pnpm version selection, excluded credential sentinels (including nested source files), symlink rejection, unchanged tracked inputs/lockfile, cleanup after a failed build, and propagation of a nonzero `pack` exit. The harness runs without Docker or cloud credentials and must never invoke a real build or print credential sentinel contents.
 
-3. **Shared checks.** `scripts/ci/check.sh` (bash, `set -euo pipefail`) runs `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, and `bash scripts/ci/test-promotion.sh`. Tool installation belongs to the workflow, not this script. `scripts/ci/terraform-check.sh` (POSIX sh) prints `no terraform roots` and exits 0 when there are no `infra/**/*.tf` files; otherwise runs `terraform fmt -check -recursive infra` and, for each existing root `infra/bootstrap`, `infra/ops`, `infra/envs/dev`, `infra/envs/prod`, runs `init -backend=false -input=false` and `validate`. Never read remote state, plan, or apply in CI.
+3. **Shared checks.** `scripts/ci/check.sh` (bash, `set -euo pipefail`) runs `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `bash scripts/ci/test-buildpacks.sh`, and `bash scripts/ci/test-promotion.sh`. Tool installation belongs to the workflow, not this script. `scripts/ci/terraform-check.sh` (POSIX sh) prints `no terraform roots` and exits 0 when there are no `infra/**/*.tf` files; otherwise runs `terraform fmt -check -recursive infra` and, for each existing root `infra/bootstrap`, `infra/ops`, `infra/envs/dev`, `infra/envs/prod`, runs `init -backend=false -input=false` and `validate`. Never read remote state, plan, or apply in CI.
 
 4. **Workflow conventions.** Pin every external action to its full commit SHA with a version comment; record resolved versions in Artifacts. Use checkout with `persist-credentials: false`. Default workflow permissions are `contents: read`; only the actual cloud deployment job gets `id-token: write`. There is no `pull_request_target`, OIDC permission on check jobs, cloud secret injection, or `secrets: inherit`. Checks time out after 30 minutes; deploy jobs after 40 minutes. Use bash with `set -euo pipefail`, without command tracing. Use `concurrency: { group: deploy-dev, cancel-in-progress: false }` and the corresponding `deploy-prod` group at deployment-job level; active deployments are not cancelled. GitHub may replace older pending runs; deployments are serialized but are not a FIFO queue.
 
 5. **`ci.yml`** (`name: pr-checks`): events `pull_request` with branches `[main]` and `workflow_call`. Two independent jobs: `node-checks` sets up Node 24, the repo's pnpm version, and Java Temurin 21, then runs `bash scripts/ci/check.sh`; `terraform-checks` sets up Terraform and runs `sh scripts/ci/terraform-check.sh`. Cache only dependency stores, without credentials. `deploy-dev.yml` calls this local reusable workflow in a `checks` job; successful checks gate its deployment job.
 
 6. **`deploy-dev.yml`** (`name: deploy-dev`): only `push` on branches `[main]`. After checks:
-   - Checkout the pushed commit; set up Node/pnpm and install dependencies before cloud authentication. Use `git rev-parse HEAD` as `COMMIT_SHA` and bake it into the API build arg.
-   - Build both images using Docker's `--target api` / `--target refresh-job`; use native `linux/amd64` images. Authenticate only when needed for registry/deploy operations, using pinned `google-github-actions/auth` with `workload_identity_provider`, `service_account`, and `project_id`; then use pinned `setup-gcloud` and `gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet`.
+   - Checkout the pushed commit; set up Node/pnpm and install dependencies before cloud authentication. Install the pinned `pack` release with checksum verification and confirm the runner's Docker daemon is available. Use `git rev-parse HEAD` as `COMMIT_SHA` and embed it in the API's Buildpacks launch command.
+   - Build local images with `bash scripts/ci/build-image.sh api "${AR_REPO}/api:${COMMIT_SHA}" "$COMMIT_SHA"` and the equivalent `refresh-job` invocation. These use Google's pinned builder on native `linux/amd64` runners and require no cloud identity. Authenticate only when needed for registry/deploy operations, using pinned `google-github-actions/auth` with `workload_identity_provider`, `service_account`, and `project_id`; then use pinned `setup-gcloud` and `gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet`. Docker CLI use here is limited to supporting `pack`, inspecting/running images, and pushing already-built images; never use `docker build`.
    - For retry safety, first check whether each commit tag already exists after authentication and reuse it if so; only push a missing tag. Builds before authentication may be discarded when an image already exists. Do not overwrite existing SHA tags on rerun. Fail on authorization or registry errors rather than treating every error as a missing image.
    - Resolve and validate both registry digests with `gcloud artifacts docker images describe "${AR_REPO}/<image>:${COMMIT_SHA}" --format='value(image_summary.digest)'`; use the resulting digest references for both deployments. Record the SHA and both digest references in the job summary.
    - Run `gcloud run deploy chidock-api --image=<api digest reference> --region="$GCP_REGION" --project="$GCP_PROJECT_ID" --quiet`; update `station-refresh` with its digest reference, execute it with `--wait`, and read the API URL from `gcloud run services describe ... --format='value(status.url)'`.
@@ -99,7 +99,7 @@ Map the chosen environment's variables into shell variables `GCP_PROJECT_ID`, `W
 7. **`promote-prod.yml`** (`name: promote-prod`): only `push` with tags `['v*']`. GitHub tag filters are globs, not regexes. First use a credential-free validation job to enforce `^v[0-9]+\.[0-9]+\.[0-9]+$` on `GITHUB_REF_NAME`; resolve the peeled commit with `git rev-parse HEAD` after checkout so annotated tags work too. Pass that SHA as a job output. Put version validation and promotion checks in `scripts/ci/promotion.sh`, shared by the workflow and its local failure-case harness `scripts/ci/test-promotion.sh`. The helper validates inputs and resolves/verifies images; it must not perform deployments.
    - Before cloud authentication, use the GitHub Actions API with the built-in `GITHUB_TOKEN` and job permission `actions: read` to require a successful `deploy-dev.yml` push run on `main` for that exact SHA. Fail with a clear message if dev has not succeeded. No PAT is required. This verification belongs in the credential-free validation job. From the latest successful dev run for that SHA, download its `dev-images-${COMMIT_SHA}` artifact using the built-in token (with a pinned download-artifact action and that run ID). Validate the manifest commit and digest-reference formats and pass both digest references as job outputs. Missing/expired artifacts fail closed with instructions to rerun dev. Only the deployment job receives OIDC permission.
    - Authenticate using prod variables. Require both commit-tagged images to exist, resolve both digests, and deploy exactly those references. Require both resolved references to equal the recorded successful-dev manifest pair; a mismatch fails with instructions to validate the rebuilt images through dev first. A missing image or mismatched digest fails before either Cloud Run resource changes. Error text: `Images for <sha> not found. Tag a commit successfully deployed to dev from main.`
-   - Use the same deploy, refresh execution, and authenticated smoke sequence as dev. Install smoke dependencies before auth. There are no Docker builds, registry writes, CI reruns, GitHub environment approval requirements, or manual dispatch triggers. Existing failed runs can be rerun by a person.
+   - Use the same deploy, refresh execution, and authenticated smoke sequence as dev. Install smoke dependencies before auth. There are no image builds, `pack` setup, registry writes, CI reruns, GitHub environment approval requirements, or manual dispatch triggers. Existing failed runs can be rerun by a person.
 
 8. **Smoke test** `services/api/scripts/smoke.ts`. Add `smoke: node --conditions=@chidock/source --import tsx scripts/smoke.ts` to the API package and `google-auth-library` as an API dev dependency (the script runs on the runner). Reuse the package's `firebase-admin` dependency. Add `scripts` to the API's `tsconfig.json` includes so the smoke script and adapter are type-checked; production build inputs remain unchanged. Put focused adapter tests under `services/api/test/smoke/`, which the existing Vitest include already discovers.
 
@@ -131,7 +131,9 @@ From the repository root:
 ```sh
 git switch main && git pull --ff-only
 git switch -c codex/ep-05-containers-and-github-actions
-# Implement the files above; resolve and record action commit SHAs.
+# Implement the files above; resolve and record action SHAs, pack version/checksum, and builder digest.
+bash -n scripts/ci/build-image.sh
+bash -n scripts/ci/test-buildpacks.sh
 bash -n scripts/ci/check.sh
 sh -n scripts/ci/terraform-check.sh
 pnpm lint
@@ -141,25 +143,29 @@ pnpm build
 sh scripts/ci/terraform-check.sh
 # Run actionlint if installed; its workflow analysis must pass.
 actionlint
+bash scripts/ci/test-buildpacks.sh
 bash scripts/ci/test-promotion.sh
 # Start the API using the local snapshot fixture from EP-03 in another terminal:
 APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api
 # In this terminal:
 API_URL=http://localhost:8080 SMOKE_EXPECT_APP_CHECK=false pnpm --filter @chidock/api smoke
-# If Docker is installed:
-docker build --target api --build-arg APP_VERSION=local -t chidock-api:local .
-docker build --target refresh-job -t chidock-refresh-job:local .
+# If pack and a Docker daemon with linux/amd64 support are available:
+pack version
+docker info
+COMMIT_SHA=$(git rev-parse HEAD)
+bash scripts/ci/build-image.sh api chidock-api:local "$COMMIT_SHA"
+bash scripts/ci/build-image.sh refresh-job chidock-refresh-job:local "$COMMIT_SHA"
 ```
 
-If Terraform or actionlint is unavailable, record the skipped validation and its reason. Docker was absent on 2026-10-13; without it, record that first actual image builds are verified by GitHub Actions in EP-08. No cloud login is needed for these local checks.
+If Terraform or actionlint is unavailable, record the skipped validation and its reason. If `pack`, a Docker daemon, or the required architecture support is unavailable locally, record the limitation before implementation and defer actual image-build/runtime acceptance to GitHub Actions in EP-08; keep the stubbed helper checks mandatory. Do not substitute Dockerfile builds. No cloud login is needed for these local checks.
 
 ## Validation and Acceptance
 
 1. Lint, typecheck, unit tests, build, shell syntax checks, and actionlint pass when the tools are available. Terraform checks succeed with no roots and validate all existing roots without credentials. A PR from a fork can run checks without cloud access.
 2. Local smoke passes all four endpoint checks and exits 0. A stopped API exits 1 with `FAIL healthz`. App Check enabled with missing app ID or signer exits 1 instead of skipping.
 3. Add focused tests under `services/api/test/smoke/` for the credential adapter with a mocked Google Auth client: token mapping, empty-token failure, and an explicit signing account. Verify minting errors produce sanitized failure output. Real IAM signing and token acceptance are verified in EP-08, not claimed by mocks.
-4. If Docker exists, both targets build, run as `node`, and the API health response reports the baked version. The job exits non-zero against an unreachable feed. No generated credentials are present in the context or final images.
-5. Static workflow review: checks precede dev deployment; PRs have no OIDC permission; external actions are SHA-pinned; only deploy jobs authenticate; both digests are resolved and matched to a successful-dev manifest before changes; prod has no build/push; no step changes runtime env vars; concurrency groups are distinct with cancellation disabled. Invalid tags (including `v1.2`, `v1.2.3-rc1`) fail before auth; `v1.2.3` is accepted. The local `test-promotion.sh` harness stubs GitHub/registry responses without credentials and verifies valid promotion, missing image, malformed digest, digest mismatch, missing/expired manifest, absent successful dev run, and authorization/registry errors; every failure must return non-zero before deployment. Use temporary fixtures/stub executables without tokens, and keep this harness out of the Docker context.
+4. `bash scripts/ci/test-buildpacks.sh` passes without Docker or cloud credentials and records the observed red/green results for context exclusions, both launch commands, pnpm version selection, input validation, and cleanup/failure propagation. With `pack` and a suitable Docker daemon available, both images build using Google's pinned builder, run as a non-root user, and resolve compiled `@chidock/shared` after production pruning. The API health response reports the full baked commit SHA and the job exits non-zero against an unreachable feed. Inspect image metadata and all saved image layers for generated credential files, excluded sentinel filenames, and development-only tooling; report failures without printing file contents. No generated credentials are present in the context, caches, or final images. Record actual build/runtime checks or the explicit local-tooling limitation; stubbed calls do not prove Buildpacks/pnpm compatibility.
+5. Static workflow review: checks precede dev deployment; PRs have no OIDC permission; external actions and the Google builder are SHA/digest-pinned; the `pack` release is checksum-verified; only deploy jobs authenticate; both digests are resolved and matched to a successful-dev manifest before changes; prod has no build/push or `pack` installation; no step changes runtime env vars; concurrency groups are distinct with cancellation disabled. Invalid tags (including `v1.2`, `v1.2.3-rc1`) fail before auth; `v1.2.3` is accepted. The local `test-promotion.sh` harness stubs GitHub/registry responses without credentials and verifies valid promotion, missing image, malformed digest, digest mismatch, missing/expired manifest, absent successful dev run, and authorization/registry errors; every failure must return non-zero before deployment. Use temporary fixtures/stub executables without tokens, and keep this harness out of the Buildpacks context.
 6. EP-08 records live acceptance: denied trust for unauthorized refs, successful dev and prod runs including authenticated smoke, rejection of missing images, and identical promoted digests. Never mark these live checks as passed from YAML review alone.
 
 ## Idempotence and Recovery
@@ -170,7 +176,14 @@ If smoke fails after deployment, the workflow fails but changes may already be l
 
 ## Artifacts and Notes
 
-Record action commit SHAs with release versions, tool/dependency versions, local check results, and any skipped tools. Expected live smoke output:
+Documentation revision (2026-11-01): only ExecPlan documents changed. Documentation-only edits do not require a failing test. No implementation, build, runtime, or cloud acceptance is claimed by this revision.
+
+- Inline `python3` assertions passed: all ten plans retain the required header fields and twelve sections in order; checkbox states and all ten index statuses match `HEAD`; all 13 relative Markdown links in this directory resolve; EP-05 ownership matches the index and excludes Dockerfile/ignore-file ownership; exactly the five authorized Markdown files changed; historical decision entries are retained.
+- The same check extracted three EP-05/EP-08 shell examples, substituted documentation placeholders, and passed each to `bash -n` on stdin. This checked syntax only; none of the example commands ran.
+- `rg -n -i 'dockerfile|docker build|docker context|docker image|--target|build.arg|pnpm deploy' docs/exec-plans` plus review found only historical/superseded entries and explicit statements that these build instructions no longer apply; no active Dockerfile build instruction remains.
+- `git diff --check` passed. No application tests or image builds ran because this revision changes documentation only.
+
+During implementation, record action commit SHAs with release versions, `pack` version/checksum, Google builder digest and reported run-image identity, Node/pnpm versions, local check results, helper red/green evidence, and any skipped tools. Expected live smoke output:
 
 ```text
 PASS healthz
@@ -180,11 +193,12 @@ PASS trip (outcome=ok)
 PASS places-search
 ```
 
-References for implementation verification: [Google auth action](https://github.com/google-github-actions/auth), [GitHub workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), and [Firebase Admin remote IAM signer](https://github.com/firebase/firebase-admin-node/blob/master/src/utils/crypto-signer.ts). Check installed SDK behavior before claiming federation compatibility.
+References for implementation verification: [Google Buildpacks build guide](https://docs.cloud.google.com/docs/buildpacks/build-application), [Google Node.js buildpack configuration](https://docs.cloud.google.com/docs/buildpacks/nodejs), [Buildpacks entrypoint configuration](https://docs.cloud.google.com/docs/buildpacks/service-specific-configs), [Google auth action](https://github.com/google-github-actions/auth), [GitHub workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), and [Firebase Admin remote IAM signer](https://github.com/firebase/firebase-admin-node/blob/master/src/utils/crypto-signer.ts). Check the pinned builder's workspace behavior and installed SDK behavior before claiming build or federation compatibility.
 
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-00 workspace/tool scripts; EP-02 refresh entry and env contract; EP-03/EP-04 API entry, health and protected endpoints, local snapshot fixture.
+- **Build interface:** `bash scripts/ci/build-image.sh <api|refresh-job> <image-reference> <commit-sha>` creates one local image using Google's pinned builder, plus `bash scripts/ci/test-buildpacks.sh` for credential-free helper checks. Node 24, pnpm from the root `packageManager`, a pinned `pack` release, and a Docker daemon are required for real builds. Root manifests are changed only in temporary contexts. No Dockerfile, `.dockerignore`, Cloud Build API, build service account, or new GitHub configuration variable is needed.
 - **EP-06 / EP-08 handoff:** exact workflow paths `ci.yml`, `deploy-dev.yml`, `promote-prod.yml` under `.github/workflows/`; repository variables in Context and Orientation. Deployment workflows authenticate only for `push` events on their allowed refs, without a reusable deploy workflow that would change the OIDC claim contract.
 - **EP-07 handoff:** Cloud Run service `chidock-api`, job `station-refresh`, image names `${AR_REPO}/api` and `${AR_REPO}/refresh-job`.
 - **IAM:** dev writer / prod reader on the ops registry; each deployer gets target-project `roles/run.developer`, `roles/firebaseappcheck.admin`, `roles/iam.serviceAccountUser` on runtime accounts, `roles/iam.serviceAccountTokenCreator` on itself, and pool-scoped `roles/iam.workloadIdentityUser`. Check jobs have no Google service account or state access.

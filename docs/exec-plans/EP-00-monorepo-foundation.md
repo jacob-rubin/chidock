@@ -47,6 +47,7 @@ After this plan, a fresh clone can run `pnpm install && pnpm lint && pnpm typech
 - Decision: run each package's own Vitest from root scripts (`pnpm -r run test`) instead of a root Vitest workspace file. Rationale: `vitest.workspace.ts` is deprecated in recent Vitest releases, and per-package configs keep each plan inside its own directory. Date: 2026-10-13.
 - Decision: resolve `@chidock/shared` to TypeScript source through a custom export condition named `@chidock/source`, and to compiled `dist/` otherwise. Rationale: tests and local runs need no build step, while production images use compiled JavaScript. Date: 2026-10-13.
 - Decision: Prettier checks code and config files only (`ts`, `js`, `json`, `yaml`), not Markdown. Rationale: the hand-written docs in `docs/` would otherwise be reformatted. Date: 2026-10-13.
+- Decision: the EP-05 handoff now uses Google Cloud Buildpacks through `pack` on GitHub Actions. Its staged context preserves the workspace, including `pnpm-workspace.yaml`, and generates a credential-free `.npmrc`; it excludes generated credentials. The earlier Dockerfile/context decision entries above remain historical and are superseded for image construction by EP-05's 2026-11-01 owner decision. Rationale: owner requested an ExecPlan-only build-method revision; foundation implementation and completion status are unchanged. Date: 2026-11-01.
 
 ## Outcomes & Retrospective
 
@@ -245,6 +246,6 @@ services/refresh-job test:  ✓ test/placeholder.test.ts (1 test)
   - Root scripts: `build`, `lint`, `format`, `typecheck`, `test`, `test:integration`, `dev:api`, `job:run`, `openapi`. Later plans change behavior only by editing package-level scripts in packages they own.
   - Package names: `@chidock/shared` (with the `.` and `./testing` exports), `@chidock/api`, `@chidock/refresh-job`.
   - Package-level script names the root relies on: `build`, `typecheck`, `test`, optional `test:integration`, `dev` and `openapi` (api), `start:local` (refresh-job), `start` (both services).
-  - Entry points: `services/api/src/server.ts` (compiled to `dist/server.js`) and `services/refresh-job/src/main.ts` (compiled to `dist/main.js`). EP-05's Dockerfile depends on these paths.
+  - Entry points: `services/api/src/server.ts` (compiled to `dist/server.js`) and `services/refresh-job/src/main.ts` (compiled to `dist/main.js`). EP-05's Google Buildpacks images launch `node services/api/dist/server.js` and `node services/refresh-job/dist/main.js` from the workspace root and resolve compiled `@chidock/shared` through workspace links.
   - `firebase.json` with the Firestore emulator on `127.0.0.1:8080`; integration tests use project `demo-chidock`.
   - The root dev dependency `firebase-tools`, so packages can run `firebase emulators:exec`.

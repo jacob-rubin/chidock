@@ -62,6 +62,9 @@ importers:
       '@google-cloud/firestore':
         specifier: ^9.3.1
         version: 9.3.1(supports-color@7.2.0)
+      '@google-cloud/secret-manager':
+        specifier: ^7.2.0
+        version: 7.2.0(supports-color@7.2.0)
       fastify:
         specifier: ^5.12.7
         version: 5.12.7
@@ -71,6 +74,12 @@ importers:
       firebase-admin:
         specifier: ^14.5.0
         version: 14.5.0(supports-color@7.2.0)
+      jose:
+        specifier: ^6.2.12
+        version: 6.2.12
+      lru-cache:
+        specifier: ^11.5.3
+        version: 11.5.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -425,6 +434,10 @@ packages:
   '@google-cloud/pubsub@5.3.1':
     resolution: {integrity: sha512-xXAQBVVrFviWz8L8yDKEqv1ziVw/gMSpYHt3IxSYRSY0fTyjis+xOrKJILj8dd8PAUHGnGiAIYuTprflkE9jsQ==}
     engines: {node: '>=18'}
+
+  '@google-cloud/secret-manager@7.2.0':
+    resolution: {integrity: sha512-SQ/e9mo7Pl5QpFIn3GOa8K/PhS+3HgQnlWpMZbaE1UiZBa42AFB+EqxWQZOljv0kNwemo/PWiesAh8TywU9uVw==}
+    engines: {node: '>=22'}
 
   '@google-cloud/sql@0.25.0':
     resolution: {integrity: sha512-OKAA98q2M25rQcqcFvbQniix4zTFcbeSyauj+PcPd+6ngn7eXvAUqpuCRVxbIGmA8r5OtE6Ru/oCJ1xwcUR2vA==}
@@ -3876,6 +3889,12 @@ snapshots:
       lodash.snakecase: 4.1.1
       long: 5.3.2
       p-defer: 3.0.0
+    transitivePeerDependencies:
+      - supports-color
+
+  '@google-cloud/secret-manager@7.2.0(supports-color@7.2.0)':
+    dependencies:
+      google-gax: 6.12.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 

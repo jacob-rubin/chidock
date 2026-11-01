@@ -1,0 +1,166 @@
+import type { LatLng } from '@chidock/shared';
+import type { FastifyBaseLogger } from 'fastify';
+import { z } from 'zod';
+
+import { MapsProviderKind } from '../../config.js';
+import { MAX_PLACES } from '../fake.js';
+import {
+  MapsOperation,
+  MapsUpstreamError,
+  type Directions,
+  type MapsProvider,
+  type Place,
+  type TransportType,
+} from '../types.js';
+import { logMapsRequest } from '../usageLog.js';
+import { DEFAULT_TIMEOUT_MS, appleGet, parseBody, statusError } from './http.js';
+
+export interface AccessTokenSource {
+  getAccessToken(): Promise<string>;
+  invalidate(): void;
+}
+
+export interface AppleMapsProviderOptions {
+  tokens: AccessTokenSource;
+  log: FastifyBaseLogger;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}
+
+const LocationSchema = z.object({ latitude: z.number(), longitude: z.number() });
+
+const SearchResponseSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        name: z.string(),
+        coordinate: LocationSchema,
+        formattedAddressLines: z.array(z.string()).optional(),
+      }),
+    )
+    .default([]),
+});
+
+const DirectionsResponseSchema = z.object({
+  routes: z
+    .array(
+      z.object({
+        distanceMeters: z.number(),
+        durationSeconds: z.number(),
+        stepIndexes: z.array(z.int()).default([]),
+      }),
+    )
+    .default([]),
+  steps: z
+    .array(
+      z.object({
+        stepPathIndex: z.int(),
+        distanceMeters: z.number().default(0),
+        instructions: z.string().optional(),
+      }),
+    )
+    .default([]),
+  stepPaths: z.array(z.array(LocationSchema)).default([]),
+});
+
+const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
+
+/** Apple Maps Server API client. Docs: https://developer.apple.com/documentation/applemapsserverapi */
+export class AppleMapsProvider implements MapsProvider {
+  readonly name = MapsProviderKind.Apple;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(private readonly options: AppleMapsProviderOptions) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  }
+
+  search(q: string, near: LatLng): Promise<Place[]> {
+    return logMapsRequest(this.options.log, this.name, MapsOperation.Search, async () => {
+      const response = await this.get(MapsOperation.Search, '/v1/search', {
+        q,
+        searchLocation: coordinate(near),
+        limitToCountries: 'US',
+        lang: 'en-US',
+      });
+      const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+      return results.slice(0, MAX_PLACES).map((result) => ({
+        name: result.name,
+        address: result.formattedAddressLines?.length
+          ? result.formattedAddressLines.join(', ')
+          : null,
+        lat: result.coordinate.latitude,
+        lng: result.coordinate.longitude,
+      }));
+    });
+  }
+
+  directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {
+    return logMapsRequest(this.options.log, this.name, MapsOperation.Directions, async () => {
+      const response = await this.get(MapsOperation.Directions, '/v1/directions', {
+        origin: coordinate(from),
+        destination: coordinate(to),
+        transportType: transport,
+        lang: 'en-US',
+      });
+      const body = await parseBody(response, DirectionsResponseSchema, MapsOperation.Directions);
+      return toDirections(body);
+    });
+  }
+
+  /** Retries once with a fresh token on 401, since Apple may revoke a cached token early. */
+  private async get(
+    operation: MapsOperation,
+    path: string,
+    params: Record<string, string>,
+  ): Promise<Response> {
+    const { tokens } = this.options;
+    const send = async () =>
+      appleGet({
+        fetchImpl: this.fetchImpl,
+        path,
+        params,
+        bearer: await tokens.getAccessToken(),
+        timeoutMs: this.timeoutMs,
+        label: operation,
+      });
+    let response = await send();
+    if (response.status === 401) {
+      tokens.invalidate();
+      response = await send();
+    }
+    if (!response.ok) throw statusError(operation, response.status);
+    return response;
+  }
+}
+
+/**
+ * The response flattens every route's steps into one array and every step's path into another;
+ * consecutive step paths share an endpoint, so duplicates are dropped when joining them.
+ */
+function toDirections(body: z.output<typeof DirectionsResponseSchema>): Directions {
+  const route = body.routes[0];
+  if (!route) throw new MapsUpstreamError('No route found');
+  const steps = route.stepIndexes.map((index) => {
+    const step = body.steps[index];
+    if (!step) throw new MapsUpstreamError('Apple Maps directions response was malformed');
+    return step;
+  });
+  const polyline: Array<[number, number]> = [];
+  for (const step of steps) {
+    for (const { latitude, longitude } of body.stepPaths[step.stepPathIndex] ?? []) {
+      const last = polyline.at(-1);
+      if (last?.[0] !== latitude || last[1] !== longitude) polyline.push([latitude, longitude]);
+    }
+  }
+  return {
+    distanceMeters: route.distanceMeters,
+    durationSeconds: route.durationSeconds,
+    polyline,
+    steps: steps.map((step) => ({
+      instruction: step.instructions ?? '',
+      distanceMeters: step.distanceMeters,
+    })),
+  };
+}

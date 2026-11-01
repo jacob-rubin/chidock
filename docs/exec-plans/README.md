@@ -20,12 +20,13 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-01](EP-01-shared-domain.md) | Shared domain package | EP-00 | `packages/shared/**` | N | done |
 | [EP-02](EP-02-refresh-job.md) | Station refresh job | EP-01 | `services/refresh-job/**` | N | done |
 | [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | done |
-| [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` | N | not started |
+| [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` | N | done |
 | [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | not started |
 | [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `infra/bootstrap/**`, `infra/ops/**`, `infra/README.md` | Y | not started |
 | [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `infra/modules/environment/**`, `infra/envs/**` | Y | not started |
 | [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `infra/scripts/**` | Y | not started |
 | [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
+| [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
 
 ## Dependencies
 
@@ -41,6 +42,7 @@ flowchart LR
     EP07["EP-07 TF environments"]
     EP08["EP-08 First rollout"]
     EP09["EP-09 Apple Maps enablement"]
+    EP10["EP-10 Node 26 pnpm install compatibility"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -53,6 +55,7 @@ flowchart LR
     EP05 --> EP08
     EP07 --> EP08
     EP08 --> EP09
+    EP00 --> EP10
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -72,7 +75,7 @@ Documentation validation passed: all ten plans retain the required twelve sectio
 
 The owner selected Google Cloud Buildpacks through `pack` on GitHub Actions for both images. EP-05 replaces Dockerfile targets with an allowlisted pnpm workspace context, pinned Google builder and `pack` release, separate service entrypoints, and an embedded API commit SHA. Artifact Registry storage, federation, SHA tags, and promotion of tested digests remain as planned. The Docker daemon supports `pack`; builds do not use the Cloud Build service.
 
-This revision changes only documents under `docs/exec-plans/`: EP-05, the EP-00/EP-03 handoffs, EP-08, and this index. EP-05's Decision Log records the owner's override of conflicting Dockerfile/base-image requirements in `AGENTS.md` and `docs/TECHNICAL_DECISIONS.md`; those files are intentionally unchanged. Historical decision entries are retained, and all implementation statuses and progress checkbox states are preserved. No implementation, build, cloud operation, branch creation, or commit is part of this revision.
+This revision changes only documents under `docs/exec-plans/`: EP-05, the EP-00/EP-03 handoffs, EP-08, and this index. EP-05's Decision Log records the owner's override of conflicting Dockerfile/base-image requirements in `AGENTS.md` and `docs/TECHNICAL_DECISIONS.md`; those files are intentionally unchanged. Historical decision entries are retained, and all implementation statuses and progress checkbox states are preserved. The initial editing pass included no implementation, build, cloud operation, branch creation, or commit. The owner subsequently authorized committing, pushing, and opening a PR; publication incorporates newer `main` changes while preserving EP-04's completed status and the EP-10 index entry.
 
 Documentation validation results are recorded in EP-05's Artifacts and Notes. These checks do not establish that a Buildpacks image or workflow works.
 

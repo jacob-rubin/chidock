@@ -1,0 +1,123 @@
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: deploy-dev
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      AR_REPO: ${{ vars.AR_REPO }}
+      GCP_PROJECT_ID: ${{ vars.GCP_DEV_PROJECT_ID }}
+      WIF_PROVIDER: ${{ vars.GCP_DEV_WIF_PROVIDER }}
+      DEPLOYER_SA: ${{ vars.GCP_DEV_DEPLOYER_SA }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_DEV_IOS_APP_ID }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check configuration
+        run: >-
+          bash scripts/ci/require-vars.sh GCP_REGION AR_REPO GCP_PROJECT_ID WIF_PROVIDER
+          DEPLOYER_SA FIREBASE_IOS_APP_ID
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: buildpacks/github-actions/setup-pack@v6.2.2
+        with:
+          pack-version: 0.40.10
+      - name: Check pack and the Docker daemon
+        run: |
+          pack version
+          docker info --format 'Docker daemon {{.ServerVersion}} {{.OSType}}/{{.Architecture}}'
+      - name: Read the commit
+        run: |
+          commit_sha="$(git rev-parse HEAD)"
+          [[ $commit_sha =~ ^[0-9a-f]{40}$ ]] || { echo '::error::unexpected commit SHA'; exit 1; }
+          echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
+      # Builds run before authentication, so no Google credential exists on disk yet.
+      - name: Build the API image
+        run: bash scripts/ci/build-image.sh api "$AR_REPO/api:$COMMIT_SHA" "$COMMIT_SHA"
+      - name: Build the refresh job image
+        run: >-
+          bash scripts/ci/build-image.sh refresh-job "$AR_REPO/refresh-job:$COMMIT_SHA"
+          "$COMMIT_SHA"
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@v3.0.1
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+      # A rerun reuses commit tags that already exist instead of overwriting them.
+      - name: Push missing images
+        run: |
+          for image in api refresh-job; do
+            ref="$AR_REPO/$image:$COMMIT_SHA"
+            status="$(bash scripts/ci/promotion.sh image-status "$ref")"
+            if [ "$status" = present ]; then
+              echo "Reusing the existing $image image for $COMMIT_SHA"
+            else
+              docker push "$ref"
+            fi
+          done
+      - name: Resolve image digests
+        run: bash scripts/ci/promotion.sh resolve-images "$AR_REPO" "$COMMIT_SHA" >>"$GITHUB_ENV"
+      - name: Deploy by digest and run the refresh job
+        id: deploy
+        run: bash scripts/ci/deploy.sh "$api_image" "$refresh_image"
+      # Fresh credentials so a long build or deployment cannot expire them before minting.
+      - name: Re-authenticate for smoke tests
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - name: Smoke test dev
+        env:
+          API_URL: ${{ steps.deploy.outputs.api_url }}
+          SMOKE_SERVICE_ACCOUNT: ${{ env.DEPLOYER_SA }}
+        run: pnpm --filter @chidock/api smoke
+      # Written only after smoke passes: promote-prod deploys exactly this tested pair.
+      - name: Write the tested image manifest
+        run: |
+          mkdir -p "$RUNNER_TEMP/dev-images"
+          jq -n --arg commitSha "$COMMIT_SHA" --arg apiImage "$api_image" \
+            --arg refreshImage "$refresh_image" \
+            '{commitSha: $commitSha, apiImage: $apiImage, refreshImage: $refreshImage}' \
+            >"$RUNNER_TEMP/dev-images/dev-images.json"
+      - name: Upload the tested image manifest
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dev-images-${{ env.COMMIT_SHA }}
+          path: ${{ runner.temp }}/dev-images/dev-images.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error

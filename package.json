@@ -12,7 +12,7 @@
     "format": "prettier --write \"**/*.{ts,js,mjs,json,yaml,yml}\"",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
-    "test:integration": "pnpm -r --if-present run test:integration",
+    "test:integration": "pnpm -r --workspace-concurrency=1 --if-present run test:integration",
     "dev:api": "pnpm --filter @chidock/api run dev",
     "job:run": "pnpm --filter @chidock/refresh-job run start:local",
     "openapi": "pnpm --filter @chidock/api run openapi"

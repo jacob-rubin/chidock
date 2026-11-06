@@ -14,10 +14,10 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-05 and EP-07 are `done`.
-- [ ] Write read-only `terraform/scripts/verify-env.sh`.
-- [ ] Write `terraform/README.md` rollout, verification, federation troubleshooting, and rollback sections.
-- [ ] Open the runbook pull request; set status `in progress`; hand off the human steps.
+- [x] (2026-11-06 20:05Z) Created `codex/ep-08-first-rollout` from up-to-date `main` (`c3519c4`). EP-05 and EP-07 are `in progress` only because their remaining items are this plan's human steps; the owner approved proceeding (see Decision Log).
+- [x] (2026-11-06 20:20Z) Wrote read-only `terraform/scripts/verify-env.sh` and its credential-free harness `terraform/scripts/test-verify-env.sh`, run by `scripts/ci/check.sh`. Red: 58 of 92 checks failed against an argument-only stub. Green: 92 of 92; shellcheck clean.
+- [x] (2026-11-06 20:33Z) Wrote `terraform/README.md` First rollout, Verify (including federation probes), and Rollback sections, plus Troubleshooting entries.
+- [x] (2026-11-06 20:35Z) Committed `125971d` with the owner's approval, pushed the branch, and opened [PR #17](https://github.com/jacob-rubin/chidock/pull/17) against `main`; index status `in progress`; human steps handed off in `terraform/README.md` First rollout.
 - [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
 - [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
 - [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.
@@ -29,6 +29,11 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 
 The original three-minute execution check, five-minute snapshot check, and ten-minute alert exercise assumed one-minute dev refreshes. Verification must use the effective EP-07 interval and the fifteen-minute dev absence threshold.
 
+- `scripts/ci/build-image.sh` sets `BUILDER='gcr.io/buildpacks/builder:google-24'`, a mutable tag, although EP-05's Decision Log records pinning `gcr.io/buildpacks/builder@sha256:96afc55c...`. The file belongs to EP-05, so it is unchanged here. The runbook records the digest that `pack` actually pulled (the `Digest: sha256:...` log line) as rollout evidence. Pinning the digest needs a follow-up change in EP-05's paths.
+- Prod refreshes every minute and an execution takes several seconds, so the newest execution is often still running when the script reads the list. Treating a running execution as "newest" would fail healthy prod regularly; the script judges the most recently finished execution instead.
+- The API service has no Terraform `traffic` block, and `deploy.sh` uses plain `gcloud run deploy`. After a rollback with `update-traffic --to-revisions`, traffic stays pinned, so the next deployment's revision would get no traffic and its smoke test would hit the pinned revision. The Rollback section releases the pin by redeploying the good digest and routing to latest.
+- The Codex sandbox cannot write to `.git` (`cannot lock ref ... Operation not permitted`); branch creation ran with approved escalation.
+
 ## Decision Log
 
 - Decision: merge the runbook before recording rollout results; use follow-up commits for any proven drift fixes. Rationale: the documented rollout must match the configuration on `main`. Date: 2026-10-13.
@@ -39,9 +44,18 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 
 - Decision: align rollout verification with EP-07's five-minute dev schedule and one-minute prod schedule, reading the effective refresh interval and stale threshold from Terraform outputs. Rationale: owner requested lower dev background usage and costs; fixed one-minute assumptions would fail on healthy dev data. EP-07 and the plan index are included in this documentation revision to keep the infrastructure and rollout contracts consistent. Date: 2026-11-06.
 
+- Decision: start EP-08 although EP-05 and EP-07 are `in progress` in the index, and leave their rows unchanged. Rationale: their code is merged and their remaining items (real image builds, GitHub variables, rollout evidence) are EP-08's human steps; the owner explicitly approved overriding PLANS.md rule 1 for this case. Date: 2026-11-06.
+- Decision: run `terraform/scripts/test-verify-env.sh` from `scripts/ci/check.sh`, an EP-05 path outside this plan's ownership. Rationale: owner requested it so the cadence and timestamp rules cannot regress unnoticed. Date: 2026-11-06.
+- Decision: the execution check ignores executions without `status.completionTime` and judges the one that finished most recently (sorted by completion time); that one must have `Completed=True`. A newer failure still fails even if an older success exists. Rationale: see Surprises; a running execution says nothing about health. Date: 2026-11-06.
+- Decision: read the region from the bootstrap `region` output, force `SMOKE_EXPECT_APP_CHECK=true`, and pass the smoke test's own 600-second snapshot limit (the API's stale flag). Rationale: one source of truth for region; an exported shell variable must never downgrade smoke; the stricter cadence limit is already enforced by the Firestore check, and repeating it in smoke would make the result depend on API caching. Date: 2026-11-06.
+- Decision: the Firestore token reaches `curl` through `-H @-` on stdin, and the script discards raw `gcloud`/`curl` errors, printing only check names and reasons. Rationale: tokens must never appear in process arguments, and raw SDK errors must not be logged. Date: 2026-11-06.
+- Decision: prove "job fails against an unreachable feed" in dev with a one-execution `--update-env-vars` override before the scheduler is enabled, and leave promotion negative cases to the local `test-promotion.sh` harness. Rationale: neither path changes stored configuration or creates permanent release tags. Date: 2026-11-06.
+
 ## Outcomes & Retrospective
 
-Rollout not started. The 2026-11-06 documentation revision aligns verification and alert testing with five-minute dev refreshes; no live rollout evidence is implied and all implementation/human checkboxes remain unchecked.
+Agent milestone on 2026-11-06: the verification script, its harness (in CI), and the rollout, verification, and rollback runbook are written and checked without credentials. Live rollout has not started; every human checkbox stays unchecked until the owner reports results. No `ignore_changes` additions were made because no drift has been observed yet.
+
+The 2026-11-06 documentation revision aligned verification and alert testing with five-minute dev refreshes.
 
 ## Context and Orientation
 
@@ -189,6 +203,28 @@ If the first deploy fails, keep the scheduler paused until refresh and smoke pas
 ## Artifacts and Notes
 
 2026-11-06 design revision validation: `git diff --check` and a local Python documentation check pass: all 11 plans retain twelve required sections, 18 relative Markdown links resolve, four shell examples parse after placeholder substitution, implementation progress/status is preserved, and shared cadence/output/monitoring contracts agree. No red-green test is required for documentation-only changes. Verification-script stub tests and live rollout/alert evidence remain future implementation work.
+
+Verification script evidence (2026-11-06, macOS, bash 3.2.57, jq 1.7.1, curl 8.7.1, ShellCheck 0.11.0 from `/tmp/ep05-tools`):
+
+```text
+# Red: stub that validates arguments and exits 1 with "not implemented"
+$ bash terraform/scripts/test-verify-env.sh
+not ok - healthy dev data six minutes old passes
+not ok - dev execution 420s old fails
+not ok - newest failed execution fails despite an older success
+...
+58 check(s) failed
+
+# Green
+$ bash terraform/scripts/test-verify-env.sh
+all verify-env checks passed          # 92 ok lines
+$ shellcheck -x terraform/scripts/verify-env.sh terraform/scripts/test-verify-env.sh   # no findings
+$ bash -n terraform/scripts/verify-env.sh   # exit 0
+```
+
+The harness stubs `terraform`, `gcloud`, `curl`, `pnpm`, and `date`. It covers: argument rejection with no calls; healthy dev (6 minutes old, `*/5`) and prod (2 minutes old, `*/1`); fractional-second timestamps; execution and snapshot boundaries at 419/420 s and 539/540 s in dev and 179/180 s and 299/300 s in prod; future timestamps; a newest failure over an older success; a skipped running execution; no or only running executions; mismatched cron and paused scheduler; `stationCount` 1499/1500; missing or malformed fields; an empty history; token failure; smoke failure; invalid interval/threshold outputs and missing app ID or deployer failing before any `gcloud` call; the token absent from arguments and output; coordinates and API URL absent from output; and smoke receiving the matching environment's deployer, app ID, project, URL, and `SMOKE_EXPECT_APP_CHECK=true` even when the caller exported `false`.
+
+The real `pnpm --dir <repo> --silent --filter @chidock/api smoke` form was exercised locally against a closed port with App Check off: it printed `FAIL healthz: request failed (TypeError)` and exited 1. No Google or GitHub command ran.
 
 Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, Google builder digest and `pack` version, actual Buildpacks/runtime results, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
 

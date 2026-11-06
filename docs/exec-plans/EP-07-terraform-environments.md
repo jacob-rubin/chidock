@@ -36,7 +36,7 @@ Done means:
 - [x] (2026-11-06 17:21Z) Index row set to `in progress`; local implementation and review complete.
 - [ ] Human steps: apply dev/prod, configure GitHub repository variables, then record live rollout/drift evidence in EP-08.
 - [x] (2026-11-06 17:24Z) Owner explicitly authorized committing, pushing, and opening the EP-07 pull request.
-- [ ] Commit implementation, push the feature branch, and open a pull request against `main`.
+- [x] (2026-11-06 17:26Z) Committed implementation as `bb14ddb`, pushed the feature branch, and opened [PR #16](https://github.com/jacob-rubin/chidock/pull/16) against `main` with Summary, Changes, and Testing evidence.
 
 ## Surprises & Discoveries
 
@@ -63,7 +63,7 @@ Provider initialization needs network access, and provider processes run outside
 
 ## Outcomes & Retrospective
 
-Local implementation complete on 2026-11-06. The reusable environment module and dev/prod roots are written, documented, and validated without cloud credentials. All 18 module runs and 5 root acceptance tests pass; bootstrap/ops retain their 13 passing tests. Provider locks cover macOS ARM64 and Linux AMD64. The owner subsequently authorized committing, pushing, and opening the implementation pull request. Human applies and live rollout/drift verification remain outstanding, so the index stays `in progress`.
+Local implementation complete on 2026-11-06. The reusable environment module and dev/prod roots are written, documented, and validated without cloud credentials. All 18 module runs and 5 root acceptance tests pass; bootstrap/ops retain their 13 passing tests. Provider locks cover macOS ARM64 and Linux AMD64. Published with the owner’s explicit approval in [PR #16](https://github.com/jacob-rubin/chidock/pull/16); implementation commit `bb14ddb`. Human applies and live rollout/drift verification remain outstanding, so the index stays `in progress`.
 
 Mocked provider tests catch configuration and wiring errors without provisioning resources, but cannot establish live Google API acceptance. The root-state checks make private module wiring observable without expanding the seven-output public interface.
 

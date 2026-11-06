@@ -13,20 +13,14 @@ import type { AppCheckMintConfig } from './config.js';
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 const SMOKE_APP_NAME = 'chidock-smoke';
 
-/**
- * Federated tokens can expire sooner than Firebase would assume, so Firebase asks again after a
- * minute and the Google client refreshes when needed.
- */
+// Federated tokens can expire sooner than Firebase assumes, so it asks again after a minute.
 export const ACCESS_TOKEN_CACHE_SECONDS = 60;
 
 export interface AccessTokenSource {
   getAccessToken(): Promise<{ token?: string | null }>;
 }
 
-/**
- * Firebase Admin cannot read the auth action's external-account credential file, so it gets
- * this adapter over google-auth-library instead.
- */
+// Firebase Admin cannot read the auth action's external-account credentials file.
 export class GoogleAuthCredential implements Credential {
   constructor(private readonly source: AccessTokenSource) {}
 
@@ -42,10 +36,7 @@ export async function createGoogleAuthCredential(): Promise<GoogleAuthCredential
   return new GoogleAuthCredential(client);
 }
 
-/**
- * Without a private key, an explicit serviceAccountId makes Firebase Admin sign App Check custom
- * tokens through the IAM signBlob API as that account.
- */
+// With no private key, serviceAccountId makes Firebase Admin sign tokens through IAM signBlob.
 export function smokeFirebaseAppOptions(
   credential: Credential,
   config: AppCheckMintConfig,
@@ -59,7 +50,6 @@ export interface AppCheckTokenFactory {
 
 export interface MintDeps {
   createCredential?: () => Promise<Credential>;
-  /** Runs the callback with an App Check client for the options, then releases it. */
   withAppCheck?: <T>(
     options: AppOptions,
     use: (appCheck: AppCheckTokenFactory) => Promise<T>,

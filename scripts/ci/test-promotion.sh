@@ -16,22 +16,10 @@ API_REF="$AR/api@$API_DIGEST"
 REFRESH_REF="$AR/refresh-job@$REFRESH_DIGEST"
 NOT_FOUND_TEXT="Images for $SHA not found. Tag a commit successfully deployed to dev from main."
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/chidock-test-promotion.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+source "$SCRIPT_DIR/lib/testing.sh"
+init_work promotion
 STUBS="$WORK/bin"
 mkdir -p "$STUBS"
-
-failures=0
-pass() { printf 'ok - %s\n' "$1"; }
-fail() {
-  printf 'not ok - %s\n' "$1"
-  failures=$((failures + 1))
-}
-check() {
-  local name=$1
-  shift
-  if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi
-}
 
 cat >"$STUBS/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -99,22 +87,10 @@ write_manifest() {
     >"$STUB_DIR/dev-images.json"
 }
 
-# Runs promotion.sh with stubbed tools; sets RUN_STATUS, and RUN_OUT/RUN_ERR files.
 run_promotion() {
-  RUN_OUT="$STUB_DIR/stdout"
-  RUN_ERR="$STUB_DIR/stderr"
-  set +e
-  GH_BIN="$STUBS/gh" GCLOUD_BIN="$STUBS/gcloud" bash "$PROMOTION" "$@" >"$RUN_OUT" 2>"$RUN_ERR"
-  RUN_STATUS=$?
-  set -e
+  run_capture "$STUB_DIR" env GH_BIN="$STUBS/gh" GCLOUD_BIN="$STUBS/gcloud" bash "$PROMOTION" "$@"
 }
 
-succeeded() { [ "$RUN_STATUS" -eq 0 ]; }
-failed() { [ "$RUN_STATUS" -ne 0 ]; }
-stdout_is() { [ "$(cat "$RUN_OUT")" = "$1" ]; }
-stdout_empty() { [ ! -s "$RUN_OUT" ]; }
-stderr_has() { grep -qF -- "$1" "$RUN_ERR"; }
-stderr_lacks() { ! grep -qF -- "$1" "$RUN_ERR"; }
 gh_called_with() { grep -qF -- "$1" "$STUB_DIR/gh-calls"; }
 images_output() { stdout_is "$(printf 'api_image=%s\nrefresh_image=%s' "$API_REF" "$REFRESH_REF")"; }
 no_deploy_calls() {
@@ -145,40 +121,34 @@ check 'checks the manifest artifact of that run' gh_called_with "repos/$REPO/act
 reset_stubs
 echo '{"total_count": 0, "workflow_runs": []}' >"$STUB_DIR/runs.json"
 run_promotion latest-dev-run "$REPO" "$SHA"
-check 'no successful dev run fails' failed
-check 'no successful dev run explains' stderr_has 'No successful deploy-dev run on main'
+check 'no successful dev run fails' rejects 'No successful deploy-dev run on main'
 check 'no successful dev run prints no run' stdout_empty
 
 reset_stubs
 jq '.workflow_runs |= map(.event = "pull_request")' "$STUB_DIR/runs.json" >"$STUB_DIR/runs.tmp"
 mv "$STUB_DIR/runs.tmp" "$STUB_DIR/runs.json"
 run_promotion latest-dev-run "$REPO" "$SHA"
-check 'ignores runs that were not pushes to main' failed
-check 'non-push runs explain' stderr_has 'No successful deploy-dev run on main'
+check 'ignores runs that were not pushes to main' rejects 'No successful deploy-dev run on main'
 
 reset_stubs
 echo fail >"$STUB_DIR/gh-mode"
 run_promotion latest-dev-run "$REPO" "$SHA"
-check 'GitHub API error fails' failed
-check 'GitHub API error explains' stderr_has 'could not query GitHub Actions'
+check 'GitHub API error fails' rejects 'could not query GitHub Actions'
 
 reset_stubs
 echo "{\"artifacts\": [{\"id\": 1, \"name\": \"dev-images-$SHA\", \"expired\": true}]}" \
   >"$STUB_DIR/artifacts.json"
 run_promotion latest-dev-run "$REPO" "$SHA"
-check 'expired manifest fails' failed
-check 'expired manifest says to rerun dev' stderr_has 'Re-run deploy-dev'
+check 'expired manifest fails' rejects 'Re-run deploy-dev'
 
 reset_stubs
 echo '{"artifacts": []}' >"$STUB_DIR/artifacts.json"
 run_promotion latest-dev-run "$REPO" "$SHA"
-check 'missing manifest artifact fails' failed
-check 'missing manifest artifact says to rerun dev' stderr_has 'Re-run deploy-dev'
+check 'missing manifest artifact fails' rejects 'Re-run deploy-dev'
 
 reset_stubs
 run_promotion latest-dev-run "$REPO" "${SHA:0:12}"
-check 'latest-dev-run rejects a short SHA' failed
-check 'short SHA explains' stderr_has 'commit SHA'
+check 'latest-dev-run rejects a short SHA' rejects 'commit SHA'
 
 echo '# read-manifest'
 reset_stubs
@@ -188,44 +158,37 @@ check 'valid manifest prints both digest references' images_output
 
 reset_stubs
 run_promotion read-manifest "$STUB_DIR/absent.json" "$SHA" "$AR"
-check 'absent manifest file fails' failed
-check 'absent manifest file says to rerun dev' stderr_has 'Re-run deploy-dev'
+check 'absent manifest file fails' rejects 'Re-run deploy-dev'
 
 reset_stubs
 write_manifest "$OTHER_SHA" "$API_REF" "$REFRESH_REF"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'manifest for another commit fails' failed
-check 'manifest for another commit explains' stderr_has 'manifest commit'
+check 'manifest for another commit fails' rejects 'manifest commit'
 
 reset_stubs
 write_manifest "$SHA" "$AR/api@sha256:abc" "$REFRESH_REF"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'malformed manifest digest fails' failed
-check 'malformed manifest digest explains' stderr_has 'apiImage'
+check 'malformed manifest digest fails' rejects 'apiImage'
 
 reset_stubs
 write_manifest "$SHA" "$AR/api:$SHA" "$REFRESH_REF"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'manifest tag reference instead of digest fails' failed
-check 'manifest tag reference explains' stderr_has 'apiImage'
+check 'manifest tag reference instead of digest fails' rejects 'apiImage'
 
 reset_stubs
 write_manifest "$SHA" "other.example/chidock/api@$API_DIGEST" "$REFRESH_REF"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'manifest from another registry fails' failed
-check 'manifest from another registry explains' stderr_has 'apiImage'
+check 'manifest from another registry fails' rejects 'apiImage'
 
 reset_stubs
 write_manifest "$SHA" "$REFRESH_REF" "$API_REF"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'manifest with swapped images fails' failed
-check 'manifest with swapped images explains' stderr_has 'apiImage'
+check 'manifest with swapped images fails' rejects 'apiImage'
 
 reset_stubs
 echo 'not json' >"$STUB_DIR/dev-images.json"
 run_promotion read-manifest "$STUB_DIR/dev-images.json" "$SHA" "$AR"
-check 'invalid manifest JSON fails' failed
-check 'invalid manifest JSON explains' stderr_has 'not valid JSON'
+check 'invalid manifest JSON fails' rejects 'not valid JSON'
 
 echo '# image-status'
 reset_stubs
@@ -274,8 +237,7 @@ done
 
 reset_stubs
 run_promotion resolve-images "" "$SHA"
-check 'empty AR_REPO fails' failed
-check 'empty AR_REPO explains' stderr_has 'AR_REPO'
+check 'empty AR_REPO fails' rejects 'AR_REPO'
 
 echo '# verify-images'
 reset_stubs
@@ -286,46 +248,34 @@ check 'matching digests print the references' images_output
 reset_stubs
 echo "$OTHER_DIGEST" >"$STUB_DIR/digest-api"
 run_promotion verify-images "$AR" "$SHA" "$API_REF" "$REFRESH_REF"
-check 'api digest mismatch fails' failed
-check 'digest mismatch says to validate through dev' stderr_has 'deploy-dev'
+check 'api digest mismatch fails' rejects 'deploy-dev'
 check 'digest mismatch prints no references' stdout_empty
 
 reset_stubs
 echo "$OTHER_DIGEST" >"$STUB_DIR/digest-refresh-job"
 run_promotion verify-images "$AR" "$SHA" "$API_REF" "$REFRESH_REF"
-check 'refresh-job digest mismatch fails' failed
-check 'refresh-job digest mismatch explains' stderr_has 'deploy-dev'
+check 'refresh-job digest mismatch fails' rejects 'deploy-dev'
 
 reset_stubs
 echo NOT_FOUND >"$STUB_DIR/digest-api"
 run_promotion verify-images "$AR" "$SHA" "$API_REF" "$REFRESH_REF"
-check 'missing image during verification fails' failed
-check 'missing image during verification uses the documented message' stderr_has "$NOT_FOUND_TEXT"
+check 'missing image during verification fails' rejects "$NOT_FOUND_TEXT"
 
 reset_stubs
 echo DENIED >"$STUB_DIR/digest-api"
 run_promotion verify-images "$AR" "$SHA" "$API_REF" "$REFRESH_REF"
-check 'registry error during verification fails' failed
-check 'registry error during verification explains' stderr_has 'authorization or registry error'
+check 'registry error during verification fails' rejects 'authorization or registry error'
 
 reset_stubs
 run_promotion verify-images "$AR" "$SHA" "$AR/api:$SHA" "$REFRESH_REF"
-check 'malformed expected reference fails' failed
-check 'malformed expected reference explains' stderr_has 'expected'
+check 'malformed expected reference fails' rejects 'expected'
 
 echo '# usage'
 reset_stubs
 run_promotion deploy "$AR" "$SHA"
-check 'unknown subcommand fails' failed
-check 'unknown subcommand prints usage' stderr_has 'usage'
+check 'unknown subcommand fails' rejects 'usage'
 run_promotion
-check 'missing subcommand fails' failed
-check 'missing subcommand prints usage' stderr_has 'usage'
+check 'missing subcommand fails' rejects 'usage'
 check 'never calls anything but image describe' no_deploy_calls
 
-if [ "$failures" -ne 0 ]; then
-  printf '%d check(s) failed\n' "$failures"
-  exit 1
-fi
-echo 'all promotion checks passed'
-
+finish promotion

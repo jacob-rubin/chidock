@@ -2,17 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { runSmoke, runSmokeFromEnv, type SmokeDeps } from '../../scripts/smoke/checks.js';
 import type { SmokeConfig } from '../../scripts/smoke/config.js';
+import { API_URL, MINT_CONFIG } from './fixtures.js';
 
 const TOKEN = 'minted-app-check-token';
-const API_URL = 'https://chidock-api-abc123-uc.a.run.app';
 
 const APP_CHECK_CONFIG: SmokeConfig = {
   apiUrl: new URL(API_URL),
-  appCheck: {
-    appId: '1:123456789:ios:abcdef',
-    projectId: 'chidock-dev-1a2b',
-    serviceAccount: 'deployer@chidock-ops-1a2b.iam.gserviceaccount.com',
-  },
+  appCheck: MINT_CONFIG,
   maxSnapshotAgeSeconds: 600,
 };
 const OPEN_CONFIG: SmokeConfig = { ...APP_CHECK_CONFIG, appCheck: null };
@@ -203,66 +199,55 @@ describe('runSmoke', () => {
     expect(lines.at(-1)).toBe('FAIL app-check-token: token minting failed (TypeError)');
   });
 
-  it('fails nearby on a stale snapshot', async () => {
-    const api = fakeApi({
-      routes: {
-        '/v1/stations/nearby': () => json(200, { stations: [{}], snapshot: { ageSeconds: 900 } }),
-      },
-    });
+  it.each([
+    [
+      'a stale nearby snapshot',
+      '/v1/stations/nearby',
+      200,
+      { stations: [{}], snapshot: { ageSeconds: 900 } },
+      'FAIL nearby: snapshot age 900s exceeds 600s',
+    ],
+    [
+      'nearby without stations',
+      '/v1/stations/nearby',
+      200,
+      { stations: [], snapshot: { ageSeconds: 5 } },
+      'FAIL nearby: no stations returned',
+    ],
+    [
+      'a nearby error status',
+      '/v1/stations/nearby',
+      503,
+      { error: { code: 'SNAPSHOT_UNAVAILABLE' } },
+      'FAIL nearby: expected 200, got 503',
+    ],
+    [
+      'an unexpected trip outcome',
+      '/v1/trip',
+      200,
+      { outcome: 'origin_outside_service_area' },
+      'FAIL trip: unexpected outcome origin_outside_service_area',
+    ],
+    [
+      'an unknown trip outcome, without echoing it',
+      '/v1/trip',
+      200,
+      { outcome: '41.8781 navy' },
+      'FAIL trip: unexpected outcome',
+    ],
+    [
+      'a places-search upstream error',
+      '/v1/places/search',
+      502,
+      {},
+      'FAIL places-search: expected 200, got 502',
+    ],
+  ])('fails on %s', async (_name, path, status, body, expected) => {
+    const api = fakeApi({ routes: { [path]: () => json(status, body) } });
     const { smokeDeps, lines } = deps(api);
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL nearby: snapshot age 900s exceeds 600s');
-  });
-
-  it('fails nearby without stations', async () => {
-    const api = fakeApi({
-      routes: {
-        '/v1/stations/nearby': () => json(200, { stations: [], snapshot: { ageSeconds: 5 } }),
-      },
-    });
-    const { smokeDeps, lines } = deps(api);
-
-    await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL nearby: no stations returned');
-  });
-
-  it('fails nearby on an error status', async () => {
-    const api = fakeApi({
-      routes: {
-        '/v1/stations/nearby': () => json(503, { error: { code: 'SNAPSHOT_UNAVAILABLE' } }),
-      },
-    });
-    const { smokeDeps, lines } = deps(api);
-
-    await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL nearby: expected 200, got 503');
-  });
-
-  it('fails trip on an outcome other than ok or walk_instead', async () => {
-    const api = fakeApi({
-      routes: { '/v1/trip': () => json(200, { outcome: 'origin_outside_service_area' }) },
-    });
-    const { smokeDeps, lines } = deps(api);
-
-    await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL trip: unexpected outcome origin_outside_service_area');
-  });
-
-  it('never echoes an unknown trip outcome', async () => {
-    const api = fakeApi({ routes: { '/v1/trip': () => json(200, { outcome: '41.8781 navy' }) } });
-    const { smokeDeps, lines } = deps(api);
-
-    await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL trip: unexpected outcome');
-  });
-
-  it('fails places-search on an upstream error', async () => {
-    const api = fakeApi({ routes: { '/v1/places/search': () => json(502, {}) } });
-    const { smokeDeps, lines } = deps(api);
-
-    await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines.at(-1)).toBe('FAIL places-search: expected 200, got 502');
+    expect(lines.at(-1)).toBe(expected);
     expectSanitized(lines);
   });
 });

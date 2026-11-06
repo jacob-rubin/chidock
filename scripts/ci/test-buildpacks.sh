@@ -8,21 +8,8 @@ BUILD_IMAGE="$SCRIPT_DIR/build-image.sh"
 SHA=0123456789abcdef0123456789abcdef01234567
 SENTINEL=chidock-credential-sentinel-5d1e
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/chidock-test-buildpacks.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
-WORK="$(cd "$WORK" && pwd -P)"
-
-failures=0
-pass() { printf 'ok - %s\n' "$1"; }
-fail() {
-  printf 'not ok - %s\n' "$1"
-  failures=$((failures + 1))
-}
-check() {
-  local name=$1
-  shift
-  if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi
-}
+source "$SCRIPT_DIR/lib/testing.sh"
+init_work buildpacks
 
 write_file() {
   mkdir -p "$(dirname "$1")"
@@ -121,11 +108,8 @@ run_build() {
   RUN_LOG="$(mktemp -d "$WORK/log.XXXXXX")"
   RUN_TMP="$(mktemp -d "$WORK/tmp.XXXXXX")"
   make_stub_pack "$RUN_LOG/pack" "$RUN_LOG" "${STUB_PACK_EXIT:-0}"
-  set +e
-  (cd "$root" && env TMPDIR="$RUN_TMP" PACK_BIN="$RUN_LOG/pack" HOST_SECRET_SENTINEL="$SENTINEL" \
-    bash "$BUILD_IMAGE" "$@" >"$RUN_LOG/stdout" 2>"$RUN_LOG/stderr")
-  RUN_STATUS=$?
-  set -e
+  run_capture "$RUN_LOG" bash -c 'cd "$1" && shift && exec "$@"' _ "$root" \
+    env TMPDIR="$RUN_TMP" PACK_BIN="$RUN_LOG/pack" HOST_SECRET_SENTINEL="$SENTINEL" "$BUILD_IMAGE" "$@"
 }
 
 has_arg() { grep -qxF -- "$1" "$RUN_LOG/args"; }
@@ -141,13 +125,14 @@ context_files_match() {
 no_sentinel_in_context() { [ -d "$RUN_LOG/context" ] && ! grep -rqF -- "$SENTINEL" "$RUN_LOG/context"; }
 no_sentinel_in_env() { [ -f "$RUN_LOG/env" ] && ! grep -qF -- "$SENTINEL" "$RUN_LOG/env"; }
 home_isolated() { [ -f "$RUN_LOG/env" ] && ! grep -qxF -- "HOME=$HOME" "$RUN_LOG/env"; }
-stderr_says() { grep -qiF -- "$1" "$RUN_LOG/stderr"; }
 json_field() {
   node -e 'const p = require(process.argv[1]);
 console.log(process.argv[2].split(".").reduce((o, k) => o?.[k], p) ?? "");' "$1" "$2"
 }
-staged_engine_node() { [ "$(json_field "$RUN_LOG/context/package.json" engines.node)" = 24.x ]; }
-staged_engine_pnpm() { [ "$(json_field "$RUN_LOG/context/package.json" engines.pnpm)" = 11.25.0 ]; }
+staged_engines() {
+  [ "$(json_field "$RUN_LOG/context/package.json" engines.node)" = 24.x ] &&
+    [ "$(json_field "$RUN_LOG/context/package.json" engines.pnpm)" = 11.25.0 ]
+}
 staged_keeps_fields() {
   [ "$(json_field "$RUN_LOG/context/package.json" packageManager)" = pnpm@11.25.0 ] &&
     [ "$(json_field "$RUN_LOG/context/package.json" scripts.build)" = 'pnpm -r run build' ]
@@ -160,7 +145,7 @@ context_removed_outside() {
   [ ! -e "$path" ]
 }
 builder_pinned() { grep -qE '^gcr\.io/buildpacks/builder@sha256:[0-9a-f]{64}$' "$RUN_LOG/args"; }
-no_refresh_version() { [ -f "$RUN_LOG/args" ] && ! grep -qF APP_VERSION "$RUN_LOG/args"; }
+no_app_version() { [ -f "$RUN_LOG/args" ] && ! grep -qF APP_VERSION "$RUN_LOG/args"; }
 checkout_unchanged() { [ "$(tree_hash "$REPO")" = "$BEFORE" ]; }
 no_sentinel_in_output() { ! cat "$WORK"/log.*/stdout "$WORK"/log.*/stderr | grep -qF -- "$SENTINEL"; }
 
@@ -184,8 +169,7 @@ check 'api: entrypoint bakes APP_VERSION' \
 check 'api: no build-time NODE_ENV' no_arg NODE_ENV=production
 check 'api: staged tree is exactly the allowlist' context_files_match
 check 'api: no credential sentinel in context' no_sentinel_in_context
-check 'api: staged engines.node' staged_engine_node
-check 'api: staged engines.pnpm from packageManager' staged_engine_pnpm
+check 'api: staged engines from packageManager' staged_engines
 check 'api: staged manifest keeps other fields' staged_keeps_fields
 check 'api: generated credential-free .npmrc' staged_npmrc
 check 'api: host environment not forwarded' no_sentinel_in_env
@@ -199,7 +183,7 @@ run_build "$REPO" refresh-job chidock-refresh-job:local "$SHA"
 check 'refresh-job: exits 0' [ "$RUN_STATUS" -eq 0 ]
 check 'refresh-job: entrypoint' \
   has_arg 'GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js'
-check 'refresh-job: no APP_VERSION' no_refresh_version
+check 'refresh-job: no APP_VERSION' no_app_version
 check 'refresh-job: staged tree is exactly the allowlist' context_files_match
 check 'refresh-job: temporary directory cleaned up' tmp_empty
 
@@ -207,24 +191,20 @@ echo '# input validation'
 for bad_sha in "" 0123456 "${SHA:0:39}" "${SHA}0" 0123456789ABCDEF0123456789ABCDEF01234567 \
   0123456789abcdef0123456789abcdef0123456g; do
   run_build "$REPO" api chidock-api:local "$bad_sha"
-  check "rejects commit SHA '$bad_sha'" [ "$RUN_STATUS" -ne 0 ]
+  check "rejects commit SHA '$bad_sha'" rejects 'commit SHA'
   check "pack not run for SHA '$bad_sha'" pack_not_run
-  check "explains the SHA '$bad_sha' error" stderr_says 'commit SHA'
 done
 for bad_service in web API "" "api "; do
   run_build "$REPO" "$bad_service" chidock-api:local "$SHA"
-  check "rejects service '$bad_service'" [ "$RUN_STATUS" -ne 0 ]
+  check "rejects service '$bad_service'" rejects 'service'
   check "pack not run for service '$bad_service'" pack_not_run
-  check "explains the service '$bad_service' error" stderr_says 'service'
 done
 run_build "$REPO" api "" "$SHA"
-check 'rejects an empty image reference' [ "$RUN_STATUS" -ne 0 ]
+check 'rejects an empty image reference' rejects 'image reference'
 check 'pack not run for an empty image reference' pack_not_run
-check 'explains the image reference error' stderr_says 'image reference'
 run_build "$REPO" api chidock-api:local
-check 'rejects missing arguments' [ "$RUN_STATUS" -ne 0 ]
+check 'rejects missing arguments' rejects 'usage'
 check 'pack not run for missing arguments' pack_not_run
-check 'prints usage for missing arguments' stderr_says 'usage'
 
 echo '# pack failure'
 STUB_PACK_EXIT=7 run_build "$REPO" api chidock-api:local "$SHA"
@@ -238,20 +218,20 @@ LINKED="$WORK/linked"
 make_fixture "$LINKED"
 ln -s ../../../.env "$LINKED/services/api/src/nested/escape.ts"
 run_build "$LINKED" api chidock-api:local "$SHA"
-check 'rejects a symlink under src' [ "$RUN_STATUS" -ne 0 ]
+check 'rejects a symlink under src' rejects 'symlink'
 check 'pack not run with a symlink under src' pack_not_run
-check 'explains the symlink error' stderr_says 'symlink'
 check 'temporary directory cleaned up after rejection' tmp_empty
+
+echo '# packageManager'
+BAD_PM="$WORK/bad-pm"
+make_fixture "$BAD_PM"
+sed -i.bak 's/pnpm@11.25.0/npm@11.0.0/' "$BAD_PM/package.json"
+run_build "$BAD_PM" api chidock-api:local "$SHA"
+check 'rejects a non-pnpm packageManager' rejects 'packageManager'
+check 'pack not run without a pnpm version' pack_not_run
 
 echo '# tracked inputs and output'
 check 'fixture checkout unchanged' checkout_unchanged
 check 'output never shows sentinel contents' no_sentinel_in_output
 
-if [ "$failures" -ne 0 ]; then
-  printf '%d check(s) failed\n' "$failures"
-  exit 1
-fi
-echo 'all build-image checks passed'
-
-
-
+finish build-image

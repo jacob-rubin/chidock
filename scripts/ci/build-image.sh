@@ -15,10 +15,7 @@ die() {
   exit "${2:-1}"
 }
 
-if [ "$#" -ne 3 ]; then
-  echo 'usage: build-image.sh <api|refresh-job> <image-reference> <commit-sha>' >&2
-  exit 2
-fi
+[ "$#" -eq 3 ] || die 'usage: build-image.sh <api|refresh-job> <image-reference> <commit-sha>' 2
 service=$1
 image=$2
 commit_sha=$3
@@ -35,11 +32,6 @@ root="$(pwd -P)"
 [ -f "$root/package.json" ] && [ -f "$root/pnpm-workspace.yaml" ] ||
   die 'run from the repository root'
 
-for pkg in $PACKAGES; do
-  links="$(find "$root/$pkg/src" -type l -print | head -n 1)"
-  [ -z "$links" ] || die "symlink found under $pkg/src; refusing to stage it"
-done
-
 work="$(mktemp -d "${TMPDIR:-/tmp}/chidock-build.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 work="$(cd "$work" && pwd -P)"
@@ -51,6 +43,8 @@ for file in $ROOT_FILES; do
   cp "$root/$file" "$context/$file"
 done
 for pkg in $PACKAGES; do
+  [ -z "$(find "$root/$pkg/src" -type l -print -quit)" ] ||
+    die "symlink found under $pkg/src; refusing to stage it"
   mkdir -p "$context/$pkg"
   for file in $PACKAGE_FILES; do
     cp "$root/$pkg/$file" "$context/$pkg/$file"
@@ -64,27 +58,12 @@ done
 
 # Developer .npmrc files can hold registry tokens, so the context gets a generated one.
 echo 'engine-strict=true' >"$context/.npmrc"
+node "$(dirname "$0")/stage-manifest.mjs" "$root/package.json" "$context/package.json"
 
-# Google's Node.js buildpack selects pnpm from engines.pnpm and needs an exact version.
-node -e '
-const fs = require("node:fs");
-const [source, target] = process.argv.slice(1);
-const manifest = JSON.parse(fs.readFileSync(source, "utf8"));
-const match = /^pnpm@(\d+\.\d+\.\d+)(\+.*)?$/.exec(manifest.packageManager ?? "");
-if (!match) {
-  console.error("build-image: error: packageManager must be pnpm@<x.y.z>");
-  process.exit(1);
-}
-manifest.engines = { ...manifest.engines, node: "24.x", pnpm: match[1] };
-fs.writeFileSync(target, JSON.stringify(manifest, null, 2) + "\n");
-' "$root/package.json" "$context/package.json"
-
-# pack gets a clean environment and an empty HOME, so no host variables, ADC files, Docker
-# config, or OIDC tokens reach it. DOCKER_HOST is kept only to locate the daemon.
-pack_env=(PATH="$PATH" HOME="$work/home")
-if [ -n "${DOCKER_HOST:-}" ]; then pack_env+=(DOCKER_HOST="$DOCKER_HOST"); fi
-
-env -i "${pack_env[@]}" "$PACK_BIN" build "$image" \
+# A clean environment and empty HOME keep host variables, ADC files, and OIDC tokens away from
+# pack. DOCKER_HOST is kept only to locate the daemon.
+env -i PATH="$PATH" HOME="$work/home" ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
+  "$PACK_BIN" build "$image" \
   --path "$context" \
   --builder "$BUILDER" \
   --platform linux/amd64 \

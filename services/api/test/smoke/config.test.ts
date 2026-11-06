@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { SmokeConfigError, loadSmokeConfig } from '../../scripts/smoke/config.js';
+import { API_URL, MINT_CONFIG } from './fixtures.js';
 
 const APP_CHECK_ENV = {
-  API_URL: 'https://chidock-api-abc123-uc.a.run.app',
-  FIREBASE_IOS_APP_ID: '1:123456789:ios:abcdef',
-  GCP_PROJECT_ID: 'chidock-dev-1a2b',
-  SMOKE_SERVICE_ACCOUNT: 'deployer@chidock-ops-1a2b.iam.gserviceaccount.com',
+  API_URL,
+  FIREBASE_IOS_APP_ID: MINT_CONFIG.appId,
+  GCP_PROJECT_ID: MINT_CONFIG.projectId,
+  SMOKE_SERVICE_ACCOUNT: MINT_CONFIG.serviceAccount,
 };
 
 function configError(env: Record<string, string | undefined>): SmokeConfigError {

@@ -27,16 +27,18 @@ const CITY_CENTER = { lat: '41.8781', lng: '-87.6298' };
 const NEARBY_QUERY = { ...CITY_CENTER, mode: 'pickup' };
 const TRIP_QUERY = { from: '41.8781,-87.6298', to: '41.8917,-87.6086' };
 const PLACES_QUERY = { q: 'navy' };
-const PASSING_OUTCOMES: readonly string[] = [TripOutcome.Ok, TripOutcome.WalkInstead];
-const KNOWN_OUTCOMES: readonly string[] = Object.values(TripOutcome);
+const PASSING_OUTCOMES = new Set<string>([TripOutcome.Ok, TripOutcome.WalkInstead]);
+const KNOWN_OUTCOMES = new Set<string>(Object.values(TripOutcome));
 const SAFE_CODE = /^[A-Za-z0-9_./-]{1,64}$/;
 
 /** Failure reasons are written by this script, so they never carry URLs, tokens, or SDK text. */
 class CheckFailure extends Error {}
 
-/** A check returns its detail; SILENT means it passed without its own PASS line. */
-const SILENT = Symbol('silent');
-type CheckResult = string | undefined | typeof SILENT;
+interface Step {
+  name: SmokeCheck;
+  run: () => Promise<string | undefined>;
+  silent?: boolean;
+}
 
 interface ApiResponse {
   status: number;
@@ -96,25 +98,25 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
     return { status: response.status, body };
   }
 
-  const checks: [SmokeCheck, () => Promise<CheckResult>][] = [
-    [
-      SmokeCheck.Healthz,
-      async () => {
+  const steps: Step[] = [
+    {
+      name: SmokeCheck.Healthz,
+      run: async () => {
         const response = await get('/healthz');
         if (response.status !== 200 || field(response.body, 'ok') !== true) {
           throw new CheckFailure(`expected 200 with ok: true, got ${response.status}`);
         }
         return undefined;
       },
-    ],
+    },
   ];
 
   const appCheck = config.appCheck;
   if (appCheck) {
-    checks.push(
-      [
-        SmokeCheck.AppCheckRequired,
-        async () => {
+    steps.push(
+      {
+        name: SmokeCheck.AppCheckRequired,
+        run: async () => {
           const response = await get('/v1/stations/nearby', NEARBY_QUERY);
           if (
             response.status !== 401 ||
@@ -126,25 +128,26 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
           }
           return undefined;
         },
-      ],
-      [
-        SmokeCheck.AppCheckToken,
-        async () => {
+      },
+      {
+        name: SmokeCheck.AppCheckToken,
+        silent: true,
+        run: async () => {
           try {
             token = await deps.mintAppCheckToken(appCheck);
           } catch (error) {
             throw new CheckFailure(`token minting failed (${errorKind(error)})`);
           }
-          return SILENT;
+          return undefined;
         },
-      ],
+      },
     );
   }
 
-  checks.push(
-    [
-      SmokeCheck.Nearby,
-      async () => {
+  steps.push(
+    {
+      name: SmokeCheck.Nearby,
+      run: async () => {
         const response = await get('/v1/stations/nearby', NEARBY_QUERY);
         expectStatus(response, 200);
         const stations = field(response.body, 'stations');
@@ -158,42 +161,39 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
         }
         return `stations=${stations.length}, snapshotAge=${age}s`;
       },
-    ],
-    [
-      SmokeCheck.Trip,
-      async () => {
+    },
+    {
+      name: SmokeCheck.Trip,
+      run: async () => {
         const response = await get('/v1/trip', TRIP_QUERY);
         expectStatus(response, 200);
         const outcome = field(response.body, 'outcome');
-        if (typeof outcome === 'string' && PASSING_OUTCOMES.includes(outcome)) {
-          return `outcome=${outcome}`;
+        if (typeof outcome !== 'string' || !KNOWN_OUTCOMES.has(outcome)) {
+          throw new CheckFailure('unexpected outcome');
         }
-        throw new CheckFailure(
-          typeof outcome === 'string' && KNOWN_OUTCOMES.includes(outcome)
-            ? `unexpected outcome ${outcome}`
-            : 'unexpected outcome',
-        );
+        if (!PASSING_OUTCOMES.has(outcome)) throw new CheckFailure(`unexpected outcome ${outcome}`);
+        return `outcome=${outcome}`;
       },
-    ],
-    [
-      SmokeCheck.PlacesSearch,
-      async () => {
+    },
+    {
+      name: SmokeCheck.PlacesSearch,
+      run: async () => {
         expectStatus(await get('/v1/places/search', PLACES_QUERY), 200);
         return undefined;
       },
-    ],
+    },
   );
 
-  for (const [name, check] of checks) {
-    let result: CheckResult;
+  for (const { name, run, silent } of steps) {
+    let detail: string | undefined;
     try {
-      result = await check();
+      detail = await run();
     } catch (error) {
       const reason = error instanceof CheckFailure ? error.message : errorKind(error);
       deps.write(`FAIL ${name}: ${reason}`);
       return 1;
     }
-    if (result !== SILENT) deps.write(result ? `PASS ${name} (${result})` : `PASS ${name}`);
+    if (!silent) deps.write(detail ? `PASS ${name} (${detail})` : `PASS ${name}`);
   }
   return 0;
 }

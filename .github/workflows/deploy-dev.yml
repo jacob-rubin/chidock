@@ -36,25 +36,13 @@ jobs:
       PACK_VERSION: 0.40.10
       PACK_SHA256: 687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806
     steps:
-      - name: Check configuration
-        run: |
-          missing=''
-          for pair in GCP_REGION:GCP_REGION \
-            AR_REPO:AR_REPO \
-            GCP_PROJECT_ID:GCP_DEV_PROJECT_ID \
-            WIF_PROVIDER:GCP_DEV_WIF_PROVIDER \
-            DEPLOYER_SA:GCP_DEV_DEPLOYER_SA \
-            FIREBASE_IOS_APP_ID:FIREBASE_DEV_IOS_APP_ID; do
-            name=${pair%%:*}
-            if [ -z "${!name}" ]; then missing="$missing ${pair#*:}"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Missing GitHub Actions repository variables:$missing"
-            exit 1
-          fi
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Check configuration
+        run: >-
+          bash scripts/ci/require-vars.sh GCP_REGION AR_REPO GCP_PROJECT_ID WIF_PROVIDER
+          DEPLOYER_SA FIREBASE_IOS_APP_ID
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
@@ -109,43 +97,10 @@ jobs:
             fi
           done
       - name: Resolve image digests
-        id: images
-        run: |
-          images="$(bash scripts/ci/promotion.sh resolve-images "$AR_REPO" "$COMMIT_SHA")"
-          echo "$images" >>"$GITHUB_OUTPUT"
-      - name: Export image references
-        env:
-          RESOLVED_API_IMAGE: ${{ steps.images.outputs.api_image }}
-          RESOLVED_REFRESH_IMAGE: ${{ steps.images.outputs.refresh_image }}
-        run: |
-          echo "API_IMAGE=$RESOLVED_API_IMAGE" >>"$GITHUB_ENV"
-          echo "REFRESH_IMAGE=$RESOLVED_REFRESH_IMAGE" >>"$GITHUB_ENV"
-      - name: Record images
-        run: |
-          {
-            echo '### Images'
-            echo
-            echo "- Commit: \`$COMMIT_SHA\`"
-            echo "- API: \`$API_IMAGE\`"
-            echo "- Refresh job: \`$REFRESH_IMAGE\`"
-          } >>"$GITHUB_STEP_SUMMARY"
-      - name: Deploy the API by digest
-        run: >-
-          gcloud run deploy chidock-api --image="$API_IMAGE" --region="$GCP_REGION"
-          --project="$GCP_PROJECT_ID" --quiet
-      - name: Update and run the refresh job by digest
-        run: |
-          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" \
-            --region="$GCP_REGION" --project="$GCP_PROJECT_ID" --quiet
-          gcloud run jobs execute station-refresh --region="$GCP_REGION" \
-            --project="$GCP_PROJECT_ID" --wait --quiet
-      - name: Read the API URL
-        id: service
-        run: |
-          api_url="$(gcloud run services describe chidock-api --region="$GCP_REGION" \
-            --project="$GCP_PROJECT_ID" --format='value(status.url)')"
-          [ -n "$api_url" ] || { echo '::error::chidock-api has no URL'; exit 1; }
-          echo "api_url=$api_url" >>"$GITHUB_OUTPUT"
+        run: bash scripts/ci/promotion.sh resolve-images "$AR_REPO" "$COMMIT_SHA" >>"$GITHUB_ENV"
+      - name: Deploy by digest and run the refresh job
+        id: deploy
+        run: bash scripts/ci/deploy.sh "$api_image" "$refresh_image"
       # Fresh credentials so a long build or deployment cannot expire them before minting.
       - name: Re-authenticate for smoke tests
         uses: google-github-actions/auth@v3.0.0
@@ -155,15 +110,15 @@ jobs:
           project_id: ${{ env.GCP_PROJECT_ID }}
       - name: Smoke test dev
         env:
-          API_URL: ${{ steps.service.outputs.api_url }}
+          API_URL: ${{ steps.deploy.outputs.api_url }}
           SMOKE_SERVICE_ACCOUNT: ${{ env.DEPLOYER_SA }}
         run: pnpm --filter @chidock/api smoke
       # Written only after smoke passes: promote-prod deploys exactly this tested pair.
       - name: Write the tested image manifest
         run: |
           mkdir -p "$RUNNER_TEMP/dev-images"
-          jq -n --arg commitSha "$COMMIT_SHA" --arg apiImage "$API_IMAGE" \
-            --arg refreshImage "$REFRESH_IMAGE" \
+          jq -n --arg commitSha "$COMMIT_SHA" --arg apiImage "$api_image" \
+            --arg refreshImage "$refresh_image" \
             '{commitSha: $commitSha, apiImage: $apiImage, refreshImage: $refreshImage}' \
             >"$RUNNER_TEMP/dev-images/dev-images.json"
       - name: Upload the tested image manifest

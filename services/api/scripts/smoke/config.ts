@@ -17,31 +17,26 @@ export interface SmokeConfig {
   maxSnapshotAgeSeconds: number;
 }
 
-const EnvSchema = z
-  .object({
-    API_URL: z.url({ protocol: /^https?$/ }),
-    SMOKE_EXPECT_APP_CHECK: z.enum(['true', 'false']).default('true'),
-    FIREBASE_IOS_APP_ID: z.string().optional(),
-    GCP_PROJECT_ID: z.string().optional(),
-    SMOKE_SERVICE_ACCOUNT: z.string().optional(),
-    SMOKE_MAX_SNAPSHOT_AGE_SECONDS: z.coerce.number().int().positive().default(600),
-  })
-  .superRefine((env, ctx) => {
-    if (env.SMOKE_EXPECT_APP_CHECK === 'false') return;
-    for (const name of [
-      'FIREBASE_IOS_APP_ID',
-      'GCP_PROJECT_ID',
-      'SMOKE_SERVICE_ACCOUNT',
-    ] as const) {
-      if (env[name] === undefined)
-        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
-    }
-  });
+const BaseEnv = {
+  API_URL: z.url({ protocol: /^https?$/ }),
+  SMOKE_MAX_SNAPSHOT_AGE_SECONDS: z.coerce.number().int().positive().default(600),
+};
+
+const EnvSchema = z.discriminatedUnion('SMOKE_EXPECT_APP_CHECK', [
+  z.object({
+    ...BaseEnv,
+    SMOKE_EXPECT_APP_CHECK: z.literal('true'),
+    FIREBASE_IOS_APP_ID: z.string(),
+    GCP_PROJECT_ID: z.string(),
+    SMOKE_SERVICE_ACCOUNT: z.string(),
+  }),
+  z.object({ ...BaseEnv, SMOKE_EXPECT_APP_CHECK: z.literal('false') }),
+]);
 
 /** Error messages name variables, never their values. */
 export function loadSmokeConfig(env: Record<string, string | undefined>): SmokeConfig {
   const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
-  const result = EnvSchema.safeParse(present);
+  const result = EnvSchema.safeParse({ SMOKE_EXPECT_APP_CHECK: 'true', ...present });
   if (!result.success) {
     const names = [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];
     throw new SmokeConfigError(`Invalid or missing configuration: ${names.join(', ')}`);
@@ -52,9 +47,9 @@ export function loadSmokeConfig(env: Record<string, string | undefined>): SmokeC
     appCheck:
       e.SMOKE_EXPECT_APP_CHECK === 'true'
         ? {
-            appId: e.FIREBASE_IOS_APP_ID ?? '',
-            projectId: e.GCP_PROJECT_ID ?? '',
-            serviceAccount: e.SMOKE_SERVICE_ACCOUNT ?? '',
+            appId: e.FIREBASE_IOS_APP_ID,
+            projectId: e.GCP_PROJECT_ID,
+            serviceAccount: e.SMOKE_SERVICE_ACCOUNT,
           }
         : null,
     maxSnapshotAgeSeconds: e.SMOKE_MAX_SNAPSHOT_AGE_SECONDS,

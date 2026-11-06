@@ -2,19 +2,12 @@ import type { AppOptions, Credential } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  ACCESS_TOKEN_CACHE_SECONDS,
   GoogleAuthCredential,
   mintAppCheckToken,
   smokeFirebaseAppOptions,
   type MintDeps,
 } from '../../scripts/smoke/appCheck.js';
-import type { AppCheckMintConfig } from '../../scripts/smoke/config.js';
-
-const MINT_CONFIG: AppCheckMintConfig = {
-  appId: '1:123456789:ios:abcdef',
-  projectId: 'chidock-dev-1a2b',
-  serviceAccount: 'deployer@chidock-ops-1a2b.iam.gserviceaccount.com',
-};
+import { MINT_CONFIG } from './fixtures.js';
 
 function source(token: string | null | undefined) {
   return { getAccessToken: vi.fn(() => Promise.resolve({ token })) };
@@ -28,7 +21,6 @@ describe('GoogleAuthCredential', () => {
       access_token: 'ya29.federated-token',
       expires_in: 60,
     });
-    expect(ACCESS_TOKEN_CACHE_SECONDS).toBe(60);
   });
 
   it('asks the Google Auth client on every call so it can refresh the token', async () => {

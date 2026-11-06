@@ -136,25 +136,29 @@ Both roots use `terraform/modules/environment`. Each creates a Firestore databas
 | Snapshot absence alert | 15 minutes | 5 minutes |
 | Refresh failure-count window | 20 minutes | 5 minutes |
 
-The environment roots use their own project as the `google-beta` quota project for Firebase Management requests, matching where `firebase.googleapis.com` is enabled. The regular `google` provider uses ops as its quota project, where the Billing Budgets API is enabled.
+The default `google` and `google-beta` providers use each environment as their quota project, matching where Firestore, Cloud Run, Scheduler, Secret Manager, Monitoring, Logging, and Firebase are enabled. A separate `google.ops` provider alias uses ops for Billing Budgets and Artifact Registry IAM, whose APIs are enabled in ops.
 
 ### Human steps
 
-Run these commands from the repository root after bootstrap and ops have been applied. Use your own Google credentials and keep the edited `terraform.tfvars` files local; they are ignored by Git. The state bucket must be the same in backend configuration and `state_bucket` in each root’s variables.
+Run these commands from the repository root after bootstrap and ops have been applied. Use your own Google credentials and keep the edited `terraform.tfvars` files local; they are ignored by Git. Both environment backends declare the existing bucket `chidock-tfstate-ef32`, with separate `envs/dev` and `envs/prod` prefixes. Set each environment’s `state_bucket` input to the same bucket for its remote-state reads; the examples already contain this value. The local bootstrap and ops directories do not need initialization to run the environments, but their previously applied state must still exist in GCS.
 
 ```sh
-BUCKET=$(terraform -chdir=terraform/bootstrap output -raw state_bucket)
-
-cp terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
-cp terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
-# Edit both terraform.tfvars files: state_bucket, billing_account_id, alert_email.
+cp -n terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
+cp -n terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
+# Edit both terraform.tfvars files: billing_account_id and alert_email.
+# Keep state_bucket="chidock-tfstate-ef32" to match backend.tf.
 # Leave refresh_schedule_enabled=false and maps_provider="fake".
 
-for ENV in dev prod; do
-  terraform -chdir="terraform/envs/$ENV" init -backend-config="bucket=$BUCKET"
-  terraform -chdir="terraform/envs/$ENV" apply
-  terraform -chdir="terraform/envs/$ENV" output
-done
+./terraform-apply.sh
+```
+
+With no arguments, the wrapper checks that both input files exist, then runs plain `terraform init` and `terraform apply -auto-approve` for dev followed by prod. Terraform reads the bucket from each environment’s `backend.tf`; the wrapper never calls the bootstrap root. Both applies proceed without interactive confirmation. A failed dev apply stops the script before prod. Initialization errors also stop execution. Authentication and input-file preparation remain manual; bootstrap and ops keep their separate setup steps above. Terraform prints each environment’s outputs after a successful apply.
+
+To target only one environment:
+
+```sh
+./terraform-apply.sh dev
+./terraform-apply.sh prod
 ```
 
 Copy the outputs into **Settings → Secrets and variables → Actions → Variables**, alongside the common region/registry and per-environment provider/deployer variables listed above:
@@ -169,6 +173,8 @@ Copy the outputs into **Settings → Secrets and variables → Actions → Varia
 No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root exports `refresh_interval_minutes` and `snapshot_stale_after_seconds` for EP-08’s cadence-aware rollout checks, plus `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
 
 Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/healthz` stays unauthenticated.
+
+Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
 The Apple Maps secret initially has no version. With `maps_provider="fake"`, the API does not read it. EP-09 covers adding key material and changing `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id`. Never put the private key in Terraform variables or state.
 
@@ -188,9 +194,10 @@ for ROOT in terraform/modules/environment terraform/envs/dev terraform/envs/prod
 done
 terraform -chdir=terraform/modules/environment test
 python3 terraform/envs/tests/test_roots.py
+bash scripts/ci/test-terraform-apply.sh
 ```
 
-Module tests use mocked Google providers. The Python checks verify provider quota-project settings, then run both roots’ mocked Terraform scenarios to inspect the resulting resources, output forwarding, project/deployer selection, limits, protections, and option propagation. Bootstrap and ops state is replaced with fixtures, so these checks use no cloud credentials and create no resources.
+Module tests use mocked Google providers. The Python checks verify backend bucket/prefix declarations and provider quota-project settings, then run both roots’ mocked Terraform scenarios to inspect the resulting resources, output forwarding, project/deployer selection, limits, protections, and option propagation. Bootstrap and ops state is replaced with fixtures, so these checks use no cloud credentials and create no resources. The wrapper’s CI test uses a temporary fixture repository and a fake Terraform executable to check routing, automatic approval arguments, and failure handling.
 
 ### Recovery and teardown
 
@@ -209,6 +216,6 @@ Never paste or log raw OIDC tokens, access tokens, or credential files while deb
 - **Fails right after an apply:** IAM changes can take several minutes to propagate. Wait, then rerun the workflow.
 - **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
-- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ regular `google` provider use ops through `billing_project`; the environment roots’ `google-beta` provider explicitly uses its environment project for Firebase. An explicit provider setting takes precedence over the ADC quota project. For Firebase `SERVICE_DISABLED` errors, check that the provider’s quota project is the environment project where Firebase Management is enabled; retrying does not enable an API missing from the configured quota project.
+- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ `google.ops` provider alias use ops through `billing_project`; their default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets and Artifact Registry IAM use the ops alias. An explicit provider setting takes precedence over the ADC quota project. For environment-resource `SERVICE_DISABLED` errors, check that the default provider’s quota project is the environment where the API is enabled; for Billing Budgets or Artifact Registry errors, check the ops alias; retrying does not enable an API missing from the configured quota project.
 - **Firebase App Check signing errors:** the smoke test signs as the deployer named in `SMOKE_SERVICE_ACCOUNT`. Check that it names the same deployer the workflow authenticated as and that its self Token Creator binding exists. Never add a service-account private key as a workaround.
 - **Stopping federated deployments:** set `disabled = true` on the affected `google_iam_workload_identity_pool_provider` in `terraform/ops/main.tf` and apply ops. Tokens already issued stay valid until they expire; images and running services are unaffected. Remove the setting and apply again once trust or IAM is fixed.

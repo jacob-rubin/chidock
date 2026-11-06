@@ -1,4 +1,5 @@
 resource "google_billing_budget" "env" {
+  provider        = google.ops
   billing_account = var.billing_account_id
   display_name    = "chidock-${var.env}"
 

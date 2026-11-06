@@ -1,4 +1,4 @@
-state_bucket = "chidock-tfstate-abcd"
+state_bucket = "chidock-tfstate-ef32"
 billing_account_id = "000000-000000-000000"
 alert_email = "alerts@example.com"
 

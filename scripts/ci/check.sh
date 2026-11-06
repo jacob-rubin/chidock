@@ -12,3 +12,4 @@ pnpm test:integration
 bash scripts/ci/test-buildpacks.sh
 bash scripts/ci/test-promotion.sh
 bash scripts/ci/test-deploy.sh
+bash scripts/ci/test-terraform-apply.sh

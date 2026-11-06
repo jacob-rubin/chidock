@@ -3,8 +3,9 @@ terraform {
 
   required_providers {
     google = {
-      source  = "hashicorp/google"
-      version = "~> 7.0"
+      source                = "hashicorp/google"
+      version               = "~> 7.0"
+      configuration_aliases = [google.ops]
     }
     google-beta = {
       source  = "hashicorp/google-beta"

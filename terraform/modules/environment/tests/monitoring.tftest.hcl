@@ -1,4 +1,8 @@
 mock_provider "google" {}
+
+mock_provider "google" {
+  alias = "ops"
+}
 mock_provider "google-beta" {}
 
 variables {
@@ -98,6 +102,18 @@ run "detects_absent_snapshot_writes" {
       one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).per_series_aligner == "ALIGN_SUM", false)
     )
     error_message = "Alert after five minutes without snapshot-written events."
+  }
+}
+run "excludes_api_platform_request_logs" {
+  state_key = "request_log_exclusion"
+  assert {
+    condition = (
+      google_logging_project_exclusion.api_requests.project == var.project_id &&
+      google_logging_project_exclusion.api_requests.name == "chidock-api-platform-requests" &&
+      google_logging_project_exclusion.api_requests.disabled == false &&
+      google_logging_project_exclusion.api_requests.filter == "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"chidock-api\" AND log_id(\"run.googleapis.com/requests\")"
+    )
+    error_message = "Exclude Cloud Run platform request logs for the API because their URLs contain sensitive query parameters."
   }
 }
 run "sets_the_environment_budget" {

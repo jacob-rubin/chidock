@@ -26,6 +26,14 @@ provider "google" {
   project               = local.project_id
   region                = local.region
   user_project_override = true
+  billing_project       = local.project_id
+}
+
+provider "google" {
+  alias                 = "ops"
+  project               = local.ops_project_id
+  region                = local.region
+  user_project_override = true
   billing_project       = local.ops_project_id
 }
 
@@ -38,6 +46,12 @@ provider "google-beta" {
 
 module "environment" {
   source = "../../modules/environment"
+
+  providers = {
+    google      = google
+    google.ops  = google.ops
+    google-beta = google-beta
+  }
 
   env                             = local.env
   project_id                      = local.project_id

@@ -135,10 +135,11 @@ class EnvironmentRootsTest(unittest.TestCase):
 
 class ProviderQuotaProjectsTest(unittest.TestCase):
     # Mocked providers do not enforce API enablement in the quota project.
-    def provider_config(self, env, provider):
+    def provider_config(self, env, provider, alias=None):
         source = (ENVIRONMENTS / env / "main.tf").read_text()
-        block = re.search(rf'(?ms)^provider "{re.escape(provider)}" \{{\n(.*?)^\}}', source)
-        self.assertIsNotNone(block, f"Missing {provider} provider in {env}")
+        alias_pattern = rf'\s+alias\s*=\s*"{re.escape(alias)}"' if alias else ""
+        block = re.search(rf'(?ms)^provider "{re.escape(provider)}" \{{{alias_pattern}\n(.*?)^\}}', source)
+        self.assertIsNotNone(block, f"Missing {provider} provider with alias {alias} in {env}")
         return block.group(1)
 
     def test_firebase_uses_environment_quota_project(self):
@@ -149,11 +150,44 @@ class ProviderQuotaProjectsTest(unittest.TestCase):
                 self.assertRegex(provider, r"(?m)^\s*user_project_override\s*=\s*true\s*$")
                 self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.project_id\s*$")
 
-    def test_google_keeps_ops_quota_project(self):
+    def test_google_uses_environment_quota_project(self):
         for env in ("dev", "prod"):
             with self.subTest(env=env):
                 provider = self.provider_config(env, "google")
+                self.assertRegex(provider, r"(?m)^\s*project\s*=\s*local\.project_id\s*$")
+                self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.project_id\s*$")
+
+    def test_cross_project_resources_use_ops_quota_project(self):
+        for env in ("dev", "prod"):
+            with self.subTest(env=env):
+                provider = self.provider_config(env, "google", "ops")
+                self.assertRegex(provider, r"(?m)^\s*project\s*=\s*local\.ops_project_id\s*$")
                 self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.ops_project_id\s*$")
+                source = (ENVIRONMENTS / env / "main.tf").read_text()
+                self.assertRegex(source, r"(?m)^\s*google\.ops\s*=\s*google\.ops\s*$")
+        for filename in ("budget.tf", "iam.tf"):
+            source = (ENVIRONMENTS.parent / "modules/environment" / filename).read_text()
+            self.assertRegex(source, r"(?m)^\s*provider\s*=\s*google\.ops\s*$")
+
+
+class LoggingPrivacyTest(unittest.TestCase):
+    def test_api_platform_request_logs_are_excluded(self):
+        source = (ENVIRONMENTS.parent / "modules/environment/monitoring.tf").read_text()
+        self.assertIn('resource "google_logging_project_exclusion" "api_requests"', source)
+        self.assertRegex(source, r'(?m)^\s*name\s*=\s*"chidock-api-platform-requests"\s*$')
+        self.assertIn('resource.labels.service_name = \\"chidock-api\\"', source)
+        self.assertIn('log_id(\\"run.googleapis.com/requests\\")', source)
+        self.assertRegex(source, r"(?m)^\s*disabled\s*=\s*false\s*$")
+
+
+class EnvironmentBackendsTest(unittest.TestCase):
+    def test_backends_declare_existing_bucket_and_distinct_prefixes(self):
+        for env in ("dev", "prod"):
+            with self.subTest(env=env):
+                backend = (ENVIRONMENTS / env / "backend.tf").read_text()
+                self.assertRegex(backend, r'backend\s+"gcs"\s*\{')
+                self.assertRegex(backend, r'(?m)^\s*bucket\s*=\s*"chidock-tfstate-ef32"\s*$')
+                self.assertRegex(backend, rf'(?m)^\s*prefix\s*=\s*"envs/{env}"\s*$')
 
 
 if __name__ == "__main__":

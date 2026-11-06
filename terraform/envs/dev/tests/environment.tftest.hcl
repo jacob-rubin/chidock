@@ -1,5 +1,9 @@
 # ../tests/test_roots.py checks the resources and outputs from these mocked states.
 mock_provider "google" {}
+
+mock_provider "google" {
+  alias = "ops"
+}
 mock_provider "google-beta" {}
 
 override_data {

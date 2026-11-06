@@ -27,6 +27,14 @@ Done means:
 
 ## Progress
 
+- [x] (2026-11-06 19:41Z) Fixed live Monitoring/Logging `SERVICE_DISABLED` errors by using environment quota for default providers and an ops alias for Billing Budgets and Artifact Registry IAM. Source regression checks pass for both roots; provider-backed tests could not run after automatic approval review hit its usage limit.
+
+- [x] (2026-11-06 19:03Z) Added the owner-supplied fixed backend bucket to dev/prod and removed wrapper bootstrap discovery. Observed 10 failing wrapper assertions and missing-bucket failures in both roots before implementation; all 22 wrapper checks and the focused backend test now pass.
+
+- [x] (2026-11-06 18:47Z) Revised the root wrapper to discover the existing bootstrap bucket and apply dev/prod by default, with optional single-environment selection. Observed 20 failing assertions before the change; all 28 checks now pass.
+
+- [x] (2026-11-06 18:44Z) Added the requested root-repo init/apply wrapper, documented human commands, and wired its 18 credential-free checks into CI. Observed semantic failures before implementation, then all checks passed. Changes remain uncommitted; no cloud apply ran.
+
 - [x] (2026-11-06 18:23Z) Owner explicitly authorized committing, pushing, and updating PR #16 with the Firebase quota-project repair and its red-green evidence.
 
 - [x] (2026-11-06 18:21Z) Fixed PR #16’s Firebase quota-project review finding in both roots; added source-configuration regression checks and corrected docs. Both roots failed the new check before the fix; all 8 root tests and credential-free validation now pass. Owner authorized publication to PR #16; cloud changes remain unapplied.
@@ -46,7 +54,8 @@ Done means:
 - [x] (2026-11-06 17:21Z) Completed the README Environments section with human apply/output/GitHub-variable steps, validation, schedule activation gate, and recovery notes.
 - [x] (2026-11-06 17:21Z) Formatting and backend-disabled initialization/validation pass; dev/prod and standalone module test locks verified for `darwin_arm64` and `linux_amd64`; all module/root and EP-06 regression checks pass.
 - [x] (2026-11-06 17:21Z) Index row set to `in progress`; local implementation and review complete.
-- [ ] Human steps: apply dev/prod, configure GitHub repository variables, then record live rollout/drift evidence in EP-08.
+- [x] (2026-11-06 19:58Z) Owner confirmed the dev/prod Terraform applies completed successfully after quota-project and billing-input corrections.
+- [ ] Copy project/Firebase outputs into GitHub Actions variables and record rollout/drift evidence in EP-08; reapply after merge to create the final API request-log exclusion.
 - [x] (2026-11-06 17:24Z) Owner explicitly authorized committing, pushing, and opening the EP-07 pull request.
 - [x] (2026-11-06 17:26Z) Committed implementation as `bb14ddb`, pushed the feature branch, and opened [PR #16](https://github.com/jacob-rubin/chidock/pull/16) against `main` with Summary, Changes, and Testing evidence.
 
@@ -57,6 +66,18 @@ Provider initialization needs network access, and provider processes run outside
 The original five-minute failure-count window cannot reliably contain three scheduled failures when dev refreshes every five minutes. The revised dev window is twenty minutes; the stale-data absence threshold is fifteen minutes.
 
 ## Decision Log
+
+- Decision: add `google_logging_project_exclusion.api_requests` for Cloud Run `run.googleapis.com/requests` logs on `chidock-api`. Rationale: PR #16’s unresolved privacy review correctly identified that platform request URLs persist sensitive query parameters; excluding only those platform logs retains the application’s sanitized logs. The owner’s successful apply predates this final resource, so a follow-up apply is required before real API traffic. Date: 2026-11-06.
+- Decision: use the environment project for both default providers’ quota and introduce a `google.ops` alias for the two cross-project resources: Billing Budgets and Artifact Registry IAM. Rationale: the owner’s live apply produced `SERVICE_DISABLED` for Monitoring and Logging in ops, proving the default Google provider needed the same environment-quota treatment as Firebase. Moving every resource to environment quota would break Artifact Registry IAM in ops, so the alias preserves the correct API-enabled quota project per resource. Date: 2026-11-06.
+- Decision: pass `-auto-approve` to both environment applies in `terraform-apply.sh`. Rationale: owner explicitly requested automatic approval for dev and prod; update wrapper assertions and human documentation accordingly. Date: 2026-11-06.
+
+- Decision: declare `bucket = "chidock-tfstate-ef32"` directly in both environment backends, preserving the `envs/dev` and `envs/prod` prefixes, and use plain init in the wrapper. Remove its bootstrap-output lookup and align tfvars examples/local placeholder bucket values. Rationale: owner explicitly requested literal backend configuration and supplied the existing bucket name; local bootstrap initialization must not be required to initialize environments. Existing bootstrap/ops remote state remains an environment dependency. This supersedes the wrapper’s bootstrap-based discovery decision. Date: 2026-11-06.
+
+- Decision: explicitly include `terraform/envs/dev/terraform.tfvars` and `terraform/envs/prod/terraform.tfvars` in `.worktreeinclude`, preserving their Git ignore rules. Rationale: owner requested these local input files be copied into new worktrees; `.worktreeinclude` is outside EP-07’s original paths and is edited on the current branch at the owner’s request. Date: 2026-11-06.
+
+- Decision: remove the bucket argument from `terraform-apply.sh` and apply dev then prod when no environment is specified; retain optional `dev`/`prod` selection. Read the existing bucket through `terraform -chdir=terraform/bootstrap output -raw state_bucket`, preflight all selected tfvars files before any init/apply, and stop on any failure or declined apply. Rationale: owner explicitly requested automatic bucket discovery and both environments by default, superseding the initial two-argument wrapper interface. Bootstrap must already be initialized against its existing state. Date: 2026-11-06.
+
+- Decision: add executable `terraform-apply.sh <dev|prod> <state-bucket>` at the repository root, plus `scripts/ci/test-terraform-apply.sh` and its invocation in `scripts/ci/check.sh`. These paths are outside EP-07’s original ownership and are added on the existing branch at the owner’s request for a simple root-repo init/apply script. Rationale: wrap environment backend initialization and interactive apply without changing credentials, local inputs, or bootstrap/ops setup; validate behavior only with a fake Terraform executable. Date: 2026-11-06.
 
 - Decision: point the dev/prod `google-beta` providers’ `billing_project` at their environment project; keep the regular `google` provider on ops. Rationale: owner approved the PR review fix after explanation; Firebase Management is enabled only in the environment, while Billing Budgets is enabled in ops. This supersedes EP-06’s blanket env-provider quota guidance for `google-beta`. Add source-configuration checks because mocked providers do not enforce quota-project API enablement; correct the README’s Troubleshooting guidance as part of the approved docs update. Date: 2026-11-06.
 
@@ -86,6 +107,10 @@ The original five-minute failure-count window cannot reliably contain three sche
 - Decision: use a five-minute dev refresh interval and a one-minute prod interval, with configurable module inputs and matching monitoring windows. Dev uses a fifteen-minute stale-data threshold and a twenty-minute failure-count window; prod retains five minutes for both. Rationale: owner requested lower dev background usage and costs on 2026-11-06. This supersedes the earlier five-minute stale threshold for dev and the blanket every-minute schedule in `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`; production behavior and the API's ten-minute stale flag remain unchanged. Update EP-08 and the plan index in this documentation PR so rollout checks use the same contract. Date: 2026-11-06.
 
 ## Outcomes & Retrospective
+
+Live apply milestone on 2026-11-06: the owner confirmed Terraform applied successfully after the quota and billing-input fixes. Final PR preparation also adds the platform API request-log exclusion required by the privacy review; that resource needs one follow-up apply before real traffic. GitHub variable handoff and rollout/drift verification belong to EP-08.
+
+Root wrapper follow-up on 2026-11-06: `./terraform-apply.sh` runs plain init and interactive apply for dev then prod, using the existing `chidock-tfstate-ef32` bucket declared in each environment backend. Optional `dev` or `prod` arguments target one environment. The helper preflights selected local input files and stops on initialization or apply errors; it makes no bootstrap command calls. CI exercises all behavior against a fake Terraform executable; live init/apply remains a human step.
 
 Firebase quota-project follow-up on 2026-11-06: both environment roots use the environment project for `google-beta` Firebase quota, while `google` retains ops quota for Billing Budgets. New configuration checks catch the API-disabled quota-project mismatch that mocked provider requests cannot observe. Root acceptance now has 8 passing test methods. The owner authorized committing and publishing the review fix in PR #16; live provisioning remains a human step.
 
@@ -251,10 +276,10 @@ Terms:
 
 Each root has:
 - `versions.tf` (same constraints as EP-06).
-- `backend.tf`: `backend "gcs" { prefix = "envs/dev" }` or `"envs/prod"`.
+- `backend.tf`: GCS backend with literal `bucket = "chidock-tfstate-ef32"` and prefix `"envs/dev"` or `"envs/prod"`.
 - `main.tf`:
   - remote state for `bootstrap` and `ops`
-  - providers `google` and `google-beta` with `project = <env project id>`, `region`, and `user_project_override = true`; `google` uses `billing_project = <ops project id>` for Billing Budgets, while `google-beta` uses `billing_project = <env project id>` so Firebase Management requests consume quota in the project where its API is enabled
+  - default providers `google` and `google-beta` with `project = <env project id>`, `region`, `user_project_override = true`, and `billing_project = <env project id>`; a `google.ops` alias uses the ops project for Billing Budgets and Artifact Registry IAM
   - `module "environment" { source = "../../modules/environment", ... }`
 - Variables: `state_bucket`, `billing_account_id`, `alert_email`, `refresh_schedule_enabled` (default `false`), `maps_provider` (default `fake`), `apple_maps_team_id` and `apple_maps_key_id` (default `""`).
 - `outputs.tf` re-exporting the module outputs, and `terraform.tfvars.example`.
@@ -301,18 +326,14 @@ terraform -chdir=terraform/ops test
 **Human steps** (also in `terraform/README.md`; the agent must not run them):
 
 ```sh
-BUCKET=$(terraform -chdir=terraform/bootstrap output -raw state_bucket)
-
-cp terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
-cp terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
-# Edit both terraform.tfvars files: state_bucket, billing_account_id, alert_email.
+cp -n terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
+cp -n terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
+# Edit both terraform.tfvars files: billing_account_id and alert_email.
+# Keep state_bucket="chidock-tfstate-ef32" to match backend.tf.
 # Leave refresh_schedule_enabled=false and maps_provider="fake".
 
-for ENV in dev prod; do
-  terraform -chdir="terraform/envs/$ENV" init -backend-config="bucket=$BUCKET"
-  terraform -chdir="terraform/envs/$ENV" apply
-  terraform -chdir="terraform/envs/$ENV" output
-done
+./terraform-apply.sh
+# Optional single-environment applies: ./terraform-apply.sh dev or ./terraform-apply.sh prod
 # Copy both environment project IDs and Firebase app IDs into GitHub Actions
 # repository variables as mapped above. No ops re-apply is needed.
 ```
@@ -334,14 +355,27 @@ Documentation-only revisions require no failing test. Validate Markdown structur
    - Both alerts are wired to the email channel.
    - No `roles/owner` or `roles/editor` anywhere.
 3. `terraform/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
-4. Use credential-free mocked-provider Terraform tests to assert dev/prod cron expressions, monitoring durations, and exported interval/stale-threshold values. Prove focused assertions fail before implementing these settings, then pass afterward. Include rejection cases for unsupported intervals, a stale threshold at or below the interval, and an undersized failure window. A synthetic series with three failures five minutes apart must fit the dev window. The current suite must pass all 29 module runs and 8 root test methods, including source-configuration checks for Firebase/environment quota and Google/ops quota in both roots.
+4. Use credential-free mocked-provider Terraform tests to assert dev/prod cron expressions, monitoring durations, and exported interval/stale-threshold values. Prove focused assertions fail before implementing these settings, then pass afterward. Include rejection cases for unsupported intervals, a stale threshold at or below the interval, and an undersized failure window. A synthetic series with three failures five minutes apart must fit the dev window. The current suite must pass all 30 module runs and 11 root test methods, including source checks for fixed backend buckets/prefixes, Firebase/environment quota, and Google/ops quota in both roots.
 5. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
+6. `bash scripts/ci/test-terraform-apply.sh` passes all 22 checks without Google credentials; `bash -n terraform-apply.sh scripts/ci/test-terraform-apply.sh scripts/ci/check.sh` succeeds.
 
 ## Idempotence and Recovery
 
 `terraform apply` is repeatable. Some Google APIs need a minute after enabling; if an apply fails with "API not enabled" or "service agent does not exist", wait one or two minutes and re-apply. Firestore databases cannot be recreated with the same name immediately after deletion; dev's `deletion_policy = "DELETE"` is only for full teardown. Prod resources have deletion protection; removing them requires turning protection off first.
 
 ## Artifacts and Notes
+
+Final live-apply/privacy milestone (2026-11-06): the owner reported “Terraform has been successfully applied,” covering the environment resources after the earlier corrections. The final privacy review adds a Logging exclusion for `chidock-api` platform request logs (`run.googleapis.com/requests`), which can contain query-string coordinates. The source privacy check failed before the resource existed and passed afterward; a native mocked Terraform assertion also covers its project, name, filter, and enabled state. A follow-up apply is required to create this exclusion.
+
+Monitoring/Logging quota repair (2026-11-06): the owner’s live apply failed with `SERVICE_DISABLED` for `monitoring.googleapis.com` and `logging.googleapis.com` because their requests used ops as the quota project. Source regression checks failed for both roots before the fix, then passed after setting default Google quota to the environment and routing Billing Budgets through `google.ops`. A second focused check caught Artifact Registry IAM still needing the ops alias; adding `provider = google.ops` there made all three provider-configuration test methods pass. The module and both root test fixtures now mock the ops provider alias. The 22 wrapper checks, recursive formatting, shell syntax, and whitespace checks pass.
+
+Provider-backed module/root tests and backend-disabled validation were attempted outside the sandbox, but automatic approval review rejected execution because its usage limit was reached; in-sandbox execution failed at the known provider plugin handshake. No passing result is claimed for those checks and no cloud apply was run. The next live `./terraform-apply.sh` is the remaining verification.
+
+Fixed backend bucket follow-up (2026-11-06): the owner supplied `chidock-tfstate-ef32` after local metadata and a read-only project lookup did not identify a live bucket. Added the literal bucket regression check first: it failed in both roots because `backend.tf` only declared a prefix. Updated wrapper expectations also produced 10 assertion failures because it still tried to query bootstrap and supply a bucket argument. Adding both backend literals and using plain init restored all 22 wrapper assertions and the focused backend check. Wrapper fixtures deliberately contain no bootstrap directory; only a fake Terraform executable runs. Full root acceptance now reports `Ran 9 tests ... OK`; `sh scripts/ci/terraform-check.sh` passes formatting and backend-disabled init/validate for all four roots. No real backend initialization, migration, or apply was performed.
+
+Automatic-bucket/default-both wrapper revision (2026-11-06): updated the fixture tests first; the old two-argument wrapper failed 20 assertions on default execution, bucket discovery, single-environment selection, preflight, and failure handling. The revised wrapper passes all 28 checks. Fixtures verify discovery occurs once, its returned bucket is used even when changed, default order is dev then prod, all selected input files are checked before discovery/init/apply, and bootstrap/empty-output/dev-init/dev-apply errors stop subsequent changes. Apply calls have no extra flags, preserving normal confirmation. `bash -n` passes for the wrapper, CI test, and CI runner. All execution remains stubbed; no cloud backend initialization or apply was run.
+
+Root-repo apply wrapper follow-up (2026-11-06): `bash scripts/ci/test-terraform-apply.sh` initially reported 11 failed assertions against a valid no-op script scaffold, including missing init/apply calls, invalid-input rejection, and error propagation. Implementing the wrapper made all 18 assertions pass. Checks use a temporary fixture repository with spaces in its path, fake tfvars, and a fake Terraform executable selected through PATH. They assert the correct environment/backend arguments, no extra apply flags, rejected invalid environments/arguments, required local inputs, and init/apply failure propagation. The CI runner invokes this test. `bash -n` succeeds for the wrapper, test, and CI runner. The real init/apply wrapper was not executed against Google Cloud.
 
 Firebase quota-project review follow-up (2026-11-06): verified `origin` is `jacob-rubin/chidock`, the checked-out branch is `codex/ep-07-terraform-environments`, and HEAD matches PR #16’s `bbec321` before editing.
 

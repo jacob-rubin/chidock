@@ -20,6 +20,16 @@ resource "google_logging_metric" "snapshot_written" {
   depends_on = [google_project_service.environment["logging.googleapis.com"]]
 }
 
+resource "google_logging_project_exclusion" "api_requests" {
+  project     = var.project_id
+  name        = "chidock-api-platform-requests"
+  description = "Exclude API platform request URLs containing sensitive query parameters."
+  filter      = "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"chidock-api\" AND log_id(\"run.googleapis.com/requests\")"
+  disabled    = false
+
+  depends_on = [google_project_service.environment["logging.googleapis.com"]]
+}
+
 resource "google_monitoring_alert_policy" "refresh_failed" {
   project               = var.project_id
   display_name          = "Refresh job failing"

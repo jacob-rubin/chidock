@@ -46,6 +46,7 @@ resource "google_service_account_iam_member" "deployer_runtime" {
 }
 
 resource "google_artifact_registry_repository_iam_member" "cloud_run" {
+  provider   = google.ops
   project    = var.ops_project_id
   location   = var.artifact_registry_location
   repository = var.artifact_registry_repository_id

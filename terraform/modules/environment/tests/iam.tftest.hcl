@@ -1,4 +1,8 @@
 mock_provider "google" {}
+
+mock_provider "google" {
+  alias = "ops"
+}
 mock_provider "google-beta" {}
 
 variables {

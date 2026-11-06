@@ -33,8 +33,6 @@ jobs:
       WIF_PROVIDER: ${{ vars.GCP_DEV_WIF_PROVIDER }}
       DEPLOYER_SA: ${{ vars.GCP_DEV_DEPLOYER_SA }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_DEV_IOS_APP_ID }}
-      PACK_VERSION: 0.40.10
-      PACK_SHA256: 687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -50,15 +48,9 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install pack
-        run: |
-          archive="$RUNNER_TEMP/pack.tgz"
-          curl -fsSL -o "$archive" \
-            "https://github.com/buildpacks/pack/releases/download/v$PACK_VERSION/pack-v$PACK_VERSION-linux.tgz"
-          echo "$PACK_SHA256  $archive" | sha256sum --check --strict
-          mkdir -p "$RUNNER_TEMP/pack-bin"
-          tar -xzf "$archive" -C "$RUNNER_TEMP/pack-bin" pack
-          echo "$RUNNER_TEMP/pack-bin" >>"$GITHUB_PATH"
+      - uses: buildpacks/github-actions/setup-pack@v6.2.2
+        with:
+          pack-version: 0.40.10
       - name: Check pack and the Docker daemon
         run: |
           pack version

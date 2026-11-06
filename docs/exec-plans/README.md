@@ -81,7 +81,7 @@ Documentation validation results are recorded in EP-05's Artifacts and Notes. Th
 
 ## Design revision — 2026-11-06
 
-The owner chose `terraform/` instead of `infra/` as the Terraform folder. Every folder path and command that named `infra/` now names `terraform/`, including EP-05's `scripts/ci/terraform-check.sh` contract, EP-08's `terraform/scripts/verify-env.sh`, the `AGENTS.md` layout, TD-10, `.prettierignore`, and the `eslint.config.js` ignore list. Only paths changed; no design or status changed. EP-06's Decision Log records the edits outside its owned paths.
+The owner chose `terraform/` instead of `infra/` as the Terraform folder. Every folder path and command that named `infra/` now names `terraform/`, including EP-05's `scripts/ci/terraform-check.sh` contract, EP-08's `terraform/scripts/verify-env.sh`, the `AGENTS.md` layout, TD-10, `docs/agents/GUARDRAILS.md`, `.prettierignore`, and the `eslint.config.js` ignore list. Only paths changed; no design or status changed. EP-06's Decision Log records the edits outside its owned paths.
 
 ## Prerequisites on the developer machine
 

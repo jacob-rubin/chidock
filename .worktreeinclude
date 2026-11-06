@@ -1,0 +1,4 @@
+# Gitignored local files to copy into new worktrees.
+.env
+.env.*
+*.tfvars

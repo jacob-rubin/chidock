@@ -42,7 +42,7 @@ The agent writes and validates the code. A person applies it (the commands are i
 
 ## Decision Log
 
-- Decision: the Terraform folder is `terraform/`, not `infra/`. Every folder path and command in EP-00, EP-05 to EP-09, `PLANS.md`, and the index was renamed, as were the `AGENTS.md` layout (which now also lists `scripts/`), TD-10 in `docs/TECHNICAL_DECISIONS.md`, `.prettierignore`, and the `eslint.config.js` ignore list. These files are outside EP-06's owned paths; the edits are path-only and were made on this branch at the owner's request. The index records a 2026-11-06 design revision. Rationale: owner request on 2026-11-06. Date: 2026-11-06.
+- Decision: the Terraform folder is `terraform/`, not `infra/`. Every folder path and command in EP-00, EP-05 to EP-09, `PLANS.md`, and the index was renamed, as were the `AGENTS.md` layout (which now also lists `scripts/`), TD-10 in `docs/TECHNICAL_DECISIONS.md`, `docs/agents/GUARDRAILS.md` (added on `main` while this branch was open), `.prettierignore`, and the `eslint.config.js` ignore list. These files are outside EP-06's owned paths; the edits are path-only and were made on this branch at the owner's request. The index records a 2026-11-06 design revision. Rationale: owner request on 2026-11-06. Date: 2026-11-06.
 - Decision: add credential-free `terraform test` suites under `terraform/bootstrap/tests/` and `terraform/ops/tests/`, using mocked `google`/`google-beta` providers and `override_data` for the bootstrap remote state. Rationale: `AGENTS.md` requires red-green evidence for infrastructure changes, and `validate` alone cannot check trust conditions or IAM isolation. Date: 2026-11-06.
 - Decision: `github_owner` and `github_repo` are validated to GitHub-safe characters. Rationale: both are interpolated into CEL string literals in the provider conditions, so a quote could otherwise widen trust. Date: 2026-11-06.
 - Decision: `environments` in bootstrap must contain `ops`. Rationale: the state bucket and ops-only APIs index the ops project. Date: 2026-11-06.
@@ -285,7 +285,7 @@ $ terraform -chdir=terraform/bootstrap test        # Success! 5 passed, 0 failed
 $ terraform -chdir=terraform/ops test              # Success! 8 passed, 0 failed.
 ```
 
-Rename checks: `git grep -n -w infra -- . ':!pnpm-lock.yaml'` matches only the notes that record the rename (the index's 2026-11-06 revision and this plan's Progress, Decision Log, and Artifacts); all 11 plans keep 12 required sections; 35 relative Markdown links resolve; `pnpm lint` passes.
+Rename checks: `git grep -n -w infra -- . ':!pnpm-lock.yaml'` matches only the notes that record the rename (the index's 2026-11-06 revision and this plan's Progress, Decision Log, and Artifacts); all 11 plans keep 12 required sections; 72 relative Markdown links resolve after merging the latest `main`; `pnpm lint` passes.
 
 Static review (Validation item 3):
 

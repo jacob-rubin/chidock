@@ -5,3 +5,8 @@
 - [DIVVY_API.md](DIVVY_API.md): the Divvy GBFS feeds, with live-verified samples
 - [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): implementation decisions (backend first on Google Cloud, Terraform, Node.js + TypeScript)
 - [exec-plans/](exec-plans/README.md): step-by-step implementation plans for coding agents
+- [agents/](../AGENTS.md): rules for coding agents, linked from the root `AGENTS.md`
+  - [TESTING.md](agents/TESTING.md): the red-green-refactor workflow
+  - [STYLE.md](agents/STYLE.md): code comments and string enums
+  - [GIT.md](agents/GIT.md): commits, branches, owned paths, and pull requests
+  - [GUARDRAILS.md](agents/GUARDRAILS.md): privacy, cloud credentials, secrets, and service boundaries

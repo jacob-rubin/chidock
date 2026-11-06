@@ -123,7 +123,73 @@ The provider values are full resource names such as `projects/123456789012/locat
 
 ## Environments
 
-Filled in by EP-07 (`terraform/envs/dev` and `terraform/envs/prod`).
+Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused minute scheduler, three runtime identities, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+
+| Setting | dev | prod |
+| --- | --- | --- |
+| API maximum instances | 2 | 5 |
+| Firestore deletion protection | Disabled (`DELETE` on teardown) | Enabled (`ABANDON` on teardown) |
+| Cloud Run deletion protection | Disabled | Enabled |
+| Initial maps provider | `fake` | `fake` |
+| Initial scheduler state | Paused | Paused |
+
+### Human steps
+
+Run these commands from the repository root after bootstrap and ops have been applied. Use your own Google credentials and keep the edited `terraform.tfvars` files local; they are ignored by Git. The state bucket must be the same in backend configuration and `state_bucket` in each root’s variables.
+
+```sh
+BUCKET=$(terraform -chdir=terraform/bootstrap output -raw state_bucket)
+
+cp terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
+cp terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
+# Edit both terraform.tfvars files: state_bucket, billing_account_id, alert_email.
+# Leave refresh_schedule_enabled=false and maps_provider="fake".
+
+for ENV in dev prod; do
+  terraform -chdir="terraform/envs/$ENV" init -backend-config="bucket=$BUCKET"
+  terraform -chdir="terraform/envs/$ENV" apply
+  terraform -chdir="terraform/envs/$ENV" output
+done
+```
+
+Copy the outputs into **Settings → Secrets and variables → Actions → Variables**, alongside the common region/registry and per-environment provider/deployer variables listed above:
+
+| Repository variable | Source |
+| --- | --- |
+| `GCP_DEV_PROJECT_ID` | `terraform -chdir=terraform/envs/dev output -raw project_id` |
+| `GCP_PROD_PROJECT_ID` | `terraform -chdir=terraform/envs/prod output -raw project_id` |
+| `FIREBASE_DEV_IOS_APP_ID` | `terraform -chdir=terraform/envs/dev output -raw firebase_ios_app_id` |
+| `FIREBASE_PROD_IOS_APP_ID` | `terraform -chdir=terraform/envs/prod output -raw firebase_ios_app_id` |
+
+No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root also exports `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
+
+Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/healthz` stays unauthenticated.
+
+The Apple Maps secret initially has no version. With `maps_provider="fake"`, the API does not read it. EP-09 covers adding key material and changing `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id`. Never put the private key in Terraform variables or state.
+
+The refresh-failure alert fires for more than two failed executions within five minutes. The stale-data alert watches for five minutes without a `snapshot_written` event; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
+
+### Credential-free validation
+
+From the repository root, with Terraform and Python 3 installed:
+
+```sh
+terraform fmt -check -recursive terraform
+for ROOT in terraform/modules/environment terraform/envs/dev terraform/envs/prod; do
+  terraform -chdir="$ROOT" init -backend=false -input=false
+  terraform -chdir="$ROOT" validate
+done
+terraform -chdir=terraform/modules/environment test
+python3 terraform/envs/tests/test_roots.py
+```
+
+Module tests use mocked Google providers. The Python checks run both roots’ mocked Terraform scenarios and inspect the resulting resources, output forwarding, project/deployer selection, limits, protections, and option propagation. Bootstrap and ops state is replaced with fixtures, so these checks use no cloud credentials and create no resources.
+
+### Recovery and teardown
+
+Reapplying is safe after a partial apply. Newly enabled APIs and service agents can take one or two minutes to propagate; wait and rerun the same apply if Google reports an API or service-agent error. Do not enable resources outside Terraform to work around propagation.
+
+Dev’s Firestore `DELETE` policy is for full teardown; a deleted database name cannot be reused immediately. Prod enables Firestore and Cloud Run deletion protection. A deliberate configuration change and apply must disable protection before removal; Firestore’s protected policy abandons the database instead of deleting it from Google Cloud. Record live apply results and post-deployment drift checks in EP-08.
 
 ## Troubleshooting
 

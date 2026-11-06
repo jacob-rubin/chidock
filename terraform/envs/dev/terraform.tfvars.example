@@ -1,0 +1,9 @@
+state_bucket = "chidock-tfstate-abcd"
+billing_account_id = "000000-000000-000000"
+alert_email = "alerts@example.com"
+
+# Enable only after EP-08 verifies real images and authenticated smoke checks.
+refresh_schedule_enabled = false
+maps_provider = "fake"
+apple_maps_team_id = ""
+apple_maps_key_id = ""

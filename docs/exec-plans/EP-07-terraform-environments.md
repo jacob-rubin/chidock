@@ -27,18 +27,32 @@ Done means:
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-06 is `done`.
-- [ ] Module `terraform/modules/environment`: variables, APIs, Firestore, service accounts and IAM, secret, Cloud Run service, Cloud Run job, Scheduler, Firebase, monitoring, budget, outputs.
-- [ ] Roots `terraform/envs/dev` and `terraform/envs/prod` (backend, providers, remote state, module call, outputs, tfvars example).
-- [ ] `terraform/README.md` Environments section.
-- [ ] `fmt`, `init -backend=false`, `validate`, provider lock files.
-- [ ] Index update; pull request.
+- [x] (2026-11-06 17:04Z) Created `codex/ep-07-terraform-environments` from refreshed `origin/main`; owner confirmed EP-06 is complete.
+- [x] (2026-11-06 17:08Z) APIs, Firestore TTL/index/deletion policies, IAM, and empty secret implemented after semantic red assertions.
+- [x] (2026-11-06 17:13Z) Completed runtime, Scheduler, Firebase, monitoring, budget, and seven outputs; all 18 module test runs pass after observed semantic red assertions.
+- [x] (2026-11-06 17:17Z) Added dev/prod roots, backends, provider wiring, example inputs, and output forwarding; root acceptance checks pass for default and configured scenarios.
+- [x] (2026-11-06 17:21Z) Completed the README Environments section with human apply/output/GitHub-variable steps, validation, schedule activation gate, and recovery notes.
+- [x] (2026-11-06 17:21Z) Formatting and backend-disabled initialization/validation pass; dev/prod and standalone module test locks verified for `darwin_arm64` and `linux_amd64`; all module/root and EP-06 regression checks pass.
+- [x] (2026-11-06 17:21Z) Index row set to `in progress`; local implementation and review complete.
+- [ ] Human steps: apply dev/prod, configure GitHub repository variables, then record live rollout/drift evidence in EP-08.
+- [x] (2026-11-06 17:24Z) Owner explicitly authorized committing, pushing, and opening the EP-07 pull request.
+- [ ] Commit implementation, push the feature branch, and open a pull request against `main`.
 
 ## Surprises & Discoveries
 
-None yet.
+Provider initialization needs network access, and provider processes run outside the sandbox (as in EP-06). All init commands disable the backend; tests use mocked providers and require no cloud credentials.
 
 ## Decision Log
+
+- Decision: publish the implementation on its existing feature branch, targeting `main`. Rationale: owner explicitly requested “Commit, push, open a PR” on 2026-11-06, superseding the earlier instruction to leave changes uncommitted. Date: 2026-11-06.
+
+- Decision: set `budget_filter.calendar_period = "MONTH"` explicitly. Rationale: the agreed budget is monthly; the focused assertion failed when this field was omitted from the mocked configuration and passed after setting it. Date: 2026-11-06.
+- Decision: keep a provider lock in the standalone environment module as well as both environment roots. Rationale: direct module tests run as their own root; verified locks keep all three test entrypoints reproducible on macOS ARM64 and Linux AMD64. Date: 2026-11-06.
+
+- Decision: supplement the roots’ two mocked Terraform scenarios with `terraform/envs/tests/test_roots.py`, using Python’s standard library to inspect `terraform test -json -verbose` state. Rationale: Terraform test assertions cannot directly reference private resources inside a child module; state inspection verifies actual root wiring without adding public debug outputs or contacting Google. Date: 2026-11-06.
+
+- Decision: proceed on the owner’s confirmation that EP-06 is already done, despite its stale `in progress` index entry; leave EP-06 documents unchanged. Rationale: explicit owner clarification during EP-07 planning. Date: 2026-11-06.
+- Decision: add credential-free native Terraform tests with mocked Google providers, realistic service-account overrides, and fake bootstrap/ops state. Use behavior assertions against schema-valid scaffolding for red evidence. Rationale: the infrastructure testing rule requires observed semantic failures before implementation. Date: 2026-11-06.
 
 - Decision: environment outputs configure GitHub Actions directly; ops no longer takes Firebase app IDs or needs a follow-up apply. Rationale: owner switched CI/CD on 2026-10-16. Deployer IAM and Terraform image exclusions retain their existing ownership. Implementation remains not started. Date: 2026-10-16.
 
@@ -49,7 +63,9 @@ None yet.
 
 ## Outcomes & Retrospective
 
-Not started.
+Local implementation complete on 2026-11-06. The reusable environment module and dev/prod roots are written, documented, and validated without cloud credentials. All 18 module runs and 5 root acceptance tests pass; bootstrap/ops retain their 13 passing tests. Provider locks cover macOS ARM64 and Linux AMD64. The owner subsequently authorized committing, pushing, and opening the implementation pull request. Human applies and live rollout/drift verification remain outstanding, so the index stays `in progress`.
+
+Mocked provider tests catch configuration and wiring errors without provisioning resources, but cannot establish live Google API acceptance. The root-state checks make private module wiring observable without expanding the seven-output public interface.
 
 ## Context and Orientation
 
@@ -224,35 +240,44 @@ Add the human commands under Concrete Steps. Map each environment's `project_id`
 
 ## Concrete Steps
 
-Agent:
+Agent (from the repository root; no cloud credentials):
 
 ```sh
-git switch main && git pull --ff-only
+git switch main
+git pull --ff-only
 git switch -c codex/ep-07-terraform-environments
-# write files
+# Add focused tests and schema-valid scaffolding; observe semantic red assertions.
+# Implement each resource group and rerun its checks to green.
 terraform fmt -recursive terraform
-for d in terraform/envs/dev terraform/envs/prod; do
-  terraform -chdir=$d init -backend=false -input=false && terraform -chdir=$d validate
-  terraform -chdir=$d providers lock -platform=darwin_arm64 -platform=linux_amd64
+for ROOT in terraform/modules/environment terraform/envs/dev terraform/envs/prod; do
+  terraform -chdir="$ROOT" init -backend=false -input=false
+  terraform -chdir="$ROOT" validate
+  terraform -chdir="$ROOT" providers lock -platform=darwin_arm64 -platform=linux_amd64
 done
+terraform -chdir=terraform/modules/environment test
+python3 terraform/envs/tests/test_roots.py
+sh scripts/ci/terraform-check.sh
+terraform -chdir=terraform/bootstrap test
+terraform -chdir=terraform/ops test
 ```
 
-**Human steps** (written into `terraform/README.md`; the agent must not run them):
+**Human steps** (also in `terraform/README.md`; the agent must not run them):
 
 ```sh
-BUCKET=<state bucket from bootstrap>
+BUCKET=$(terraform -chdir=terraform/bootstrap output -raw state_bucket)
+
+cp terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
+cp terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
+# Edit both terraform.tfvars files: state_bucket, billing_account_id, alert_email.
+# Leave refresh_schedule_enabled=false and maps_provider="fake".
+
 for ENV in dev prod; do
-  cd terraform/envs/$ENV
-  cp terraform.tfvars.example terraform.tfvars   # set state_bucket, billing_account_id, alert_email
-  terraform init -backend-config="bucket=$BUCKET"
-  terraform apply
-  terraform output -raw project_id
-  terraform output -raw firebase_ios_app_id
-  cd -
+  terraform -chdir="terraform/envs/$ENV" init -backend-config="bucket=$BUCKET"
+  terraform -chdir="terraform/envs/$ENV" apply
+  terraform -chdir="terraform/envs/$ENV" output
 done
-# From the repo root, copy both project IDs and app IDs into GitHub Actions
-# repository variables as mapped above (Settings > Secrets and variables > Actions > Variables).
-# No ops Terraform re-apply is needed for these outputs.
+# Copy both environment project IDs and Firebase app IDs into GitHub Actions
+# repository variables as mapped above. No ops re-apply is needed.
 ```
 
 ## Validation and Acceptance
@@ -270,7 +295,8 @@ done
    - Both alerts are wired to the email channel.
    - No `roles/owner` or `roles/editor` anywhere.
 3. `terraform/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
-4. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
+4. `terraform -chdir=terraform/modules/environment test` passes all 18 runs; `python3 terraform/envs/tests/test_roots.py` passes all 5 test methods over default and configured scenarios in both roots. The module tests use mocked providers; root scenarios also replace bootstrap and ops remote state with fixtures.
+5. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
 
 ## Idempotence and Recovery
 
@@ -278,7 +304,39 @@ done
 
 ## Artifacts and Notes
 
-Record Terraform and provider versions, and example `terraform output` values (with real IDs redacted to their suffix), here.
+Terraform 1.17.1; `hashicorp/google` and `hashicorp/google-beta` 7.46.2 (same provider release as EP-06).
+
+Observed red-green evidence:
+
+- `terraform -chdir=terraform/modules/environment test -no-color -filter=tests/storage.tftest.hcl`: observed assertion failures for API ownership, TTL/index policies, and prod deletion protection; observed missing expected validation failures for invalid env/maps values. After implementation: all 5 runs pass.
+- `terraform -chdir=terraform/modules/environment test -no-color -filter=tests/iam.tftest.hcl`: observed 4 failing runs for runtime identities, project grants, scoped secret/impersonation access, and cross-project registry access before implementation. After implementation: all 4 runs pass.
+- `terraform -chdir=terraform/modules/environment test -no-color -filter=tests/runtime.tftest.hcl`: all 5 runs failed on missing runtime/schedule/Firebase/output behavior, then passed. Includes prod protections, explicit schedule activation, Apple Maps settings, custom bundle, and image overrides.
+- `terraform -chdir=terraform/modules/environment test -no-color -filter=tests/monitoring.tftest.hcl`: all 4 runs failed on notification routing, failure/staleness detection, and budget policy, then passed.
+- `python3 terraform/envs/tests/test_roots.py`: all 5 test methods failed across 20 scenario subtests against schema-valid stub wiring, then all 5 passed after implementation. Assertions inspect actual mocked Terraform state for both roots, including alternate state bucket, bootstrap region, and registry location/ID.
+- Explicit monthly budget assertion: monitoring suite reported `3 passed, 1 failed` with `calendar_period` omitted; setting `MONTH` restored all 4 passing runs.
+- Combined module suite: `Success! 18 passed, 0 failed.`
+
+Final validation:
+
+- `terraform fmt -check -recursive terraform`: exit 0.
+- `sh scripts/ci/terraform-check.sh` (with `TF_PLUGIN_CACHE_DIR=/private/tmp/tf-plugin-cache`): exit 0; backend-disabled init and validate succeed for bootstrap, ops, dev, and prod.
+- `terraform -chdir=terraform/modules/environment validate`: `Success! The configuration is valid.`
+- `terraform -chdir=terraform/bootstrap test`: `Success! 5 passed, 0 failed.`
+- `terraform -chdir=terraform/ops test`: `Success! 8 passed, 0 failed.`
+- `python3 terraform/envs/tests/test_roots.py`: `Ran 5 tests ... OK` (four mocked states: dev/prod, defaults/configured).
+- `terraform -chdir=<root> providers lock -platform=darwin_arm64 -platform=linux_amd64` for dev, prod, and the standalone module: signed Google/Google Beta 7.46.2 packages retrieved and all platform checksums verified.
+- `git diff --check`: exit 0.
+
+Static review: the only runtime Firestore writer grant belongs to refresh; API uses `datastore.viewer`. Secret access is scoped to the API account on the empty Apple Maps secret. Deployer impersonation covers API/refresh only, scheduler invocation covers its job only, and registry read access covers the matching Cloud Run service agent on the ops repository. Both image fields plus client metadata are ignored, App Check is hard-coded true, job timeout/retries and scheduler deadline/retries match the plan, TTL/index policies match the application documents, and both alerts and the monthly 25 USD budget notify email. No owner/editor grants or secret-version resources exist in the Terraform configuration.
+
+Illustrative output shape only (no live outputs were read):
+
+```text
+project_id = "chidock-dev-<suffix>"
+firebase_ios_app_id = "1:<project-number>:ios:<app-id>"
+```
+
+These tests mock Google providers; they do not verify live API acceptance or read real remote state.
 
 ## Interfaces and Dependencies
 

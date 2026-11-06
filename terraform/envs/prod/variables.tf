@@ -1,0 +1,38 @@
+variable "state_bucket" {
+  description = "Existing GCS state bucket used by bootstrap, ops, and this root."
+  type        = string
+}
+
+variable "billing_account_id" {
+  description = "Billing account that owns the environment budget."
+  type        = string
+}
+
+variable "alert_email" {
+  description = "Recipient for monitoring and budget notifications."
+  type        = string
+}
+
+variable "refresh_schedule_enabled" {
+  description = "Enable only after real images and authenticated smoke checks pass."
+  type        = bool
+  default     = false
+}
+
+variable "maps_provider" {
+  description = "Maps implementation: fake initially, apple after EP-09 setup."
+  type        = string
+  default     = "fake"
+}
+
+variable "apple_maps_team_id" {
+  description = "Apple developer team ID; unused with fake maps."
+  type        = string
+  default     = ""
+}
+
+variable "apple_maps_key_id" {
+  description = "Apple Maps signing key ID; unused with fake maps."
+  type        = string
+  default     = ""
+}

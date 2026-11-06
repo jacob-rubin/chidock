@@ -59,7 +59,7 @@ Expected inputs after dependencies are implemented:
 ## Plan of Work
 
 1. **`terraform/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, scheduler name, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` from the chosen env root; read the signing deployer email from ops `deployer_service_accounts`. Print only PASS/FAIL names, counts, and ages:
-   - Scheduler (using the `scheduler_job_name` output, currently `station-refresh-every-minute`) is `ENABLED` and its cron matches the interval output: `*/5 * * * *` in dev and `* * * * *` in prod. The legacy resource name does not determine its cadence.
+   - Scheduler (using the `scheduler_job_name` output, currently `station-refresh-every-minute`) is `ENABLED` and its cron matches the interval output: `*/5 * * * *` in dev and `*/1 * * * *` in prod. The legacy resource name does not determine its cadence.
    - The newest job execution completed successfully less than `refresh_interval_minutes * 60 + 120` seconds ago (7 minutes in dev, 3 minutes in prod) (`gcloud run jobs executions list --job=station-refresh --region=us-central1 --project=<project> --limit=5`).
    - A masked Firestore REST get of `stations/latest` returns `stationCount >= 1500` and `fetchedAt` younger than `refresh_interval_minutes * 60 + 240` seconds (9 minutes in dev, 5 minutes in prod). Request only `stationCount` and `fetchedAt`; never print coordinates or full response bodies.
    - A read-only list of `snapshots` returns at least one document; mask content so station coordinates are not printed.

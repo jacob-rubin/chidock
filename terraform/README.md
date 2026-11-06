@@ -100,7 +100,7 @@ What ops trusts:
 | Pool | Accepts tokens only when | Can impersonate |
 | --- | --- | --- |
 | `github-dev` | repository and owner IDs match, event is `push`, ref is `refs/heads/main`, workflow is `jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main` | `gha-deploy-dev` only |
-| `github-prod` | repository and owner IDs match, event is `push`, ref starts with `refs/tags/v`, workflow is `jacob-rubin/chidock/.github/workflows/promote-prod.yml@<that tag ref>` | `gha-deploy-prod` only |
+| `github-prod` | repository and owner IDs match, event is `push`, ref matches `refs/tags/vMAJOR.MINOR.PATCH`, workflow is `jacob-rubin/chidock/.github/workflows/promote-prod.yml@<that tag ref>` | `gha-deploy-prod` only |
 
 Pull requests, other branches, other workflow files, and other repositories are rejected even if they request an OIDC token. The prod workflow also enforces the exact `vX.Y.Z` tag format before authenticating.
 

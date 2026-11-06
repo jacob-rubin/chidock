@@ -159,8 +159,8 @@ run "pools_trust_only_their_deploy_workflow" {
   }
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.github["prod"].attribute_condition == "assertion.repository_id == '987654321' && assertion.repository_owner_id == '12345678' && assertion.event_name == 'push' && assertion.ref.startsWith('refs/tags/v') && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref"
-    error_message = "The prod provider must accept only promote-prod.yml pushes of v* tags from this repository."
+    condition     = google_iam_workload_identity_pool_provider.github["prod"].attribute_condition == "assertion.repository_id == '987654321' && assertion.repository_owner_id == '12345678' && assertion.event_name == 'push' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$') && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref"
+    error_message = "The prod provider must accept only promote-prod.yml pushes of vMAJOR.MINOR.PATCH tags from this repository."
   }
 }
 

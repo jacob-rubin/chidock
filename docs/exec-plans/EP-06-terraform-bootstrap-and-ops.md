@@ -53,6 +53,7 @@ The agent writes and validates the code. A person applies it (the commands are i
 - Decision: replace the prior CI connection design with GitHub Actions federation in a single ops apply, using separate pools for dev and prod. Rationale: owner revised CI/CD on 2026-10-16; separate pools prevent one provider from impersonating the other environment's deployer. Implementation remains not started. Date: 2026-10-16.
 - Decision: the bootstrap root's providers do not set `billing_project`, while ops and env roots set `billing_project` to the ops project with `user_project_override = true`. Rationale: the ops project does not exist when bootstrap first runs; later roots need a quota project for APIs such as Billing Budgets when using user credentials. Date: 2026-10-13.
 - Decision: the bootstrap root's first apply uses local state through a git-ignored `backend_override.tf`, then migrates to the GCS bucket it created. Date: 2026-10-13.
+- Decision: the prod trust condition matches `^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$` instead of a `v` prefix. Rationale: TD-12 defines promotion tags as `vMAJOR.MINOR.PATCH`, and a bare prefix let tags like `vfoo` assume the prod deployer (found in code review). Date: 2026-11-06.
 
 ## Outcomes & Retrospective
 
@@ -147,7 +148,7 @@ Facts:
     | Pool | Ref condition | Workflow condition |
     | --- | --- | --- |
     | `github-dev` | `assertion.ref == 'refs/heads/main'` | `assertion.workflow_ref == '${var.github_owner}/${var.github_repo}/.github/workflows/deploy-dev.yml@refs/heads/main'` |
-    | `github-prod` | `assertion.ref.startsWith('refs/tags/v')` | `assertion.workflow_ref == '${var.github_owner}/${var.github_repo}/.github/workflows/promote-prod.yml@' + assertion.ref` |
+    | `github-prod` | `assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')` | `assertion.workflow_ref == '${var.github_owner}/${var.github_repo}/.github/workflows/promote-prod.yml@' + assertion.ref` |
 
     GitHub claim names and comparison values are strings. The prod workflow additionally enforces the exact version regex before its authenticated job runs (EP-05). Reject PRs, other branches, other workflow paths, and other repositories even if they request an OIDC token. Do not base trust only on an environment `sub` claim.
   - A `google_service_account_iam_member` on each deployer grants `roles/iam.workloadIdentityUser` to `principalSet://iam.googleapis.com/projects/${local.ops_project_number}/locations/global/workloadIdentityPools/github-${each.key}/attribute.repository_id/${var.github_repository_id}`. Bind dev's pool only to dev's account, and prod's pool only to prod's account. Depend on the matching provider being created; do not grant a pool-wide wildcard principal or cross-environment impersonation.
@@ -291,7 +292,7 @@ Static review (Validation item 3):
 
 - No `org_id` or `folder_id`; project IDs and the bucket use `random_id.suffix`; the bucket has versioning, uniform access, enforced public access prevention, and `force_destroy = false`.
 - `github_repository_id` and `github_owner_id` are required and digits-only; both provider conditions start with those IDs and `assertion.event_name == 'push'` (asserted as exact strings in `tests/ops.tftest.hcl`).
-- Dev accepts only `jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main` on `refs/heads/main`; prod accepts only `promote-prod.yml@` plus a `refs/tags/v` ref, matching EP-05.
+- Dev accepts only `jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main` on `refs/heads/main`; prod accepts only `promote-prod.yml@` plus a `refs/tags/vMAJOR.MINOR.PATCH` ref, matching EP-05.
 - Pools `github-dev` and `github-prod` each bind `roles/iam.workloadIdentityUser` only on their own deployer, through a principalSet filtered by `attribute.repository_id`; no wildcard principal exists.
 - Registry roles are repository-scoped (dev writer, prod reader); Token Creator is granted to each deployer on itself only.
 - No owner/editor, project-level IAM, bucket IAM, logging, or build roles; no secret, connection, or build resources; ops does not manage `iam` or `iamcredentials` APIs.

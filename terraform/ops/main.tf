@@ -24,7 +24,7 @@ locals {
   # These refs and workflow paths are the contract with EP-05's deploy-dev.yml and promote-prod.yml.
   environment_conditions = {
     dev  = "assertion.ref == 'refs/heads/main' && assertion.workflow_ref == '${local.workflows}/deploy-dev.yml@refs/heads/main'"
-    prod = "assertion.ref.startsWith('refs/tags/v') && assertion.workflow_ref == '${local.workflows}/promote-prod.yml@' + assertion.ref"
+    prod = "assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$') && assertion.workflow_ref == '${local.workflows}/promote-prod.yml@' + assertion.ref"
   }
 
   registry_roles = {

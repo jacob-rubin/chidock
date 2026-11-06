@@ -8,13 +8,16 @@ afterEach(async () => {
   t = undefined;
 });
 
-describe('GET /healthz', () => {
-  it('returns ok and the version without a token or a snapshot', async () => {
-    t = await buildTestApp({ snapshot: null });
-    const res = await t.app.inject({ method: 'GET', url: '/healthz' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true, version: 'test-version' });
-  });
+describe('health check', () => {
+  it.each(['/health', '/healthz'])(
+    '%s returns ok and the version without a token or a snapshot',
+    async (url) => {
+      t = await buildTestApp({ snapshot: null });
+      const res = await t.app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ ok: true, version: 'test-version' });
+    },
+  );
 });
 
 describe('unknown routes', () => {

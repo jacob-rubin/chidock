@@ -32,7 +32,7 @@ interface Call {
 function fakeApi(options: { enforce?: boolean; routes?: Record<string, Route> } = {}) {
   const calls: Call[] = [];
   const routes: Record<string, Route> = {
-    '/healthz': () => json(200, { ok: true, version: 'test-version' }),
+    '/health': () => json(200, { ok: true, version: 'test-version' }),
     '/v1/stations/nearby': () =>
       json(200, { stations: [{ id: 'a' }, { id: 'b' }], snapshot: { ageSeconds: 37 } }),
     '/v1/trip': () => json(200, { outcome: 'ok' }),
@@ -79,7 +79,7 @@ describe('runSmoke', () => {
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(0);
 
     expect(lines).toEqual([
-      'PASS healthz',
+      'PASS health',
       'PASS app-check-required',
       'PASS nearby (stations=2, snapshotAge=37s)',
       'PASS trip (outcome=ok)',
@@ -88,7 +88,7 @@ describe('runSmoke', () => {
     expect(mint).toHaveBeenCalledExactlyOnceWith(APP_CHECK_CONFIG.appCheck);
     const nearby = { lat: '41.8781', lng: '-87.6298', mode: 'pickup' };
     expect(api.calls).toEqual([
-      { path: '/healthz', params: {}, token: null },
+      { path: '/health', params: {}, token: null },
       { path: '/v1/stations/nearby', params: nearby, token: null },
       { path: '/v1/stations/nearby', params: nearby, token: TOKEN },
       {
@@ -108,7 +108,7 @@ describe('runSmoke', () => {
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(0);
 
     expect(lines).toEqual([
-      'PASS healthz',
+      'PASS health',
       'PASS nearby (stations=2, snapshotAge=37s)',
       'PASS trip (outcome=ok)',
       'PASS places-search',
@@ -125,7 +125,7 @@ describe('runSmoke', () => {
     expect(lines).toContain('PASS trip (outcome=walk_instead)');
   });
 
-  it('fails healthz when the API is not running', async () => {
+  it('fails health when the API is not running', async () => {
     // The shape Node's fetch rejects with when nothing listens on the port.
     const refused = (() =>
       Promise.reject(
@@ -139,10 +139,10 @@ describe('runSmoke', () => {
 
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(1);
 
-    expect(lines).toEqual(['FAIL healthz: request failed (ECONNREFUSED)']);
+    expect(lines).toEqual(['FAIL health: request failed (ECONNREFUSED)']);
   });
 
-  it('fails healthz on a timeout', async () => {
+  it('fails health on a timeout', async () => {
     const hanging = ((_input: string | URL | Request, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
@@ -150,15 +150,15 @@ describe('runSmoke', () => {
     const { smokeDeps, lines } = deps({ fetch: hanging }, { timeoutMs: 10 });
 
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines).toEqual(['FAIL healthz: request timed out']);
+    expect(lines).toEqual(['FAIL health: request timed out']);
   });
 
-  it('fails healthz on an unhealthy response', async () => {
-    const api = fakeApi({ routes: { '/healthz': () => json(503, { ok: false }) } });
+  it('fails health on an unhealthy response', async () => {
+    const api = fakeApi({ routes: { '/health': () => json(503, { ok: false }) } });
     const { smokeDeps, lines } = deps(api);
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
-    expect(lines).toEqual(['FAIL healthz: expected 200 with ok: true, got 503']);
+    expect(lines).toEqual(['FAIL health: expected 200 with ok: true, got 503']);
   });
 
   it('fails when /v1 answers without an App Check token', async () => {
@@ -167,7 +167,7 @@ describe('runSmoke', () => {
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual([
-      'PASS healthz',
+      'PASS health',
       'FAIL app-check-required: expected 401 APP_CHECK_REQUIRED, got 200',
     ]);
     expect(mint).not.toHaveBeenCalled();
@@ -182,7 +182,7 @@ describe('runSmoke', () => {
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual([
-      'PASS healthz',
+      'PASS health',
       'PASS app-check-required',
       'FAIL app-check-token: token minting failed (app-check/invalid-credential)',
     ]);

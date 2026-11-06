@@ -20,6 +20,7 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 - [x] (2026-11-06 20:35Z) Committed `125971d` with the owner's approval, pushed the branch, and opened [PR #17](https://github.com/jacob-rubin/chidock/pull/17) against `main`; index status `in progress`; human steps handed off in `terraform/README.md` First rollout.
 - [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
 - [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
+- [x] (2026-11-06 21:06Z) Step 5 blocker fixed locally (uncommitted): dev smoke failed `FAIL healthz: expected 200 with ok: true, got 404` because Cloud Run's front end reserves `/healthz`. The API now serves `/health` for clients and smoke, and keeps a hidden `/healthz` for the startup probe. See Decision Log and Artifacts.
 - [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.
 - [ ] (Human) Step 9: verify federation rejection and promotion failure behavior.
 - [ ] (Human) Step 10: tag `v0.1.0`, verify identical prod digests, enable prod refresh, verify prod and drift.
@@ -33,6 +34,7 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 - Prod refreshes every minute and an execution takes several seconds, so the newest execution is often still running when the script reads the list. Treating a running execution as "newest" would fail healthy prod regularly; the script judges the most recently finished execution instead.
 - The API service has no Terraform `traffic` block, and `deploy.sh` uses plain `gcloud run deploy`. After a rollback with `update-traffic --to-revisions`, traffic stays pinned, so the next deployment's revision would get no traffic and its smoke test would hit the pinned revision. The Rollback section releases the pin by redeploying the good digest and routing to latest.
 - The Codex sandbox cannot write to `.git` (`cannot lock ref ... Operation not permitted`); branch creation ran with approved escalation.
+- The first dev smoke run (after the four missing project/app ID variables were set) failed with `FAIL healthz: expected 200 with ok: true, got 404`. A read-only probe of the dev service showed `/healthz` returning Google's HTML 404 page, while `/no-such-route` returned the app's JSON `NOT_FOUND` and `/v1/stations/nearby` the app's 401 `APP_CHECK_REQUIRED`. Google's front end reserves some paths ending in `z` on `run.app` URLs and never forwards them to the container. The startup probe on `/healthz` still passes because probes reach the container directly.
 
 ## Decision Log
 
@@ -50,6 +52,7 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 - Decision: read the region from the bootstrap `region` output, force `SMOKE_EXPECT_APP_CHECK=true`, and pass the smoke test's own 600-second snapshot limit (the API's stale flag). Rationale: one source of truth for region; an exported shell variable must never downgrade smoke; the stricter cadence limit is already enforced by the Firestore check, and repeating it in smoke would make the result depend on API caching. Date: 2026-11-06.
 - Decision: the Firestore token reaches `curl` through `-H @-` on stdin, and the script discards raw `gcloud`/`curl` errors, printing only check names and reasons. Rationale: tokens must never appear in process arguments, and raw SDK errors must not be logged. Date: 2026-11-06.
 - Decision: prove "job fails against an unreachable feed" in dev with a one-execution `--update-env-vars` override before the scheduler is enabled, and leave promotion negative cases to the local `test-promotion.sh` harness. Rationale: neither path changes stored configuration or creates permanent release tags. Date: 2026-11-06.
+- Decision: serve the public health check at `/health` and keep `/healthz` as a route hidden from OpenAPI, used only by the Terraform startup probe. Rename the smoke check output to `health`. Leave the probe path unchanged. Rationale: `/healthz` is unreachable through Cloud Run's front end (see Surprises). Moving the probe would need a Terraform apply ordered after the image deploy, and it would break rollbacks to older images that only serve `/healthz`. The owner asked for the smoke failure to be fixed, so this edits paths outside EP-08 (`services/api/src/routes/health.ts`, API tests, `services/api/scripts/smoke/checks.ts`, `docs/api/openapi.json`, TD-14, EP-05's smoke contract text, and the `test-verify-env.sh` stub output) on the checked-out branch, per GIT.md. Date: 2026-11-06.
 
 ## Outcomes & Retrospective
 
@@ -229,6 +232,18 @@ The real `pnpm --dir <repo> --silent --filter @chidock/api smoke` form was exerc
 Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, Google builder digest and `pack` version, actual Buildpacks/runtime results, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
 
 This documentation revision does not count as a completed rollout; all human progress checkboxes stay unchecked until verified.
+
+Health path fix (2026-11-06, local, no cloud writes):
+
+```text
+# Red: tests updated to expect /health (and /healthz still 200), smoke to call /health
+$ pnpm --filter @chidock/api exec vitest run
+      Tests  22 failed | 187 passed (209)   # /health 404; smoke still requested /healthz
+
+# Green, after the route and smoke change and `pnpm openapi` (one-line path change)
+$ pnpm --filter @chidock/api exec vitest run
+      Tests  209 passed (209)
+```
 
 ## Interfaces and Dependencies
 

@@ -68,13 +68,13 @@ describe('rate limiting', () => {
     expect(appCheck.verified).toEqual([]);
   });
 
-  it('does not limit /healthz', async () => {
+  it('does not limit /health', async () => {
     const { app } = await build();
     await exhaust(app, '198.51.100.4');
     for (let i = 0; i < LIMIT + 5; i += 1) {
       const res = await app.inject({
         method: 'GET',
-        url: '/healthz',
+        url: '/health',
         headers: { 'x-forwarded-for': '198.51.100.4' },
       });
       expect(res.statusCode).toBe(200);

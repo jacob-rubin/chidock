@@ -690,7 +690,7 @@
     }
   },
   "paths": {
-    "/healthz": {
+    "/health": {
       "get": {
         "summary": "Liveness check",
         "description": "Unauthenticated. Never reads station data.",

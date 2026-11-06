@@ -81,7 +81,7 @@ printf 'pnpm %s\n' "$*" >>"$STUB_DIR/calls"
 for name in API_URL GCP_PROJECT_ID FIREBASE_IOS_APP_ID SMOKE_SERVICE_ACCOUNT SMOKE_EXPECT_APP_CHECK; do
   printf '%s=%s\n' "$name" "$(printenv "$name" || true)"
 done >"$STUB_DIR/pnpm-env"
-printf 'PASS healthz\n'
+printf 'PASS health\n'
 exit "$(cat "$STUB_DIR/pnpm-status")"
 STUB
 

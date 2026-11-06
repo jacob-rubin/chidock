@@ -41,14 +41,14 @@ describe('OpenAPI document', () => {
   it('documents every route with response schemas', async () => {
     const { paths } = await render();
     expect(Object.keys(paths).sort()).toEqual([
-      '/healthz',
+      '/health',
       '/v1/places/search',
       '/v1/stations/nearby',
       '/v1/stations/{id}',
       '/v1/trip',
     ]);
 
-    const health = paths['/healthz']?.get;
+    const health = paths['/health']?.get;
     expect(health?.security).toBeUndefined();
     expect(health?.responses['200']?.content?.['application/json']?.schema).toBeDefined();
 

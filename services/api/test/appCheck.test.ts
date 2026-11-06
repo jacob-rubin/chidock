@@ -84,9 +84,9 @@ describe('App Check enforcement on /v1', () => {
     expect(res.json().error.code).toBe('APP_CHECK_REQUIRED');
   });
 
-  it('never asks for a token on /healthz', async () => {
+  it('never asks for a token on /health', async () => {
     const { app } = await build();
-    expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
   });
 
   it('logs no startup warning when enforced', async () => {

@@ -101,7 +101,7 @@ describe('server entry point', () => {
       const started = await server.waitFor((e) => e.event === 'server_started');
       const base = `http://127.0.0.1:${String(started.port)}`;
 
-      const health = await fetch(`${base}/healthz`);
+      const health = await fetch(`${base}/health`);
       expect(await health.json()).toEqual({ ok: true, version: 'server-test' });
 
       const nearby = await fetch(

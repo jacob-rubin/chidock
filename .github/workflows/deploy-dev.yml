@@ -1,0 +1,176 @@
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: deploy-dev
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      AR_REPO: ${{ vars.AR_REPO }}
+      GCP_PROJECT_ID: ${{ vars.GCP_DEV_PROJECT_ID }}
+      WIF_PROVIDER: ${{ vars.GCP_DEV_WIF_PROVIDER }}
+      DEPLOYER_SA: ${{ vars.GCP_DEV_DEPLOYER_SA }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_DEV_IOS_APP_ID }}
+      PACK_VERSION: 0.40.10
+      PACK_SHA256: 687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806
+    steps:
+      - name: Check configuration
+        run: |
+          missing=''
+          for pair in GCP_REGION:GCP_REGION \
+            AR_REPO:AR_REPO \
+            GCP_PROJECT_ID:GCP_DEV_PROJECT_ID \
+            WIF_PROVIDER:GCP_DEV_WIF_PROVIDER \
+            DEPLOYER_SA:GCP_DEV_DEPLOYER_SA \
+            FIREBASE_IOS_APP_ID:FIREBASE_DEV_IOS_APP_ID; do
+            name=${pair%%:*}
+            if [ -z "${!name}" ]; then missing="$missing ${pair#*:}"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub Actions repository variables:$missing"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install pack
+        run: |
+          archive="$RUNNER_TEMP/pack.tgz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/buildpacks/pack/releases/download/v$PACK_VERSION/pack-v$PACK_VERSION-linux.tgz"
+          echo "$PACK_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/pack-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/pack-bin" pack
+          echo "$RUNNER_TEMP/pack-bin" >>"$GITHUB_PATH"
+      - name: Check pack and the Docker daemon
+        run: |
+          pack version
+          docker info --format 'Docker daemon {{.ServerVersion}} {{.OSType}}/{{.Architecture}}'
+      - name: Read the commit
+        run: |
+          commit_sha="$(git rev-parse HEAD)"
+          [[ $commit_sha =~ ^[0-9a-f]{40}$ ]] || { echo '::error::unexpected commit SHA'; exit 1; }
+          echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
+      # Builds run before authentication, so no Google credential exists on disk yet.
+      - name: Build the API image
+        run: bash scripts/ci/build-image.sh api "$AR_REPO/api:$COMMIT_SHA" "$COMMIT_SHA"
+      - name: Build the refresh job image
+        run: >-
+          bash scripts/ci/build-image.sh refresh-job "$AR_REPO/refresh-job:$COMMIT_SHA"
+          "$COMMIT_SHA"
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+      # A rerun reuses commit tags that already exist instead of overwriting them.
+      - name: Push missing images
+        run: |
+          for image in api refresh-job; do
+            ref="$AR_REPO/$image:$COMMIT_SHA"
+            status="$(bash scripts/ci/promotion.sh image-status "$ref")"
+            if [ "$status" = present ]; then
+              echo "Reusing the existing $image image for $COMMIT_SHA"
+            else
+              docker push "$ref"
+            fi
+          done
+      - name: Resolve image digests
+        id: images
+        run: |
+          images="$(bash scripts/ci/promotion.sh resolve-images "$AR_REPO" "$COMMIT_SHA")"
+          echo "$images" >>"$GITHUB_OUTPUT"
+      - name: Export image references
+        env:
+          RESOLVED_API_IMAGE: ${{ steps.images.outputs.api_image }}
+          RESOLVED_REFRESH_IMAGE: ${{ steps.images.outputs.refresh_image }}
+        run: |
+          echo "API_IMAGE=$RESOLVED_API_IMAGE" >>"$GITHUB_ENV"
+          echo "REFRESH_IMAGE=$RESOLVED_REFRESH_IMAGE" >>"$GITHUB_ENV"
+      - name: Record images
+        run: |
+          {
+            echo '### Images'
+            echo
+            echo "- Commit: \`$COMMIT_SHA\`"
+            echo "- API: \`$API_IMAGE\`"
+            echo "- Refresh job: \`$REFRESH_IMAGE\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Deploy the API by digest
+        run: >-
+          gcloud run deploy chidock-api --image="$API_IMAGE" --region="$GCP_REGION"
+          --project="$GCP_PROJECT_ID" --quiet
+      - name: Update and run the refresh job by digest
+        run: |
+          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" \
+            --region="$GCP_REGION" --project="$GCP_PROJECT_ID" --quiet
+          gcloud run jobs execute station-refresh --region="$GCP_REGION" \
+            --project="$GCP_PROJECT_ID" --wait --quiet
+      - name: Read the API URL
+        id: service
+        run: |
+          api_url="$(gcloud run services describe chidock-api --region="$GCP_REGION" \
+            --project="$GCP_PROJECT_ID" --format='value(status.url)')"
+          [ -n "$api_url" ] || { echo '::error::chidock-api has no URL'; exit 1; }
+          echo "api_url=$api_url" >>"$GITHUB_OUTPUT"
+      # Fresh credentials so a long build or deployment cannot expire them before minting.
+      - name: Re-authenticate for smoke tests
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - name: Smoke test dev
+        env:
+          API_URL: ${{ steps.service.outputs.api_url }}
+          SMOKE_SERVICE_ACCOUNT: ${{ env.DEPLOYER_SA }}
+        run: pnpm --filter @chidock/api smoke
+      # Written only after smoke passes: promote-prod deploys exactly this tested pair.
+      - name: Write the tested image manifest
+        run: |
+          mkdir -p "$RUNNER_TEMP/dev-images"
+          jq -n --arg commitSha "$COMMIT_SHA" --arg apiImage "$API_IMAGE" \
+            --arg refreshImage "$REFRESH_IMAGE" \
+            '{commitSha: $commitSha, apiImage: $apiImage, refreshImage: $refreshImage}' \
+            >"$RUNNER_TEMP/dev-images/dev-images.json"
+      - name: Upload the tested image manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-images-${{ env.COMMIT_SHA }}
+          path: ${{ runner.temp }}/dev-images/dev-images.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error

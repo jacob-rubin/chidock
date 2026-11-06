@@ -21,7 +21,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-02](EP-02-refresh-job.md) | Station refresh job | EP-01 | `services/refresh-job/**` | N | done |
 | [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | done |
 | [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` | N | done |
-| [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | not started |
+| [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | in progress |
 | [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `infra/bootstrap/**`, `infra/ops/**`, `infra/README.md` | Y | not started |
 | [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `infra/modules/environment/**`, `infra/envs/**` | Y | not started |
 | [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `infra/scripts/**` | Y | not started |

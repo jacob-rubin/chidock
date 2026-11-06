@@ -18,16 +18,25 @@ After this plan, both images build, the smoke script passes locally, and the wor
 
 ## Progress
 
-- [ ] Create the branch; confirm EP-02 and EP-04 are `done`.
-- [ ] Google Buildpacks helper, clean workspace build context, pinned builder and `pack` version, and credential exclusions.
-- [ ] Shared check scripts, Buildpacks helper tests, and promotion validation helpers/tests under `scripts/ci/`.
-- [ ] Three workflows, pinned external actions, minimal permissions, concurrency, digest promotion.
-- [ ] Smoke script, Google Auth credential adapter, dependencies, and `smoke` package script.
-- [ ] Local checks, YAML/actionlint review, smoke verification, optional local Buildpacks builds; index; pull request.
+- [x] (2026-11-06 15:05Z) Created `codex/ep-05-containers-and-github-actions` from an up-to-date `main` (`4448065`); EP-02 and EP-04 are `done` in the index.
+- [x] (2026-11-06 15:20Z) Resolved pins (see Artifacts and Notes) and added `google-auth-library@^11` (11.3.0) as an API dev dependency.
+- [x] (2026-11-06 15:24Z) Google Buildpacks helper `scripts/ci/build-image.sh`: allowlisted temporary context, pinned builder digest, credential exclusions, symlink rejection, and a cleared environment for `pack`. Red: 41 of 73 harness checks failed against a not-implemented stub. Green: 73 of 73.
+- [x] (2026-11-06 15:28Z) Promotion helper `scripts/ci/promotion.sh` and harness `scripts/ci/test-promotion.sh`. Red: 55 of 99 checks failed against a not-implemented stub. Green: 99 of 99. Added `scripts/ci/check.sh` and `scripts/ci/terraform-check.sh`.
+- [x] (2026-11-06 15:31Z) Smoke script `services/api/scripts/smoke.ts` with modules under `services/api/scripts/smoke/`, the Google Auth credential adapter, the `smoke` package script, and `scripts` in the API's type-check `tsconfig.json`. Red: 32 of 32 Vitest tests in `test/smoke/` failed (`Error: Not implemented`). Green: 32 of 32.
+- [x] (2026-11-06 15:33Z) Workflows `ci.yml`, `deploy-dev.yml`, and `promote-prod.yml`, with SHA-pinned actions, minimal permissions, deploy concurrency groups, and digest promotion. actionlint 1.7.12 (with shellcheck 0.11.0) reports no findings.
+- [x] (2026-11-06 15:36Z) Local validation: `bash scripts/ci/check.sh` exits 0, `pnpm build` exits 0, Terraform check prints `no terraform roots`, and a local smoke run passes all four endpoint checks. Fixed the root `test:integration` script, which started both Firestore emulators on port 8080 at once (see Surprises).
+- [x] (2026-11-06 15:40Z) Index status set to `in progress`; live acceptance happens in EP-08.
+- [ ] Real Google Buildpacks image builds, image inspection, and runtime checks. `pack` and Docker are not available locally; the first `deploy-dev` run performs these checks, and EP-08 records the results.
+- [x] (2026-11-06 15:42Z) The owner approved committing; committed the code and this plan together, pushed the branch, and opened a pull request against `main`.
 
 ## Surprises & Discoveries
 
-None yet.
+- Recorded before implementation (2026-11-06): this machine has no `pack`, Docker, `actionlint`, `shellcheck`, or Terraform (`which` finds none). Real Buildpacks builds, image inspection, and Terraform `fmt`/`validate` against roots cannot run locally. The stubbed helper harnesses remain mandatory; real builds and runtime checks are deferred to GitHub Actions and recorded in EP-08. actionlint 1.7.12 and shellcheck 0.11.0 were later downloaded (checksum-verified) into `/tmp/ep05-tools` for linting only; nothing was installed in the repo. The local `/bin/bash` is 3.2, so the CI scripts avoid Bash 4 features (an early harness draft used `${var^^}` and failed with `bad substitution`).
+- `gcr.io/buildpacks/builder:latest` and `:google-24` are the same single-architecture (`linux/amd64`) manifest, published 2026-11-01 as `universal_builder_20261028_RC00`. The newest `pack` release is v0.40.10, not the v0.40.9 a web search reported.
+- The root `pnpm test:integration` ran both packages' emulator scripts concurrently, so the second Firestore emulator failed: `⚠  firestore: Port 8080 is not open on 127.0.0.1, could not start Firestore Emulator.` / `Error: Could not start Firestore Emulator, port taken.` Earlier plans ran the integration tests per package, so this went unnoticed. It would have failed every `pr-checks` run.
+- The Codex sandbox refuses to listen on sockets (`listen EPERM: operation not permitted 127.0.0.1`). Emulator, local API, and smoke runs were executed with approved escalation. The unit test for a stopped API therefore uses a fake `fetch` with Node's `ECONNREFUSED` rejection shape, and a real run against the stopped local API confirmed the same output.
+- The installed Firebase Admin SDK (14.5.0) signs with `IAMSigner` whenever the credential is not a `ServiceAccountCredential` (`lib/utils/crypto-signer.js` `cryptoSignerFromApp`). `getAccountId()` returns the app's `serviceAccountId`, and `sign()` posts to `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/<account>:signBlob`. An early test run that accidentally used the real Firebase app confirmed this: minting with the adapter failed with `getaddrinfo ENOTFOUND iamcredentials.googleapis.com` inside the sandbox. Real signing and token exchange remain EP-08 checks.
+- Without ADC, `google-auth-library` prints its own `MetadataLookupWarning` to stderr after probing the metadata server. The smoke output itself stays `FAIL app-check-token: token minting failed (Error)`; the warning contains no token or URL.
 
 ## Decision Log
 
@@ -40,10 +49,38 @@ None yet.
 - Decision: stage an allowlisted copy of the full pnpm workspace, let Google's Node.js buildpack install/build/prune it, and select a launch command for each image. Embed `APP_VERSION` in the API launch command instead of changing Cloud Run environment variables. Rationale: both services need compiled `@chidock/shared`; copying either service directory alone loses workspace dependencies. Date: 2026-11-01.
 - Decision: this revision edits only `docs/exec-plans/`, including the EP-00/EP-03 handoffs, EP-08 rollout, and index; leave implementation statuses and progress checkboxes unchanged. Rationale: the owner authorized documentation only, with no implementation, builds, branches, or commits. Conflicting historical requirements outside this directory are superseded above and those files are intentionally unchanged. Date: 2026-11-01.
 - Decision: publish the documentation on `codex/docs-google-buildpacks` after the owner explicitly requested commit, push, and PR. Merge newer `main` without rewriting commits and resolve the index conflict by retaining EP-04's completed status, EP-10's existing entry, and EP-05's Buildpacks ownership. Rationale: publication is now authorized, and concurrent completed work must be preserved; the resulting PR still changes only the five ExecPlan documents. Date: 2026-11-01.
+- Decision: pin `pack` v0.40.10 (`pack-v0.40.10-linux.tgz`, SHA-256 `687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806`, matching the published `.sha256` file) and `gcr.io/buildpacks/builder@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d` (`google-24`/`latest`, Ubuntu 24 stack). Rationale: newest releases on 2026-11-06; `google-24` is the current default builder. Date: 2026-11-06.
+- Decision: `build-image.sh` passes `--platform linux/amd64` and runs `pack` under `env -i` with only `PATH`, an empty temporary `HOME`, and `DOCKER_HOST` when set. Rationale: the builder is amd64-only and Cloud Run runs amd64. The empty `HOME` keeps Docker config, ADC files, and OIDC variables away from `pack` while the daemon stays reachable. Date: 2026-11-06.
+- Decision: `build-image.sh` stages files with `find`/`cp`, checks every package `src` for symlinks before creating the context, and requires the temporary directory to resolve outside the checkout. Rationale: portable to macOS and Linux, and a symlink can never pull outside content into the context. Date: 2026-11-06.
+- Decision: `promotion.sh` exposes `validate-tag`, `latest-dev-run`, `read-manifest`, `image-status`, `resolve-images`, and `verify-images`. `deploy-dev.yml` reuses `image-status` (push only missing tags) and `resolve-images`, so dev and prod resolve digests the same way. Rationale: one tested place for registry error handling. A dev run that cannot find an image after pushing reports the same documented "not found" text. Date: 2026-11-06.
+- Decision: `gcloud` errors whose stderr matches `not[ _]found` (case-insensitive) mean "image missing"; every other failure, including `PERMISSION_DENIED ... (or it may not exist)`, is an authorization or registry error that fails the job. Rationale: the plan requires failing on authorization errors instead of treating them as missing. EP-08 must confirm the real `gcloud` wording for a missing tag. Date: 2026-11-06.
+- Decision: `latest-dev-run` picks the highest `run_number` among successful `push` runs of `deploy-dev.yml` on `main` for the SHA. It requires a non-expired `dev-images-<sha>` artifact on that run before the download step. Rationale: this fails closed with a rerun instruction when evidence is missing or expired. Date: 2026-11-06.
+- Decision: the smoke test validates configuration before any request (`FAIL config: ...`) and stops at the first failing check. Minting prints no PASS line, matching the expected output in Artifacts. Each request has a 15-second timeout. Failure reasons contain only script-written text, safe error codes, or error class names. Rationale: later checks depend on earlier ones, and SDK or fetch messages can contain URLs or tokens. Date: 2026-11-06.
+- Decision: split the smoke script into `scripts/smoke/config.ts`, `scripts/smoke/appCheck.ts`, and `scripts/smoke/checks.ts`, with the entry point `scripts/smoke.ts`. The checks reuse `APP_CHECK_HEADER_NAME`, `ErrorCode`, and `TripOutcome` from `src`. Minting initializes a named Firebase app `chidock-smoke` and deletes it afterwards. Rationale: testable units without drift from the API contract, and a process that exits once checks finish. Date: 2026-11-06.
+- Decision: change the root `test:integration` script to `pnpm -r --workspace-concurrency=1 --if-present run test:integration`. This is outside EP-05's owned paths (EP-00 owns `package.json`). Rationale: `check.sh` must run `pnpm test:integration`, which failed deterministically on the emulator port collision. `AGENTS.md` directs such changes onto the current branch with a Decision Log entry. Red: `Error: Could not start Firestore Emulator, port taken.` Green: both integration suites pass (2 and 3 tests). Date: 2026-11-06.
+- Decision: pin CI tools to Node `24.22.2` (latest Node 24 LTS on 2026-11-06), Terraform `1.17.1` with the wrapper off, and Temurin Java `21` (setup-java resolves the patch release); pnpm comes from `packageManager` (11.25.0). PR checks cache the pnpm store through `setup-node`; deploy jobs disable package-manager caching. Rationale: reproducible checks, and deployments never restore caches. Date: 2026-11-06.
+- Decision: workflows default to `shell: bash --noprofile --norc -euo pipefail {0}`. Untrusted values reach `run` scripts only through `env` (a parse check confirms no `run` block contains a GitHub expression). Each deploy job checks its repository variables before any checkout or authentication. The prod `validate-release` job validates the tag before anything else. Rationale: the plan's shell, injection, and fail-early requirements. Date: 2026-11-06.
+- Decision: leave all changes uncommitted and do not open the pull request. Rationale: `AGENTS.md` forbids commits without the owner's explicit approval, which takes precedence over PLANS rule 8. Date: 2026-11-06.
+- Decision: commit, push, and open the pull request after the owner explicitly approved committing. The root `test:integration` change is also called out in the pull request description, because `docs/agents/GIT.md` (merged to `main` during this plan) asks that self-discovered changes outside owned paths be recorded there as well. Rationale: owner approval; transparency about the out-of-lane edit. Date: 2026-11-06.
 
 ## Outcomes & Retrospective
 
-Implementation not started. The 2026-11-01 documentation revision specifies Google Buildpacks and updates downstream handoffs; it does not establish that any helper, workflow, or image build exists or passes.
+Milestone reached on 2026-11-06; the plan stays `in progress` until EP-08 records the live runs. Implemented:
+
+- `scripts/ci/build-image.sh`, which stages an allowlisted, credential-free workspace copy and runs `pack` with the digest-pinned Google builder.
+- `scripts/ci/promotion.sh`, which validates release tags, finds the successful dev run and its manifest, and resolves and compares digests. It never deploys.
+- Credential-free harnesses for both helpers, plus the shared check and Terraform check scripts.
+- The three workflows.
+- The authenticated smoke test, with the Google Auth credential adapter for Firebase Admin.
+
+Every local check passes, and the smoke test passes against a local API using a live Divvy snapshot.
+
+Not achieved locally: no Google Buildpacks image was built or inspected, because `pack` and Docker are unavailable. Builder compatibility with pnpm 11.25.0 and Node 24, workspace pruning, the non-root user, and the baked `APP_VERSION` are still unproven. So are the federated deployment, IAM signing, and the exact `gcloud` "not found" wording that `promotion.sh` classifies. The first `deploy-dev` and `promote-prod` runs in EP-08 must prove these.
+
+Lessons:
+
+- Run the root-level scripts that CI will call. The emulator port collision was invisible to the per-package runs in earlier plans.
+- Clearing `pack`'s environment also hides stub configuration, so test doubles must not depend on inherited variables.
 
 ## Context and Orientation
 
@@ -185,6 +222,78 @@ Documentation revision (2026-11-01): only ExecPlan documents changed. Documentat
 - `git diff --check` passed. No application tests or image builds ran because this revision changes documentation only.
 - Publication validation after incorporating newer `main`: the same inline `python3` checks passed for all 11 plan structures, all 14 relative links, three shell examples, unchanged upstream statuses/checkboxes/history, ownership, and exactly five changed Markdown files compared with `origin/main`. `git diff --check origin/main` passed; EP-04 and EP-10 completion evidence is preserved.
 
+### Implementation evidence (2026-11-06)
+
+Pinned GitHub Actions (resolved with `git ls-remote`; peeled commits for annotated tags):
+
+| Action | Version | Commit |
+| --- | --- | --- |
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node` | v7.1.0 | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
+| `pnpm/action-setup` | v6.1.1 | `73e46992e05b19abd31f2f3c20e0e7370d762115` |
+| `actions/setup-java` | v6.2.0 | `77dd5b2ce225ea11469928ac317850245a74ae78` |
+| `hashicorp/setup-terraform` | v4.0.1 | `dfe3c3f87815947d99a8997f908cb6525fc44e9e` |
+| `google-github-actions/auth` | v3.0.0 | `7c6bc770dae815cd3e89ee6cdf493a5fab2cc093` |
+| `google-github-actions/setup-gcloud` | v3.0.1 | `aa5489c8933f4cc7a4f7d45035b3b1440c9c10db` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `actions/download-artifact` | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
+
+Other pins and versions:
+
+- `pack` v0.40.10, SHA-256 as in the Decision Log.
+- Google builder digest as in the Decision Log. The run-image identity is reported by the first real build (EP-08).
+- Node 24.22.2 and Temurin 21 in CI.
+- Terraform 1.17.1.
+- pnpm 11.25.0.
+- `google-auth-library` 11.3.0 and `firebase-admin` 14.5.0.
+- Local machine: Node 26.11.1 and Temurin 27.
+
+Red/green evidence:
+
+- `bash scripts/ci/test-buildpacks.sh` against a stub that exits `not implemented`: `41 check(s) failed` (73 checks). After implementation: `all build-image checks passed` (73).
+  - Negative checks also assert the specific error text, so a script that fails everything cannot pass them.
+  - Removing the `.env*` or `gha-creds-*.json` exclusion, the cleanup `trap`, or `--platform` in a scratch copy each made the harness fail.
+- `bash scripts/ci/test-promotion.sh` against a stub: `55 check(s) failed` (99 checks). After implementation: `all promotion checks passed` (99).
+  - Scratch-copy mutations that classify `PERMISSION_DENIED` as missing, accept non-push runs, or ignore artifact expiry each made it fail.
+- `pnpm exec vitest run test/smoke` (in `services/api`) against stubs: `Tests 32 failed (32)`, with `Error: Not implemented`. After implementation: `Tests 32 passed (32)`.
+- Root `pnpm test:integration`: red and green as recorded in the Decision Log.
+
+Local validation:
+
+- `bash scripts/ci/check.sh` exits 0, including:
+  - unit tests: shared 155, refresh-job 64, api 208;
+  - integration tests: api 2, refresh-job 3;
+  - both harness pass lines.
+- `pnpm build` exits 0.
+- `sh scripts/ci/terraform-check.sh` prints `no terraform roots`.
+  - A scratch fixture with `infra/ops` and `infra/envs/dev` roots and a stub `terraform` ran `fmt -check -recursive infra`, then `init -backend=false -input=false` and `validate` for exactly those roots.
+  - A failing stub exit propagated.
+- `/tmp/ep05-tools/actionlint -shellcheck /tmp/ep05-tools/shellcheck` exits 0 with no output. `shellcheck scripts/ci/*.sh` exits 0.
+- `bash -n` on every bash script and `sh -n scripts/ci/terraform-check.sh` pass.
+- `git diff --check` passes.
+- A YAML parse of all three workflows found no unpinned `uses` and no GitHub expression inside a `run` block.
+
+Local smoke runs:
+
+1. `SNAPSHOT_WRITER=file pnpm job:run` wrote a live snapshot of 2,079 stations. Then `APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api`, and `API_URL=http://localhost:8080 SMOKE_EXPECT_APP_CHECK=false pnpm --filter @chidock/api smoke` printed the following and exited 0:
+
+   ```text
+   PASS healthz
+   PASS nearby (stations=5, snapshotAge=24s)
+   PASS trip (outcome=ok)
+   PASS places-search
+   ```
+
+2. Against the stopped API, the same command printed `FAIL healthz: request failed (ECONNREFUSED)` and exited 1.
+3. With App Check expected and no app ID or signer, the command printed `FAIL config: Invalid or missing configuration: FIREBASE_IOS_APP_ID, GCP_PROJECT_ID, SMOKE_SERVICE_ACCOUNT` and exited 1.
+4. Against a local API with App Check enforced, with full minting settings but no Google credentials, it printed `PASS healthz`, `PASS app-check-required`, and `FAIL app-check-token: token minting failed (Error)`, then exited 1.
+
+Not run locally:
+
+- Real Google Buildpacks builds, image metadata and layer inspection, the non-root runtime user check, the `APP_VERSION` health check, and the refresh job against an unreachable feed. These need `pack` and Docker; GitHub Actions performs them on the first `deploy-dev` run, recorded in EP-08.
+- Terraform `fmt`/`validate` against real roots. No roots exist yet, and Terraform is not installed.
+- No cloud command ran.
+
 During implementation, record action commit SHAs with release versions, `pack` version/checksum, Google builder digest and reported run-image identity, Node/pnpm versions, local check results, helper red/green evidence, and any skipped tools. Expected live smoke output:
 
 ```text
@@ -200,7 +309,8 @@ References for implementation verification: [Google Buildpacks build guide](http
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-00 workspace/tool scripts; EP-02 refresh entry and env contract; EP-03/EP-04 API entry, health and protected endpoints, local snapshot fixture.
-- **Build interface:** `bash scripts/ci/build-image.sh <api|refresh-job> <image-reference> <commit-sha>` creates one local image using Google's pinned builder, plus `bash scripts/ci/test-buildpacks.sh` for credential-free helper checks. Node 24, pnpm from the root `packageManager`, a pinned `pack` release, and a Docker daemon are required for real builds. Root manifests are changed only in temporary contexts. No Dockerfile, `.dockerignore`, Cloud Build API, build service account, or new GitHub configuration variable is needed.
+- **Build interface:** `bash scripts/ci/build-image.sh <api|refresh-job> <image-reference> <commit-sha>` creates one local image using Google's pinned builder (`PACK_BIN` overrides the `pack` executable for tests), plus `bash scripts/ci/test-buildpacks.sh` for credential-free helper checks.
+- **Promotion interface:** `bash scripts/ci/promotion.sh` with `validate-tag <tag>`, `latest-dev-run <owner/repo> <sha>` (prints the run ID), `read-manifest <dev-images.json> <sha> <ar-repo>`, `image-status <image:tag>` (prints `present` or `missing`), `resolve-images <ar-repo> <sha>`, and `verify-images <ar-repo> <sha> <expected-api> <expected-refresh>`. The last three print `api_image=` and `refresh_image=` lines. `GH_BIN` and `GCLOUD_BIN` override the tools for `bash scripts/ci/test-promotion.sh`. It needs `jq`, which GitHub's Ubuntu runners include. Node 24, pnpm from the root `packageManager`, a pinned `pack` release, and a Docker daemon are required for real builds. Root manifests are changed only in temporary contexts. No Dockerfile, `.dockerignore`, Cloud Build API, build service account, or new GitHub configuration variable is needed.
 - **EP-06 / EP-08 handoff:** exact workflow paths `ci.yml`, `deploy-dev.yml`, `promote-prod.yml` under `.github/workflows/`; repository variables in Context and Orientation. Deployment workflows authenticate only for `push` events on their allowed refs, without a reusable deploy workflow that would change the OIDC claim contract.
 - **EP-07 handoff:** Cloud Run service `chidock-api`, job `station-refresh`, image names `${AR_REPO}/api` and `${AR_REPO}/refresh-job`.
 - **IAM:** dev writer / prod reader on the ops registry; each deployer gets target-project `roles/run.developer`, `roles/firebaseappcheck.admin`, `roles/iam.serviceAccountUser` on runtime accounts, `roles/iam.serviceAccountTokenCreator` on itself, and pool-scoped `roles/iam.workloadIdentityUser`. Check jobs have no Google service account or state access.

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Credential-free checks shared by pr-checks and deploy-dev. The workflow installs the tools.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:integration
+bash scripts/ci/test-buildpacks.sh
+bash scripts/ci/test-promotion.sh

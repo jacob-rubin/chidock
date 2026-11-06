@@ -10,7 +10,8 @@
     "test:integration": "firebase --config ../../firebase.json emulators:exec --only firestore --project demo-chidock \"vitest run --config vitest.integration.config.ts\"",
     "dev": "node --conditions=@chidock/source --watch --import tsx src/server.ts",
     "start": "node dist/server.js",
-    "openapi": "node --conditions=@chidock/source --import tsx src/cli/openapi.ts"
+    "openapi": "node --conditions=@chidock/source --import tsx src/cli/openapi.ts",
+    "smoke": "node --conditions=@chidock/source --import tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@chidock/shared": "workspace:*",
@@ -24,5 +25,8 @@
     "jose": "^6.2.12",
     "lru-cache": "^11.5.3",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "google-auth-library": "^11.3.0"
   }
 }

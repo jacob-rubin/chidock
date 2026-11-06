@@ -30,7 +30,7 @@ The agent writes and validates the code. A person applies it (the commands are i
 - [x] (2026-11-06 15:33Z) `terraform/README.md` with exact human commands for both roots.
 - [x] (2026-11-06 15:33Z) `terraform fmt`, `init -backend=false`, `validate`, and `test` pass for both roots; `.terraform.lock.hcl` generated for `darwin_arm64` and `linux_amd64` in both.
 - [x] (2026-11-06 15:33Z) Index row set to `in progress` (human applies remain).
-- [ ] Commit, push, and open the pull request (waiting for the owner's explicit commit approval, per `AGENTS.md`).
+- [x] (2026-11-06 15:42Z) Committed with the owner's approval, merged the latest `main` (resolving a `PLANS.md` conflict and renaming the new `docs/agents/GUARDRAILS.md` reference), pushed, and opened [PR #14](https://github.com/jacob-rubin/chidock/pull/14).
 - [ ] Human steps in `terraform/README.md`: apply bootstrap and ops, configure GitHub repository variables (recorded later in EP-08).
 
 ## Surprises & Discoveries
@@ -56,7 +56,7 @@ The agent writes and validates the code. A person applies it (the commands are i
 
 ## Outcomes & Retrospective
 
-Milestone 2026-11-06: both roots and `terraform/README.md` are written. `fmt`, `validate`, and 13 mocked `terraform test` runs pass (5 bootstrap, 8 ops), each observed failing first. Not yet done: the commit and pull request (waiting for owner approval) and the human applies. Lesson: `terraform test` with instance-level overrides can verify federation trust strings and IAM isolation without credentials, but it cannot prove that Google accepts the conditions; EP-08 validates real workflow authentication and denied refs.
+Milestone 2026-11-06: both roots and `terraform/README.md` are written. `fmt`, `validate`, and 13 mocked `terraform test` runs pass (5 bootstrap, 8 ops), each observed failing first. Pull request: [#14](https://github.com/jacob-rubin/chidock/pull/14). Not yet done: the human applies. Lesson: `terraform test` with instance-level overrides can verify federation trust strings and IAM isolation without credentials, but it cannot prove that Google accepts the conditions; EP-08 validates real workflow authentication and denied refs.
 
 ## Context and Orientation
 

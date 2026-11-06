@@ -23,11 +23,12 @@ After this plan, both images build, the smoke script passes locally, and the wor
 - [x] (2026-11-06 15:24Z) Google Buildpacks helper `scripts/ci/build-image.sh`: allowlisted temporary context, pinned builder digest, credential exclusions, symlink rejection, and a cleared environment for `pack`. Red: 41 of 73 harness checks failed against a not-implemented stub. Green: 73 of 73.
 - [x] (2026-11-06 15:28Z) Promotion helper `scripts/ci/promotion.sh` and harness `scripts/ci/test-promotion.sh`. Red: 55 of 99 checks failed against a not-implemented stub. Green: 99 of 99. Added `scripts/ci/check.sh` and `scripts/ci/terraform-check.sh`.
 - [x] (2026-11-06 15:31Z) Smoke script `services/api/scripts/smoke.ts` with modules under `services/api/scripts/smoke/`, the Google Auth credential adapter, the `smoke` package script, and `scripts` in the API's type-check `tsconfig.json`. Red: 32 of 32 Vitest tests in `test/smoke/` failed (`Error: Not implemented`). Green: 32 of 32.
-- [x] (2026-11-06 15:33Z) Workflows `ci.yml`, `deploy-dev.yml`, and `promote-prod.yml`, with SHA-pinned actions, minimal permissions, deploy concurrency groups, and digest promotion. actionlint 1.7.12 (with shellcheck 0.11.0) reports no findings.
+- [x] (2026-11-06 15:33Z) Workflows `ci.yml`, `deploy-dev.yml`, and `promote-prod.yml`, with version-tagged actions, minimal permissions, deploy concurrency groups, and digest promotion. actionlint 1.7.12 (with shellcheck 0.11.0) reports no findings.
 - [x] (2026-11-06 15:36Z) Local validation: `bash scripts/ci/check.sh` exits 0, `pnpm build` exits 0, Terraform check prints `no terraform roots`, and a local smoke run passes all four endpoint checks. Fixed the root `test:integration` script, which started both Firestore emulators on port 8080 at once (see Surprises).
 - [x] (2026-11-06 15:40Z) Index status set to `in progress`; live acceptance happens in EP-08.
 - [ ] Real Google Buildpacks image builds, image inspection, and runtime checks. `pack` and Docker are not available locally; the first `deploy-dev` run performs these checks, and EP-08 records the results.
 - [x] (2026-11-06 15:42Z) The owner approved committing; committed the code and this plan together, pushed the branch, and opened a pull request against `main`.
+- [x] (2026-11-06 15:43Z) At the owner's request, the workflows reference each external action by its release version tag (for example `actions/checkout@v7.0.1`) instead of a commit SHA. Red: a YAML check that every `uses` matches `owner/repo@vX.Y.Z` reported `21 uses, 21 not version refs`. Green: `21 uses, 0 not version refs`. actionlint and Prettier still pass.
 
 ## Surprises & Discoveries
 
@@ -62,6 +63,7 @@ After this plan, both images build, the smoke script passes locally, and the wor
 - Decision: workflows default to `shell: bash --noprofile --norc -euo pipefail {0}`. Untrusted values reach `run` scripts only through `env` (a parse check confirms no `run` block contains a GitHub expression). Each deploy job checks its repository variables before any checkout or authentication. The prod `validate-release` job validates the tag before anything else. Rationale: the plan's shell, injection, and fail-early requirements. Date: 2026-11-06.
 - Decision: leave all changes uncommitted and do not open the pull request. Rationale: `AGENTS.md` forbids commits without the owner's explicit approval, which takes precedence over PLANS rule 8. Date: 2026-11-06.
 - Decision: commit, push, and open the pull request after the owner explicitly approved committing. The root `test:integration` change is also called out in the pull request description, because `docs/agents/GIT.md` (merged to `main` during this plan) asks that self-discovered changes outside owned paths be recorded there as well. Rationale: owner approval; transparency about the out-of-lane edit. Date: 2026-11-06.
+- Decision: reference external actions by exact release version tags (for example `actions/checkout@v7.0.1`) instead of full commit SHAs. This supersedes the plan's original SHA-pinning requirement. Rationale: owner request on PR #13. Exact tags keep the versions explicit and readable. A tag can be moved by the action's maintainer, which a commit SHA cannot; the owner accepted that trade-off. The Google builder digest and the `pack` checksum are unchanged. Date: 2026-11-06.
 
 ## Outcomes & Retrospective
 
@@ -122,7 +124,7 @@ Map the chosen environment's variables into shell variables `GCP_PROJECT_ID`, `W
 
 3. **Shared checks.** `scripts/ci/check.sh` (bash, `set -euo pipefail`) runs `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `bash scripts/ci/test-buildpacks.sh`, and `bash scripts/ci/test-promotion.sh`. Tool installation belongs to the workflow, not this script. `scripts/ci/terraform-check.sh` (POSIX sh) prints `no terraform roots` and exits 0 when there are no `infra/**/*.tf` files; otherwise runs `terraform fmt -check -recursive infra` and, for each existing root `infra/bootstrap`, `infra/ops`, `infra/envs/dev`, `infra/envs/prod`, runs `init -backend=false -input=false` and `validate`. Never read remote state, plan, or apply in CI.
 
-4. **Workflow conventions.** Pin every external action to its full commit SHA with a version comment; record resolved versions in Artifacts. Use checkout with `persist-credentials: false`. Default workflow permissions are `contents: read`; only the actual cloud deployment job gets `id-token: write`. There is no `pull_request_target`, OIDC permission on check jobs, cloud secret injection, or `secrets: inherit`. Checks time out after 30 minutes; deploy jobs after 40 minutes. Use bash with `set -euo pipefail`, without command tracing. Use `concurrency: { group: deploy-dev, cancel-in-progress: false }` and the corresponding `deploy-prod` group at deployment-job level; active deployments are not cancelled. GitHub may replace older pending runs; deployments are serialized but are not a FIFO queue.
+4. **Workflow conventions.** Reference every external action by an exact release version tag (`owner/action@vX.Y.Z`, owner decision of 2026-11-06 replacing commit-SHA pins); record the versions in Artifacts. Use checkout with `persist-credentials: false`. Default workflow permissions are `contents: read`; only the actual cloud deployment job gets `id-token: write`. There is no `pull_request_target`, OIDC permission on check jobs, cloud secret injection, or `secrets: inherit`. Checks time out after 30 minutes; deploy jobs after 40 minutes. Use bash with `set -euo pipefail`, without command tracing. Use `concurrency: { group: deploy-dev, cancel-in-progress: false }` and the corresponding `deploy-prod` group at deployment-job level; active deployments are not cancelled. GitHub may replace older pending runs; deployments are serialized but are not a FIFO queue.
 
 5. **`ci.yml`** (`name: pr-checks`): events `pull_request` with branches `[main]` and `workflow_call`. Two independent jobs: `node-checks` sets up Node 24, the repo's pnpm version, and Java Temurin 21, then runs `bash scripts/ci/check.sh`; `terraform-checks` sets up Terraform and runs `sh scripts/ci/terraform-check.sh`. Cache only dependency stores, without credentials. `deploy-dev.yml` calls this local reusable workflow in a `checks` job; successful checks gate its deployment job.
 
@@ -169,7 +171,7 @@ From the repository root:
 ```sh
 git switch main && git pull --ff-only
 git switch -c codex/ep-05-containers-and-github-actions
-# Implement the files above; resolve and record action SHAs, pack version/checksum, and builder digest.
+# Implement the files above; resolve and record action versions, pack version/checksum, and builder digest.
 bash -n scripts/ci/build-image.sh
 bash -n scripts/ci/test-buildpacks.sh
 bash -n scripts/ci/check.sh
@@ -203,7 +205,7 @@ If Terraform or actionlint is unavailable, record the skipped validation and its
 2. Local smoke passes all four endpoint checks and exits 0. A stopped API exits 1 with `FAIL healthz`. App Check enabled with missing app ID or signer exits 1 instead of skipping.
 3. Add focused tests under `services/api/test/smoke/` for the credential adapter with a mocked Google Auth client: token mapping, empty-token failure, and an explicit signing account. Verify minting errors produce sanitized failure output. Real IAM signing and token acceptance are verified in EP-08, not claimed by mocks.
 4. `bash scripts/ci/test-buildpacks.sh` passes without Docker or cloud credentials and records the observed red/green results for context exclusions, both launch commands, pnpm version selection, input validation, and cleanup/failure propagation. With `pack` and a suitable Docker daemon available, both images build using Google's pinned builder, run as a non-root user, and resolve compiled `@chidock/shared` after production pruning. The API health response reports the full baked commit SHA and the job exits non-zero against an unreachable feed. Inspect image metadata and all saved image layers for generated credential files, excluded sentinel filenames, and development-only tooling; report failures without printing file contents. No generated credentials are present in the context, caches, or final images. Record actual build/runtime checks or the explicit local-tooling limitation; stubbed calls do not prove Buildpacks/pnpm compatibility.
-5. Static workflow review: checks precede dev deployment; PRs have no OIDC permission; external actions and the Google builder are SHA/digest-pinned; the `pack` release is checksum-verified; only deploy jobs authenticate; both digests are resolved and matched to a successful-dev manifest before changes; prod has no build/push or `pack` installation; no step changes runtime env vars; concurrency groups are distinct with cancellation disabled. Invalid tags (including `v1.2`, `v1.2.3-rc1`) fail before auth; `v1.2.3` is accepted. The local `test-promotion.sh` harness stubs GitHub/registry responses without credentials and verifies valid promotion, missing image, malformed digest, digest mismatch, missing/expired manifest, absent successful dev run, and authorization/registry errors; every failure must return non-zero before deployment. Use temporary fixtures/stub executables without tokens, and keep this harness out of the Buildpacks context.
+5. Static workflow review: checks precede dev deployment; PRs have no OIDC permission; external actions are referenced by exact version tags and the Google builder is digest-pinned; the `pack` release is checksum-verified; only deploy jobs authenticate; both digests are resolved and matched to a successful-dev manifest before changes; prod has no build/push or `pack` installation; no step changes runtime env vars; concurrency groups are distinct with cancellation disabled. Invalid tags (including `v1.2`, `v1.2.3-rc1`) fail before auth; `v1.2.3` is accepted. The local `test-promotion.sh` harness stubs GitHub/registry responses without credentials and verifies valid promotion, missing image, malformed digest, digest mismatch, missing/expired manifest, absent successful dev run, and authorization/registry errors; every failure must return non-zero before deployment. Use temporary fixtures/stub executables without tokens, and keep this harness out of the Buildpacks context.
 6. EP-08 records live acceptance: denied trust for unauthorized refs, successful dev and prod runs including authenticated smoke, rejection of missing images, and identical promoted digests. Never mark these live checks as passed from YAML review alone.
 
 ## Idempotence and Recovery
@@ -224,7 +226,7 @@ Documentation revision (2026-11-01): only ExecPlan documents changed. Documentat
 
 ### Implementation evidence (2026-11-06)
 
-Pinned GitHub Actions (resolved with `git ls-remote`; peeled commits for annotated tags):
+GitHub Actions versions referenced in the workflows. The commits are what each tag pointed to on 2026-11-06 (resolved with `git ls-remote`; peeled commits for annotated tags); the workflows reference the tags, not these commits:
 
 | Action | Version | Commit |
 | --- | --- | --- |
@@ -271,7 +273,7 @@ Local validation:
 - `/tmp/ep05-tools/actionlint -shellcheck /tmp/ep05-tools/shellcheck` exits 0 with no output. `shellcheck scripts/ci/*.sh` exits 0.
 - `bash -n` on every bash script and `sh -n scripts/ci/terraform-check.sh` pass.
 - `git diff --check` passes.
-- A YAML parse of all three workflows found no unpinned `uses` and no GitHub expression inside a `run` block.
+- A YAML parse of all three workflows found no GitHub expression inside a `run` block, and every `uses` is an exact version tag (`owner/repo@vX.Y.Z`) or the local reusable workflow.
 
 Local smoke runs:
 
@@ -294,7 +296,7 @@ Not run locally:
 - Terraform `fmt`/`validate` against real roots. No roots exist yet, and Terraform is not installed.
 - No cloud command ran.
 
-During implementation, record action commit SHAs with release versions, `pack` version/checksum, Google builder digest and reported run-image identity, Node/pnpm versions, local check results, helper red/green evidence, and any skipped tools. Expected live smoke output:
+During implementation, record action release versions, `pack` version/checksum, Google builder digest and reported run-image identity, Node/pnpm versions, local check results, helper red/green evidence, and any skipped tools. Expected live smoke output:
 
 ```text
 PASS healthz

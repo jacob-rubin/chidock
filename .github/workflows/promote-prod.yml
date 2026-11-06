@@ -26,7 +26,7 @@ jobs:
     env:
       AR_REPO: ${{ vars.AR_REPO }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       # Tag filters are globs, so the exact release format is enforced here.
@@ -58,7 +58,7 @@ jobs:
           run_id="$(bash scripts/ci/promotion.sh latest-dev-run "$GITHUB_REPOSITORY" "$COMMIT_SHA")"
           echo "run_id=$run_id" >>"$GITHUB_OUTPUT"
       - name: Download the tested image manifest
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: dev-images-${{ steps.commit.outputs.commit_sha }}
           run-id: ${{ steps.dev_run.outputs.run_id }}
@@ -111,24 +111,24 @@ jobs:
             echo "::error::Missing GitHub Actions repository variables:$missing"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.validate.outputs.commit_sha }}
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24.22.2
           package-manager-cache: false
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
           project_id: ${{ env.GCP_PROJECT_ID }}
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - uses: google-github-actions/setup-gcloud@v3.0.1
       # Both commit tags must still resolve to the pair that passed dev before anything changes.
       - name: Verify the tested images
         run: |
@@ -165,7 +165,7 @@ jobs:
           echo "api_url=$api_url" >>"$GITHUB_OUTPUT"
       # Fresh credentials so a long build or deployment cannot expire them before minting.
       - name: Re-authenticate for smoke tests
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}

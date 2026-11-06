@@ -22,9 +22,9 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-03](EP-03-api-core.md) | API core and station endpoints | EP-01 | `services/api/**` except the EP-04 and EP-05 paths below; `docs/api/**` | N | done |
 | [EP-04](EP-04-maps-and-trip.md) | Maps providers, place search, and trip | EP-03 | `services/api/src/maps/**`, `services/api/src/trip/**`, `services/api/src/services/tripService.ts`, `services/api/src/routes/v1/places.ts`, `services/api/src/routes/v1/trip.ts`, `services/api/test/maps/**`, `services/api/test/trip/**`, `services/api/test/services/tripService.test.ts` | N | done |
 | [EP-05](EP-05-containers-and-github-actions.md) | Containers and GitHub Actions | EP-02, EP-04 | `.github/workflows/**`, `scripts/ci/**`, `services/api/scripts/**`, `services/api/test/smoke/**` | N | in progress |
-| [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `infra/bootstrap/**`, `infra/ops/**`, `infra/README.md` | Y | not started |
-| [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `infra/modules/environment/**`, `infra/envs/**` | Y | not started |
-| [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `infra/scripts/**` | Y | not started |
+| [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `terraform/bootstrap/**`, `terraform/ops/**`, `terraform/README.md` | Y | in progress |
+| [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `terraform/modules/environment/**`, `terraform/envs/**` | Y | not started |
+| [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `terraform/scripts/**` | Y | not started |
 | [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
 | [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
 
@@ -78,6 +78,10 @@ The owner selected Google Cloud Buildpacks through `pack` on GitHub Actions for 
 This revision changes only documents under `docs/exec-plans/`: EP-05, the EP-00/EP-03 handoffs, EP-08, and this index. EP-05's Decision Log records the owner's override of conflicting Dockerfile/base-image requirements in `AGENTS.md` and `docs/TECHNICAL_DECISIONS.md`; those files are intentionally unchanged. Historical decision entries are retained, and all implementation statuses and progress checkbox states are preserved. The initial editing pass included no implementation, build, cloud operation, branch creation, or commit. The owner subsequently authorized committing, pushing, and opening a PR; publication incorporates newer `main` changes while preserving EP-04's completed status and the EP-10 index entry.
 
 Documentation validation results are recorded in EP-05's Artifacts and Notes. These checks do not establish that a Buildpacks image or workflow works.
+
+## Design revision — 2026-11-06
+
+The owner chose `terraform/` instead of `infra/` as the Terraform folder. Every folder path and command that named `infra/` now names `terraform/`, including EP-05's `scripts/ci/terraform-check.sh` contract, EP-08's `terraform/scripts/verify-env.sh`, the `AGENTS.md` layout, TD-10, `docs/agents/GUARDRAILS.md`, `.prettierignore`, and the `eslint.config.js` ignore list. Only paths changed; no design or status changed. EP-06's Decision Log records the edits outside its owned paths.
 
 ## Prerequisites on the developer machine
 

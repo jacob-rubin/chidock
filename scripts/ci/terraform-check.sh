@@ -4,14 +4,14 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
-if [ ! -d infra ] || [ -z "$(find infra -name '*.tf' ! -path '*/.terraform/*' -print | head -n 1)" ]; then
+if [ ! -d terraform ] || [ -z "$(find terraform -name '*.tf' ! -path '*/.terraform/*' -print | head -n 1)" ]; then
   echo 'no terraform roots'
   exit 0
 fi
 
-terraform fmt -check -recursive infra
+terraform fmt -check -recursive terraform
 
-for root in infra/bootstrap infra/ops infra/envs/dev infra/envs/prod; do
+for root in terraform/bootstrap terraform/ops terraform/envs/dev terraform/envs/prod; do
   if [ -d "$root" ] && [ -n "$(find "$root" -maxdepth 1 -name '*.tf' -print | head -n 1)" ]; then
     echo "validating $root"
     terraform -chdir="$root" init -backend=false -input=false

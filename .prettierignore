@@ -2,4 +2,4 @@ pnpm-lock.yaml
 **/dist
 **/coverage
 docs/api
-infra/**/.terraform
+terraform/**/.terraform

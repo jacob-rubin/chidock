@@ -2,8 +2,8 @@
 
 - **Depends on:** EP-06
 - **Branch:** `codex/ep-07-terraform-environments`
-- **Owns:** `infra/modules/environment/**`, `infra/envs/**`
-- **May also edit:** `infra/README.md` (fill in the "Environments" section)
+- **Owns:** `terraform/modules/environment/**`, `terraform/envs/**`
+- **May also edit:** `terraform/README.md` (fill in the "Environments" section)
 - **Human steps:** Yes (applying Terraform)
 
 ## Purpose / Big Picture
@@ -23,14 +23,14 @@ Cloud Run resources start with Google's placeholder images and ignore image chan
 
 Done means:
 - `terraform fmt` and `terraform validate` pass for both environment roots.
-- `infra/README.md` tells a person exactly how to apply them, and which outputs to copy into GitHub Actions repository variables.
+- `terraform/README.md` tells a person exactly how to apply them, and which outputs to copy into GitHub Actions repository variables.
 
 ## Progress
 
 - [ ] Create the branch; confirm EP-06 is `done`.
-- [ ] Module `infra/modules/environment`: variables, APIs, Firestore, service accounts and IAM, secret, Cloud Run service, Cloud Run job, Scheduler, Firebase, monitoring, budget, outputs.
-- [ ] Roots `infra/envs/dev` and `infra/envs/prod` (backend, providers, remote state, module call, outputs, tfvars example).
-- [ ] `infra/README.md` Environments section.
+- [ ] Module `terraform/modules/environment`: variables, APIs, Firestore, service accounts and IAM, secret, Cloud Run service, Cloud Run job, Scheduler, Firebase, monitoring, budget, outputs.
+- [ ] Roots `terraform/envs/dev` and `terraform/envs/prod` (backend, providers, remote state, module call, outputs, tfvars example).
+- [ ] `terraform/README.md` Environments section.
 - [ ] `fmt`, `init -backend=false`, `validate`, provider lock files.
 - [ ] Index update; pull request.
 
@@ -61,7 +61,7 @@ What exists after EP-06:
   - Prefix `bootstrap` has outputs `project_ids`, `project_numbers`, `ops_project_id`, and `region`.
   - Prefix `ops` has outputs `artifact_registry_repo`, `artifact_registry_repository_id` (`chidock`), `artifact_registry_location`, and `deployer_service_accounts` (`{ dev = <email>, prod = <email> }`).
 - The env projects exist with the base APIs enabled.
-- `infra/README.md` documents bootstrap and ops.
+- `terraform/README.md` documents bootstrap and ops.
 
 Runtime contracts from the application plans:
 
@@ -81,7 +81,7 @@ Terms:
 
 ## Plan of Work
 
-### Module `infra/modules/environment`
+### Module `terraform/modules/environment`
 
 **`variables.tf`:**
 
@@ -199,7 +199,7 @@ Terms:
 
 **`outputs.tf`:** `api_url` (`google_cloud_run_v2_service.api.uri`), `firebase_ios_app_id` (`google_firebase_apple_app.ios.app_id`), `project_id`, `api_service_account`, `refresh_service_account`, `scheduler_job_name`, `apple_maps_secret_id`.
 
-### Roots `infra/envs/dev` and `infra/envs/prod`
+### Roots `terraform/envs/dev` and `terraform/envs/prod`
 
 Each root has:
 - `versions.tf` (same constraints as EP-06).
@@ -218,7 +218,7 @@ Fixed values per environment:
 | `api_max_instances` | 2 | 5 |
 | `firestore_delete_protection` | `false` | `true` |
 
-### `infra/README.md` "Environments" section
+### `terraform/README.md` "Environments" section
 
 Add the human commands under Concrete Steps. Map each environment's `project_id` to `GCP_DEV_PROJECT_ID` / `GCP_PROD_PROJECT_ID` and `firebase_ios_app_id` to `FIREBASE_DEV_IOS_APP_ID` / `FIREBASE_PROD_IOS_APP_ID` in GitHub Actions repository variables. Combine these with EP-06's common region/registry and environment-specific provider/deployer variables. No ops input or re-apply is needed after creating the Firebase apps. Keep the scheduler paused until EP-08 verifies a real image and authenticated smoke checks.
 
@@ -230,19 +230,19 @@ Agent:
 git switch main && git pull --ff-only
 git switch -c codex/ep-07-terraform-environments
 # write files
-terraform fmt -recursive infra
-for d in infra/envs/dev infra/envs/prod; do
+terraform fmt -recursive terraform
+for d in terraform/envs/dev terraform/envs/prod; do
   terraform -chdir=$d init -backend=false -input=false && terraform -chdir=$d validate
   terraform -chdir=$d providers lock -platform=darwin_arm64 -platform=linux_amd64
 done
 ```
 
-**Human steps** (written into `infra/README.md`; the agent must not run them):
+**Human steps** (written into `terraform/README.md`; the agent must not run them):
 
 ```sh
 BUCKET=<state bucket from bootstrap>
 for ENV in dev prod; do
-  cd infra/envs/$ENV
+  cd terraform/envs/$ENV
   cp terraform.tfvars.example terraform.tfvars   # set state_bucket, billing_account_id, alert_email
   terraform init -backend-config="bucket=$BUCKET"
   terraform apply
@@ -257,7 +257,7 @@ done
 
 ## Validation and Acceptance
 
-1. `terraform fmt -check -recursive infra` exits 0; `terraform validate` succeeds for `infra/envs/dev` and `infra/envs/prod`. The EP-06 roots still validate.
+1. `terraform fmt -check -recursive terraform` exits 0; `terraform validate` succeeds for `terraform/envs/dev` and `terraform/envs/prod`. The EP-06 roots still validate.
 2. Static review recorded in the pull request:
    - Only `chidock-refresh` can write Firestore; `chidock-api` is read-only.
    - Only the API account can read the Apple Maps secret.
@@ -269,7 +269,7 @@ done
    - The budget is $25 at 50/90/100%.
    - Both alerts are wired to the email channel.
    - No `roles/owner` or `roles/editor` anywhere.
-3. `infra/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
+3. `terraform/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
 4. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
 
 ## Idempotence and Recovery

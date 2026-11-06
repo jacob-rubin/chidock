@@ -7,15 +7,20 @@ export const healthRoutes: FastifyPluginAsyncZod<{ version: string }> = async (
   app,
   { version },
 ) => {
+  const response = { 200: HealthResponseSchema };
+  const handler = async () => ({ ok: true as const, version });
+
   app.get(
-    '/healthz',
+    '/health',
     {
       schema: {
         summary: 'Liveness check',
         description: 'Unauthenticated. Never reads station data.',
-        response: { 200: HealthResponseSchema },
+        response,
       },
     },
-    async () => ({ ok: true as const, version }),
+    handler,
   );
+  // Cloud Run's front end reserves /healthz publicly; only the startup probe, which reaches the container directly, uses it.
+  app.get('/healthz', { schema: { hide: true, response } }, handler);
 };

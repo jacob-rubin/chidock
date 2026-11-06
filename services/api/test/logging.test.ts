@@ -46,7 +46,7 @@ describe('loggerOptions', () => {
 describe('request logging', () => {
   it('writes one line per request with only method, route, status, and latency', async () => {
     t = await build();
-    await t.app.inject({ method: 'GET', url: '/healthz?lat=41.8781&lng=-87.6298' });
+    await t.app.inject({ method: 'GET', url: '/health?lat=41.8781&lng=-87.6298' });
 
     const entries = t.logs.requestEntries();
     expect(entries).toHaveLength(1);
@@ -55,7 +55,7 @@ describe('request logging', () => {
       severity: 'INFO',
       event: 'request',
       method: 'GET',
-      route: '/healthz',
+      route: '/health',
       statusCode: 200,
     });
     expect(Number.isInteger(entry?.latencyMs)).toBe(true);

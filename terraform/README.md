@@ -172,7 +172,7 @@ Copy the outputs into **Settings → Secrets and variables → Actions → Varia
 
 No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root exports `refresh_interval_minutes` and `snapshot_stale_after_seconds` for EP-08’s cadence-aware rollout checks, plus `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
 
-Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/healthz` stays unauthenticated.
+Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
 
 Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
@@ -263,13 +263,13 @@ Record the run ID and head SHA, the `pack` version, the builder digest, both ima
 ```sh
 ROLL_PROJECT=$(terraform -chdir=terraform/envs/dev output -raw project_id)
 ROLL_API_URL=$(terraform -chdir=terraform/envs/dev output -raw api_url)
-curl -sS "$ROLL_API_URL/healthz"   # version must equal the full 40-character head SHA
+curl -sS "$ROLL_API_URL/health"   # version must equal the full 40-character head SHA
 # A failing job proves a bad feed is not reported as success. The override applies to this execution only.
 gcloud run jobs execute station-refresh --region=us-central1 --project="$ROLL_PROJECT" --wait \
   --update-env-vars=GBFS_STATION_STATUS_URL=https://127.0.0.1:9/station_status.json   # expect a failed execution
 ```
 
-The successful deploy-time refresh and the passing `/healthz` already show that compiled `@chidock/shared` resolves in both images after pruning. With Docker available, inspect each image reference from `dev-images.json` (`ROLL_IMAGE`):
+The successful deploy-time refresh and the passing `/health` already show that compiled `@chidock/shared` resolves in both images after pruning. With Docker available, inspect each image reference from `dev-images.json` (`ROLL_IMAGE`):
 
 ```sh
 gcloud auth configure-docker us-central1-docker.pkg.dev
@@ -347,7 +347,7 @@ PASS scheduler (ENABLED, */5 * * * *)
 PASS execution (succeeded 212s ago, limit 420s)
 PASS snapshot (stationCount=1712, age 215s, limit 540s)
 PASS history (snapshot documents present)
-PASS healthz ...
+PASS health ...
 PASS smoke (authenticated endpoint checks as gha-deploy-dev@...)
 verify-env dev: all 5 checks passed
 ```

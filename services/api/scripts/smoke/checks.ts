@@ -6,7 +6,7 @@ import type { AppCheckMintConfig, SmokeConfig } from './config.js';
 
 export enum SmokeCheck {
   Config = 'config',
-  Healthz = 'healthz',
+  Health = 'health',
   AppCheckRequired = 'app-check-required',
   AppCheckToken = 'app-check-token',
   Nearby = 'nearby',
@@ -100,9 +100,9 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
 
   const steps: Step[] = [
     {
-      name: SmokeCheck.Healthz,
+      name: SmokeCheck.Health,
       run: async () => {
-        const response = await get('/healthz');
+        const response = await get('/health');
         if (response.status !== 200 || field(response.body, 'ok') !== true) {
           throw new CheckFailure(`expected 200 with ok: true, got ${response.status}`);
         }

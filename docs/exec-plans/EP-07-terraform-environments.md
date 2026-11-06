@@ -12,7 +12,7 @@ This plan declares everything ChiDock needs to run in an environment, as one reu
 
 - Firestore with a 1-day TTL on snapshot history
 - the API as a public Cloud Run service guarded by App Check
-- the refresh job as a Cloud Run job, triggered every minute by Cloud Scheduler
+- the refresh job as a Cloud Run job, triggered every 5 minutes in dev and every minute in prod by Cloud Scheduler
 - least-privilege service accounts
 - an empty Secret Manager secret for the future Apple Maps key
 - Firebase registration (needed for App Check)
@@ -36,7 +36,7 @@ Done means:
 
 ## Surprises & Discoveries
 
-None yet.
+The original five-minute failure-count window cannot reliably contain three scheduled failures when dev refreshes every five minutes. The revised dev window is twenty minutes; the stale-data absence threshold is fifteen minutes.
 
 ## Decision Log
 
@@ -47,9 +47,11 @@ None yet.
 - Decision: the job's placeholder image is `us-docker.pkg.dev/cloudrun/container/job:latest`; the service's is `us-docker.pkg.dev/cloudrun/container/hello`. The scheduler starts paused (`refresh_schedule_enabled = false`) until the first real deploy. Date: 2026-10-13.
 - Decision: "`stations/latest` older than 5 minutes" is detected as "no `snapshot_written` log event for 300 seconds" (a log-based metric with an absence alert). Rationale: Cloud Monitoring cannot read Firestore document ages directly; the job logs exactly one such event per successful write. Date: 2026-10-13.
 
+- Decision: use a five-minute dev refresh interval and a one-minute prod interval, with configurable module inputs and matching monitoring windows. Dev uses a fifteen-minute stale-data threshold and a twenty-minute failure-count window; prod retains five minutes for both. Rationale: owner requested lower dev background usage and costs on 2026-11-06. This supersedes the earlier five-minute stale threshold for dev and the blanket every-minute schedule in `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`; production behavior and the API's ten-minute stale flag remain unchanged. Update EP-08 and the plan index in this documentation PR so rollout checks use the same contract. Date: 2026-11-06.
+
 ## Outcomes & Retrospective
 
-Not started.
+Implementation not started. The 2026-11-06 documentation revision fixes separate dev/prod refresh and monitoring settings; this revision applies no infrastructure and implementation checkboxes remain unchecked.
 
 ## Context and Orientation
 
@@ -100,6 +102,9 @@ Terms:
 | `api_max_instances` | number | |
 | `firestore_delete_protection` | bool | |
 | `refresh_schedule_enabled` | `false` | |
+| `refresh_interval_minutes` | number / `1` | Allowed values: `1`, `5`, `10` |
+| `snapshot_stale_after_seconds` | number / `300` | Positive integer, greater than `refresh_interval_minutes * 60` |
+| `refresh_failure_window_seconds` | number / `300` | Whole multiple of 60, at least `(3 * refresh_interval_minutes + 1) * 60` |
 | `maps_provider` | `fake` | Validated: `fake` or `apple` |
 | `apple_maps_team_id`, `apple_maps_key_id` | `""` | |
 | `ios_bundle_id` | `com.jacobrubin.chidock` | |
@@ -165,7 +170,8 @@ Terms:
 - The same `ignore_changes` pattern, for `template[0].template[0].containers[0].image`, `client`, and `client_version`.
 
 **Scheduler** (`google_cloud_scheduler_job.refresh`):
-- `name = "station-refresh-every-minute"`, `region = var.region`, `schedule = "* * * * *"`, `time_zone = "America/Chicago"`
+- `name = "station-refresh-every-minute"`, `region = var.region`, `schedule = var.refresh_interval_minutes == 1 ? "* * * * *" : "*/${var.refresh_interval_minutes} * * * *"`, `time_zone = "America/Chicago"`
+- Keep the existing name `station-refresh-every-minute` in both environments for compatibility with rollout commands; the cron expression defines the actual cadence.
 - `paused = !var.refresh_schedule_enabled`, `attempt_deadline = "30s"`, `retry_config { retry_count = 0 }`
 - `http_target`:
   - `http_method = "POST"`
@@ -180,14 +186,14 @@ Terms:
 - `google_monitoring_notification_channel.email` (type `email`, `labels = { email_address = var.alert_email }`).
 - Alert "Refresh job failing":
   - filter: `resource.type = "cloud_run_job" AND resource.labels.job_name = "station-refresh" AND metric.type = "run.googleapis.com/job/completed_execution_count" AND metric.labels.result = "failed"`
-  - aggregation: `alignment_period = "300s"`, `per_series_aligner = "ALIGN_SUM"`, `cross_series_reducer = "REDUCE_SUM"`
+  - aggregation: `alignment_period = "${var.refresh_failure_window_seconds}s"`, `per_series_aligner = "ALIGN_SUM"`, `cross_series_reducer = "REDUCE_SUM"`
   - `comparison = "COMPARISON_GT"`, `threshold_value = 2`, `duration = "0s"`
   - notification channel: the email channel
 - `google_logging_metric.snapshot_written`:
   - `name = "snapshot_written"`
   - filter: `resource.type="cloud_run_job" AND resource.labels.job_name="station-refresh" AND jsonPayload.event="snapshot_written"`
   - `metric_descriptor { metric_kind = "DELTA", value_type = "INT64" }`
-- Alert "Station data stale": `condition_absent` on `metric.type = "logging.googleapis.com/user/snapshot_written" AND resource.type = "cloud_run_job"`, `duration = "300s"`, aggregation `60s` with `ALIGN_SUM`, same notification channel. Absence alerts fire only after the metric has had data at least once, so a never-deployed environment is quiet.
+- Alert "Station data stale": `condition_absent` on `metric.type = "logging.googleapis.com/user/snapshot_written" AND resource.type = "cloud_run_job"`, `duration = "${var.snapshot_stale_after_seconds}s"`, aggregation `60s` with `ALIGN_SUM`, same notification channel. Absence alerts fire only after the metric has had data at least once, so a never-deployed environment is quiet.
 - Optional `google_logging_metric.maps_requests` (`jsonPayload.event="maps_request"`, labels `provider` and `outcome`) for tracking quota usage.
 
 **Budget** (`google_billing_budget.env`):
@@ -197,7 +203,7 @@ Terms:
 - `threshold_rules` at 0.5, 0.9, and 1.0
 - `all_updates_rule { monitoring_notification_channels = [email channel id], disable_default_iam_recipients = false }`
 
-**`outputs.tf`:** `api_url` (`google_cloud_run_v2_service.api.uri`), `firebase_ios_app_id` (`google_firebase_apple_app.ios.app_id`), `project_id`, `api_service_account`, `refresh_service_account`, `scheduler_job_name`, `apple_maps_secret_id`.
+**`outputs.tf`:** `refresh_interval_minutes`, `snapshot_stale_after_seconds` (the effective module inputs, consumed by EP-08 verification), `api_url` (`google_cloud_run_v2_service.api.uri`), `firebase_ios_app_id` (`google_firebase_apple_app.ios.app_id`), `project_id`, `api_service_account`, `refresh_service_account`, `scheduler_job_name`, `apple_maps_secret_id`.
 
 ### Roots `terraform/envs/dev` and `terraform/envs/prod`
 
@@ -215,12 +221,17 @@ Fixed values per environment:
 
 | Setting | dev | prod |
 | --- | --- | --- |
+| `refresh_interval_minutes` | `5` (`*/5 * * * *`) | `1` (`* * * * *`) |
+| `snapshot_stale_after_seconds` | `900` (15 minutes) | `300` (5 minutes) |
+| `refresh_failure_window_seconds` | `1200` (20 minutes) | `300` (5 minutes) |
 | `api_max_instances` | 2 | 5 |
 | `firestore_delete_protection` | `false` | `true` |
 
+Pass these fixed cadence and alert values from each root into the reusable module. Validate their relationships in the module so a slower interval cannot silently use an alert window intended for one-minute refreshes.
+
 ### `terraform/README.md` "Environments" section
 
-Add the human commands under Concrete Steps. Map each environment's `project_id` to `GCP_DEV_PROJECT_ID` / `GCP_PROD_PROJECT_ID` and `firebase_ios_app_id` to `FIREBASE_DEV_IOS_APP_ID` / `FIREBASE_PROD_IOS_APP_ID` in GitHub Actions repository variables. Combine these with EP-06's common region/registry and environment-specific provider/deployer variables. No ops input or re-apply is needed after creating the Firebase apps. Keep the scheduler paused until EP-08 verifies a real image and authenticated smoke checks.
+Add the human commands under Concrete Steps. Map each environment's `project_id` to `GCP_DEV_PROJECT_ID` / `GCP_PROD_PROJECT_ID` and `firebase_ios_app_id` to `FIREBASE_DEV_IOS_APP_ID` / `FIREBASE_PROD_IOS_APP_ID` in GitHub Actions repository variables. Combine these with EP-06's common region/registry and environment-specific provider/deployer variables. No ops input or re-apply is needed after creating the Firebase apps. Keep the scheduler paused until EP-08 verifies a real image and authenticated smoke checks. Document the cadence and alert table above, and that deployment-triggered refreshes still run immediately. Slower scheduled refreshes reduce job executions, snapshot writes, history storage, and TTL deletions; they do not reduce API-driven Firestore reads. Each successful run writes two documents, so scheduled dev runs produce 576 writes and 288 history copies per day, versus 2,880 writes and 1,440 copies in prod (before retries or deployment runs).
 
 ## Concrete Steps
 
@@ -257,6 +268,8 @@ done
 
 ## Validation and Acceptance
 
+Documentation-only revisions require no failing test. Validate Markdown structure, relative links, unchanged implementation statuses, and consistency of EP-07/EP-08 settings; record those checks below. The following checks apply when implementing this plan.
+
 1. `terraform fmt -check -recursive terraform` exits 0; `terraform validate` succeeds for `terraform/envs/dev` and `terraform/envs/prod`. The EP-06 roots still validate.
 2. Static review recorded in the pull request:
    - Only `chidock-refresh` can write Firestore; `chidock-api` is read-only.
@@ -270,13 +283,16 @@ done
    - Both alerts are wired to the email channel.
    - No `roles/owner` or `roles/editor` anywhere.
 3. `terraform/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
-4. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
+4. Use credential-free mocked-provider Terraform tests to assert dev/prod cron expressions, monitoring durations, and exported interval/stale-threshold values. Prove focused assertions fail before implementing these settings, then pass afterward. Include rejection cases for unsupported intervals, a stale threshold at or below the interval, and an undersized failure window. A synthetic series with three failures five minutes apart must fit the dev window.
+5. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
 
 ## Idempotence and Recovery
 
 `terraform apply` is repeatable. Some Google APIs need a minute after enabling; if an apply fails with "API not enabled" or "service agent does not exist", wait one or two minutes and re-apply. Firestore databases cannot be recreated with the same name immediately after deletion; dev's `deletion_policy = "DELETE"` is only for full teardown. Prod resources have deletion protection; removing them requires turning protection off first.
 
 ## Artifacts and Notes
+
+2026-11-06 design revision validation: `git diff --check` and a local Python documentation check pass: all 11 plans retain twelve required sections, 18 relative Markdown links resolve, four shell examples parse after placeholder substitution, implementation progress/status is preserved, and shared cadence/output/monitoring contracts agree. No red-green test is required for documentation-only changes. Terraform/module tests and live monitoring evidence remain future implementation work.
 
 Record Terraform and provider versions, and example `terraform output` values (with real IDs redacted to their suffix), here.
 
@@ -287,7 +303,8 @@ Record Terraform and provider versions, and example `terraform output` values (w
   - Contracts from EP-02, EP-03, EP-04, and EP-05 (environment variable names, resource names `chidock-api` and `station-refresh`, the log event `snapshot_written`).
 - **Provides to EP-08:**
   - outputs `project_id`, `api_url`, and `firebase_ios_app_id`, including the GitHub Actions variable mapping
-  - the paused scheduler, toggled by `refresh_schedule_enabled`
+  - the paused scheduler, toggled by `refresh_schedule_enabled`, with a five-minute dev interval and one-minute prod interval
+  - outputs `refresh_interval_minutes` and `snapshot_stale_after_seconds` for cadence-aware verification
   - the empty secret `apple-maps-private-key`
   - variables `maps_provider`, `apple_maps_team_id`, `apple_maps_key_id` (used in EP-09)
 - **Resource names other plans rely on:**

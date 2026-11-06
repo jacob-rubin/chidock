@@ -27,6 +27,8 @@ Done means:
 
 ## Progress
 
+- [x] (2026-11-06 17:38Z) Committed cadence/review changes as `c14fb75` and reconciled latest-main conflicts in EP-07/EP-08, retaining the updated dev timing, uniform cron expression, and implementation evidence.
+
 - [x] (2026-11-06 17:37Z) Owner authorized publishing the cadence and uniform-cron follow-ups to existing PR #16; final code checks remain green.
 
 - [x] (2026-11-06 17:34Z) Simplified Scheduler to the uniform step expression per owner review; `*/1`, `*/5`, and `*/10` expectations pass in module/root tests, and rollout docs match.

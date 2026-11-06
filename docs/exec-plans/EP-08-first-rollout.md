@@ -17,7 +17,7 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 - [x] (2026-11-06 20:05Z) Created `codex/ep-08-first-rollout` from up-to-date `main` (`c3519c4`). EP-05 and EP-07 are `in progress` only because their remaining items are this plan's human steps; the owner approved proceeding (see Decision Log).
 - [x] (2026-11-06 20:20Z) Wrote read-only `terraform/scripts/verify-env.sh` and its credential-free harness `terraform/scripts/test-verify-env.sh`, run by `scripts/ci/check.sh`. Red: 58 of 92 checks failed against an argument-only stub. Green: 92 of 92; shellcheck clean.
 - [x] (2026-11-06 20:33Z) Wrote `terraform/README.md` First rollout, Verify (including federation probes), and Rollback sections, plus Troubleshooting entries.
-- [ ] Open the runbook pull request; set status `in progress`; hand off the human steps.
+- [x] (2026-11-06 20:35Z) Committed `125971d` with the owner's approval, pushed the branch, and opened [PR #17](https://github.com/jacob-rubin/chidock/pull/17) against `main`; index status `in progress`; human steps handed off in `terraform/README.md` First rollout.
 - [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
 - [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
 - [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.

@@ -2,7 +2,7 @@ resource "google_cloud_scheduler_job" "refresh" {
   project          = var.project_id
   name             = "station-refresh-every-minute"
   region           = var.region
-  schedule         = "* * * * *"
+  schedule         = "*/${var.refresh_interval_minutes} * * * *"
   time_zone        = "America/Chicago"
   paused           = !var.refresh_schedule_enabled
   attempt_deadline = "30s"

@@ -123,7 +123,7 @@ The provider values are full resource names such as `projects/123456789012/locat
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused minute scheduler, three runtime identities, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -132,6 +132,9 @@ Both roots use `terraform/modules/environment`. Each creates a Firestore databas
 | Cloud Run deletion protection | Disabled | Enabled |
 | Initial maps provider | `fake` | `fake` |
 | Initial scheduler state | Paused | Paused |
+| Refresh interval | 5 minutes (`*/5 * * * *`) | 1 minute (`*/1 * * * *`) |
+| Snapshot absence alert | 15 minutes | 5 minutes |
+| Refresh failure-count window | 20 minutes | 5 minutes |
 
 ### Human steps
 
@@ -161,13 +164,15 @@ Copy the outputs into **Settings → Secrets and variables → Actions → Varia
 | `FIREBASE_DEV_IOS_APP_ID` | `terraform -chdir=terraform/envs/dev output -raw firebase_ios_app_id` |
 | `FIREBASE_PROD_IOS_APP_ID` | `terraform -chdir=terraform/envs/prod output -raw firebase_ios_app_id` |
 
-No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root also exports `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
+No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root exports `refresh_interval_minutes` and `snapshot_stale_after_seconds` for EP-08’s cadence-aware rollout checks, plus `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
 
-Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/healthz` stays unauthenticated.
+Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifies authenticated smoke checks and a successful refresh, and confirms that Terraform reports no drift after deployment. The initial images are Google placeholders. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so GitHub Actions can deploy images independently. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/healthz` stays unauthenticated.
 
 The Apple Maps secret initially has no version. With `maps_provider="fake"`, the API does not read it. EP-09 covers adding key material and changing `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id`. Never put the private key in Terraform variables or state.
 
-The refresh-failure alert fires for more than two failed executions within five minutes. The stale-data alert watches for five minutes without a `snapshot_written` event; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
+The refresh-failure alert fires for more than two failed executions within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
+
+Slower scheduled dev refreshes reduce job executions, snapshot writes, history storage, and TTL deletions. Before retries or deployment runs, dev produces 576 document writes and 288 history copies per day; prod produces 2,880 writes and 1,440 history copies. API-driven Firestore reads are unaffected. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval; the environment roots fix the values shown above.
 
 ### Credential-free validation
 

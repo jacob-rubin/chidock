@@ -32,3 +32,13 @@ output "apple_maps_secret_id" {
   description = "Apple Maps secret resource ID; no secret version is created."
   value       = module.environment.apple_maps_secret_id
 }
+
+output "refresh_interval_minutes" {
+  description = "Effective scheduled refresh interval in minutes."
+  value       = module.environment.refresh_interval_minutes
+}
+
+output "snapshot_stale_after_seconds" {
+  description = "Effective snapshot absence alert threshold in seconds."
+  value       = module.environment.snapshot_stale_after_seconds
+}

@@ -121,7 +121,7 @@ run "scheduler_is_paused_and_authenticated" {
       google_cloud_scheduler_job.refresh.project == var.project_id &&
       google_cloud_scheduler_job.refresh.name == "station-refresh-every-minute" &&
       google_cloud_scheduler_job.refresh.region == var.region &&
-      google_cloud_scheduler_job.refresh.schedule == "* * * * *" &&
+      google_cloud_scheduler_job.refresh.schedule == "*/1 * * * *" &&
       google_cloud_scheduler_job.refresh.time_zone == "America/Chicago" &&
       google_cloud_scheduler_job.refresh.paused == true &&
       google_cloud_scheduler_job.refresh.attempt_deadline == "30s" &&

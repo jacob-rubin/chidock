@@ -101,10 +101,26 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(schedule["paused"], not configured)
                 self.assertEqual(schedule["project"], f"chidock-{env}-abcd")
 
-    def test_all_seven_outputs(self):
+    def test_refresh_cadence_and_monitoring(self):
+        for (env, run), (state, outputs) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                schedule = state["module.environment.google_cloud_scheduler_job.refresh"]
+                self.assertEqual(schedule["schedule"], "*/5 * * * *" if env == "dev" else "*/1 * * * *")
+                self.assertEqual(schedule["name"], "station-refresh-every-minute")
+                self.assertEqual(schedule["paused"], run == "defaults")
+                absent = state["module.environment.google_monitoring_alert_policy.station_stale"]["conditions"][0]["condition_absent"][0]
+                failed = state["module.environment.google_monitoring_alert_policy.refresh_failed"]["conditions"][0]["condition_threshold"][0]
+                self.assertEqual(absent["duration"], "900s" if env == "dev" else "300s")
+                self.assertEqual(failed["aggregations"][0]["alignment_period"], "1200s" if env == "dev" else "300s")
+                self.assertEqual(outputs.get("refresh_interval_minutes", {}).get("value"), 5 if env == "dev" else 1)
+                self.assertEqual(outputs.get("snapshot_stale_after_seconds", {}).get("value"), 900 if env == "dev" else 300)
+
+    def test_all_outputs(self):
         for (env, run), (state, outputs) in self.scenarios.items():
             with self.subTest(env=env, run=run):
                 expected = {
+                    "refresh_interval_minutes": 5 if env == "dev" else 1,
+                    "snapshot_stale_after_seconds": 900 if env == "dev" else 300,
                     "project_id": f"chidock-{env}-abcd",
                     "api_url": state["module.environment.google_cloud_run_v2_service.api"]["uri"],
                     "firebase_ios_app_id": state["module.environment.google_firebase_apple_app.ios"]["app_id"],

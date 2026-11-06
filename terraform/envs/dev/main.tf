@@ -52,6 +52,9 @@ module "environment" {
   api_max_instances               = 2
   firestore_delete_protection     = false
   refresh_schedule_enabled        = var.refresh_schedule_enabled
+  refresh_interval_minutes        = 5
+  snapshot_stale_after_seconds    = 900
+  refresh_failure_window_seconds  = 1200
   maps_provider                   = var.maps_provider
   apple_maps_team_id              = var.apple_maps_team_id
   apple_maps_key_id               = var.apple_maps_key_id

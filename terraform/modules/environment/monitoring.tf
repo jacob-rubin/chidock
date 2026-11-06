@@ -27,7 +27,7 @@ resource "google_monitoring_alert_policy" "refresh_failed" {
   notification_channels = [google_monitoring_notification_channel.email.name]
 
   conditions {
-    display_name = "More than two failed refresh executions in five minutes"
+    display_name = "More than two failed refresh executions in ${var.refresh_failure_window_seconds / 60} minutes"
 
     condition_threshold {
       filter          = "resource.type = \"cloud_run_job\" AND resource.labels.job_name = \"station-refresh\" AND metric.type = \"run.googleapis.com/job/completed_execution_count\" AND metric.labels.result = \"failed\""
@@ -36,7 +36,7 @@ resource "google_monitoring_alert_policy" "refresh_failed" {
       duration        = "0s"
 
       aggregations {
-        alignment_period     = "300s"
+        alignment_period     = "${var.refresh_failure_window_seconds}s"
         per_series_aligner   = "ALIGN_SUM"
         cross_series_reducer = "REDUCE_SUM"
       }
@@ -51,11 +51,11 @@ resource "google_monitoring_alert_policy" "station_stale" {
   notification_channels = [google_monitoring_notification_channel.email.name]
 
   conditions {
-    display_name = "No snapshot written for five minutes"
+    display_name = "No snapshot written for ${var.snapshot_stale_after_seconds} seconds"
 
     condition_absent {
       filter   = "metric.type = \"logging.googleapis.com/user/${google_logging_metric.snapshot_written.name}\" AND resource.type = \"cloud_run_job\""
-      duration = "300s"
+      duration = "${var.snapshot_stale_after_seconds}s"
 
       aggregations {
         alignment_period   = "60s"

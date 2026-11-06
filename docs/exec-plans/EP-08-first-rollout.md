@@ -8,7 +8,7 @@
 
 ## Purpose / Big Picture
 
-Prove that Terraform (EP-06/EP-07), GitHub Actions (EP-05), and the application work together. Dev refreshes Divvy station data every minute and serves App Check-protected API requests. A version tag promotes the same API and job image digests to prod, without rebuilding or waiting for approval.
+Prove that Terraform (EP-06/EP-07), GitHub Actions (EP-05), and the application work together. Dev refreshes Divvy station data every 5 minutes (prod every minute) and serves App Check-protected API requests. A version tag promotes the same API and job image digests to prod, without rebuilding or waiting for approval.
 
 The agent prepares a read-only verification script and the runbook, opens the runbook pull request, and records the person's results and any narrowly scoped drift fixes. The agent never applies infrastructure, configures GitHub settings, pushes release tags, or runs credentialed cloud commands.
 
@@ -27,7 +27,7 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 
 ## Surprises & Discoveries
 
-None yet.
+The original three-minute execution check, five-minute snapshot check, and ten-minute alert exercise assumed one-minute dev refreshes. Verification must use the effective EP-07 interval and the fifteen-minute dev absence threshold.
 
 ## Decision Log
 
@@ -37,9 +37,11 @@ None yet.
 - Decision: keep Terraform applies manual, and promote version tags without a GitHub environment approval gate. Rationale: owner confirmed these choices. Date: 2026-10-16.
 - Decision: verify Google's Buildpacks images built by `pack` on GitHub-hosted runners, including any real build/runtime checks deferred from EP-05 for missing local tools. Record the pinned builder and `pack` versions with the digest evidence. Rationale: owner's 2026-11-01 build-method revision; registry, federation, rollout, promotion, and Terraform resources remain as planned. This is documentation only; no rollout evidence or completed progress is implied. Date: 2026-11-01.
 
+- Decision: align rollout verification with EP-07's five-minute dev schedule and one-minute prod schedule, reading the effective refresh interval and stale threshold from Terraform outputs. Rationale: owner requested lower dev background usage and costs; fixed one-minute assumptions would fail on healthy dev data. EP-07 and the plan index are included in this documentation revision to keep the infrastructure and rollout contracts consistent. Date: 2026-11-06.
+
 ## Outcomes & Retrospective
 
-Not started.
+Rollout not started. The 2026-11-06 documentation revision aligns verification and alert testing with five-minute dev refreshes; no live rollout evidence is implied and all implementation/human checkboxes remain unchecked.
 
 ## Context and Orientation
 
@@ -52,18 +54,18 @@ Expected inputs after dependencies are implemented:
 
 **OIDC / WIF** means GitHub issues a short-lived job identity that Google checks before allowing service-account impersonation. The provider condition is restricted to numeric repository/owner IDs and the workflow/event/ref contract in EP-06. Identity resources are global; application resources use `us-central1`.
 
-`api_url`, `project_id`, and `firebase_ios_app_id` are environment outputs. Ops outputs `artifact_registry_repo`, `workload_identity_providers`, and `deployer_service_accounts`; bootstrap outputs `region`. These populate repository-level Actions variables. No stored Google key or GitHub token is part of deployment configuration; workflow GitHub API reads use the built-in `GITHUB_TOKEN`.
+`api_url`, `project_id`, `firebase_ios_app_id`, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` are environment outputs. The last two describe the effective EP-07 cadence and stale-alert settings; they are not additional GitHub Actions variables. Ops outputs `artifact_registry_repo`, `workload_identity_providers`, and `deployer_service_accounts`; bootstrap outputs `region`. These populate repository-level Actions variables. No stored Google key or GitHub token is part of deployment configuration; workflow GitHub API reads use the built-in `GITHUB_TOKEN`.
 
 ## Plan of Work
 
-1. **`terraform/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, and scheduler name from the chosen env root; read the signing deployer email from ops `deployer_service_accounts`. Print only PASS/FAIL names, counts, and ages:
-   - Scheduler `station-refresh-every-minute` is `ENABLED`.
-   - Latest job execution succeeded within the last 3 minutes (`gcloud run jobs executions list --job=station-refresh --region=us-central1 --project=<project> --limit=5`).
-   - A masked Firestore REST get of `stations/latest` returns `stationCount >= 1500` and `fetchedAt` younger than 5 minutes. Request only `stationCount` and `fetchedAt`; never print coordinates or full response bodies.
+1. **`terraform/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, scheduler name, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` from the chosen env root; read the signing deployer email from ops `deployer_service_accounts`. Print only PASS/FAIL names, counts, and ages:
+   - Scheduler (using the `scheduler_job_name` output, currently `station-refresh-every-minute`) is `ENABLED` and its cron matches the interval output: `*/5 * * * *` in dev and `*/1 * * * *` in prod. The legacy resource name does not determine its cadence.
+   - The newest job execution completed successfully less than `refresh_interval_minutes * 60 + 120` seconds ago (7 minutes in dev, 3 minutes in prod) (`gcloud run jobs executions list --job=station-refresh --region=us-central1 --project=<project> --limit=5`).
+   - A masked Firestore REST get of `stations/latest` returns `stationCount >= 1500` and `fetchedAt` younger than `refresh_interval_minutes * 60 + 240` seconds (9 minutes in dev, 5 minutes in prod). Request only `stationCount` and `fetchedAt`; never print coordinates or full response bodies.
    - A read-only list of `snapshots` returns at least one document; mask content so station coordinates are not printed.
    - Run `API_URL=... GCP_PROJECT_ID=... FIREBASE_IOS_APP_ID=... SMOKE_SERVICE_ACCOUNT=<deployer email> pnpm --filter @chidock/api smoke`. The script uses the EP-05 credential adapter and performs authenticated checks. The operator's ADC must have permission to sign as the chosen deployer (`iam.serviceAccounts.signBlob`), in addition to the read permissions above. Document this prerequisite; if absent, the owner must arrange a narrowly scoped Terraform-managed signing grant before running local verification. Never silently downgrade the smoke checks.
 
-   Exit non-zero if any check fails. API requests must not log full URLs, coordinates, search text, raw SDK errors, or tokens. Define parsing of returned timestamps and missing values explicitly in the script; missing data is FAIL rather than a success with empty output.
+   Exit non-zero if any check fails. API requests must not log full URLs, coordinates, search text, raw SDK errors, or tokens. Define parsing of returned timestamps and missing values explicitly in the script; missing data is FAIL rather than a success with empty output. Reject invalid interval/stale-threshold outputs and future timestamps. Require the stale threshold to be at least the snapshot verification age limit; defaults are 900 seconds in dev and 300 seconds in prod, with a strict younger-than comparison. Verify timestamp boundaries with credential-free command stubs: healthy dev data six minutes old passes, data at or beyond each execution/snapshot age limit fails, the newest failed execution fails even if an older success exists, and a mismatched scheduler cron fails. Observe focused failures before implementing the script, then passing checks afterward.
 
 2. **`terraform/README.md`**: include the concrete steps below; variable sources; GitHub workflow URLs/run IDs and rerun commands; and troubleshooting for federation, API enablement, self-signing, App Check, and missing images. Include a human-only negative trust probe procedure as described in step 9. Explain that merges before infrastructure/variables exist may have failed deployment runs; after setup, rerun the appropriate existing `main` run.
 
@@ -125,13 +127,15 @@ gh run view DEV_RUN_ID --repo jacob-rubin/chidock
 
 # 6. Set refresh_schedule_enabled = true in ignored terraform/envs/dev/terraform.tfvars.
 terraform -chdir=terraform/envs/dev apply
-# Wait at least 3 minutes for scheduled executions, then:
+# Wait at least 7 minutes so a five-minute scheduled run can finish, then:
 terraform/scripts/verify-env.sh dev
 
 # 7. Drift check: must report No changes.
 terraform -chdir=terraform/envs/dev plan
 
-# 8. Alert test (dev only): pause and wait about 6-10 minutes for Station data stale email.
+# 8. Alert test (dev only): record the last successful snapshot_written timestamp.
+# Pause refresh; expect Station data stale email about 15-20 minutes after that success,
+# allowing for metric ingestion and notification delay (not 15-20 minutes after pausing).
 gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 --project=<dev-project>
 terraform -chdir=terraform/envs/dev apply  # Run after receiving the email; resumes paused=false.
 
@@ -160,18 +164,20 @@ Verify invalid version strings and the missing-image path using EP-05's `scripts
 
 ## Validation and Acceptance
 
+Documentation-only revisions require no failing test. Validate Markdown structure, relative links, unchanged implementation statuses, and the shared EP-07/EP-08 cadence contract; record those checks below. Implementation must also run the credential-free verification-script cases described above.
+
 Dev evidence, supplied by the person:
 
 1. A PR runs `pr-checks` without cloud credentials, including EP-05's stubbed Buildpacks helper checks. The `main` push workflow builds both images with Google's pinned builder through `pack`, then succeeds through image deployment, refresh execution, and all authenticated smoke checks. Record the builder digest and `pack` version. Complete any real image-build/runtime acceptance deferred from EP-05: both images use a non-root user, compiled shared imports resolve after production pruning, the API reports its full commit SHA, and the job fails against an unreachable feed. Image inspection confirms excluded credentials and development tooling are absent; do not treat stubbed helper checks as real image evidence.
-2. `verify-env.sh dev` passes: enabled scheduler, recent successful execution, `stationCount >= 1500`, snapshot younger than 5 minutes, snapshot history present, authenticated endpoint checks. The successful dev run uploads its exact image pair manifest.
+2. `verify-env.sh dev` passes: enabled scheduler with `*/5 * * * *` cron, newest execution successful and younger than 7 minutes, `stationCount >= 1500`, snapshot younger than 9 minutes, snapshot history present, authenticated endpoint checks. The successful dev run uploads its exact image pair manifest.
 3. Terraform dev plan reports `No changes.` after GitHub Actions deployment.
-4. Pausing refresh produces the stale-data alert within about 10 minutes; applying Terraform resumes refresh.
+4. Healthy five-minute refreshes do not trigger the fifteen-minute absence alert. Pausing refresh produces the stale-data alert about 15–20 minutes after the last successful snapshot write, allowing for ingestion/notification delay; record actual elapsed time. Applying Terraform resumes refresh; verify the next scheduled success and alert recovery.
 5. Live unauthorized-branch/workflow federation probes fail; separate pool-to-account bindings and repository/owner/PR restrictions are reviewed. Invalid tags, missing images, mismatched digests, missing/expired manifests, and absent successful dev runs fail before deployment. Distinguish mocked validation from real cloud-denial evidence.
 
 Prod evidence:
 
 6. `promote-prod` for `v0.1.0` succeeds without building or pushing images and with no approval gate. The API and job digest references both match those recorded from that SHA's successful dev deployment (dev may have advanced since).
-7. `verify-env.sh prod` passes, and Terraform prod plan reports `No changes.`.
+7. `verify-env.sh prod` passes with one-minute cron, newest execution successful and younger than 3 minutes, and snapshot younger than 5 minutes. The prod stale-data absence threshold remains 300 seconds. Terraform prod plan reports `No changes.`.
 8. Dev/prod budgets are visible in Billing → Budgets & alerts. Record workflow run links, image digests, and results here without secrets or user request data.
 
 ## Idempotence and Recovery
@@ -182,6 +188,8 @@ If the first deploy fails, keep the scheduler paused until refresh and smoke pas
 
 ## Artifacts and Notes
 
+2026-11-06 design revision validation: `git diff --check` and a local Python documentation check pass: all 11 plans retain twelve required sections, 18 relative Markdown links resolve, four shell examples parse after placeholder substitution, implementation progress/status is preserved, and shared cadence/output/monitoring contracts agree. No red-green test is required for documentation-only changes. Verification-script stub tests and live rollout/alert evidence remain future implementation work.
+
 Record the project suffix/region, both provider identifiers and deployer emails, ten variable names (not credential contents), PR/dev/prod run links and full commit SHAs, Google builder digest and `pack` version, actual Buildpacks/runtime results, both image digests and the successful-dev manifest, authenticated smoke and verification results, negative-case evidence, Terraform no-change confirmations, alert arrival time, and any precise `ignore_changes` additions with reasons.
 
 This documentation revision does not count as a completed rollout; all human progress checkboxes stay unchecked until verified.
@@ -189,6 +197,6 @@ This documentation revision does not count as a completed rollout; all human pro
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-05 (Google Buildpacks helper and images, three workflows, shared checks, smoke credential adapter); EP-07 (environments, paused schedulers); transitively EP-00 to EP-04 and EP-06.
-- **Script:** `terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses env and ops Terraform outputs plus the person's Google credentials.
+- **Script:** `terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses env and ops Terraform outputs plus the person's Google credentials, including EP-07's `scheduler_job_name`, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` for cadence-aware checks.
 - **GitHub configuration:** repository variables `GCP_REGION`, `AR_REPO`, `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `GCP_DEV_WIF_PROVIDER`, `GCP_PROD_WIF_PROVIDER`, `GCP_DEV_DEPLOYER_SA`, `GCP_PROD_DEPLOYER_SA`, `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID`. EP-06/EP-07 define their sources. No environment approval configuration is needed.
 - **Hands to EP-09:** working dev/prod on `MAPS_PROVIDER=fake`, the empty `apple-maps-private-key` secret, verified Actions deployment, and the rollback path.

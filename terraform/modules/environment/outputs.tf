@@ -32,3 +32,13 @@ output "apple_maps_secret_id" {
   description = "Apple Maps secret resource ID; no secret version is created."
   value       = google_secret_manager_secret.apple_maps_private_key.id
 }
+
+output "refresh_interval_minutes" {
+  description = "Effective scheduled refresh interval in minutes."
+  value       = var.refresh_interval_minutes
+}
+
+output "snapshot_stale_after_seconds" {
+  description = "Effective snapshot absence alert threshold in seconds."
+  value       = var.snapshot_stale_after_seconds
+}

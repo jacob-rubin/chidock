@@ -83,6 +83,12 @@ Documentation validation results are recorded in EP-05's Artifacts and Notes. Th
 
 The owner chose `terraform/` instead of `infra/` as the Terraform folder. Every folder path and command that named `infra/` now names `terraform/`, including EP-05's `scripts/ci/terraform-check.sh` contract, EP-08's `terraform/scripts/verify-env.sh`, the `AGENTS.md` layout, TD-10, `docs/agents/GUARDRAILS.md`, `.prettierignore`, and the `eslint.config.js` ignore list. Only paths changed; no design or status changed. EP-06's Decision Log records the edits outside its owned paths.
 
+## Dev refresh design revision — 2026-11-06
+
+EP-07 and EP-08 now specify a five-minute dev refresh interval and a one-minute prod interval. The reusable environment module accepts cadence and monitoring inputs; dev uses a fifteen-minute stale-data threshold and twenty-minute failure-count window, while prod retains five-minute windows. EP-08 verification reads the effective interval and stale threshold from environment outputs, uses matching execution/snapshot age limits, and measures alert delivery from the last successful write. Deployment-triggered refreshes still run immediately.
+
+This documentation-only revision reduces planned dev background usage; Terraform implementation, verification scripts, and live rollout remain future work. Plan statuses and implementation/human progress checkboxes are preserved. Documentation checks cover required sections, relative links, shared cadence contracts, and whitespace.
+
 ## Prerequisites on the developer machine
 
 Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google Cloud CLI, Docker, and Java are not.

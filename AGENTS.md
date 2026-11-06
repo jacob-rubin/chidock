@@ -20,7 +20,7 @@ Target layout once the ExecPlans are implemented. Some paths may not exist yet; 
 packages/shared/        GBFS schemas, feed merge, snapshot types, distance and station selection
 services/api/           Fastify API service (Cloud Run service)
 services/refresh-job/   Station refresh job (Cloud Run job, runs every minute)
-infra/                  Terraform: bootstrap/, ops/, modules/environment/, envs/{dev,prod}/
+terraform/              Terraform: bootstrap/, ops/, modules/environment/, envs/{dev,prod}/, scripts/
 .github/workflows/      GitHub Actions: ci.yml, deploy-dev.yml, promote-prod.yml
 scripts/ci/             Shared CI and Terraform validation scripts
 Dockerfile              Multi-stage build with targets api and refresh-job
@@ -50,7 +50,7 @@ Each rule is summarized here; the linked guide has the full text.
 - Never create or amend a commit without the user's explicit approval. This overrides any ExecPlan or workflow instruction. [GIT.md](docs/agents/GIT.md)
 - Never create a branch unless the user asks or you are starting a new ExecPlan. [GIT.md](docs/agents/GIT.md)
 - Never log coordinates, search queries, destinations, or full request URLs. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
-- Never run commands that need cloud credentials; write them down as human steps. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
+- Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never commit secrets, `.env` files, Terraform state, or real `*.tfvars`. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - The API service never writes Firestore and never calls Divvy; only the refresh job does. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Read [STYLE.md](docs/agents/STYLE.md) before writing code (short comments, string enums).

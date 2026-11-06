@@ -3,7 +3,7 @@
 - **Depends on:** EP-08, plus Apple Maps Server API credentials (Team ID, Key ID, `.p8` private key). **Blocked until the credentials exist.**
 - **Branch:** `codex/ep-09-apple-maps-enablement`
 - **Owns:** `docs/runbooks/apple-maps.md`
-- **May also edit:** `infra/envs/dev/terraform.tfvars.example`, `infra/envs/prod/terraform.tfvars.example`, `infra/README.md` (link to the runbook), `services/api/src/maps/apple/**` and `services/api/test/maps/**` (only to fix response-shape differences found against the real API)
+- **May also edit:** `terraform/envs/dev/terraform.tfvars.example`, `terraform/envs/prod/terraform.tfvars.example`, `terraform/README.md` (link to the runbook), `services/api/src/maps/apple/**` and `services/api/test/maps/**` (only to fix response-shape differences found against the real API)
 - **Human steps:** Yes (creating Apple credentials, storing the key, applying Terraform)
 
 ## Purpose / Big Picture
@@ -51,17 +51,17 @@ Not started.
 
   The API signs ES256 JWTs with the key and exchanges them for access tokens (implemented in `services/api/src/maps/apple/token.ts`).
 - **Where configuration lives:**
-  - Terraform variables `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id` in `infra/envs/<env>/terraform.tfvars` (EP-07) become the Cloud Run variables `MAPS_PROVIDER`, `APPLE_MAPS_TEAM_ID`, and `APPLE_MAPS_KEY_ID`.
+  - Terraform variables `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id` in `terraform/envs/<env>/terraform.tfvars` (EP-07) become the Cloud Run variables `MAPS_PROVIDER`, `APPLE_MAPS_TEAM_ID`, and `APPLE_MAPS_KEY_ID`.
   - `APPLE_MAPS_KEY_SECRET` already points at `projects/<env project>/secrets/apple-maps-private-key/versions/latest`.
   - Only the `chidock-api` service account can read that secret.
 - **Startup validation:** the API's config refuses `MAPS_PROVIDER=apple` unless all three Apple variables are set (EP-03), so a wrong apply fails fast. The new revision will not become ready, and the previous one keeps serving.
 - **Smoke test** (`pnpm --filter @chidock/api smoke`): already exercises search and trip.
-- **Verification script:** `infra/scripts/verify-env.sh` (EP-08).
+- **Verification script:** `terraform/scripts/verify-env.sh` (EP-08).
 
 ## Plan of Work
 
 1. **Write `docs/runbooks/apple-maps.md`:** prerequisites, how to create the Maps ID and key (with where to find Team ID and Key ID), the exact commands under Concrete Steps, how to verify, how to rotate the key (add a new secret version, then restart the API with `gcloud run services update chidock-api --update-labels=key-rotated=<date>`, or deploy any revision), and how to roll back (set `maps_provider = "fake"` and apply).
-2. **Update both `terraform.tfvars.example` files** with commented `maps_provider = "apple"`, `apple_maps_team_id = "ABCDE12345"`, `apple_maps_key_id = "XYZ9876543"`. Link the runbook from `infra/README.md`.
+2. **Update both `terraform.tfvars.example` files** with commented `maps_provider = "apple"`, `apple_maps_team_id = "ABCDE12345"`, `apple_maps_key_id = "XYZ9876543"`. Link the runbook from `terraform/README.md`.
 3. **After the dev switch,** compare real responses with the EP-04 assumptions:
    - search: `results[].name`, `coordinate`, `formattedAddressLines`
    - directions: `routes[0].distanceMeters`, `durationSeconds`, `stepIndexes`, `steps[].stepPathIndex`, `instructions`, `stepPaths`
@@ -85,15 +85,15 @@ git switch -c codex/ep-09-apple-maps-enablement
 
 ```sh
 ENV=dev
-PROJECT=$(terraform -chdir=infra/envs/$ENV output -raw project_id)
+PROJECT=$(terraform -chdir=terraform/envs/$ENV output -raw project_id)
 gcloud secrets versions add apple-maps-private-key --data-file=AuthKey_<KEYID>.p8 --project="$PROJECT"
-# infra/envs/$ENV/terraform.tfvars:
+# terraform/envs/$ENV/terraform.tfvars:
 #   maps_provider      = "apple"
 #   apple_maps_team_id = "<TEAM ID>"
 #   apple_maps_key_id  = "<KEY ID>"
-terraform -chdir=infra/envs/$ENV apply
-infra/scripts/verify-env.sh $ENV
-# Manual checks with a minted App Check token (see infra/README.md "Verify"):
+terraform -chdir=terraform/envs/$ENV apply
+terraform/scripts/verify-env.sh $ENV
+# Manual checks with a minted App Check token (see terraform/README.md "Verify"):
 #   /v1/places/search?q=wrigley       -> includes Wrigley Field with a street address
 #   /v1/trip?from=41.8781,-87.6298&to=41.9484,-87.6553  -> 3 legs; ride polyline has many points
 ```

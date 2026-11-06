@@ -136,6 +136,8 @@ Both roots use `terraform/modules/environment`. Each creates a Firestore databas
 | Snapshot absence alert | 15 minutes | 5 minutes |
 | Refresh failure-count window | 20 minutes | 5 minutes |
 
+The environment roots use their own project as the `google-beta` quota project for Firebase Management requests, matching where `firebase.googleapis.com` is enabled. The regular `google` provider uses ops as its quota project, where the Billing Budgets API is enabled.
+
 ### Human steps
 
 Run these commands from the repository root after bootstrap and ops have been applied. Use your own Google credentials and keep the edited `terraform.tfvars` files local; they are ignored by Git. The state bucket must be the same in backend configuration and `state_bucket` in each root’s variables.
@@ -188,7 +190,7 @@ terraform -chdir=terraform/modules/environment test
 python3 terraform/envs/tests/test_roots.py
 ```
 
-Module tests use mocked Google providers. The Python checks run both roots’ mocked Terraform scenarios and inspect the resulting resources, output forwarding, project/deployer selection, limits, protections, and option propagation. Bootstrap and ops state is replaced with fixtures, so these checks use no cloud credentials and create no resources.
+Module tests use mocked Google providers. The Python checks verify provider quota-project settings, then run both roots’ mocked Terraform scenarios to inspect the resulting resources, output forwarding, project/deployer selection, limits, protections, and option propagation. Bootstrap and ops state is replaced with fixtures, so these checks use no cloud credentials and create no resources.
 
 ### Recovery and teardown
 
@@ -205,8 +207,8 @@ Never paste or log raw OIDC tokens, access tokens, or credential files while deb
 - **Audience errors:** the providers use Google's default audience. The workflow must pass the full provider resource name (`GCP_*_WIF_PROVIDER`) to `google-github-actions/auth` and must not set a custom audience.
 - **`iam.serviceAccounts.getAccessToken` permission denied:** the pool is bound to the wrong deployer, or the workflow uses the other environment's provider or service account. Dev must pair `GCP_DEV_WIF_PROVIDER` with `GCP_DEV_DEPLOYER_SA`, and prod likewise.
 - **Fails right after an apply:** IAM changes can take several minutes to propagate. Wait, then rerun the workflow.
-- **API not enabled (`SERVICE_DISABLED`):** a newly enabled API can take a few minutes. Rerun `terraform apply`; do not enable APIs by hand, or Terraform and the project will disagree.
+- **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
-- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops and environment roots also bill API calls to the ops project through `billing_project`.
+- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ regular `google` provider use ops through `billing_project`; the environment roots’ `google-beta` provider explicitly uses its environment project for Firebase. An explicit provider setting takes precedence over the ADC quota project. For Firebase `SERVICE_DISABLED` errors, check that the provider’s quota project is the environment project where Firebase Management is enabled; retrying does not enable an API missing from the configured quota project.
 - **Firebase App Check signing errors:** the smoke test signs as the deployer named in `SMOKE_SERVICE_ACCOUNT`. Check that it names the same deployer the workflow authenticated as and that its self Token Creator binding exists. Never add a service-account private key as a workaround.
 - **Stopping federated deployments:** set `disabled = true` on the affected `google_iam_workload_identity_pool_provider` in `terraform/ops/main.tf` and apply ops. Tokens already issued stay valid until they expire; images and running services are unaffected. Remove the setting and apply again once trust or IAM is fixed.

@@ -1,7 +1,8 @@
-"""Check resources produced by the roots' credential-free Terraform test scenarios."""
+"""Check root wiring and provider quota projects without cloud credentials."""
 
 import json
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
@@ -130,6 +131,29 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "apple_maps_secret_id": state["module.environment.google_secret_manager_secret.apple_maps_private_key"]["id"],
                 }
                 self.assertEqual({name: output["value"] for name, output in outputs.items()}, expected)
+
+
+class ProviderQuotaProjectsTest(unittest.TestCase):
+    # Mocked providers do not enforce API enablement in the quota project.
+    def provider_config(self, env, provider):
+        source = (ENVIRONMENTS / env / "main.tf").read_text()
+        block = re.search(rf'(?ms)^provider "{re.escape(provider)}" \{{\n(.*?)^\}}', source)
+        self.assertIsNotNone(block, f"Missing {provider} provider in {env}")
+        return block.group(1)
+
+    def test_firebase_uses_environment_quota_project(self):
+        for env in ("dev", "prod"):
+            with self.subTest(env=env):
+                provider = self.provider_config(env, "google-beta")
+                self.assertRegex(provider, r"(?m)^\s*project\s*=\s*local\.project_id\s*$")
+                self.assertRegex(provider, r"(?m)^\s*user_project_override\s*=\s*true\s*$")
+                self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.project_id\s*$")
+
+    def test_google_keeps_ops_quota_project(self):
+        for env in ("dev", "prod"):
+            with self.subTest(env=env):
+                provider = self.provider_config(env, "google")
+                self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.ops_project_id\s*$")
 
 
 if __name__ == "__main__":

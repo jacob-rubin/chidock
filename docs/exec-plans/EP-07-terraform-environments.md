@@ -27,6 +27,10 @@ Done means:
 
 ## Progress
 
+- [x] (2026-11-06 18:23Z) Owner explicitly authorized committing, pushing, and updating PR #16 with the Firebase quota-project repair and its red-green evidence.
+
+- [x] (2026-11-06 18:21Z) Fixed PR #16’s Firebase quota-project review finding in both roots; added source-configuration regression checks and corrected docs. Both roots failed the new check before the fix; all 8 root tests and credential-free validation now pass. Owner authorized publication to PR #16; cloud changes remain unapplied.
+
 - [x] (2026-11-06 17:38Z) Committed cadence/review changes as `c14fb75` and reconciled latest-main conflicts in EP-07/EP-08, retaining the updated dev timing, uniform cron expression, and implementation evidence.
 
 - [x] (2026-11-06 17:37Z) Owner authorized publishing the cadence and uniform-cron follow-ups to existing PR #16; final code checks remain green.
@@ -54,6 +58,8 @@ The original five-minute failure-count window cannot reliably contain three sche
 
 ## Decision Log
 
+- Decision: point the dev/prod `google-beta` providers’ `billing_project` at their environment project; keep the regular `google` provider on ops. Rationale: owner approved the PR review fix after explanation; Firebase Management is enabled only in the environment, while Billing Budgets is enabled in ops. This supersedes EP-06’s blanket env-provider quota guidance for `google-beta`. Add source-configuration checks because mocked providers do not enforce quota-project API enablement; correct the README’s Troubleshooting guidance as part of the approved docs update. Date: 2026-11-06.
+
 - Decision: commit the cadence/review follow-ups, reconcile latest-main documentation conflicts, and update existing PR #16. Rationale: owner explicitly requested “commit, push, update the pr”; GitHub reported the existing PR conflicts with main after the documentation revision. Preserve all implementation progress and the updated main design. Date: 2026-11-06.
 
 - Decision: always render the cron minute field as `*/${var.refresh_interval_minutes}`, including `*/1` for one-minute refreshes. Rationale: owner’s scheduler diff comment requested the simpler expression; synchronize the Terraform tests, README, and EP-08 cron expectation with that representation. Date: 2026-11-06.
@@ -80,6 +86,8 @@ The original five-minute failure-count window cannot reliably contain three sche
 - Decision: use a five-minute dev refresh interval and a one-minute prod interval, with configurable module inputs and matching monitoring windows. Dev uses a fifteen-minute stale-data threshold and a twenty-minute failure-count window; prod retains five minutes for both. Rationale: owner requested lower dev background usage and costs on 2026-11-06. This supersedes the earlier five-minute stale threshold for dev and the blanket every-minute schedule in `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md`; production behavior and the API's ten-minute stale flag remain unchanged. Update EP-08 and the plan index in this documentation PR so rollout checks use the same contract. Date: 2026-11-06.
 
 ## Outcomes & Retrospective
+
+Firebase quota-project follow-up on 2026-11-06: both environment roots use the environment project for `google-beta` Firebase quota, while `google` retains ops quota for Billing Budgets. New configuration checks catch the API-disabled quota-project mismatch that mocked provider requests cannot observe. Root acceptance now has 8 passing test methods. The owner authorized committing and publishing the review fix in PR #16; live provisioning remains a human step.
 
 Cadence follow-up on 2026-11-06: implemented the owner’s main-branch design (`9fb3694`). Dev now schedules every five minutes with 15/20-minute stale/failure windows; prod keeps one-minute refreshes and five-minute windows. The module validates supported intervals and window relationships, and both roots expose nine outputs, including the two values EP-08 reads. All 29 module runs and 6 root test methods pass. The owner authorized committing and pushing these follow-up changes to PR #16; cloud changes remain unapplied.
 
@@ -246,7 +254,7 @@ Each root has:
 - `backend.tf`: `backend "gcs" { prefix = "envs/dev" }` or `"envs/prod"`.
 - `main.tf`:
   - remote state for `bootstrap` and `ops`
-  - providers `google` and `google-beta` with `project = <env project id>`, `region`, `user_project_override = true`, `billing_project = <ops project id>`
+  - providers `google` and `google-beta` with `project = <env project id>`, `region`, and `user_project_override = true`; `google` uses `billing_project = <ops project id>` for Billing Budgets, while `google-beta` uses `billing_project = <env project id>` so Firebase Management requests consume quota in the project where its API is enabled
   - `module "environment" { source = "../../modules/environment", ... }`
 - Variables: `state_bucket`, `billing_account_id`, `alert_email`, `refresh_schedule_enabled` (default `false`), `maps_provider` (default `fake`), `apple_maps_team_id` and `apple_maps_key_id` (default `""`).
 - `outputs.tf` re-exporting the module outputs, and `terraform.tfvars.example`.
@@ -326,7 +334,7 @@ Documentation-only revisions require no failing test. Validate Markdown structur
    - Both alerts are wired to the email channel.
    - No `roles/owner` or `roles/editor` anywhere.
 3. `terraform/README.md` explains the apply order, the project/Firebase ID handoff to GitHub Actions, and that `refresh_schedule_enabled` stays `false` until the first deploy (EP-08).
-4. Use credential-free mocked-provider Terraform tests to assert dev/prod cron expressions, monitoring durations, and exported interval/stale-threshold values. Prove focused assertions fail before implementing these settings, then pass afterward. Include rejection cases for unsupported intervals, a stale threshold at or below the interval, and an undersized failure window. A synthetic series with three failures five minutes apart must fit the dev window. The current suite must pass all 29 module runs and 6 root test methods.
+4. Use credential-free mocked-provider Terraform tests to assert dev/prod cron expressions, monitoring durations, and exported interval/stale-threshold values. Prove focused assertions fail before implementing these settings, then pass afterward. Include rejection cases for unsupported intervals, a stale threshold at or below the interval, and an undersized failure window. A synthetic series with three failures five minutes apart must fit the dev window. The current suite must pass all 29 module runs and 8 root test methods, including source-configuration checks for Firebase/environment quota and Google/ops quota in both roots.
 5. (Recorded later, in EP-08, after a human applies.) `terraform plan` shows no changes after a GitHub Actions deploy.
 
 ## Idempotence and Recovery
@@ -334,6 +342,13 @@ Documentation-only revisions require no failing test. Validate Markdown structur
 `terraform apply` is repeatable. Some Google APIs need a minute after enabling; if an apply fails with "API not enabled" or "service agent does not exist", wait one or two minutes and re-apply. Firestore databases cannot be recreated with the same name immediately after deletion; dev's `deletion_policy = "DELETE"` is only for full teardown. Prod resources have deletion protection; removing them requires turning protection off first.
 
 ## Artifacts and Notes
+
+Firebase quota-project review follow-up (2026-11-06): verified `origin` is `jacob-rubin/chidock`, the checked-out branch is `codex/ep-07-terraform-environments`, and HEAD matches PR #16’s `bbec321` before editing.
+
+- Red: `python3 terraform/envs/tests/test_roots.py ProviderQuotaProjectsTest` failed in dev and prod because `google-beta.billing_project` was `local.ops_project_id`; the regular Google provider’s ops-quota check passed.
+- Green: changing only the two beta-provider billing project values to `local.project_id` made both new regression methods pass. `python3 terraform/envs/tests/test_roots.py` reports `Ran 8 tests ... OK`, including all existing mocked resource/state assertions.
+- `terraform fmt -check -recursive terraform`, `git diff --check`, and `sh scripts/ci/terraform-check.sh` (shared provider cache, backend disabled): exit 0. All four roots validate.
+- These source checks verify quota configuration directly because mocked providers neither send real Firebase requests nor enforce quota-project API enablement. No cloud resources were read or modified; live provisioning remains unverified.
 
 Uniform cron review follow-up (2026-11-06): changed expected one-minute cron to `*/1 * * * *` before implementation. The focused cadence/runtime module suites reported `14 passed, 2 failed`; root tests failed in both prod scenarios because the actual cron was still `* * * * *`. Replacing the conditional with `"*/${var.refresh_interval_minutes} * * * *"` restored all 29 module runs and 6 root tests. Formatting, whitespace checks, and backend-disabled validation of all four roots pass. No cloud apply was run.
 

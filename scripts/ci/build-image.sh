@@ -3,8 +3,7 @@
 # Usage (from the repo root): build-image.sh <api|refresh-job> <image-reference> <commit-sha>
 set -euo pipefail
 
-# gcr.io/buildpacks/builder:google-24 (also :latest), universal_builder_20261028_RC00.
-readonly BUILDER='gcr.io/buildpacks/builder@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d'
+readonly BUILDER='gcr.io/buildpacks/builder:google-24'
 readonly PACKAGES='packages/shared services/api services/refresh-job'
 readonly ROOT_FILES='pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json'
 readonly PACKAGE_FILES='package.json tsconfig.json tsconfig.build.json'

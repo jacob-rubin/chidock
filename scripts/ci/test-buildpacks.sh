@@ -144,7 +144,7 @@ context_removed_outside() {
   case "$path" in "$1"/* | "") return 1 ;; esac
   [ ! -e "$path" ]
 }
-builder_pinned() { grep -qE '^gcr\.io/buildpacks/builder@sha256:[0-9a-f]{64}$' "$RUN_LOG/args"; }
+builder_version_tag() { grep -qxF gcr.io/buildpacks/builder:google-24 "$RUN_LOG/args"; }
 no_app_version() { [ -f "$RUN_LOG/args" ] && ! grep -qF APP_VERSION "$RUN_LOG/args"; }
 checkout_unchanged() { [ "$(tree_hash "$REPO")" = "$BEFORE" ]; }
 no_sentinel_in_output() { ! cat "$WORK"/log.*/stdout "$WORK"/log.*/stderr | grep -qF -- "$SENTINEL"; }
@@ -158,7 +158,7 @@ run_build "$REPO" api "registry.example/chidock/api:$SHA" "$SHA"
 check 'api: exits 0' [ "$RUN_STATUS" -eq 0 ]
 check 'api: runs pack build' has_arg build
 check 'api: image reference passed' has_arg "registry.example/chidock/api:$SHA"
-check 'api: builder pinned by digest' builder_pinned
+check 'api: builder selected by version tag' builder_version_tag
 check 'api: no --publish' no_arg --publish
 check 'api: amd64 platform' has_arg linux/amd64
 check 'api: Node version' has_arg GOOGLE_NODEJS_VERSION=24.x.x

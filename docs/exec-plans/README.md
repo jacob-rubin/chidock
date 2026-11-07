@@ -27,7 +27,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `terraform/scripts/**` | Y | in progress |
 | [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
 | [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
-| [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | not started |
+| [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | in progress |
 
 ## Dependencies
 

@@ -15,7 +15,9 @@
     "test:integration": "pnpm -r --workspace-concurrency=1 --if-present run test:integration",
     "dev:api": "pnpm --filter @chidock/api run dev",
     "job:run": "pnpm --filter @chidock/refresh-job run start:local",
-    "openapi": "pnpm --filter @chidock/api run openapi"
+    "openapi": "pnpm --filter @chidock/api run openapi",
+    "postman": "pnpm --filter @chidock/api run postman",
+    "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

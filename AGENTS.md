@@ -41,6 +41,8 @@ Run from the repo root (available after EP-00):
 | `pnpm dev:api` | Run the API locally in watch mode |
 | `pnpm job:run` | Run the refresh job once locally |
 | `pnpm openapi` | Regenerate `docs/api/openapi.json` |
+| `pnpm postman` | Run the Postman collection against the local API (`pnpm postman dev` for dev) |
+| `pnpm appcheck-token` | Copy a one-hour dev App Check token to the clipboard for the Postman app |
 
 ## Rules
 

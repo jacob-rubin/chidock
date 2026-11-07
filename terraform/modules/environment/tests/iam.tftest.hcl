@@ -111,6 +111,14 @@ run "scopes_appcheck_smoke_signer" {
     error_message = "Only the deployer and the signer itself may create tokens as the signer."
   }
   assert {
+    condition = (
+      google_service_account_iam_member.appcheck_smoke_owner_token_creator.service_account_id == google_service_account.appcheck_smoke.name &&
+      google_service_account_iam_member.appcheck_smoke_owner_token_creator.role == "roles/iam.serviceAccountTokenCreator" &&
+      google_service_account_iam_member.appcheck_smoke_owner_token_creator.member == "user:jacob.rubin18@gmail.com"
+    )
+    error_message = "Only the owner may impersonate the signer as a person."
+  }
+  assert {
     condition     = output.appcheck_smoke_service_account == "appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com"
     error_message = "Expose the signer email for Actions variables and verify-env."
   }

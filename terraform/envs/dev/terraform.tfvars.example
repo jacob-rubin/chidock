@@ -1,6 +1,7 @@
 state_bucket = "chidock-tfstate-ef32"
 billing_account_id = "000000-000000-000000"
 alert_email = "alerts@example.com"
+appcheck_smoke_owner_email = "owner@example.com"
 
 # Enable only after EP-08 verifies real images and authenticated smoke checks.
 refresh_schedule_enabled = false

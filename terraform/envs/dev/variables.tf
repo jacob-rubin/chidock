@@ -13,6 +13,11 @@ variable "alert_email" {
   type        = string
 }
 
+variable "appcheck_smoke_owner_email" {
+  description = "Google account allowed to mint App Check tokens as the smoke signer."
+  type        = string
+}
+
 variable "refresh_schedule_enabled" {
   description = "Enable only after real images and authenticated smoke checks pass."
   type        = bool

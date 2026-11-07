@@ -15,6 +15,7 @@ variables {
   deployer_service_account_email  = "gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
   billing_account_id              = "000000-000000-000000"
   alert_email                     = "alerts@example.com"
+  appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
   firestore_delete_protection     = false
 }
@@ -114,7 +115,7 @@ run "scopes_appcheck_smoke_signer" {
     condition = (
       google_service_account_iam_member.appcheck_smoke_owner_token_creator.service_account_id == google_service_account.appcheck_smoke.name &&
       google_service_account_iam_member.appcheck_smoke_owner_token_creator.role == "roles/iam.serviceAccountTokenCreator" &&
-      google_service_account_iam_member.appcheck_smoke_owner_token_creator.member == "user:jacob.rubin18@gmail.com"
+      google_service_account_iam_member.appcheck_smoke_owner_token_creator.member == "user:${var.appcheck_smoke_owner_email}"
     )
     error_message = "Only the owner may impersonate the signer as a person."
   }

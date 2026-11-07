@@ -43,6 +43,11 @@ variable "deployer_service_account_email" {
   type        = string
 }
 
+variable "appcheck_smoke_owner_email" {
+  description = "Google account allowed to mint App Check tokens as the smoke signer."
+  type        = string
+}
+
 variable "billing_account_id" {
   description = "Billing account that owns the environment budget."
   type        = string

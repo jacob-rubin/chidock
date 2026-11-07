@@ -68,7 +68,7 @@ resource "google_service_account_iam_member" "appcheck_smoke_token_creator" {
 resource "google_service_account_iam_member" "appcheck_smoke_owner_token_creator" {
   service_account_id = google_service_account.appcheck_smoke.name
   role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "user:jacob.rubin18@gmail.com"
+  member             = "user:${var.appcheck_smoke_owner_email}"
 }
 
 resource "google_artifact_registry_repository_iam_member" "cloud_run" {

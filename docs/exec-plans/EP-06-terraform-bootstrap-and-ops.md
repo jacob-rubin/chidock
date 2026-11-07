@@ -115,7 +115,7 @@ Facts:
 
 ### `terraform/ops`
 
-- **`backend.tf`:** `backend "gcs" { prefix = "ops" }`.
+- **`backend.tf`:** `backend "gcs" { bucket = "chidock-tfstate-ef32", prefix = "ops" }`. (Revised 2026-11-07 in EP-08: the owner hardcoded the existing bucket, matching the environment roots; `init` no longer needs `-backend-config`.)
 - **`variables.tf`:**
 
   | Variable | Default |
@@ -217,7 +217,7 @@ gh api repos/jacob-rubin/chidock --jq '{repository_id: (.id | tostring), owner_i
 # 3. Ops: set state_bucket, github_repository_id, and github_owner_id in the ignored tfvars
 cd ../ops
 cp terraform.tfvars.example terraform.tfvars
-terraform init -backend-config="bucket=$BUCKET"
+terraform init
 terraform apply
 terraform output artifact_registry_repo
 terraform output workload_identity_providers

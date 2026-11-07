@@ -1,7 +1,7 @@
-state_bucket = "chidock-tfstate-0000"
+state_bucket = "chidock-tfstate-ef32"
 github_owner = "jacob-rubin"
 github_repo  = "chidock"
 
 # Numeric IDs from: gh api repos/jacob-rubin/chidock --jq '{repository_id: (.id | tostring), owner_id: (.owner.id | tostring)}'
-# github_repository_id = "123456789"
-# github_owner_id      = "12345678"
+github_repository_id = "1416279519"
+github_owner_id      = "113300226"

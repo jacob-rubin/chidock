@@ -1,14 +1,14 @@
-# EP-13: Backend review, cleanup, and final acceptance
+# EP-14: Backend review, cleanup, and final acceptance
 
-- **Depends on:** EP-05, EP-06, EP-07, EP-08, EP-11, EP-12 (all `done`). EP-09 may still be `blocked` on Apple Maps credentials.
-- **Branch:** `codex/ep-13-review-and-cleanup`
-- **Owns:** `docs/exec-plans/EP-13-review-and-cleanup.md` and this plan's row in `docs/exec-plans/README.md`. Milestone 1 writes only these. Later milestones edit other files only to carry out findings the owner accepted (see **May also edit**).
+- **Depends on:** EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, and EP-13 (all `done`). EP-09 may still be `blocked` on Apple Maps credentials.
+- **Branch:** `codex/ep-14-review-and-cleanup`
+- **Owns:** `docs/exec-plans/EP-14-review-and-cleanup.md` and this plan's row in `docs/exec-plans/README.md`. Milestone 1 writes only these. Later milestones edit other files only to carry out findings the owner accepted (see **May also edit**).
 - **May also edit:** any tracked file under `packages/`, `services/`, `e2e/`, `scripts/`, `.github/workflows/`, `terraform/`, and `docs/`, plus `AGENTS.md` and the root config files, but only to carry out a finding marked **Accept** in the Findings table, and only within the files that finding names. Also: root `package.json` (`@vitest/coverage-v8` matching the installed Vitest major as a dev dependency, and one `test:coverage` script). Never: Terraform state, real `*.tfvars`, `.env` files, `docs/runbooks/apple-maps.md` (EP-09).
 - **Human steps:** Yes. The owner triages the findings, then merges, verifies dev, promotes a release to prod, and verifies prod.
 
 ## Purpose / Big Picture
 
-Twelve plans built the backend one piece at a time, and each one fixed only what it owned. This plan looks at the whole backend once, as a reviewer who has not seen it before. It finds code, tests, infrastructure, and documents that drifted apart or were duplicated, fixes the ones the owner accepts, and proves the finished backend meets the product spec.
+The earlier plans built the backend one piece at a time, and each one fixed only what it owned. This plan looks at the whole backend once, as a reviewer who has not seen it before. It finds code, tests, infrastructure, and documents that drifted apart or were duplicated, fixes the ones the owner accepts, and proves the finished backend meets the product spec.
 
 After this plan:
 
@@ -22,7 +22,7 @@ The plan works in three phases with a hard stop between the first two. **Review*
 
 ## Progress
 
-- [ ] Confirm the dependencies are `done` in the index; create `codex/ep-13-review-and-cleanup` from an up-to-date `main`; confirm `bash scripts/ci/check.sh` and `pnpm test:e2e` pass on the unchanged branch (baseline).
+- [ ] Confirm the dependencies are `done` in the index; create `codex/ep-14-review-and-cleanup` from an up-to-date `main`; confirm `bash scripts/ci/check.sh` and EP-12's helper unit tests pass on the unchanged branch without running `test:deployed` (baseline).
 - [ ] Milestone 1, review: R1 spec conformance and the Backend requirement matrix.
 - [ ] R2 technical decisions.
 - [ ] R3 guardrails audit.
@@ -37,8 +37,8 @@ The plan works in three phases with a hard stop between the first two. **Review*
 - [ ] (Human) Owner marks each finding Accept, Defer, or Reject.
 - [ ] Milestone 2, fixes: one Progress line per accepted finding, in the order Bug, Test gap, Drift, Duplication, Dead code, Hardening, Docs (add the lines after triage).
 - [ ] Milestone 3, acceptance: run every check in Validation and Acceptance; record evidence; with the owner's approval, commit, push, and open the pull request.
-- [ ] (Human) Merge; confirm `deploy-dev` passes; run `pnpm postman dev` and `terraform/scripts/verify-env.sh dev`; run `terraform plan` for dev.
-- [ ] (Human) Tag the next patch release on the verified commit; confirm `promote-prod` passes; run `verify-env.sh prod` and `terraform plan` for prod.
+- [ ] (Human) Merge; confirm the main Cloud Build and dev verification pass; run `pnpm postman dev` and `terraform/scripts/verify-env.sh dev`; run `terraform plan` for dev.
+- [ ] (Human) Tag the next patch release on the verified commit; confirm the prod-tag Cloud Build and prod verification pass without e2e; run `verify-env.sh prod` and `terraform plan` for prod.
 - [ ] Record the evidence, set this plan to `done`, and update the index.
 
 ## Surprises & Discoveries
@@ -50,7 +50,7 @@ None yet.
 - Decision: Review first, then stop for the owner's triage before changing anything. Rationale: a cleanup with no fixed list has no end and cannot be reviewed; the Findings table turns it into concrete, approved work. Date: 2026-11-07.
 - Decision: The API contract is frozen. `pnpm openapi` must leave `docs/api/openapi.json` unchanged, unless a finding marked Accept says it changes the contract. Rationale: the iOS app will be built against this contract, and a cleanup should not move it. Date: 2026-11-07.
 - Decision: Terraform findings that would replace or destroy a deployed resource default to Defer, and the plan records the predicted `terraform plan` output for any Terraform finding the owner accepts. Rationale: agents cannot run `plan` against the real backends (`docs/agents/GUARDRAILS.md`), and replacing Firestore, Artifact Registry, or Workload Identity resources would lose data or break deploys. Date: 2026-11-07.
-- Decision: A finding that would touch more than 10 files, or that changes runtime behavior across both services, becomes its own ExecPlan (EP-14 onward) and is marked Defer here with a link. Rationale: keeps this pull request reviewable. Date: 2026-11-07.
+- Decision: A finding that would touch more than 10 files, or that changes runtime behavior across both services, becomes its own ExecPlan (EP-15 onward) and is marked Defer here with a link. Rationale: keeps this pull request reviewable. Date: 2026-11-07.
 - Decision: Add `@vitest/coverage-v8` and a root `test:coverage` script for R6, with no coverage threshold in CI. Rationale: coverage points the review at untested branches; a threshold gate would reward tests that mirror the implementation, which `docs/agents/TESTING.md` discourages. Date: 2026-11-07.
 - Decision: The scheduler job name `station-refresh-every-minute` is out of scope even though dev runs every five minutes. Rationale: `terraform/README.md` records it as a deliberate compatibility name, and renaming it would replace the scheduler in both environments. Date: 2026-11-07.
 
@@ -65,10 +65,10 @@ ChiDock's backend is built and deployed. The product is described in `docs/PRODU
 - `packages/shared` (EP-01): GBFS feed parsing, the feed merge, the snapshot format, distances, and station selection.
 - `services/refresh-job` (EP-02): a Cloud Run job that fetches the Divvy feeds and writes `stations/latest` and `snapshots/<id>` in Firestore.
 - `services/api` (EP-03, EP-04): a Fastify API on Cloud Run that reads `stations/latest` and serves `/health` and four `/v1` endpoints, with App Check, rate limits, and a fake or Apple Maps provider.
-- `scripts/ci` and `.github/workflows` (EP-05): Google Buildpacks image builds, the `pr-checks`, `deploy-dev`, and `promote-prod` workflows, digest promotion, and the smoke test.
-- `terraform/` (EP-06, EP-07, EP-08): the bootstrap, ops, and dev/prod environment roots, plus `terraform/scripts/verify-env.sh`. Human steps are in `terraform/README.md`.
+- `terraform/delivery`, `deploy/scripts`, `scripts/ci`, and `.github/workflows` (EP-05 and EP-13): Terraform-defined Cloud Build triggers and Cloud Deploy resources, credential-free `pr-checks`, digest promotion, plus smoke and dev-only e2e verification.
+- `terraform/` (EP-06, EP-07, EP-08, EP-13): the bootstrap, ops, dev/prod environment, and delivery roots, plus `terraform/scripts/verify-env.sh`. Human steps are in `terraform/README.md`.
 - `services/api/postman` (EP-11): a Postman collection and runner.
-- `e2e/` (EP-12): the end-to-end suite, which runs the compiled job and API against the Firestore emulator.
+- `e2e/` (EP-12): the deployed end-to-end suite, which Cloud Deploy runs only against dev as a required promotion gate.
 
 The test layers and when to use each are in `docs/agents/TESTING.md` ("Test layers", added by EP-12). Every behavior change follows red-green-refactor from that file. A behavior-preserving refactor starts from a green baseline and adds characterization tests first where coverage is missing.
 
@@ -94,7 +94,7 @@ These candidates were verified on 2026-11-07 while this plan was written. The re
 - `terraform/envs/tests/test_roots.py` fails 4 of 12 checks on a machine whose ignored `terraform.tfvars` enables the refresh schedule, because `terraform test` loads that file (EP-11, Surprises & Discoveries).
 - `services/api/test/server.test.ts` and `services/api/test/postman/collectionRun.test.ts` bind network ports inside the unit test layer, so `pnpm test` fails inside the agent sandbox.
 
-The agent sandbox denies binding ports and starting Terraform providers. Run `pnpm test:e2e`, `scripts/ci/check.sh`, and `terraform test` outside it; they need no credentials. Commands that need network access but no credentials, such as `pnpm outdated`, `pnpm audit`, and `pnpm dlx`, may also need to run outside the sandbox.
+The agent sandbox denies binding ports and starting Terraform providers. Run `scripts/ci/check.sh` and `terraform test` outside it; they need no credentials. EP-12's `test:deployed` is intentionally absent from local checks and runs only in Cloud Deploy dev verification. Commands that need network access but no credentials, such as `pnpm outdated`, `pnpm audit`, and `pnpm dlx`, may also need to run outside the sandbox.
 
 ## Plan of Work
 
@@ -121,7 +121,7 @@ When R10 is done, sort the Findings table by kind, number the rows F-01 onward, 
 **Milestone 2: fixes.** Add one Progress line per accepted finding. Work in this kind order: Bug, Test gap, Drift, Duplication, Dead code, Hardening, Docs. Bugs come first so later refactors cannot hide them, and test gaps second so refactors have a safety net.
 
 - **Bug or Hardening:** write a failing test first, in the layer "Test layers" names, then fix.
-- **Duplication or Dead code:** start from a green baseline, add characterization tests where coverage is missing, make the change, and rerun `pnpm test` and `pnpm test:e2e`. For example, moving the Firestore document path into `@chidock/shared` must keep EP-12's pipeline scenarios green.
+- **Duplication or Dead code:** start from a green baseline, add characterization tests where coverage is missing, make the change, and rerun `pnpm test` and EP-12's helper unit tests. For example, moving the Firestore document path into `@chidock/shared` must keep the helper tests green and then pass EP-12's deployed pipeline scenarios during the dev verification acceptance.
 - **Drift or Docs:** edit, then run `pnpm lint` and the link check.
 - **Terraform:** run `terraform fmt`, `validate`, and `test`, and write the expected `terraform plan` change for the owner into Artifacts.
 
@@ -135,9 +135,9 @@ Baseline, from the repo root, outside the agent sandbox:
 
 ```sh
 git switch main && git pull --ff-only
-git switch -c codex/ep-13-review-and-cleanup
+git switch -c codex/ep-14-review-and-cleanup
 bash scripts/ci/check.sh
-pnpm test:e2e
+pnpm --filter @chidock/e2e run test   # helper unit tests only
 ```
 
 R3, guardrails searches (each result is read by hand; the last three are expected to print nothing):
@@ -180,17 +180,17 @@ R10:
 pnpm openapi && git diff --exit-code docs/api/
 ```
 
-**Human steps** (the owner runs these after the pull request merges; agents never run them). The commands come from `terraform/README.md` (First rollout and Verify):
+**Human steps** (the owner runs these after the pull request merges; agents never run them). The commands come from EP-13's cutover and `terraform/README.md` (Verify):
 
 ```sh
-gh run list --repo jacob-rubin/chidock --workflow deploy-dev.yml --branch main --limit 1
-gh run watch DEV_RUN_ID --repo jacob-rubin/chidock --exit-status
+gcloud builds triggers run chidock-main --branch=main --region=us-central1 --project=OPS_PROJECT_ID
+gcloud builds describe DEV_BUILD_ID --region=us-central1 --project=OPS_PROJECT_ID
 pnpm postman dev
 terraform/scripts/verify-env.sh dev
 terraform -chdir=terraform/envs/dev plan        # No changes. (or exactly the change Artifacts predicts)
 git tag vX.Y.Z DEV_COMMIT_SHA                   # next patch after the latest release tag
 git push origin vX.Y.Z
-gh run watch PROD_RUN_ID --repo jacob-rubin/chidock --exit-status
+gcloud builds describe PROD_BUILD_ID --region=us-central1 --project=OPS_PROJECT_ID
 terraform/scripts/verify-env.sh prod
 terraform -chdir=terraform/envs/prod plan       # No changes. (or exactly the change Artifacts predicts)
 ```
@@ -208,11 +208,11 @@ The plan is complete when all of the following hold:
 
 1. Every Findings row has an owner decision. Every Accept row has evidence: a red-green test, or a green baseline plus a green result after the change. Every Defer row has a reason or a link to the plan that will handle it.
 2. Every matrix row names a passing test or recorded evidence, or is marked iOS-only, or links to a deferred Test gap finding.
-3. Outside the agent sandbox, `bash scripts/ci/check.sh` exits 0, and `pnpm test:e2e` passes twice in a row.
+3. Outside the agent sandbox, `bash scripts/ci/check.sh` exits 0, and EP-12's helper unit tests pass without invoking `test:deployed`.
 4. `pnpm openapi && git diff --exit-code docs/api/` exits 0, unless an accepted contract finding says otherwise.
 5. `sh scripts/ci/terraform-check.sh` and `actionlint` report nothing.
 6. `pnpm audit --prod` reports no high or critical advisories, or each one has a Findings row.
-7. The human steps pass: `deploy-dev` and `promote-prod` succeed on the post-cleanup commit, `pnpm postman dev` and `verify-env.sh` pass in both environments, and both `terraform plan` runs report `No changes.` or exactly the predicted change.
+7. The human steps pass: the main Cloud Build and prod-tag promotion succeed on the post-cleanup commit, dev verification includes EP-12's passing e2e suite, prod verification does not invoke e2e, `pnpm postman dev` and `verify-env.sh` pass in both environments, and both `terraform plan` runs report `No changes.` or exactly the predicted change.
 8. Every plan in `docs/exec-plans/README.md` is `done`, except EP-09 if it is still `blocked` on Apple credentials.
 
 This plan's own Milestone 1 is a review and needs no failing test. Each fix in Milestone 2 follows the red-green or baseline rule above.
@@ -221,7 +221,7 @@ This plan's own Milestone 1 is a review and needs no failing test. Each fix in M
 
 Milestone 1 only reads, so it can be repeated freely; rerunning an area replaces its rows. In Milestone 2, each finding is a separate change. If one breaks a check and the cause is unclear, revert that finding's files with `git restore` (before commit) or `git revert` (after the owner-approved commit), mark it Defer with the reason, and continue.
 
-After merge, if `deploy-dev` fails, fix forward on a new branch, or revert the merge commit on `main`, which redeploys the previous code. Prod is untouched until the release tag is pushed. Never move or delete a pushed release tag. If prod verification fails after promotion, promote the previous release by following Rollback in `terraform/README.md`.
+After merge, if the main Cloud Build or dev verification fails, fix forward on a new branch, or revert the merge commit on `main`, which creates a release for the previous code. Prod is untouched until the release tag is pushed. Never move or delete a pushed release tag. If prod verification fails after promotion, promote the previous Cloud Deploy release by following Rollback in `terraform/README.md`.
 
 ## Artifacts and Notes
 
@@ -248,5 +248,5 @@ Fixed at completion:
 - New: the root `test:coverage` script and the `@vitest/coverage-v8` dev dependency.
 - Any shared constant moved into `@chidock/shared` by a finding is exported from `packages/shared/src/index.ts` and covered by an existing or new test.
 
-Depends on: EP-05 to EP-08 (deployed, verified dev and prod, workflows, runbooks), EP-11 (`pnpm postman dev`), and EP-12 (`pnpm test:e2e` and the "Test layers" section). Tools: Node 24 or later, pnpm, Java 21, Terraform 1.17.1, and `actionlint`; the owner also needs `gcloud`, `gh`, and ADC for the human steps. Cloud resources: none created; existing dev and prod resources are verified, and changed only by accepted Terraform findings that the owner applies.
+Depends on: EP-05 to EP-08 (existing runtime and rollout evidence), EP-11 (`pnpm postman dev`), EP-12 (the dev-only e2e package and "Test layers" section), and EP-13 (Cloud Build, Cloud Deploy, and runbooks). Tools: Node 24 or later, pnpm, Java 21, Terraform 1.17.1, and `actionlint`; the owner also needs `gcloud`, `gh`, and ADC for the human steps. Cloud resources: none created; existing dev and prod resources are verified, and changed only by accepted Terraform findings that the owner applies.
 

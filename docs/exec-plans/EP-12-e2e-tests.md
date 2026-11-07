@@ -1,41 +1,29 @@
-# EP-12: End-to-end test harness
+# EP-12: Dev end-to-end test harness
 
-- **Depends on:** EP-02, EP-03, EP-04 (all done). Start after EP-11's pull request merges, because both plans edit the root `package.json` scripts and the `AGENTS.md` commands table.
+- **Depends on:** EP-02, EP-03, and EP-04 (done), and EP-11's merged implementation. EP-13 supplies the Cloud Deploy execution environment and performs the live dev acceptance.
 - **Branch:** `codex/ep-12-e2e-tests`
-- **Owns:** `e2e/**`, `docs/exec-plans/EP-12-e2e-tests.md`, this plan's row in `docs/exec-plans/README.md`
-- **May also edit:** `pnpm-workspace.yaml` (add `e2e` to `packages`); root `package.json` (one `test:e2e` script); `scripts/ci/check.sh` (one `pnpm test:e2e` line); `AGENTS.md` (one commands row and one repo layout line); `docs/agents/TESTING.md` (a new "Test layers" section)
-- **Human steps:** No
+- **Owns:** `e2e/**`, this plan, and this plan's row in `docs/exec-plans/README.md`
+- **May also edit:** `pnpm-workspace.yaml` (add `e2e`); `docs/agents/TESTING.md` (Test layers); `AGENTS.md` (repo layout only)
+- **Human steps:** Yes (the suite runs against dev through EP-13's Cloud Deploy verification)
 
 ## Purpose / Big Picture
 
-Today no test runs ChiDock the way it runs in the cloud. Unit tests replace Firestore with in-memory fakes. The two Firestore integration tests each check one side: the refresh job's test checks what it writes, and the API's test reads a document the test wrote itself. The smoke test and the Postman collection call an API that is already deployed or already running. So if the refresh job changed a field name in the snapshot document, every existing test would still pass while dev returned `503 SNAPSHOT_UNAVAILABLE`.
+Add an end-to-end suite that exercises the actual dev deployment: the deployed refresh job writes real station snapshots to dev Firestore, the deployed API reads them, and the test calls the API over HTTPS with a real App Check token. This catches contract drift between the job, Firestore, and API that unit tests with independent fakes cannot catch.
 
-After this plan, `pnpm test:e2e` runs the real pipeline on one machine with no cloud credentials:
+The suite runs only as a required Cloud Deploy verification step for the dev target. It does not run on a developer machine, in pull-request CI, in the main image-build step, or against prod. A failed e2e assertion fails the dev rollout, and EP-13's promotion helper rejects the release while its newest dev rollout is not `SUCCEEDED`. Production therefore cannot be promoted past a failed or missing e2e result.
 
-1. A small local web server plays the part of Divvy's GBFS feeds (GBFS, the General Bikeshare Feed Specification, is the public JSON format Divvy publishes station data in).
-2. The compiled refresh job (`services/refresh-job/dist/main.js`) fetches those feeds and writes the snapshot into the Firestore emulator (a local copy of Firestore that ships with `firebase-tools` and needs Java 21).
-3. The compiled API (`services/api/dist/server.js`) runs as its own process, reads that snapshot, and answers real HTTP requests.
-
-The tests then check what a phone would see: nearest stations, trip plans, error codes, rate limits, and App Check rejection. They also check what the operator would see: the job's exit code and log events, the Firestore documents, and logs that never contain coordinates or search text. The same suite runs in CI on every pull request and before every dev deploy, because `scripts/ci/check.sh` gains one line.
-
-"End-to-end" (e2e) in this repo means exactly this: every ChiDock process is real and compiled, and only the outside world is replaced (Divvy by the local feed server, Google Firestore by its emulator, Apple Maps by the API's built-in fake provider). The plan also adds a "Test layers" section to `docs/agents/TESTING.md`, so agents know which layer a new test belongs in.
+“End-to-end” here means the deployed job, dev Firestore, and deployed API are real. Divvy remains the live external feed and the API uses its configured maps provider. Tests never write Firestore or change Cloud Run configuration; failure injection that needs controlled feeds or an emulator remains in the unit and integration layers.
 
 ## Progress
 
-- [ ] Confirm EP-02, EP-03, and EP-04 are `done` and EP-11's pull request is merged; create `codex/ep-12-e2e-tests` from an up-to-date `main`.
-- [ ] Package shell: `e2e/package.json`, `e2e/tsconfig.json`, `e2e/vitest.config.ts`, `e2e/vitest.e2e.config.ts`; add `e2e` to `pnpm-workspace.yaml`; run `pnpm install`; add the root `test:e2e` script. `pnpm typecheck` and `pnpm lint` pass.
-- [ ] Fixture feeds (`e2e/src/fixtures.ts`): write `e2e/test/unit/fixtures.test.ts`, observe it fail against a stub that returns empty station arrays, implement, observe it pass.
-- [ ] Privacy scanner (`e2e/src/privacy.ts`): write `e2e/test/unit/privacy.test.ts`, observe it fail against a stub that returns `[]`, implement, observe it pass.
-- [ ] Harness: `e2e/src/gbfsServer.ts`, `e2e/src/processes.ts`, `e2e/src/firestore.ts`, `e2e/src/http.ts`.
-- [ ] Pipeline scenarios P1–P9 in `e2e/test/pipeline.e2e.test.ts`, with the red checks described in Validation and Acceptance.
-- [ ] Failure scenarios F1–F8 in `e2e/test/failures.e2e.test.ts`.
-- [ ] Guard scenarios G1–G4 in `e2e/test/guards.e2e.test.ts`.
-- [ ] Smoke scenario S1 in `e2e/test/smoke.e2e.test.ts`.
-- [ ] Privacy scenario V1 in `e2e/test/privacy.e2e.test.ts`.
-- [ ] Contract-drift red check: temporarily rename a field in the refresh job's Firestore writer, observe the pipeline scenarios fail, revert, observe them pass.
-- [ ] Wire into CI: add `pnpm test:e2e` to `scripts/ci/check.sh`; `bash scripts/ci/check.sh` exits 0.
-- [ ] Docs: the "Test layers" section in `docs/agents/TESTING.md`; the `AGENTS.md` commands row and repo layout line.
-- [ ] Run every check in Validation and Acceptance; record evidence in Artifacts and Notes; set the index status to `done`; with the owner's approval, commit, push, and open the pull request.
+- [x] (2026-11-07 17:45Z) Revised the unstarted plan from a local emulator suite to a dev-only Cloud Deploy verification suite at the owner's request.
+- [ ] Confirm EP-02, EP-03, and EP-04 are done and EP-11 is merged; create `codex/ep-12-e2e-tests` from up-to-date `main`.
+- [ ] Add the package shell and failing configuration/output-sanitization unit tests; observe them fail on assertions against stubs, then pass after implementation.
+- [ ] Implement the deployed API, App Check, Firestore, and HTTP helpers with focused unit tests using fakes.
+- [ ] Implement the deployed pipeline, API behavior, guard, and privacy scenarios without any local runner or emulator.
+- [ ] Run all credential-free checks and record evidence; merge only after owner approval.
+- [ ] Through EP-13, grant read-only dev Firestore access, run the suite in Cloud Deploy dev verification, and prove a failure blocks prod promotion.
+- [ ] Record the live dev result and set the final status; do not require or claim a local e2e run.
 
 ## Surprises & Discoveries
 
@@ -43,320 +31,119 @@ None yet.
 
 ## Decision Log
 
-- Decision: The harness starts the compiled services (`node services/api/dist/server.js`, `node services/refresh-job/dist/main.js`), not the TypeScript sources. Rationale: the container images run compiled output, and compiled `@chidock/shared` resolves through its `default` export condition, which no other test exercises. `pnpm test:e2e` builds first, so it cannot run stale output. Date: 2026-11-07.
-- Decision: The suite lives in a new private workspace package `@chidock/e2e` at the top-level `e2e/` folder, separate from both services. Rationale: it treats both services as black boxes and must not import their internals; a package of its own gives it its own Vitest config and dependencies without touching either service. Date: 2026-11-07.
-- Decision: Tests import nothing from `services/**`. They assert response codes, error codes, and log events as literal strings. Rationale: `docs/agents/STYLE.md` says tests that check wire output assert literal strings; importing the services' enums would hide a renamed value. Date: 2026-11-07.
-- Decision: Use Vitest and the Firestore emulator, which the repo already uses, and no separate e2e framework such as Playwright. Rationale: the backend has no browser UI; the behavior under test is HTTP, processes, and Firestore, which Node's `fetch` and `child_process` cover. Date: 2026-11-07.
-- Decision: Child processes get a fresh environment containing only `PATH`, `FIRESTORE_EMULATOR_HOST`, and the variables the scenario sets; the smoke scenario (S1) also passes `HOME`, which `pnpm` needs to find its configuration. Rationale: an inherited `K_SERVICE`, `GOOGLE_APPLICATION_CREDENTIALS`, or `GCP_PROJECT_ID` from the developer's shell could make a run reach real Google services or change the API's behavior. Date: 2026-11-07.
-- Decision: The API listens on `PORT=0` (any free port), and the harness reads the actual port from the API's `server_started` log line. Rationale: the Firestore emulator already uses port 8080, the API's default, and fixed ports collide when developers run other services. Date: 2026-11-07.
-- Decision: The harness writes to the emulator directly in exactly two places: clearing the `stations` and `snapshots` collections between scenarios, and moving `stations/latest.fetchedAt` back 900 seconds for the stale scenario (F7). Rationale: the processes take the real clock, so a stale snapshot cannot be produced by running the job. The service boundary in `docs/agents/GUARDRAILS.md` applies to the API service; test setup is not the API. Date: 2026-11-07.
-- Decision: Test files run one at a time (`fileParallelism: false`). Rationale: every scenario shares the emulator's `stations/latest` document. Date: 2026-11-07.
-- Decision: The App Check scenario (G1) checks only the missing-token case. Rationale: rejecting a present but invalid token needs Firebase's public signing keys from the internet, and the suite must run offline. The invalid-token path stays covered by `services/api/test/appCheck.test.ts` and the deployed smoke test. Date: 2026-11-07.
-- Decision: S1 runs the existing smoke script (`pnpm --filter @chidock/api run smoke`) against the local stack. The Postman collection is not run here. Rationale: running smoke here proves it passes against a real pipeline, so a dev smoke failure points at the environment and not the script. The Postman local environment targets the fixed port 8080 and checks a file snapshot; EP-11 already covers it in-process. Date: 2026-11-07.
-- Decision: The red step for most scenarios temporarily changes the scenario's expected value and observes an assertion failure, then restores it. Four scenarios get a stronger red step that temporarily breaks the system under test (see Validation and Acceptance). Rationale: these scenarios describe behavior that already exists, so writing the test first cannot fail on missing behavior; `docs/agents/TESTING.md` asks for an observed failure caused by the assertion, not by setup. Sabotage edits are never committed. Date: 2026-11-07.
+- Decision: run e2e only against deployed dev through Cloud Deploy verification. Rationale: owner requirement; local execution is unnecessary and prod must not receive the extra requests or Firestore reads. Date: 2026-11-07.
+- Decision: make the suite read-only except for its API requests. Rationale: only the refresh job writes station data, and tests must not replace live snapshots or pause the dev scheduler. Date: 2026-11-07.
+- Decision: use the real dev snapshot and behavior-based assertions instead of fixed station IDs. Rationale: live Divvy availability changes, so fixture-specific IDs and failure injection would be flaky or require unsafe data mutation. Date: 2026-11-07.
+- Decision: keep the existing Vitest technology but expose only `test:deployed`, with no root `test:e2e`, CI invocation, emulator configuration, or local API/process harness. Rationale: Cloud Deploy is the sole e2e runner; pure helper unit tests still run through the normal root `pnpm test`. Date: 2026-11-07.
+- Decision: run Vitest and Firestore from production dependencies of `@chidock/e2e`. Rationale: Google Buildpacks prunes development dependencies from the API image that EP-13 also uses as its verification image. Date: 2026-11-07.
+- Decision: import only the existing App Check token-minting helper from `services/api/scripts/smoke/`; never import API route, snapshot, or selection internals. Rationale: authentication setup is shared, while assertions must independently detect changes to the public API and snapshot contract. Date: 2026-11-07.
+- Decision: sanitize all child-process output before Cloud Deploy logs it. Rationale: default test reporters and SDK errors can include request URLs, query values, coordinates, or tokens. Date: 2026-11-07.
+- Decision: no local e2e red run is required. Rationale: the owner excluded local execution; helper tests provide red-green evidence, the first dev run provides live evidence, and EP-13's credential-free promotion harness proves failed dev verification blocks promotion. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
-Not started.
+The dev-only design is documented; the harness has not been implemented or run.
 
 ## Context and Orientation
 
-ChiDock has two backend processes that share one Firestore document. The **refresh job** (`services/refresh-job`, EP-02) runs on a schedule, fetches Divvy's two GBFS feeds (`station_information.json` and `station_status.json`), merges them with `mergeFeeds` from `packages/shared/src/merge.ts`, validates the result, and writes it in one batch to `stations/latest` plus a history copy in `snapshots/<id>` (`services/refresh-job/src/writers/firestore.ts`). The document ID is `snapshotDocumentId(fetchedAt)`, the ISO time without milliseconds, and the copy has `expireAt` 24 hours after `fetchedAt`. A failed run writes nothing, so the previous snapshot stays in place (`services/refresh-job/src/run.ts`). The job exits 0 after logging `{"event":"snapshot_written", "stationCount": N, "fetchedAt": "<ISO>", ...}`, or exits 1 after logging `{"event":"refresh_failed","reason":"<REASON>"}`. The reasons are in `services/refresh-job/src/errors.ts`.
+The refresh job writes `stations/latest` and `snapshots/<id>` in dev Firestore. The API reads only `stations/latest` and exposes `/health` plus nearby-station, station-by-ID, trip, and place-search endpoints. Dev refreshes every five minutes, enforces App Check on every `/v1/*` route, and currently uses the fake maps provider. Existing authenticated smoke checks live in `services/api/scripts/smoke/`; EP-11's Postman collection supplies examples of safe live API requests and sanitized reporting.
 
-The **API** (`services/api`, EP-03 and EP-04) is a Fastify server that only reads `stations/latest` (`services/api/src/snapshot/firestoreStore.ts`) on every request, with no caching. It never writes Firestore and never calls Divvy (`docs/agents/GUARDRAILS.md`). Its endpoints:
+EP-13 builds one API image and gives the release's `verify` alias the same digest. The image contains the full pnpm workspace after production pruning, so `@chidock/e2e` runtime tools must be production dependencies. EP-13's Cloud Deploy adapter executes and waits for `station-refresh`, runs authenticated smoke, and then invokes this package only when `CLOUD_DEPLOY_TARGET=chidock-dev`. It supplies:
 
-- `GET /health` returns `{ok: true, version}`, without App Check.
-- `GET /v1/stations/nearby?lat&lng&mode&min&limit` returns `{stations, snapshot}`. A station counts as usable when it is open for the mode (renting for pickup, returning for dropoff), reported within 3600 seconds (`FRESHNESS_SECONDS`), and has at least `min` bikes or docks (default 2). Results are sorted by straight-line distance.
-- `GET /v1/stations/:id?mode&min` returns one station; `meetsThreshold` is present only when `mode` is given.
-- `GET /v1/trip?from=lat,lng&to=lat,lng&minBikes&minDocks` returns an `outcome` (`ok`, `walk_instead`, `destination_outside_service_area`, `origin_outside_service_area`), `pickup`, `dropoff`, `legs`, `warnings`, and `snapshot`. Selection rules are in `packages/shared/src/selection.ts`: the pickup is the nearest usable station within 400 m that meets the threshold. If none does, it is the station within 400 m with the most bikes, plus a `LOW_AVAILABILITY_*` warning. If none of those exists either, it is the nearest station that meets the threshold, plus a `FAR_*` warning. If no station is usable at all, the API returns `503 NO_USABLE_STATION`. A point with no station of any status within 1500 m is outside the service area.
-- `GET /v1/places/search?q` searches the fake provider's 15 fixed Chicago landmarks (`services/api/src/maps/places.fixture.ts`) when `MAPS_PROVIDER=fake`.
-- `snapshot` is `{fetchedAt, ageSeconds, stale}`; `stale` is true above 600 seconds. A missing snapshot gives `503 SNAPSHOT_UNAVAILABLE`.
-- `/v1/*` is rate limited to 60 requests per minute per client IP, and `/v1/places/search` additionally to 20, both in the process's memory. Over the limit, the API returns `429 RATE_LIMITED`.
-- **App Check** is Firebase's check that a request comes from the real iOS app. It is enforced when `APP_CHECK_ENFORCED=true`. A request without the `X-Firebase-AppCheck` header gets `401 APP_CHECK_REQUIRED` before any token check happens. Off Cloud Run (no `K_SERVICE`), `APP_CHECK_ENFORCED=false` is allowed.
-- On start, the API logs `{"event":"server_started","port":N,"version":"..."}`. On `SIGTERM` it closes and exits 0. Request log lines contain only method, route pattern, status code, and latency (`services/api/src/logging.ts`).
+- `API_URL` from exactly one `CLOUD_RUN_SERVICE_URLS` value;
+- `GCP_PROJECT_ID` and `CLOUD_RUN_LOCATION` from Cloud Deploy;
+- `FIREBASE_IOS_APP_ID` and `SMOKE_SERVICE_ACCOUNT` from Terraform deploy parameters;
+- `APP_VERSION` as the 40-hex commit suffix of `CLOUD_DEPLOY_RELEASE=chidock-<sha>`.
 
-Configuration is read from environment variables (`services/refresh-job/src/config.ts`, `services/api/src/config.ts`). The refresh job uses `SNAPSHOT_WRITER=firestore`, `GCP_PROJECT_ID`, `GBFS_STATION_INFORMATION_URL`, `GBFS_STATION_STATUS_URL`, and `FETCH_TIMEOUT_MS`. The API uses `PORT`, `SNAPSHOT_STORE=firestore`, `GCP_PROJECT_ID`, `APP_CHECK_ENFORCED`, `MAPS_PROVIDER`, `APP_VERSION`, and `LOG_LEVEL`. Both Firestore clients talk to the emulator when `FIRESTORE_EMULATOR_HOST` is set; `firebase emulators:exec` sets it for the command it wraps. The emulator settings (`127.0.0.1:8080`, single project mode) are in `firebase.json`, and the integration tests use the project ID `demo-chidock`; a `demo-` project never reaches real Google services.
+The dev execution account already impersonates `appcheck-smoke`. EP-13 adds `roles/datastore.viewer` in dev only for snapshot assertions. No e2e identity receives Firestore write, scheduler, or prod data permissions.
 
-Existing test layers, all run by `scripts/ci/check.sh` in the `pr-checks` and `deploy-dev` workflows (`.github/workflows/ci.yml`, which installs Node 24 and Java 21):
-
-- `pnpm test`: Vitest unit tests in each package.
-- `pnpm test:integration`: `*.int.test.ts` against the Firestore emulator, one package at a time.
-- `services/api/scripts/smoke.ts` (`pnpm --filter @chidock/api run smoke`): four endpoint checks against a deployed API. It reads `API_URL` and `SMOKE_EXPECT_APP_CHECK` (`services/api/scripts/smoke/config.ts`) and prints `PASS <check>` or `FAIL <check>: <reason>`.
-- `pnpm postman` (EP-11): a Postman collection for manual and dev testing.
-
-Workspace packages resolve `@chidock/shared` to TypeScript source in tests through the `@chidock/source` export condition (`packages/shared/package.json`, `services/api/vitest.config.ts`), and to `dist/` in compiled code. Vitest must drop Vite's `module` condition for `@google-cloud/firestore` to load; copy the `nodeConditions` helper from `services/api/vitest.config.ts`.
-
-The agent sandbox denies binding network ports (EP-11, Surprises & Discoveries). The fake feed server, the API process, and the emulator all bind ports, so run `pnpm test:e2e` and `scripts/ci/check.sh` outside the sandbox. They need no credentials.
+The unit and Firestore integration suites continue to cover malformed feeds, failed writes, stale snapshots, and other cases that require controlled data. The deployed suite does not duplicate those destructive scenarios.
 
 ## Plan of Work
 
-**Package shell.** Create `e2e/package.json` as `@chidock/e2e` (`private`, `"type": "module"`), with:
+1. **Package shell.** Create private ESM workspace package `@chidock/e2e` under `e2e/`. Add scripts `typecheck` (`tsc -p tsconfig.json`), `test` (`vitest run --config vitest.config.ts`), and `test:deployed` (`vitest run --config vitest.deployed.config.ts`). Add production dependencies `@google-cloud/firestore@^9`, `vitest@^5`, and `vite@^8`; record exact installed versions. Do not add a root script, a build script, an emulator script, or a `scripts/ci/check.sh` invocation. Include `e2e/**` in EP-13's image context.
 
-- the scripts `typecheck` (`tsc -p tsconfig.json`), `test` (`vitest run`, harness unit tests only), and `test:e2e` (`firebase --config ../firebase.json emulators:exec --only firestore --project demo-chidock "vitest run --config vitest.e2e.config.ts"`);
-- `@chidock/shared` (`workspace:*`) and `@google-cloud/firestore@^9` as dev dependencies.
+2. **Configuration and safe output.** Implement `loadDeployedConfig(env)` to require an HTTPS `API_URL`, nonempty project/app/signer values, a 40-hex `APP_VERSION`, and `CLOUD_RUN_LOCATION=us-central1`. Implement a Vitest reporter that emits only `PASS <scenario>` and `FAIL <scenario>` lines, never assertion diffs, response bodies, errors, URLs, or stack traces. EP-13's adapter additionally discards every child stdout/stderr line that does not match the safe reporter format and emits `FAIL e2e: suite failed` when the process exits nonzero without a safe failure line.
 
-Give the package no `build` script, so `pnpm build` skips it. `e2e/tsconfig.json` extends `../tsconfig.base.json`, sets `noEmit`, and includes `src`, `test`, and both Vitest configs. `e2e/vitest.config.ts` includes `test/unit/**/*.test.ts`. `e2e/vitest.e2e.config.ts` reuses its `resolve` and `ssr` settings, includes `test/**/*.e2e.test.ts`, and sets `fileParallelism: false`, `testTimeout: 30000`, and `hookTimeout: 60000`.
+3. **Helpers.** Implement an HTTP helper with a ten-second timeout that returns status, selected headers, and JSON without logging the request. Implement an App Check helper that calls the existing `mintAppCheckToken` and passes the resulting token only in memory. Implement a Firestore helper using `new Firestore({ projectId })` that reads `stations/latest` and lists snapshot IDs/metadata only. Close clients in `afterAll`. Do not export write, delete, age, or clear helpers.
 
-Add `- e2e` to `packages` in `pnpm-workspace.yaml`, and add the root script `"test:e2e": "pnpm build && pnpm --filter @chidock/e2e run test:e2e"`. Root `pnpm test` and `pnpm typecheck` pick up the new package automatically.
+4. **Deployed scenarios.** Put tests in `e2e/test/deployed/*.test.ts`, with `fileParallelism: false`, 30-second test timeout, and 60-second hook timeout. Use fixed public Chicago landmarks only as request inputs; do not log those inputs. Read the first nearby station result to choose the station-by-ID input rather than hardcoding a live station ID.
 
-**Fixture feeds** (`e2e/src/fixtures.ts`). `buildFeeds(nowSeconds, overrides)` returns GBFS 2.3 `station_information` and `station_status` bodies for seven stations. They are placed so each selection rule has exactly one expected answer for the fixed test points:
-
-- `LOOP`: `41.8781,-87.6298`, the same origin the smoke test uses
-- `NAVY_PIER`: `41.8917,-87.6086`
-- `OHARE`: `41.9742,-87.9073`, with no station within 1500 m
-
-Every `last_reported` is `nowSeconds - 30` except `LoopSilent`, and both feeds set `last_updated` to `nowSeconds - 10` and `ttl` to 60. Records follow the field set of `sampleStationStatusFeed` in `packages/shared/src/testing/feeds.ts`: `num_bikes_available`, `num_ebikes_available`, `num_docks_available`, `is_installed: 1`, `is_renting`, `is_returning`, and `last_reported`. Overrides replace `bikes` or `docks` for named stations. The fixture uses public street corners, and none of its coordinates equals a test input point.
-
-| ID (`FixtureStation`) | Name | lat, lng | Capacity | Bikes (e-bikes) | Docks | Renting / returning | Reported | Distance from LOOP / NAVY_PIER |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `e2e-loop-full-dock` (`LoopFullDock`) | State St & Jackson Blvd | 41.8779, -87.6278 | 5 | 5 (1) | 0 | yes / yes | now − 30 s | 167 m / 2209 m |
-| `e2e-loop-low-bikes` (`LoopLowBikes`) | Dearborn St & Adams St | 41.8800, -87.6295 | 12 | 1 (0) | 11 | yes / yes | now − 30 s | 213 m / 2165 m |
-| `e2e-loop-closed` (`LoopClosed`) | Clark St & Jackson Blvd | 41.8783, -87.6312 | 15 | 8 (0) | 7 | no / no | now − 30 s | 118 m / 2392 m |
-| `e2e-loop-silent` (`LoopSilent`) | Federal St & Jackson Blvd | 41.8786, -87.6292 | 20 | 10 (0) | 10 | yes / yes | now − 7200 s | 75 m / 2243 m |
-| `e2e-pier-full-dock` (`PierFullDock`) | Streeter Dr & Grand Ave | 41.8921, -87.6118 | 10 | 10 (0) | 0 | yes / yes | now − 30 s | 2155 m / 269 m |
-| `e2e-pier-open` (`PierOpen`) | Lake Shore Dr & Ohio St | 41.8912, -87.6112 | 15 | 4 (0) | 11 | yes / yes | now − 30 s | 2120 m / 222 m |
-| `e2e-info-only` (`InfoOnly`) | Columbus Dr & Randolph St | 41.8855, -87.6201 | 10 | — | — | — | absent from `station_status` | — |
-
-Six of seven stations match, above the job's 50% `MIN_MATCHED_RATIO`.
-
-**Privacy scanner** (`e2e/src/privacy.ts`). `findPrivateData(lines, forbidden)` returns one violation per line that contains any forbidden string (case-insensitive), or a query string (the regular expression `/[?&][A-Za-z_]+=/`). A violation reports the line's index and the matched rule name, never the line itself, so failure output does not echo coordinates. `PRIVATE_TEST_INPUTS` exports the forbidden strings used by the scenarios: the six coordinates of `LOOP`, `NAVY_PIER`, and `OHARE` as written in requests (`41.8781`, `-87.6298`, `41.8917`, `-87.6086`, `41.9742`, `-87.9073`), and the search text `navy`.
-
-**Fake feed server** (`e2e/src/gbfsServer.ts`). `startGbfsServer()` listens on `127.0.0.1:0` with `node:http` and serves `/station_information.json` and `/station_status.json`. By default each request returns `200` and `buildFeeds(now, overrides)` computed at request time. `setOverrides` changes the default bodies, `respondWith(path, responder)` replaces one feed's behavior (a status, a raw body, or a delay), and `reset()` restores the defaults and clears the request log. The server records each request's path and `user-agent`.
-
-**Processes** (`e2e/src/processes.ts`). Both helpers fail fast with `FIRESTORE_EMULATOR_HOST is not set; run pnpm test:e2e` when that variable is missing. Both spawn `process.execPath` with the repo root as the working directory and the minimal environment from the Decision Log, and both capture stdout and stderr as lines.
-
-- `runRefreshJob(gbfs, env)` runs `services/refresh-job/dist/main.js` with `SNAPSHOT_WRITER=firestore`, `GCP_PROJECT_ID=demo-chidock`, both feed URLs pointing at the fake server, and `FETCH_TIMEOUT_MS=1000`. It resolves with the exit code and lines, and kills the job after 20 seconds.
-- `startApi(options)` runs `services/api/dist/server.js` with `PORT=0`, `SNAPSHOT_STORE=firestore`, `GCP_PROJECT_ID=demo-chidock`, `MAPS_PROVIDER=fake`, `APP_VERSION=e2e`, `LOG_LEVEL=info`, and `APP_CHECK_ENFORCED` (default `false`). It waits up to 15 seconds for the `server_started` line and returns `{baseUrl, lines, stop()}`. `stop()` sends `SIGTERM` and resolves with the exit code; when startup fails, the error includes the captured stderr.
-
-`e2e/src/http.ts` exports `getJson(baseUrl, path, query, headers)`, which returns `{status, body, headers}` with a 10-second timeout.
-
-**Firestore helpers** (`e2e/src/firestore.ts`). `harnessFirestore()` returns `new Firestore({ projectId: 'demo-chidock' })`. The module also exports:
-
-- `clearSnapshots(db)`, which runs `recursiveDelete` on `stations` and `snapshots`;
-- `readLatest(db)` and `listHistory(db)`, which return the raw documents;
-- `ageLatest(db, seconds)`, which updates only `stations/latest.fetchedAt` to now minus `seconds`.
-
-**Scenarios.** Each test file starts what it needs in `beforeAll`, clears Firestore in `beforeEach` where noted, and stops every process and terminates the Firestore client in `afterAll`. The exact inputs and outputs are in Validation and Acceptance.
-
-**CI and docs.** Add `pnpm test:e2e` to `scripts/ci/check.sh` directly after `pnpm test:integration`; the workflows already install Java 21. Add a "Test layers" section to `docs/agents/TESTING.md` that names the five layers and when to add a test to each:
-
-- unit: logic, with fakes;
-- integration: one service against the emulator;
-- e2e: behavior that crosses the job, Firestore, and the API, or a process-level behavior such as config, ports, signals, or logs;
-- smoke: deployed health, run by `deploy-dev` and `promote-prod`;
-- Postman: manual exploration and dev checks.
-
-The section should also say that e2e and other port-binding tests must run outside the agent sandbox. Add a `pnpm test:e2e` row to the `AGENTS.md` commands table ("End-to-end tests: compiled job and API against the Firestore emulator (needs Java 21)") and an `e2e/` line to its repo layout block.
+5. **Test-layer documentation.** Update `docs/agents/TESTING.md` to distinguish unit, single-service integration, dev-only e2e, authenticated smoke, and manual Postman checks. State explicitly that e2e is invoked only by Cloud Deploy dev verification and must not be added to local or PR check scripts. Add `e2e/` to the `AGENTS.md` layout as “Dev-only end-to-end verification (run by Cloud Deploy)” and do not add a local e2e command.
 
 ## Concrete Steps
 
-From the repo root:
+All agent commands run from the repository root and are credential-free. They never run `test:deployed`.
 
 ```sh
 git switch main && git pull --ff-only
 git switch -c codex/ep-12-e2e-tests
-# after creating e2e/package.json and editing pnpm-workspace.yaml
+# After creating the package shell:
 pnpm install
-pnpm typecheck && pnpm lint
-```
 
-Harness unit tests (no emulator, no ports):
-
-```sh
+# Red, then green for pure helpers and the safe reporter:
 pnpm --filter @chidock/e2e run test
-# red (stubs): fixtures.test.ts and privacy.test.ts fail on assertions
-# green: all tests in test/unit pass
-```
+pnpm --filter @chidock/e2e run typecheck
 
-Full suite, outside the agent sandbox:
-
-```sh
-pnpm test:e2e
-# expected tail:
-#  Test Files  5 passed (5)
-#       Tests  N passed (N)
-```
-
-Focused run while iterating (build once, then one file):
-
-```sh
-pnpm build
-pnpm --filter @chidock/e2e exec firebase --config ../firebase.json emulators:exec --only firestore --project demo-chidock "vitest run --config vitest.e2e.config.ts test/pipeline.e2e.test.ts"
-```
-
-Final checks:
-
-```sh
+# Final local validation; none of these commands executes the deployed e2e suite.
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:integration
 bash scripts/ci/check.sh
+git diff --check
 ```
+
+The live `test:deployed` script is invoked only by EP-13's Cloud Deploy adapter through the image's Vitest entrypoint. Do not run it from a developer shell, PR workflow, or local check script. The human acceptance is EP-13's dev rollout and failed-promotion negative check; it needs no local credentials or emulator.
 
 ## Validation and Acceptance
 
-**Harness unit tests** (`pnpm --filter @chidock/e2e run test`):
+Pure helpers follow red-green-refactor. Configuration tests must reject missing values, non-HTTPS URLs, malformed versions, and a non-dev region. HTTP/App Check tests use fakes to prove timeouts, in-memory token handling, and sanitized errors. Reporter tests include assertion text containing a coordinate, search value, URL, and token sentinel and prove none reaches output. Firestore tests prove the helper exposes reads only. Each test first fails on an assertion against a stub, then passes.
 
-- `e2e/test/unit/fixtures.test.ts`: `buildFeeds(1_800_000_000)` parses with `parseStationInformation` and `parseStationStatus` from `@chidock/shared`. `mergeFeeds` gives `stationCount` 6 and exactly the six matched IDs from the fixture table. `LoopSilent` has `lastReported` 1_799_992_800, every other station 1_799_999_970. An override `{ [LoopLowBikes]: { bikes: 3 } }` changes only that station. Red: a stub that returns feeds with empty `stations` arrays fails on the count.
-- `e2e/test/unit/privacy.test.ts`: flags a line containing `41.8781`; flags `"NAVY"` case-insensitively; flags `GET /v1/trip?from=1,2`; returns `[]` for `{"event":"request","method":"GET","route":"/v1/trip","statusCode":200}`; never includes the line text in a violation. Red: a stub returning `[]` fails the first three cases.
+The deployed suite has these scenarios, all against dev:
 
-**Pipeline** (`e2e/test/pipeline.e2e.test.ts`). `beforeAll` starts the feed server, clears Firestore, runs the job once, and starts the API.
+| Scenario | Expected evidence |
+| --- | --- |
+| D1 refresh and snapshot | After EP-13's refresh execution, `stations/latest` has `stationCount >= 1500`, a recent `fetchedAt`, and the expected station-record shape; at least one history snapshot exists. No test writes data. |
+| D2 health and version | `/health` returns 200 with `ok: true` and the release's full 40-hex `APP_VERSION`. |
+| D3 App Check | `/v1/stations/nearby` without a token returns 401 `APP_CHECK_REQUIRED`; the same request with a freshly minted token succeeds. |
+| D4 nearby stations | A pickup request with `min=1` returns a nonempty array with required station/count fields, ascending distances, `stale: false`, and snapshot age at most 600 seconds. |
+| D5 station by ID | The first D4 station can be fetched by ID with matching counts; a deliberately absent ID returns 404 `STATION_NOT_FOUND`. |
+| D6 trip | The public Loop-to-Navy-Pier request returns 200 with outcome `ok` or `walk_instead`; an `ok` result has distinct pickup/dropoff stations, three legs ordered walk/ride/walk, and a fresh snapshot. |
+| D7 place search | The configured dev provider returns 200 and at least one result with a nonempty place ID and name. |
+| D8 validation | An invalid latitude returns 400 `VALIDATION_ERROR`; no response body or request URL appears in test output. |
+| D9 API rate limit | At most 61 sequential authenticated nearby requests produce 429 `RATE_LIMITED`; earlier 429 responses are allowed if shared dev runner traffic consumed part of the limit, but every response must be 200 or 429. |
+| D10 search rate limit | At most 21 sequential place-search requests produce 429 with a `retry-after` header; every response is 200 or 429. |
+| D11 safe reporting | Passing and intentionally failing reporter fixtures emit only scenario names and safe failure codes, never URLs, coordinates, search values, tokens, response bodies, or stack traces. |
 
-| # | Input | Expected |
-| --- | --- | --- |
-| P1 | the first job run | exit code 0; the last log line has `event: "snapshot_written"` and `stationCount: 6`; the feed server saw one request to each feed, each with `user-agent: chidock-refresh-job` |
-| P2 | read `stations/latest` and `snapshots` | `latest.stationCount` is 6; `snapshots` holds exactly one document, whose ID is `snapshotDocumentId(fetchedAt)` and whose `expireAt` is `fetchedAt` + 86 400 000 ms |
-| P3 | `GET /health` | 200 `{"ok":true,"version":"e2e"}` |
-| P4 | `GET /v1/stations/nearby?lat=41.8781&lng=-87.6298&mode=pickup` | 200; station IDs `[e2e-loop-full-dock, e2e-pier-open, e2e-pier-full-dock]`; `distanceMeters` ascending; `snapshot.stale` false; `snapshot.ageSeconds` ≤ 60; `snapshot.fetchedAt` equals P1's logged `fetchedAt` |
-| P5 | the same with `min=1`, then with `mode=dropoff` | `[e2e-loop-full-dock, e2e-loop-low-bikes, e2e-pier-open, e2e-pier-full-dock]`; then `[e2e-loop-low-bikes, e2e-pier-open]` |
-| P6 | `GET /v1/stations/e2e-loop-full-dock` with `mode=dropoff`, `mode=pickup`, no mode; `GET /v1/stations/e2e-info-only` | `meetsThreshold` false, `bikes` 5, `ebikes` 1, `docks` 0; then `meetsThreshold` true; then no `meetsThreshold` key; then 404 `STATION_NOT_FOUND` |
-| P7 | `GET /v1/trip?from=41.8781,-87.6298&to=41.8917,-87.6086`; the same with `minBikes=6`; `to=41.9742,-87.9073` | outcome `ok`, pickup `e2e-loop-full-dock`, dropoff `e2e-pier-open`, leg kinds `[walk, ride, walk]`, warnings `[]`; then pickup `e2e-loop-full-dock` with warnings `[LOW_AVAILABILITY_PICKUP]`; then outcome `destination_outside_service_area`, `pickup` null, `legs` `[]` |
-| P8 | `GET /v1/places/search?q=navy` | 200; `places[0].name` is `Navy Pier` |
-| P9 | wait until the clock's second changes (so the history IDs differ), set override `LoopLowBikes` bikes 3, run the job again, repeat P4 | exit 0; IDs `[e2e-loop-full-dock, e2e-loop-low-bikes, e2e-pier-open, e2e-pier-full-dock]`; `snapshot.fetchedAt` later than in P4; `snapshots` holds two documents. This shows the API reads fresh data on every request |
-
-**Failures** (`e2e/test/failures.e2e.test.ts`). `beforeAll` starts the feed server and one API; `beforeEach` clears Firestore and resets the feed server.
-
-| # | Setup | Expected |
-| --- | --- | --- |
-| F1 | empty Firestore | `GET /v1/stations/nearby` (LOOP, pickup) and `GET /v1/trip` (LOOP to NAVY_PIER) return 503 `SNAPSHOT_UNAVAILABLE`; `GET /health` returns 200 |
-| F2 | a good run, then `station_status` returns 503 | second run exits 1, last line `event: "refresh_failed"`, `reason: "HTTP_STATUS"` |
-| F3 | a good run, then `station_information` returns 200 with body `not json` | exit 1, `reason: "INVALID_JSON"` |
-| F4 | a good run, then `station_status` returns 200 with `{"data":{}}` | exit 1, `reason: "INVALID_SHAPE"` |
-| F5 | a good run, then `station_status` lists only `e2e-loop-full-dock` | exit 1, `reason: "TOO_FEW_MATCHED"` |
-| F6 | a good run, then `station_status` waits 3000 ms before answering | exit 1, `reason: "NETWORK"` |
-| F7 | a good run, then `ageLatest(db, 900)` | nearby returns 200 with stations, `snapshot.stale` true, `ageSeconds` ≥ 900 |
-| F8 | override `PierOpen` docks 0 and `LoopLowBikes` docks 0, then a good run | `GET /v1/trip` LOOP to NAVY_PIER returns 503 `NO_USABLE_STATION` |
-
-For F2–F6, `stations/latest.fetchedAt` and `stationCount` equal their values after the good run, `snapshots` still holds one document, and nearby still returns 200 with that `fetchedAt`. F2–F6 are one table-driven test.
-
-**Guards** (`e2e/test/guards.e2e.test.ts`). Each guard starts its own API, so rate-limit counters start at zero.
-
-- G1: an API with `APP_CHECK_ENFORCED=true`. `GET /v1/stations/nearby` without the header returns 401 `APP_CHECK_REQUIRED`; `GET /health` returns 200.
-- G2: 60 `GET /v1/stations/nearby` requests return statuses other than 429; the 61st returns 429 `RATE_LIMITED`.
-- G3: 20 `GET /v1/places/search?q=navy` requests return 200; the 21st returns 429 `RATE_LIMITED` with a `retry-after` header.
-- G4: `stop()` resolves with exit code 0, and the API's lines include `event: "server_stopping"` with `signal: "SIGTERM"`.
-
-**Smoke** (`e2e/test/smoke.e2e.test.ts`). S1: after a good job run and with an API running, spawn `pnpm --filter @chidock/api run smoke` with `API_URL=<baseUrl>`, `SMOKE_EXPECT_APP_CHECK=false`, `PATH`, and `HOME`. Its `PASS` and `FAIL` lines, in order, are exactly these four, and it exits 0:
-
-- `PASS health`
-- `PASS nearby (stations=3, snapshotAge=<n>s)`
-- `PASS trip (outcome=ok)`
-- `PASS places-search`
-
-**Privacy** (`e2e/test/privacy.e2e.test.ts`). V1: run the job, start the API, and make every P4–P8 request plus one invalid request (`lat=999`, expecting 400 `VALIDATION_ERROR`). `findPrivateData(jobLines + apiLines, PRIVATE_TEST_INPUTS)` returns `[]`. At least one API line has `event: "request"` and `route: "/v1/trip"`, and no API line has a `url` key.
-
-**Stronger red checks.** Run each of these once, record the observed failure in Artifacts and Notes, and revert the edit with `git restore`. None is committed.
-
-1. Contract drift: in `services/refresh-job/src/writers/firestore.ts`, write `stationTotal` instead of `stationCount`, then run `pnpm test:e2e`. Expect P4–P9 to fail with 503 (the API's `parseSnapshot` rejects the document) while every unit and integration test still passes.
-2. Retention: in `services/refresh-job/src/run.ts`, move `writer.write` above the matched-ratio check. Expect F5 to fail on the unchanged `fetchedAt`.
-3. Privacy: in `services/api/src/logging.ts`, add `url: request.url` to the request log. Expect V1 to fail, reporting the violated rule without printing the line.
-4. Shutdown: in `e2e/src/processes.ts`, send `SIGKILL` instead of `SIGTERM`. Expect G4 to fail on the exit code.
-
-Every other scenario gets its red step from a temporarily wrong expected value (for example P3 expecting `version: "dev"`), observed as an assertion failure.
-
-**Repository checks.** `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`, and `bash scripts/ci/check.sh` all exit 0 outside the sandbox. A second `pnpm test:e2e` run right after the first also passes, which proves scenarios clean up after themselves.
+Local acceptance is complete when `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, and `bash scripts/ci/check.sh` pass without invoking `test:deployed`. Live acceptance requires a successful EP-13 dev rollout with D1–D10 passing and D11 proven by helper tests. A deliberately failing dev rollout must remain non-`SUCCEEDED`, and EP-13's promotion harness must reject it before creating a prod rollout. Never intentionally damage dev data to produce the negative case.
 
 ## Idempotence and Recovery
 
-Every step can be repeated. `pnpm test:e2e` rebuilds, starts a fresh emulator with no data, and clears Firestore between scenarios, so a failed run leaves nothing behind. If a run is interrupted and leaves a process on the emulator port, `lsof -i :8080` finds it; stop that process and run again. Spawned API and job processes are killed in `afterAll` and by Vitest's exit. If one survives an interrupted run, it listens on a random port and does no harm; `pkill -f services/api/dist/server.js` removes it.
+Pure unit tests are repeatable. The deployed suite reads the current snapshot and creates no Firestore documents, jobs, schedules, or configuration changes. Rate-limit counters are per API instance and reset with later revisions; reruns allow an already-consumed limit. If live availability changes a trip outcome, the test accepts the two successful public outcomes and smoke still rejects actual routing failures.
 
-Sabotage edits for red checks touch tracked files; run `git status` after each, and `git restore <file>` before continuing. To back the plan out, revert the branch: the only edits outside `e2e/` are one line each in `pnpm-workspace.yaml`, the root `package.json`, and `scripts/ci/check.sh`, plus the docs.
+If the suite fails, Cloud Deploy marks dev verification and the rollout failed. Fix the code or configuration and rerun the same release to create a fresh dev rollout, or roll back dev with EP-13's runbook. Do not retry by skipping scenarios, weakening privacy checks, running the suite against prod, or promoting with a failed dev rollout.
 
 ## Artifacts and Notes
 
-The expected API start line (the harness parses `port`):
+Expected safe output:
 
-```json
-{"severity":"INFO","time":"2026-11-07T18:00:00.000Z","event":"server_started","port":53411,"version":"e2e","message":"Server listening"}
+```text
+PASS refresh-and-snapshot
+PASS health-and-version
+PASS app-check
+PASS nearby-stations
+PASS trip
+FAIL rate-limit
 ```
 
-The expected job lines:
-
-```json
-{"severity":"INFO","message":"snapshot written","event":"snapshot_written","stationCount":6,"bytes":1234,"fetchedAt":"2026-11-07T18:00:00.123Z","durationMs":40,"stats":{}}
-{"severity":"ERROR","message":"station_status returned HTTP 503","event":"refresh_failed","reason":"HTTP_STATUS"}
-```
-
-Record here during execution: installed versions (`@google-cloud/firestore`), red and green output for each unit test, the four stronger red checks, and the final suite summary with its wall time. Record privacy failures only as counts and rule names.
+Record installed dependency versions and red/green helper-test output here. EP-13 records the Cloud Build build ID, Cloud Deploy dev rollout ID, safe PASS lines, and the negative promotion result. Do not record request URLs, coordinates, search text, tokens, raw SDK errors, or assertion response bodies.
 
 ## Interfaces and Dependencies
 
-Files at completion:
-
-- `e2e/package.json`, `e2e/tsconfig.json`, `e2e/vitest.config.ts`, `e2e/vitest.e2e.config.ts`
-- `e2e/src/fixtures.ts`, `e2e/src/privacy.ts`, `e2e/src/gbfsServer.ts`, `e2e/src/processes.ts`, `e2e/src/firestore.ts`, `e2e/src/http.ts`
-- `e2e/test/unit/fixtures.test.ts`, `e2e/test/unit/privacy.test.ts`
-- `e2e/test/pipeline.e2e.test.ts`, `e2e/test/failures.e2e.test.ts`, `e2e/test/guards.e2e.test.ts`, `e2e/test/smoke.e2e.test.ts`, `e2e/test/privacy.e2e.test.ts`
-
-Interfaces:
-
-```ts
-// e2e/src/fixtures.ts
-export enum FixtureStation {
-  LoopFullDock = 'e2e-loop-full-dock',
-  LoopLowBikes = 'e2e-loop-low-bikes',
-  LoopClosed = 'e2e-loop-closed',
-  LoopSilent = 'e2e-loop-silent',
-  PierFullDock = 'e2e-pier-full-dock',
-  PierOpen = 'e2e-pier-open',
-  InfoOnly = 'e2e-info-only',
-}
-export interface Point { lat: number; lng: number }
-export const LOOP: Point;      // 41.8781, -87.6298
-export const NAVY_PIER: Point; // 41.8917, -87.6086
-export const OHARE: Point;     // 41.9742, -87.9073
-export interface StationOverride { bikes?: number; docks?: number }
-export type FeedOverrides = Partial<Record<FixtureStation, StationOverride>>;
-export interface FixtureFeeds { stationInformation: unknown; stationStatus: unknown }
-export function buildFeeds(nowSeconds: number, overrides?: FeedOverrides): FixtureFeeds;
-
-// e2e/src/privacy.ts
-export enum PrivacyRule { ForbiddenText = 'forbidden_text', QueryString = 'query_string' }
-export interface PrivacyViolation { lineIndex: number; rule: PrivacyRule }
-export const PRIVATE_TEST_INPUTS: readonly string[];
-export function findPrivateData(lines: readonly string[], forbidden: readonly string[]): PrivacyViolation[];
-
-// e2e/src/gbfsServer.ts
-export enum FeedPath {
-  StationInformation = '/station_information.json',
-  StationStatus = '/station_status.json',
-}
-export interface FeedResponse { status: number; body: string; delayMs?: number }
-export interface GbfsServer {
-  readonly stationInformationUrl: string;
-  readonly stationStatusUrl: string;
-  readonly requests: ReadonlyArray<{ path: string; userAgent: string | undefined }>;
-  setOverrides(overrides: FeedOverrides): void;
-  respondWith(path: FeedPath, responder: (nowSeconds: number) => FeedResponse): void;
-  reset(): void;
-  close(): Promise<void>;
-}
-export function startGbfsServer(): Promise<GbfsServer>;
-
-// e2e/src/processes.ts
-export const E2E_PROJECT_ID = 'demo-chidock';
-export const E2E_APP_VERSION = 'e2e';
-export interface JobResult { code: number | null; lines: string[] }
-export function runRefreshJob(gbfs: GbfsServer, env?: Record<string, string>): Promise<JobResult>;
-export interface ApiOptions { appCheckEnforced?: boolean }
-export interface ApiProcess { baseUrl: string; lines: string[]; stop(): Promise<number | null> }
-export function startApi(options?: ApiOptions): Promise<ApiProcess>;
-
-// e2e/src/http.ts
-export interface JsonResponse { status: number; body: unknown; headers: Headers }
-export function getJson(
-  baseUrl: string,
-  path: string,
-  query?: Record<string, string>,
-  headers?: Record<string, string>,
-): Promise<JsonResponse>;
-
-// e2e/src/firestore.ts
-export function harnessFirestore(): Firestore;
-export function clearSnapshots(db: Firestore): Promise<void>;
-export function readLatest(db: Firestore): Promise<DocumentData | undefined>;
-export function listHistory(db: Firestore): Promise<Array<{ id: string; data: DocumentData }>>;
-export function ageLatest(db: Firestore, seconds: number): Promise<void>;
-```
-
-Scripts: root `test:e2e`; `@chidock/e2e` `typecheck`, `test`, `test:e2e`. Environment variables consumed: `FIRESTORE_EMULATOR_HOST` (set by `emulators:exec`) and `PATH`. Libraries: `@google-cloud/firestore@^9` and `@chidock/shared` (`workspace:*`) as dev dependencies; Vitest, Vite, `firebase-tools`, and `tsx` from the root. Java 21 for the emulator.
-
-Consumed interfaces: the compiled entry points `services/refresh-job/dist/main.js` and `services/api/dist/server.js` (EP-02, EP-03); their environment variables and log events listed in Context and Orientation; the HTTP API and error codes (EP-03, EP-04); the smoke script and its `SMOKE_EXPECT_APP_CHECK=false` mode (EP-05); `parseStationInformation`, `parseStationStatus`, `mergeFeeds`, and `snapshotDocumentId` from `@chidock/shared` (EP-01). Cloud resources: none.
-
+- **Package:** `@chidock/e2e` at `e2e/`, with `typecheck`, `test`, and `test:deployed`; no root e2e command and no CI invocation.
+- **Runtime inputs:** `API_URL`, `GCP_PROJECT_ID`, `CLOUD_RUN_LOCATION`, `FIREBASE_IOS_APP_ID`, `SMOKE_SERVICE_ACCOUNT`, and `APP_VERSION`. `CLOUD_DEPLOY_TARGET=chidock-dev` is required by EP-13 before invocation.
+- **Configuration:** `loadDeployedConfig(env)` returns validated deployed configuration; the deployed Vitest config uses `fileParallelism: false` and the safe reporter.
+- **Permissions:** dev-only `roles/datastore.viewer` for the Cloud Deploy execution account, plus its existing refresh execution and App Check signer impersonation. No write or prod grant.
+- **Dependencies:** production `@google-cloud/firestore@^9`, `vitest@^5`, and `vite@^8`; the existing API smoke token-minting helper is the only service import.
+- **Execution dependency:** EP-13 invokes `test:deployed` after refresh and authenticated smoke, and only in the dev verification container. Local checks and prod verification do not invoke it.

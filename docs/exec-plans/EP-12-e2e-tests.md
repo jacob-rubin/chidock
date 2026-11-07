@@ -18,6 +18,7 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 
 - [x] (2026-11-07 17:45Z) Revised the unstarted plan from a local emulator suite to a dev-only Cloud Deploy verification suite at the owner's request.
 - [x] (2026-11-07 18:25Z) Removed the deployed rate-limit scenarios after PR review: dev runs up to two API instances with per-process counters, so a healthy deployment cannot guarantee a 429. Unit tests keep the exact thresholds.
+- [x] (2026-11-07 19:04Z) Applied the snapshot-consistency review fix: D4/D5 compare counts only for matching snapshot timestamps, retry within fixed attempt/time limits, and require focused helper tests. Validated plan structure, shell syntax, and whitespace; the harness remains unimplemented.
 - [ ] Confirm EP-02, EP-03, and EP-04 are done and EP-11 is merged; create `codex/ep-12-e2e-tests` from up-to-date `main`.
 - [ ] Add the package shell and failing configuration/output-sanitization unit tests; observe them fail on assertions against stubs, then pass after implementation.
 - [ ] Implement the deployed API, App Check, Firestore, and HTTP helpers with focused unit tests using fakes.
@@ -28,7 +29,7 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 
 ## Surprises & Discoveries
 
-None yet.
+- Both station endpoints read `stations/latest` independently and return `snapshot.fetchedAt`. Dev's scheduler can publish a new snapshot between D4 and D5, so count equality across different timestamps is not a valid invariant.
 
 ## Decision Log
 
@@ -41,10 +42,11 @@ None yet.
 - Decision: sanitize all child-process output before Cloud Deploy logs it. Rationale: default test reporters and SDK errors can include request URLs, query values, coordinates, or tokens. Date: 2026-11-07.
 - Decision: no local e2e red run is required. Rationale: the owner excluded local execution; helper tests provide red-green evidence, the first dev run provides live evidence, and EP-13's credential-free promotion harness proves failed dev verification blocks promotion. Date: 2026-11-07.
 - Decision: leave rate limits out of the deployed suite. Rationale: dev allows two API instances (`api_max_instances = 2`) and `@fastify/rate-limit` counts per process, so 61 nearby or 21 search requests spread across instances can all succeed and fail a healthy promotion gate. `services/api/test/rateLimit.test.ts` and `services/api/test/trip/routes.test.ts` already prove the exact 60 and 20 per-minute limits against a single process. Date: 2026-11-07.
+- Decision: compare D4/D5 counts only when both responses have the same `snapshot.fetchedAt`, retrying the nearby/ID pair at most three times within a shared 25-second deadline when timestamps differ. Rationale: live refreshes may legitimately change counts; equal-snapshot count mismatches must still fail immediately, and continuous churn must fail with a safe code instead of skipping assertions. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
-The dev-only design is documented; the harness has not been implemented or run.
+The dev-only design is documented, including snapshot-consistent D4/D5 count checks with bounded retries. The harness has not been implemented or run.
 
 ## Context and Orientation
 
@@ -70,6 +72,8 @@ The unit and Firestore integration suites continue to cover malformed feeds, fai
 3. **Helpers.** Implement an HTTP helper with a ten-second timeout that returns status, selected headers, and JSON without logging the request. Implement an App Check helper that calls the existing `mintAppCheckToken` and passes the resulting token only in memory. Implement a Firestore helper using `new Firestore({ projectId })` that reads `stations/latest` and lists snapshot IDs/metadata only. Close clients in `afterAll`. Do not export write, delete, age, or clear helpers.
 
 4. **Deployed scenarios.** Put tests in `e2e/test/deployed/*.test.ts`, with `fileParallelism: false`, 30-second test timeout, and 60-second hook timeout. Use fixed public Chicago landmarks only as request inputs; do not log those inputs. Read the first nearby station result to choose the station-by-ID input rather than hardcoding a live station ID.
+
+   Implement the D4/D5 consistency check as one paired operation: issue a nearby request, validate D4, choose its first station, fetch that ID, and compare counts only if both `snapshot.fetchedAt` values match. If the timestamps differ, repeat both requests and select the first station from the new nearby response; never compare against an earlier attempt. Allow at most three pairs within a shared 25-second deadline, capping each HTTP timeout at the smaller of ten seconds and the remaining budget. On exhausted attempts or deadline, fail with the static code `SNAPSHOT_CHANGED`, without timestamps or response data in output. A count mismatch with equal timestamps, an HTTP failure, or an invalid response fails immediately; do not retry those failures. Keep the deliberately absent-ID 404 assertion independent of this retry loop.
 
 5. **Test-layer documentation.** Update `docs/agents/TESTING.md` to distinguish unit, single-service integration, dev-only e2e, authenticated smoke, and manual Postman checks. State explicitly that e2e is invoked only by Cloud Deploy dev verification and must not be added to local or PR check scripts. Add `e2e/` to the `AGENTS.md` layout as “Dev-only end-to-end verification (run by Cloud Deploy)” and do not add a local e2e command.
 
@@ -102,6 +106,8 @@ The live `test:deployed` script is invoked only by EP-13's Cloud Deploy adapter 
 
 Pure helpers follow red-green-refactor. Configuration tests must reject missing values, non-HTTPS URLs, malformed versions, and a non-dev region. HTTP/App Check tests use fakes to prove timeouts, in-memory token handling, and sanitized errors. Reporter tests include assertion text containing a coordinate, search value, URL, and token sentinel and prove none reaches output. Firestore tests prove the helper exposes reads only. Each test first fails on an assertion against a stub, then passes.
 
+The D4/D5 paired-operation helper has focused tests with fake HTTP responses and a fake clock: equal timestamps and counts pass; different timestamps and changed counts cause a fresh pair and then pass when that pair agrees; equal timestamps with mismatched counts fail without retry; HTTP/shape failures fail without retry; persistent timestamp changes stop after three pairs or the 25-second deadline and emit only `SNAPSHOT_CHANGED`. Assert that retried ID requests use the latest nearby station and that request timeouts respect the remaining deadline. These helper tests do not invoke the deployed suite.
+
 The deployed suite has these scenarios, all against dev. Rate limits are excluded because dev can run two API instances with separate in-memory counters; the API unit tests cover the exact thresholds.
 
 | Scenario | Expected evidence |
@@ -110,7 +116,7 @@ The deployed suite has these scenarios, all against dev. Rate limits are exclude
 | D2 health and version | `/health` returns 200 with `ok: true` and the release's full 40-hex `APP_VERSION`. |
 | D3 App Check | `/v1/stations/nearby` without a token returns 401 `APP_CHECK_REQUIRED`; the same request with a freshly minted token succeeds. |
 | D4 nearby stations | A pickup request with `min=1` returns a nonempty array with required station/count fields, ascending distances, `stale: false`, and snapshot age at most 600 seconds. |
-| D5 station by ID | The first D4 station can be fetched by ID with matching counts; a deliberately absent ID returns 404 `STATION_NOT_FOUND`. |
+| D5 station by ID | The first station from a fresh D4 response can be fetched by ID with matching counts when both `snapshot.fetchedAt` values agree. Different timestamps retry the pair at most three times within 25 seconds; exhaustion fails with `SNAPSHOT_CHANGED`. Equal-timestamp count mismatches fail immediately. Independently, a deliberately absent ID returns 404 `STATION_NOT_FOUND`. |
 | D6 trip | The public Loop-to-Navy-Pier request returns 200 with outcome `ok` or `walk_instead`; an `ok` result has distinct pickup/dropoff stations, three legs ordered walk/ride/walk, and a fresh snapshot. |
 | D7 place search | The configured dev provider returns 200 and at least one result with a nonempty place ID and name. |
 | D8 validation | An invalid latitude returns 400 `VALIDATION_ERROR`; no response body or request URL appears in test output. |
@@ -122,9 +128,13 @@ Local acceptance is complete when `pnpm lint`, `pnpm typecheck`, `pnpm test`, `p
 
 Pure unit tests are repeatable. The deployed suite reads the current snapshot and creates no Firestore documents, jobs, schedules, or configuration changes. If live availability changes a trip outcome, the test accepts the two successful public outcomes and smoke still rejects actual routing failures.
 
+D4/D5 retries only pairs whose snapshot timestamps differ, within the fixed attempt and time limits. Retry exhaustion fails verification; it never reports a pass or skipped count assertion. Do not pause the scheduler or write snapshots to stabilize this check.
+
 If the suite fails, Cloud Deploy marks dev verification and the rollout failed. Fix the code or configuration and rerun the same release to create a fresh dev rollout, or roll back dev with EP-13's runbook. Do not retry by skipping scenarios, weakening privacy checks, running the suite against prod, or promoting with a failed dev rollout.
 
 ## Artifacts and Notes
+
+Review-fix validation on 2026-11-07: a Python standard-library check confirmed both revised plans have the twelve required sections in order and balanced code fences. `bash -n` passed for all three shell blocks across EP-12 and EP-13 after placeholder substitution; commands were parsed only. `git diff --check` passed. Documentation-only edits require no failing behavioral test under `docs/agents/TESTING.md`; no application, deployed e2e, or cloud checks were run.
 
 Expected safe output:
 

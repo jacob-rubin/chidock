@@ -28,8 +28,9 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
 | [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
 | [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | in progress |
-| [EP-12](EP-12-e2e-tests.md) | End-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges) | `e2e/**` | N | not started |
-| [EP-13](EP-13-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | not started |
+| [EP-12](EP-12-e2e-tests.md) | Dev end-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges); EP-13 performs live acceptance | `e2e/**` | Y | not started |
+| [EP-13](EP-13-cloud-build-deploy.md) | Cloud Build and Cloud Deploy | EP-05 through EP-08 and EP-12 merged implementations (owner-approved rollout exception) | `deploy/scripts/**`, deployment workflows/helpers, API smoke and dev e2e integration, ops/environment/delivery Terraform, deployment docs | Y | in progress |
+| [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | not started |
 
 ## Dependencies
 
@@ -48,7 +49,8 @@ flowchart LR
     EP10["EP-10 Node 26 pnpm install compatibility"]
     EP11["EP-11 Postman collection"]
     EP12["EP-12 E2E test harness"]
-    EP13["EP-13 Review, cleanup, final acceptance"]
+    EP13["EP-13 Cloud Build + Cloud Deploy"]
+    EP14["EP-14 Review, cleanup, final acceptance"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -68,9 +70,15 @@ flowchart LR
     EP03 --> EP12
     EP04 --> EP12
     EP05 --> EP13
+    EP06 --> EP13
+    EP07 --> EP13
     EP08 --> EP13
-    EP11 --> EP13
     EP12 --> EP13
+    EP05 --> EP14
+    EP08 --> EP14
+    EP11 --> EP14
+    EP12 --> EP14
+    EP13 --> EP14
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -80,11 +88,27 @@ flowchart LR
 
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
 
-EP-12 can run as soon as EP-11's pull request merges, in parallel with the remaining EP-08 human steps, because it needs no cloud resources. EP-13 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`.
+EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`.
+
+## Design revision — 2026-11-07
+
+The owner selected Cloud Build for image builds and Cloud Deploy for dev/prod delivery, with all delivery resources in the ops project. GitHub Actions remains responsible only for credential-free PR checks. Version tags still promote the exact tested images without rebuilding or an approval gate.
+
+EP-13 adds a `terraform/delivery` root and uses Terraform-provided Cloud Deploy parameters so runtime values remain Terraform-owned without build-time state access. The delivery root also defines both Cloud Build triggers with complete inline build steps and publishes Terraform-rendered Skaffold/Cloud Run configuration to a private versioned GCS bucket; standalone Cloud Build, Skaffold, and Cloud Run YAML files are eliminated. It replaces GitHub deployment workflows, WIF, and custom promotion artifacts with commit-named Cloud Deploy releases and verification rollouts. EP-12 now targets only the deployed dev environment; its e2e suite is a required dev verification step and never runs locally, in PR CI, or in prod. A failed dev e2e run prevents prod promotion.
+
+This revision authors or updates only EP-12, EP-13, EP-14, and this index; it creates no branch, commit, cloud resource, or pipeline implementation. Existing plan statuses are preserved. Validation confirms the required section order, local Markdown links, shell syntax after placeholder substitution, and clean diff whitespace.
+
+## Plan numbering revision — 2026-11-07
+
+The owner moved the Cloud Build/Deploy migration from EP-14 to EP-13 so it runs before the final review and cleanup, now EP-14. File names, branch names, plan links, and dependencies reflect that order. EP-10 was already marked `done` in both the plan and this index; its status remains unchanged.
+
+## Review revision — 2026-11-07
+
+PR review findings were verified against Cloud Deploy, Cloud Build, and pack sources before EP-12 and EP-13 changed. Each Cloud Deploy target now deploys only the API service, and a predeploy hook applies the release's refresh-job digest; build callers receive the actAs grants Cloud Deploy requires; pack builds from an explicitly staged context; red evidence must come from assertion failures; and the deployed e2e suite no longer asserts rate limits that per-instance counters cannot guarantee.
 
 ## Plans added — 2026-11-07
 
-The owner added two closing plans. EP-12 adds a local end-to-end suite (`pnpm test:e2e`). It runs the compiled refresh job and API against a fake GBFS server and the Firestore emulator, and joins `scripts/ci/check.sh`. EP-13 reviews the whole backend and records the results in a Findings table and a Backend requirement matrix, then fixes only the findings the owner accepts. It finishes with a post-cleanup release verified in dev and prod. This revision changes documentation only; no statuses of existing plans changed.
+The owner added two closing plans. EP-12 originally proposed a local end-to-end suite against a fake GBFS server and the Firestore emulator; the later 2026-11-07 design revision above supersedes that execution model before implementation and makes the suite dev-only. EP-14 reviews the whole backend and records the results in a Findings table and a Backend requirement matrix, then fixes only the findings the owner accepts. It finishes with a post-cleanup release verified in dev and prod. This revision changes documentation only; no statuses of existing plans changed.
 
 ## Design revision — 2026-10-16
 

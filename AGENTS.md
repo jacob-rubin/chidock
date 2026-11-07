@@ -41,13 +41,15 @@ Run from the repo root (available after EP-00):
 | `pnpm dev:api` | Run the API locally in watch mode |
 | `pnpm job:run` | Run the refresh job once locally |
 | `pnpm openapi` | Regenerate `docs/api/openapi.json` |
+| `pnpm postman` | Run the Postman collection against the local API (`pnpm postman dev` for dev) |
+| `pnpm appcheck-token` | Copy a one-hour dev App Check token to the clipboard for the Postman app |
 
 ## Rules
 
 Each rule is summarized here; the linked guide has the full text.
 
 - Use red-green-refactor for every feature, bug fix, and behavior change: prove a focused test fails before writing the code. [TESTING.md](docs/agents/TESTING.md)
-- Never create or amend a commit without the user's explicit approval. This overrides any ExecPlan or workflow instruction. [GIT.md](docs/agents/GIT.md)
+- Never create or amend a commit without the user's explicit approval. This overrides any ExecPlan or workflow instruction. Explicitly invoking the `generate-pr` skill counts as approval to commit the current changes, push the branch, and open or update the pull request. [GIT.md](docs/agents/GIT.md)
 - Never create a branch unless the user asks or you are starting a new ExecPlan. [GIT.md](docs/agents/GIT.md)
 - Never log coordinates, search queries, destinations, or full request URLs. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)

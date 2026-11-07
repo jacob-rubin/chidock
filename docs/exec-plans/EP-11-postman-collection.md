@@ -19,21 +19,29 @@ Dev requires a Firebase App Check token. This plan adds a Terraform-managed gran
 
 ## Progress
 
-- [ ] Confirm EP-03 and EP-04 are `done` in `docs/exec-plans/README.md`, then create `codex/ep-11-postman-collection` from an up-to-date `main`.
-- [ ] Install `newman@^6` and `@types/newman@^5` as API dev dependencies; add the two package scripts, the root script, and `postman` to the API `tsconfig.json` include list.
-- [ ] Collection and environment files: write `test/postman/collection.test.ts`, observe it fail against stub files (empty `item` array, empty environments), then write the real files and observe it pass.
-- [ ] Runner logic in `postman/run.ts`: write `test/postman/run.test.ts`, observe it fail against exported stubs that throw `Error('Not implemented')`, implement, and observe it pass.
-- [ ] Entry scripts `postman/cli.ts` and `postman/token.ts`.
-- [ ] In-process collection run: write `test/postman/collectionRun.test.ts`, observe it fail while a stub collection request asserts the wrong status, then confirm it passes with the real collection. If the sandbox blocks binding a port, record that and rely on CI.
-- [ ] Terraform owner grant: add the `iam.tftest.hcl` assertion, observe it fail against a stub binding with a placeholder member, set the real member, and observe all module tests pass.
-- [ ] Docs: `services/api/postman/README.md`, the `AGENTS.md` commands row, and the `terraform/README.md` Verify credentials paragraph.
-- [ ] Run every check in Validation and Acceptance, including a manual local `pnpm postman` against a live file snapshot; record evidence in Artifacts and Notes.
-- [ ] Set the index status to `in progress` (human steps remain); with the owner's approval, commit, push, and open the pull request.
-- [ ] (Human) Apply the grant, run `pnpm postman dev`, rerun `verify-env.sh dev`, import into the Postman app; then record results and set the status to `done`.
+- [x] (2026-11-07 16:35Z) Confirmed EP-03 and EP-04 are `done`, pulled `main` (plan PR #21 at `de7be6f`), and created `codex/ep-11-postman-collection`.
+- [x] (2026-11-07 16:36Z) Installed `newman` and `@types/newman` as API dev dependencies; added the two package scripts, the root script, and `postman` to the API `tsconfig.json` include list.
+- [x] (2026-11-07 16:37Z) Collection and environment files: `collection.test.ts` failed against stub files (6 of 9), then passed with the real files (9 of 9).
+- [x] (2026-11-07 16:38Z) Runner logic in `postman/run.ts`: `run.test.ts` failed against `Error('Not implemented')` stubs (16 of 16), then passed (16 of 16).
+- [x] (2026-11-07 16:39Z) Entry scripts `postman/cli.ts` and `postman/token.ts`.
+- [x] (2026-11-07 16:40Z) In-process collection run: `collectionRun.test.ts` failed in both cases with only `FAIL Unknown station: status is 404` while that request asserted 410, then passed in both cases with the real collection. Run outside the sandbox (see Surprises).
+- [x] (2026-11-07 16:40Z) Terraform owner grant: the new `iam.tftest.hcl` assertion failed against the placeholder member, then the module (31), dev (2), and prod (2) test suites passed with the real member.
+- [x] (2026-11-07 16:41Z) Docs: `services/api/postman/README.md`, the `AGENTS.md` commands row, and the `terraform/README.md` Verify credentials paragraph.
+- [x] (2026-11-07 16:42Z) Ran every check in Validation and Acceptance, including a manual local `pnpm postman` against a live file snapshot; evidence in Artifacts and Notes.
+- [x] (2026-11-07 16:43Z) Set the index status to `in progress` (human steps remain).
+- [x] (2026-11-07 16:49Z) Postman app check: imported the three files into Postman 12.35.5 and ran the collection against the local API (Passed 21, Failed 0).
+- [x] (2026-11-07 16:55Z) Owner request: `pnpm appcheck-token` from the repo root prints the dev token for copying. The terminal-refusal test was changed to expect the token and failed (`expected 1 to be +0`), then passed after removing the refusal; 26 of 26 Postman tests pass.
+- [x] (2026-11-07 17:01Z) Owner request: `pnpm appcheck-token` copies the token to the clipboard and prints `App Check token copied to clipboard`. New clipboard tests failed first (`expected "vi.fn()" to be called with arguments` and `expected +0 to be 1`), then passed; `writeToken` renamed to `copyToken`.
+- [x] (2026-11-07 16:55Z) Read-only `gcloud iam service-accounts get-iam-policy` on the dev signer shows `user:jacob.rubin18@gmail.com` with `roles/iam.serviceAccountTokenCreator` after the owner's apply.
+- [x] (2026-11-07 17:03Z) Committed, pushed, and opened the pull request against `main` (owner invoked the generate-pr workflow).
+- [x] (2026-11-07 16:55Z) (Human) Owner applied the Terraform grant; collection and environments imported into the Postman app (16:49Z).
+- [ ] (Human) Run `pnpm postman dev` and rerun `verify-env.sh dev`; then record results and set the status to `done`.
 
 ## Surprises & Discoveries
 
-None yet.
+- The agent sandbox denies binding a port, so `collectionRun.test.ts` fails there with `Error: listen EPERM: operation not permitted 127.0.0.1`, a setup error. Its red and green runs, `pnpm test`, and `scripts/ci/check.sh` were run outside the sandbox; they need no credentials. The Terraform provider plugin also cannot start inside the sandbox (`Unrecognized remote plugin message`), so the mocked Terraform tests ran outside it too.
+- `python3 terraform/envs/tests/test_roots.py` fails 4 of 12 checks on the owner's machine: the `defaults` scenarios find the refresh scheduler unpaused (`AssertionError: False != True`). `terraform test` loads each root's ignored `terraform.tfvars`, and the owner's local files enable the schedule (EP-08 step 6). A copy of `terraform/` without `terraform.tfvars` in `/tmp` passes all 12, as CI does. This predates EP-11 and is unchanged.
+- Newman makes a failed request also fail every assertion of that item, because the tests run against an empty response. An unreachable API therefore prints `FAIL <request>: request failed (ECONNREFUSED)` followed by one line per assertion (`postman local: 11 requests, 21 assertions, 32 failed`).
 
 ## Decision Log
 
@@ -45,10 +53,17 @@ None yet.
 - Decision: The plan depends only on EP-03 and EP-04 even though the dev target needs a deployed dev API. Rationale: EP-05, EP-07, and EP-08 are `in progress` only for human steps; EP-08 step 5 already deployed dev and passed smoke checks (deploy-dev run 42336375962). Date: 2026-11-07.
 - Decision: The red step for the Terraform grant uses a stub binding with the placeholder member `user:placeholder@example.com`. Rationale: an assertion that references an undeclared resource fails Terraform validation, which is a setup error under `docs/agents/TESTING.md`, not a failing assertion. Date: 2026-11-07.
 - Decision: Commit fixed public landmarks (the Loop at `41.8781,-87.6298`, Navy Pier at `41.8916,-87.6094`) and the place query `Union Station` in the collection. Rationale: they are test inputs, not user data; the smoke test and the API's default `near` already use the Loop. Date: 2026-11-07.
+- Decision: The runner collects results from the `request` and `assertion` events and writes each request's `PASS`/`FAIL` lines on Newman's `item` event. Rationale: test scripts, and their `assertion` events, run after `request` fires, so only `item` knows the request's outcome. Date: 2026-11-07.
+- Decision: The expected request count comes from the collection file's `item` length, and the executed count from `summary.run.stats.requests.total`. Newman `exception` events (script errors) print `FAIL <request>: script error`, and a Newman run error prints `FAIL newman: run did not complete`; both fail the run. Rationale: the plan's exit code must also catch script errors and runs that never finish, and these lines carry no request data. Date: 2026-11-07.
+- Decision: `collectionRun.test.ts` uses the existing `buildTestApp` helper with `testSnapshot()` and the fixture clock `FIXTURE_NOW`, instead of rebuilding the stations with `lastReported` and `fetchedAt` set to now. Rationale: same intent (a fresh snapshot), and it keeps the fixture's documented station order, including the long-unreported station 1005. Date: 2026-11-07.
+- Decision: The collection stores each URL in Postman's structured form (`raw`, `host`, `path`, `query`), generated from the raw URLs in Plan of Work. Rationale: the Postman app and Newman both read this form, and the app edits query parameters in it. Date: 2026-11-07.
+- Decision: The token helper prints the token to a terminal, and the root script `"appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token"` runs it, replacing the earlier refusal to print to a terminal. Rationale: owner request, for easy copy and paste into the Postman app. Stdout still carries only the token (pnpm 11 echoes the command to stderr, checked in a scratch workspace), so `pnpm appcheck-token | pbcopy` also works. The root `package.json` script and the `AGENTS.md` row go beyond **May also edit** at the owner's request. Date: 2026-11-07.
+- Decision: `pnpm appcheck-token` copies the token to the clipboard with `pbcopy` and prints `App Check token copied to clipboard`; the helper is renamed from `writeToken` to `copyToken`. This replaces printing the token. Rationale: owner request; it also keeps the token out of terminal scrollback. `pbcopy` is macOS only, which matches the owner's machine; elsewhere the command prints `FAIL clipboard: could not run pbcopy`. Date: 2026-11-07.
+- Decision: `docs/agents/GIT.md` and the `AGENTS.md` commit rule now treat an explicit `generate-pr` skill invocation as approval to commit, push, and open or update the pull request. These files are outside this plan's paths; the change is on this branch at the owner's request. Rationale: owner request, after automatic approval review blocked a `generate-pr` commit under the previous wording. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
-Not started.
+Code milestone reached on 2026-11-07. The collection, both environments, the Newman runner, the token helper, the Terraform owner grant, and the docs are in place. Every agent-runnable check passed, and the manual local run printed eleven `PASS` lines. Still open: owner approval to commit and open the pull request, then the human steps (apply the grant, `pnpm postman dev`, `verify-env.sh dev`, and the Postman app import). Lesson: tests that bind ports or start Terraform providers need to run outside the agent sandbox, which should be planned for up front.
 
 ## Context and Orientation
 
@@ -83,7 +98,7 @@ None of these is a secret. Test helpers in `services/api/test/helpers.ts` provid
 
 ## Plan of Work
 
-**Dependencies and scripts.** Run `pnpm --filter @chidock/api add -D newman@^6 @types/newman@^5`. In `services/api/package.json` add `"postman": "node --conditions=@chidock/source --import tsx postman/cli.ts"` and `"appcheck-token": "node --conditions=@chidock/source --import tsx postman/token.ts"`. In root `package.json` add `"postman": "pnpm --filter @chidock/api run postman"`; pnpm appends extra arguments, so `pnpm postman dev` passes `dev`. Add `"postman"` to the API `tsconfig.json` `include` so type checking and ESLint cover it.
+**Dependencies and scripts.** Run `pnpm --filter @chidock/api add -D newman@^6 @types/newman@^5`. In `services/api/package.json` add `"postman": "node --conditions=@chidock/source --import tsx postman/cli.ts"` and `"appcheck-token": "node --conditions=@chidock/source --import tsx postman/token.ts"`. In root `package.json` add `"postman": "pnpm --filter @chidock/api run postman"` and `"appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token"`; pnpm appends extra arguments, so `pnpm postman dev` passes `dev`. Add `"postman"` to the API `tsconfig.json` `include` so type checking and ESLint cover it.
 
 **Collection** (`services/api/postman/chidock-api.postman_collection.json`, schema `https://schema.getpostman.com/json/collection/v2.1.0/collection.json`, name `ChiDock API`, formatted by Prettier). Collection variables: `centerLat=41.8781`, `centerLng=-87.6298`, `destLat=41.8916`, `destLng=-87.6094`. A collection-level pre-request script adds the App Check header to `/v1` requests when `appCheckToken` is non-empty (see Artifacts). Requests, flat and in this order, each with at least one `pm.test`:
 
@@ -111,9 +126,9 @@ None of these is a secret. Test helpers in `services/api/test/helpers.ts` provid
   - `FAIL <request name>: request failed (<error code>)` when the HTTP request itself errored;
   - final line `postman <target>: <n> requests, <m> assertions, <f> failed`.
   It returns 0 only when the executed request count equals the collection's item count and nothing failed, otherwise 1. A mint error writes `FAIL app-check-token` and returns 1 before Newman runs. Output never includes URLs, coordinates, query text, tokens, or raw error messages.
-- `writeToken(env, deps): Promise<number>` for the token helper: when `deps.isTTY` is true it writes `Refusing to print a token to a terminal; pipe it, for example to pbcopy` to stderr and returns 1; otherwise it mints with the dev config and writes only the token and a newline to stdout. A mint failure writes `FAIL app-check-token` to stderr and returns 1.
+- `copyToken(env, deps = {}): Promise<number>` for the token helper mints with the dev config, copies the token to the macOS clipboard through `pbcopy` (token on stdin), and prints only `App Check token copied to clipboard`. A mint failure writes `FAIL app-check-token` to stderr and returns 1; a clipboard failure writes `FAIL clipboard: could not run pbcopy` and returns 1. The token never appears in output.
 
-**Entry scripts.** `postman/cli.ts` sets `process.exitCode` from `runPostman(parseTarget(process.argv[2]), process.env, defaults)`. `postman/token.ts` sets it from `writeToken(process.env, { isTTY: process.stdout.isTTY, ... })`.
+**Entry scripts.** `postman/cli.ts` sets `process.exitCode` from `runPostman(parseTarget(process.argv[2]), process.env, defaults)`. `postman/token.ts` sets it from `copyToken(process.env)`.
 
 **Terraform grant.** Add to `terraform/modules/environment/iam.tf` next to the existing signer bindings:
 
@@ -128,7 +143,7 @@ resource "google_service_account_iam_member" "appcheck_smoke_owner_token_creator
 
 Add to the `scopes_appcheck_smoke_signer` run in `tests/iam.tftest.hcl` an assertion that the binding's `service_account_id` is the signer's `name`, its role is Token Creator, and its member is `user:jacob.rubin18@gmail.com`, with error message `Only the owner may impersonate the signer as a person.` Keep the existing `deployer`/`self` assertion unchanged. In `terraform/README.md` Verify, replace the "arrange a narrowly scoped, Terraform-managed grant" sentence with one naming `appcheck_smoke_owner_token_creator` as that grant, and say other people need their own Terraform change.
 
-**Docs.** `services/api/postman/README.md` explains: importing the collection and both environments into the Postman app (File, Import, choose the three files) and selecting an environment; the local three-command flow; running `pnpm postman` and `pnpm postman dev`; the app's dev token flow (`pnpm --filter @chidock/api appcheck-token | pbcopy`, paste into the `appCheckToken` current value, mint again after an hour); and that more than five full runs a minute can hit the 60-request rate limit and return 429. Add an `AGENTS.md` commands row: `pnpm postman`, "Run the Postman collection against the local API (`pnpm postman dev` for dev)".
+**Docs.** `services/api/postman/README.md` explains: importing the collection and both environments into the Postman app (File, Import, choose the three files) and selecting an environment; the local three-command flow; running `pnpm postman` and `pnpm postman dev`; the app's dev token flow (`pnpm appcheck-token` copies a token to the clipboard, paste into the `appCheckToken` current value, mint again after an hour); and that more than five full runs a minute can hit the 60-request rate limit and return 429. Add `AGENTS.md` commands rows: `pnpm postman`, "Run the Postman collection against the local API (`pnpm postman dev` for dev)", and `pnpm appcheck-token`, "Copy a one-hour dev App Check token to the clipboard for the Postman app".
 
 ## Concrete Steps
 
@@ -186,7 +201,7 @@ Then import the collection and both environments into the Postman app and send `
 The plan is done when all of the following hold:
 
 - `test/postman/collection.test.ts` passes. It checks the eleven request names in order, that every request has a `pm.test`, the collection variables, the local and dev environment values from Plan of Work, that `appCheckToken` is empty in both environments, and that no committed file contains a header value for `X-Firebase-AppCheck`.
-- `test/postman/run.test.ts` passes. It covers target parsing, `API_URL` override, output lines and exit codes for passing, failing, errored, and missing requests, a fed-in event whose URL contains coordinates and a query never appearing in output, the dev token appearing only in `envVar` and never in output, `FAIL app-check-token` on mint failure, and the token helper's terminal refusal and token-only output.
+- `test/postman/run.test.ts` passes. It covers target parsing, `API_URL` override, output lines and exit codes for passing, failing, errored, and missing requests, a fed-in event whose URL contains coordinates and a query never appearing in output, the dev token appearing only in `envVar` and never in output, `FAIL app-check-token` on mint failure, and the token helper's token-only output.
 - `test/postman/collectionRun.test.ts` passes. It builds the app with `buildApp`, `InMemorySnapshotStore` holding `testStations()` with `lastReported` set to now and `fetchedAt` now, listens on `127.0.0.1` port 0, and runs the real collection with `baseUrl`, center (`LOOP`), and destination (`offsetMeters(LOOP, 900, 0)`, at fixture station 1007, so the trip outcome is `ok`) overrides. Case one: `APP_CHECK_ENFORCED=false` with `AllowAllAppCheckVerifier`. Case two: enforced with `StaticAppCheckVerifier([VALID_TOKEN])`, `appCheckToken=VALID_TOKEN`, and `appCheckEnforced=true`. Both return exit code 0 with 11 requests. If the sandbox denies the port, record the error here and rely on CI.
 - `terraform test` passes in `terraform/modules/environment`, `terraform/envs/dev`, and `terraform/envs/prod` (each after `terraform init -backend=false`), and `python3 terraform/envs/tests/test_roots.py` passes.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `bash scripts/ci/check.sh` pass with no files rewritten.
@@ -232,17 +247,33 @@ PASS Health (200)
 PASS Nearby pickup (200)
 ...
 PASS No App Check token (401)
-postman dev: 11 requests, 27 assertions, 0 failed
+postman dev: 11 requests, 22 assertions, 0 failed
 ```
 
-Record the exact installed `newman` and `@types/newman` versions and each red and green result here during implementation. Never paste request URLs, coordinates, search text, or tokens.
+Dev has 22 assertions; local has 21, because `No App Check token` checks only the status when enforcement is off.
+
+Installed versions (2026-11-07): `newman@6.2.3` (bundling `postman-runtime@7.39.1`, `postman-collection@4.4.0`) and `@types/newman@5.3.6`.
+
+Red and green evidence (2026-11-07, Node 26.11.1, Vitest 5.0.5, Terraform 1.17.1):
+
+- `pnpm exec vitest run test/postman/collection.test.ts`: red `Tests  6 failed | 3 passed (9)`, for example `AssertionError: expected {} to deeply equal { …(6) }`; green `Tests  9 passed (9)`.
+- `pnpm exec vitest run test/postman/run.test.ts`: red `Failed Tests 16` with `Error: Not implemented` (and `expected [Function] to throw error including 'Unknown target' but got 'Not implemented'`); green `Tests  16 passed (16)`.
+- `pnpm exec vitest run test/postman/collectionRun.test.ts`: red `Tests  2 failed (2)`, each `expected [ Array(1) ] to deeply equal []` with `"FAIL Unknown station: status is 404"` while the stubbed request asserted 410; green `Tests  2 passed (2)`.
+- `terraform test -filter=tests/iam.tftest.hcl` in `terraform/modules/environment`: red `Only the owner may impersonate the signer as a person.` and `Failure! 4 passed, 1 failed.`; green `Success! 31 passed, 0 failed.` for the module, and `Success! 2 passed, 0 failed.` for `terraform/envs/dev` and `terraform/envs/prod`.
+- `python3 terraform/envs/tests/test_roots.py`: `Ran 12 tests ... OK` on a copy without the ignored `terraform.tfvars` (see Surprises).
+- `pnpm lint` (all files use Prettier code style), `pnpm typecheck`, and `pnpm test` (shared 155, refresh-job 64, API 237 tests) passed with no files rewritten. `bash scripts/ci/check.sh` exited 0, including the Firestore emulator integration tests.
+- Manual local run: `SNAPSHOT_WRITER=file pnpm job:run` wrote 2079 stations; with `APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api` running, `pnpm postman` printed eleven `PASS` lines and `postman local: 11 requests, 21 assertions, 0 failed`, exit 0. With `API_URL` set to an unused local port, the run printed `FAIL Health: request failed (ECONNREFUSED)` lines and exited 1; `pnpm postman prod` failed with `Unknown target; use local or dev`.
+
+Never paste request URLs, coordinates, search text, or tokens here.
+
+Postman app check (2026-11-07, Postman 12.35.5 for macOS): the collection validates against Postman's published v2.1.0 collection schema, and `postman-collection@4.4.0` loads all 11 requests and both environments. In the app, Import (from files) listed `ChiDock API` as a Collection and `ChiDock dev` and `ChiDock local` as Environments, and imported all three. With `ChiDock local` selected, the Collection Runner against the local API reported Passed 21, Failed 0 and "Collection ran successfully". The dev environment in the app still waits on the owner grant and a minted token.
 
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-03 (API routes, `buildApp`, test helpers), EP-04 (trip and place routes, fake maps provider). Consumes EP-05's `mintAppCheckToken` and `AppCheckMintConfig`, and EP-07's `appcheck-smoke` account. The dev target needs the dev deployment from EP-08 step 5.
 - **Files:** `services/api/postman/chidock-api.postman_collection.json`, `local.postman_environment.json`, `dev.postman_environment.json`, `run.ts`, `cli.ts`, `token.ts`, `README.md`; tests `services/api/test/postman/collection.test.ts`, `run.test.ts`, `collectionRun.test.ts`.
-- **Exports from `run.ts`:** `PostmanTarget`, `parseTarget`, `resolveRunConfig`, `runPostman`, `writeToken`.
-- **Commands:** `pnpm postman [dev]`, `pnpm --filter @chidock/api postman [local|dev]`, `pnpm --filter @chidock/api appcheck-token`.
+- **Exports from `run.ts`:** `PostmanTarget`, `parseTarget`, `resolveRunConfig`, `runPostman`, `copyToken`.
+- **Commands:** `pnpm postman [dev]`, `pnpm --filter @chidock/api postman [local|dev]`, `pnpm appcheck-token` (or `pnpm --filter @chidock/api appcheck-token`), which copies the token to the clipboard.
 - **Environment variables:** optional `API_URL` (overrides `baseUrl`); dev minting uses ADC.
 - **Libraries:** `newman@^6`, `@types/newman@^5` (dev dependencies of `@chidock/api`).
 - **Cloud resource:** `google_service_account_iam_member.appcheck_smoke_owner_token_creator` in each environment project, member `user:jacob.rubin18@gmail.com`, role `roles/iam.serviceAccountTokenCreator`, on `appcheck-smoke@chidock-<env>-ef32.iam.gserviceaccount.com`.

@@ -15,6 +15,7 @@ variables {
   deployer_service_account_email  = "gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
   billing_account_id              = "000000-000000-000000"
   alert_email                     = "alerts@example.com"
+  appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
   firestore_delete_protection     = false
 }

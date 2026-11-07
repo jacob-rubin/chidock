@@ -64,6 +64,13 @@ resource "google_service_account_iam_member" "appcheck_smoke_token_creator" {
   member             = "serviceAccount:${each.value}"
 }
 
+# Lets the owner mint App Check tokens locally (Postman, verify-env.sh smoke).
+resource "google_service_account_iam_member" "appcheck_smoke_owner_token_creator" {
+  service_account_id = google_service_account.appcheck_smoke.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "user:${var.appcheck_smoke_owner_email}"
+}
+
 resource "google_artifact_registry_repository_iam_member" "cloud_run" {
   provider   = google.ops
   project    = var.ops_project_id

@@ -28,9 +28,10 @@ override_data {
   }
 }
 variables {
-  state_bucket       = "chidock-tfstate-abcd"
-  billing_account_id = "000000-000000-000000"
-  alert_email        = "alerts@example.com"
+  state_bucket               = "chidock-tfstate-abcd"
+  billing_account_id         = "000000-000000-000000"
+  alert_email                = "alerts@example.com"
+  appcheck_smoke_owner_email = "owner@example.com"
 }
 override_resource {
   target = module.environment.google_service_account.runtime["api"]

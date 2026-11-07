@@ -361,7 +361,7 @@ PASS smoke (authenticated endpoint checks as gha-deploy-dev@...)
 verify-env dev: all 5 checks passed
 ```
 
-Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Firestore in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator (`iam.serviceAccounts.getAccessToken`) on that account; project Owner does not include it. If smoke fails with `FAIL app-check-token`, stop and arrange a narrowly scoped, Terraform-managed grant in `terraform/modules/environment`. Never grant it by hand, use a key file, or skip the smoke check.
+Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Firestore in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator (`iam.serviceAccounts.getAccessToken`) on that account; project Owner does not include it. The owner is granted it in both environments through `google_service_account_iam_member.appcheck_smoke_owner_token_creator`, whose member comes from the `appcheck_smoke_owner_email` variable set in each environment's `terraform.tfvars`; anyone else sets that variable to their own account. If smoke fails with `FAIL app-check-token`, check that your ADC belongs to a granted account and that the environment root is applied. Never grant it by hand, use a key file, or skip the smoke check.
 
 The script's own credential-free tests also run in CI: `bash terraform/scripts/test-verify-env.sh`.
 

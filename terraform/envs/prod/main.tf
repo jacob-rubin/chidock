@@ -63,6 +63,7 @@ module "environment" {
   deployer_service_account_email  = data.terraform_remote_state.ops.outputs.deployer_service_accounts[local.env]
   billing_account_id              = var.billing_account_id
   alert_email                     = var.alert_email
+  appcheck_smoke_owner_email      = var.appcheck_smoke_owner_email
   api_max_instances               = 5
   firestore_delete_protection     = true
   refresh_schedule_enabled        = var.refresh_schedule_enabled

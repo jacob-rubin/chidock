@@ -20,7 +20,8 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 - [x] (2026-11-06 20:35Z) Committed `125971d` with the owner's approval, pushed the branch, and opened [PR #17](https://github.com/jacob-rubin/chidock/pull/17) against `main`; index status `in progress`; human steps handed off in `terraform/README.md` First rollout.
 - [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
 - [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
-- [x] (2026-11-06 21:06Z) Step 5 blocker fixed locally (uncommitted): dev smoke failed `FAIL healthz: expected 200 with ok: true, got 404` because Cloud Run's front end reserves `/healthz`. The API now serves `/health` for clients and smoke, and keeps a hidden `/healthz` for the startup probe. See Decision Log and Artifacts.
+- [x] (2026-11-06 21:06Z) Step 5 blocker fixed in [PR #18](https://github.com/jacob-rubin/chidock/pull/18): dev smoke failed `FAIL healthz: expected 200 with ok: true, got 404` because Cloud Run's front end reserves `/healthz`. The API now serves `/health` for clients and smoke, and keeps a hidden `/healthz` for the startup probe. See Decision Log and Artifacts.
+- [x] (2026-11-07 03:49Z) Second step 5 blocker fixed on `codex/appcheck-smoke-signer`: dev smoke failed `FAIL app-check-token: token minting failed (app-check/permission-denied)`. Each environment now has an `appcheck-smoke` signer that smoke impersonates. Needs human environment applies, two new repository variables, and a dev rerun. See Decision Log and Artifacts.
 - [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.
 - [ ] (Human) Step 9: verify federation rejection and promotion failure behavior.
 - [ ] (Human) Step 10: tag `v0.1.0`, verify identical prod digests, enable prod refresh, verify prod and drift.
@@ -35,6 +36,7 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 - The API service has no Terraform `traffic` block, and `deploy.sh` uses plain `gcloud run deploy`. After a rollback with `update-traffic --to-revisions`, traffic stays pinned, so the next deployment's revision would get no traffic and its smoke test would hit the pinned revision. The Rollback section releases the pin by redeploying the good digest and routing to latest.
 - The Codex sandbox cannot write to `.git` (`cannot lock ref ... Operation not permitted`); branch creation ran with approved escalation.
 - The first dev smoke run (after the four missing project/app ID variables were set) failed with `FAIL healthz: expected 200 with ok: true, got 404`. A read-only probe of the dev service showed `/healthz` returning Google's HTML 404 page, while `/no-such-route` returned the app's JSON `NOT_FOUND` and `/v1/stations/nearby` the app's 401 `APP_CHECK_REQUIRED`. Google's front end reserves some paths ending in `z` on `run.app` URLs and never forwards them to the container. The startup probe on `/healthz` still passes because probes reach the container directly.
+- The next dev run passed `health` and `app-check-required`, then failed `FAIL app-check-token: token minting failed (app-check/permission-denied)`. Read-only checks showed the deployer had every intended grant: `roles/firebaseappcheck.admin` and `roles/run.developer` in dev, and self Token Creator in ops. Dev audit logs held no denials. Firebase Admin 14.5.0 signs the custom token as `serviceAccountId` and calls `exchangeCustomToken` with the same credential. It reports `permission-denied` for a denial in either step. Firebase documents that the exchange accepts only custom tokens signed by a service account in the app's project, and the deployers live in ops. Requests made as an ops account may also be checked against ops, where the App Check API is disabled. The smoke script hides raw server text by design, so which check failed was not observed.
 
 ## Decision Log
 
@@ -53,6 +55,7 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 - Decision: the Firestore token reaches `curl` through `-H @-` on stdin, and the script discards raw `gcloud`/`curl` errors, printing only check names and reasons. Rationale: tokens must never appear in process arguments, and raw SDK errors must not be logged. Date: 2026-11-06.
 - Decision: prove "job fails against an unreachable feed" in dev with a one-execution `--update-env-vars` override before the scheduler is enabled, and leave promotion negative cases to the local `test-promotion.sh` harness. Rationale: neither path changes stored configuration or creates permanent release tags. Date: 2026-11-06.
 - Decision: serve the public health check at `/health` and keep `/healthz` as a route hidden from OpenAPI, used only by the Terraform startup probe. Rename the smoke check output to `health`. Leave the probe path unchanged. Rationale: `/healthz` is unreachable through Cloud Run's front end (see Surprises). Moving the probe would need a Terraform apply ordered after the image deploy, and it would break rollbacks to older images that only serve `/healthz`. The owner asked for the smoke failure to be fixed, so this edits paths outside EP-08 (`services/api/src/routes/health.ts`, API tests, `services/api/scripts/smoke/checks.ts`, `docs/api/openapi.json`, TD-14, EP-05's smoke contract text, and the `test-verify-env.sh` stub output) on the checked-out branch, per GIT.md. Date: 2026-11-06.
+- Decision: add an `appcheck-smoke` service account to each environment project. It gets `roles/firebaseappcheck.admin`, Token Creator for the deployer and for itself, and an `appcheck_smoke_service_account` output. Smoke impersonates it through google-auth-library `Impersonated` (300 s), so signing and the exchange both run as an environment-project account. The workflows read the new `GCP_DEV_APPCHECK_SIGNER_SA` and `GCP_PROD_APPCHECK_SIGNER_SA` variables, and `verify-env.sh` reads the environment output instead of ops. The deployer loses `roles/firebaseappcheck.admin`. Ops is unchanged; the deployer's self Token Creator binding there is now unused and can be removed in a later ops change. Rationale: this covers both plausible causes (see Surprises) without enabling App Check in ops. The owner approved the plan, so edits outside EP-08's paths follow GIT.md: module IAM, outputs, and tests; environment outputs and tests; `test_roots.py`; both workflows; the smoke credential and its tests; and EP-05's contract text. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
@@ -245,9 +248,38 @@ $ pnpm --filter @chidock/api exec vitest run
       Tests  209 passed (209)
 ```
 
+App Check signer fix (2026-11-07, local, no cloud writes; Terraform tests use mock providers):
+
+```text
+# Red
+$ pnpm --filter @chidock/api exec vitest run test/smoke
+      Tests  2 failed | 31 passed (33)   # createSignerCredential missing; minting ignored the config's signer
+$ terraform -chdir=terraform/modules/environment test -filter=tests/iam.tftest.hcl
+Failure! 1 passed, 1 failed, 3 skipped.   # project grants still deployer_appcheck; no signer
+$ python3 terraform/envs/tests/test_roots.py
+FAIL test_all_outputs, test_deployer_and_registry_wiring   # all four dev/prod scenarios
+$ bash terraform/scripts/test-verify-env.sh
+53 check(s) failed   # script still read ops deployer_service_accounts
+
+# Green
+$ pnpm test            # shared 155, refresh-job 64, api 210 passed
+$ pnpm lint && pnpm typecheck   # clean
+$ terraform -chdir=terraform/modules/environment test
+Success! 31 passed, 0 failed.
+$ python3 terraform/envs/tests/test_roots.py   # from a copy without local terraform.tfvars
+Ran 11 tests ... OK
+$ bash terraform/scripts/test-verify-env.sh
+all verify-env checks passed   # 94 ok lines
+$ sh scripts/ci/terraform-check.sh   # fmt clean; bootstrap, ops, dev, prod valid
+$ bash scripts/ci/test-{buildpacks,promotion,deploy,terraform-apply}.sh   # all passed
+$ actionlint .github/workflows/*.yml; shellcheck -x terraform/scripts/*.sh   # no findings
+```
+
+The owner's ignored `terraform/envs/{dev,prod}/terraform.tfvars` set `refresh_schedule_enabled = true`, and `terraform test` loads them. In the repository checkout, two `defaults` assertions in `test_roots.py` therefore fail for reasons unrelated to this change; CI has no tfvars. `pnpm test:integration` was not run, because it needs the Firestore emulator and this change does not touch Firestore code. Live acceptance is pending human steps: apply both environments, set the two signer variables, rerun `deploy-dev`, and run `verify-env.sh dev`.
+
 ## Interfaces and Dependencies
 
 - **Depends on:** EP-05 (Google Buildpacks helper and images, three workflows, shared checks, smoke credential adapter); EP-07 (environments, paused schedulers); transitively EP-00 to EP-04 and EP-06.
-- **Script:** `terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses env and ops Terraform outputs plus the person's Google credentials, including EP-07's `scheduler_job_name`, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` for cadence-aware checks.
-- **GitHub configuration:** repository variables `GCP_REGION`, `AR_REPO`, `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `GCP_DEV_WIF_PROVIDER`, `GCP_PROD_WIF_PROVIDER`, `GCP_DEV_DEPLOYER_SA`, `GCP_PROD_DEPLOYER_SA`, `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID`. EP-06/EP-07 define their sources. No environment approval configuration is needed.
+- **Script:** `terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0/1. It uses environment and bootstrap Terraform outputs plus the person's Google credentials, including the App Check signer (`appcheck_smoke_service_account`) and EP-07's `scheduler_job_name`, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` for cadence-aware checks.
+- **GitHub configuration:** repository variables `GCP_REGION`, `AR_REPO`, `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `GCP_DEV_WIF_PROVIDER`, `GCP_PROD_WIF_PROVIDER`, `GCP_DEV_DEPLOYER_SA`, `GCP_PROD_DEPLOYER_SA`, `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID`, `GCP_DEV_APPCHECK_SIGNER_SA`, `GCP_PROD_APPCHECK_SIGNER_SA`. EP-06/EP-07 define their sources; the signer variables come from each environment's `appcheck_smoke_service_account` output. No environment approval configuration is needed.
 - **Hands to EP-09:** working dev/prod on `MAPS_PROVIDER=fake`, the empty `apple-maps-private-key` secret, verified Actions deployment, and the rollback path.

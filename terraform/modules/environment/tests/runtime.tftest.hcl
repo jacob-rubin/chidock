@@ -39,6 +39,13 @@ override_resource {
     name  = "projects/chidock-dev-abcd/serviceAccounts/chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com"
   }
 }
+override_resource {
+  target = google_service_account.appcheck_smoke
+  values = {
+    email = "appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com"
+    name  = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com"
+  }
+}
 
 run "api_runtime_contract" {
   state_key = "api"

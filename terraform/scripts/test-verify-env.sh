@@ -16,8 +16,8 @@ TOKEN=stub-secret-token
 COORDINATE=41.8781
 DEV_PROJECT=chidock-dev-ef32
 PROD_PROJECT=chidock-prod-ef32
-DEV_DEPLOYER=gha-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com
-PROD_DEPLOYER=gha-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com
+DEV_SIGNER=appcheck-smoke@chidock-dev-ef32.iam.gserviceaccount.com
+PROD_SIGNER=appcheck-smoke@chidock-prod-ef32.iam.gserviceaccount.com
 
 cat >"$WORK/bin/terraform" <<'STUB'
 #!/usr/bin/env bash
@@ -30,10 +30,6 @@ case "$root" in
     file="$STUB_DIR/env-${root##*/}.json"
     [ -f "$file" ] || exit 1
     jq 'map_values({sensitive: false, value: .})' "$file"
-    ;;
-  "$EXPECTED_REPO/terraform/ops")
-    [ "$#" -eq 4 ] && [ "$2 $3 $4" = 'output -json deployer_service_accounts' ] || exit 92
-    cat "$STUB_DIR/deployers.json"
     ;;
   "$EXPECTED_REPO/terraform/bootstrap")
     [ "$#" -eq 4 ] && [ "$2 $3 $4" = 'output -raw region' ] || exit 92
@@ -116,12 +112,15 @@ set_scheduler() { jq -n --arg s "$1" --arg c "$2" '{name: "job", state: $s, sche
 
 # Arguments: environment, refresh interval, stale threshold (raw JSON values).
 set_env_outputs() {
-  local project=$DEV_PROJECT
-  [ "$1" = dev ] || project=$PROD_PROJECT
-  jq -n --arg p "$project" --arg e "$1" --argjson i "$2" --argjson s "$3" \
+  local project=$DEV_PROJECT signer=$DEV_SIGNER
+  if [ "$1" != dev ]; then
+    project=$PROD_PROJECT
+    signer=$PROD_SIGNER
+  fi
+  jq -n --arg p "$project" --arg e "$1" --arg a "$signer" --argjson i "$2" --argjson s "$3" \
     '{project_id: $p, api_url: "https://chidock-api-\($e).a.run.app", firebase_ios_app_id: "1:123:ios:\($e)",
       scheduler_job_name: "station-refresh-every-minute", refresh_interval_minutes: $i,
-      snapshot_stale_after_seconds: $s}' >"$WORK/env-$1.json"
+      snapshot_stale_after_seconds: $s, appcheck_smoke_service_account: $a}' >"$WORK/env-$1.json"
 }
 
 # Healthy data: dev six minutes old on a five-minute cadence, prod two minutes old on one minute.
@@ -133,7 +132,6 @@ healthy() {
     age=120
     cron='*/1 * * * *'
   fi
-  jq -n --arg d "$DEV_DEPLOYER" --arg p "$PROD_DEPLOYER" '{dev: $d, prod: $p}' >"$WORK/deployers.json"
   set_scheduler ENABLED "$cron"
   set_executions "$(execution True "$age")"
   set_latest 1712 "$(iso_ago "$age")"
@@ -158,6 +156,7 @@ output_lacks() { stdout_lacks "$1" && stderr_lacks "$1"; }
 no_calls() { [ ! -s "$WORK/calls" ]; }
 no_gcloud_calls() { ! grep -q '^gcloud' "$WORK/calls"; }
 called_with() { grep -qF -- "$1" "$WORK/calls"; }
+not_called_with() { ! called_with "$1"; }
 smoke_env_has() { grep -qxF -- "$1" "$WORK/pnpm-env"; }
 headers_have() { grep -qF -- "$1" "$WORK/curl-headers"; }
 token_not_in_argv() { ! grep -qF -- "$TOKEN" "$WORK/calls"; }
@@ -200,7 +199,9 @@ check 'token never appears in command arguments' token_not_in_argv
 check 'token never appears in output' output_lacks "$TOKEN"
 check 'coordinates never appear in output' output_lacks "$COORDINATE"
 check 'API URL never appears in output' output_lacks 'a.run.app'
-check 'smoke signs as the dev deployer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$DEV_DEPLOYER"
+check 'smoke signs as the dev App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$DEV_SIGNER"
+check 'smoke result names the dev signer' stdout_has "PASS smoke (authenticated endpoint checks as $DEV_SIGNER)"
+check 'dev never reads ops outputs' not_called_with 'terraform/ops'
 check 'smoke uses the dev Firebase app' smoke_env_has 'FIREBASE_IOS_APP_ID=1:123:ios:dev'
 check 'smoke uses the dev project' smoke_env_has "GCP_PROJECT_ID=$DEV_PROJECT"
 check 'smoke uses the dev API' smoke_env_has 'API_URL=https://chidock-api-dev.a.run.app'
@@ -216,7 +217,7 @@ healthy prod
 run_verify prod
 check 'healthy prod data two minutes old passes' passed_all
 check 'prod scopes calls to the prod project' called_with "--project=$PROD_PROJECT"
-check 'smoke signs as the prod deployer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$PROD_DEPLOYER"
+check 'smoke signs as the prod App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$PROD_SIGNER"
 
 # Age limits: execution interval*60+120, snapshot interval*60+240, strictly younger than.
 for spec in dev:419:420:539:540 prod:179:180:299:300; do
@@ -335,10 +336,10 @@ run_verify dev
 check 'missing Firebase app ID fails before gcloud' failed
 check 'missing Firebase app ID calls no gcloud' no_gcloud_calls
 healthy dev
-printf '{"prod": "%s"}\n' "$PROD_DEPLOYER" >"$WORK/deployers.json"
+jq 'del(.appcheck_smoke_service_account)' "$WORK/env-dev.json" >"$WORK/env.tmp" && mv "$WORK/env.tmp" "$WORK/env-dev.json"
 run_verify dev
-check 'missing dev deployer fails before gcloud' failed
-check 'missing dev deployer calls no gcloud' no_gcloud_calls
-check 'missing deployer is explained' stdout_has 'deployer_service_accounts'
+check 'missing App Check signer fails before gcloud' failed
+check 'missing App Check signer calls no gcloud' no_gcloud_calls
+check 'missing App Check signer is explained' stdout_has 'appcheck_smoke_service_account'
 
 finish verify-env

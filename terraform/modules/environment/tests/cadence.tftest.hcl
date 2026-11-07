@@ -41,6 +41,13 @@ override_resource {
   }
 }
 override_resource {
+  target = google_service_account.appcheck_smoke
+  values = {
+    email = "appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com"
+    name  = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com"
+  }
+}
+override_resource {
   target = google_monitoring_notification_channel.email
   values = {
     name = "projects/chidock-dev-abcd/notificationChannels/1234567890"

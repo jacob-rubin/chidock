@@ -51,6 +51,8 @@ project_id="$(string_output "$env_outputs" project_id)" || config_error 'project
 api_url="$(string_output "$env_outputs" api_url)" || config_error 'api_url output missing'
 app_id="$(string_output "$env_outputs" firebase_ios_app_id)" || config_error 'firebase_ios_app_id output missing'
 scheduler_job="$(string_output "$env_outputs" scheduler_job_name)" || config_error 'scheduler_job_name output missing'
+signer="$(string_output "$env_outputs" appcheck_smoke_service_account)" ||
+  config_error 'appcheck_smoke_service_account output missing'
 interval="$(jq -er '.refresh_interval_minutes.value
   | select(type == "number" and . == floor and . >= 1 and . <= 60)' <<<"$env_outputs")" ||
   config_error 'refresh_interval_minutes must be a whole number from 1 to 60'
@@ -58,10 +60,6 @@ stale_after="$(jq -er '.snapshot_stale_after_seconds.value
   | select(type == "number" and . == floor and . > 0)' <<<"$env_outputs")" ||
   config_error 'snapshot_stale_after_seconds must be a positive whole number'
 
-deployers="$(terraform -chdir="$tf_root/ops" output -json deployer_service_accounts 2>/dev/null)" ||
-  config_error 'cannot read terraform/ops deployer_service_accounts'
-deployer="$(jq -er --arg e "$target_env" '.[$e] | select(type == "string" and length > 0)' <<<"$deployers")" ||
-  config_error "deployer_service_accounts has no $target_env entry"
 region="$(terraform -chdir="$tf_root/bootstrap" output -raw region 2>/dev/null)" ||
   config_error 'cannot read terraform/bootstrap region'
 [[ $region =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || config_error 'region output is not a Google Cloud region'
@@ -169,10 +167,10 @@ check_history() {
 
 check_smoke() {
   if API_URL="$api_url" GCP_PROJECT_ID="$project_id" FIREBASE_IOS_APP_ID="$app_id" \
-    SMOKE_SERVICE_ACCOUNT="$deployer" SMOKE_EXPECT_APP_CHECK=true \
+    SMOKE_SERVICE_ACCOUNT="$signer" SMOKE_EXPECT_APP_CHECK=true \
     SMOKE_MAX_SNAPSHOT_AGE_SECONDS="$SMOKE_MAX_AGE_SECONDS" \
     pnpm --dir "$repo_root" --silent --filter @chidock/api smoke; then
-    pass smoke "authenticated endpoint checks as $deployer"
+    pass smoke "authenticated endpoint checks as $signer"
   else
     fail smoke 'see the smoke lines above'
   fi

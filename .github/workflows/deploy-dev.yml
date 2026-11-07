@@ -32,6 +32,7 @@ jobs:
       GCP_PROJECT_ID: ${{ vars.GCP_DEV_PROJECT_ID }}
       WIF_PROVIDER: ${{ vars.GCP_DEV_WIF_PROVIDER }}
       DEPLOYER_SA: ${{ vars.GCP_DEV_DEPLOYER_SA }}
+      APPCHECK_SIGNER_SA: ${{ vars.GCP_DEV_APPCHECK_SIGNER_SA }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_DEV_IOS_APP_ID }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -40,7 +41,7 @@ jobs:
       - name: Check configuration
         run: >-
           bash scripts/ci/require-vars.sh GCP_REGION AR_REPO GCP_PROJECT_ID WIF_PROVIDER
-          DEPLOYER_SA FIREBASE_IOS_APP_ID
+          DEPLOYER_SA APPCHECK_SIGNER_SA FIREBASE_IOS_APP_ID
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
@@ -103,7 +104,8 @@ jobs:
       - name: Smoke test dev
         env:
           API_URL: ${{ steps.deploy.outputs.api_url }}
-          SMOKE_SERVICE_ACCOUNT: ${{ env.DEPLOYER_SA }}
+          # The deployer impersonates this environment-project account to mint App Check tokens.
+          SMOKE_SERVICE_ACCOUNT: ${{ env.APPCHECK_SIGNER_SA }}
         run: pnpm --filter @chidock/api smoke
       # Written only after smoke passes: promote-prod deploys exactly this tested pair.
       - name: Write the tested image manifest

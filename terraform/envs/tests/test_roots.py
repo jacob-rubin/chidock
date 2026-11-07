@@ -68,10 +68,17 @@ class EnvironmentRootsTest(unittest.TestCase):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
                 deployer = f"serviceAccount:gha-deploy-{env}@chidock-ops-abcd.iam.gserviceaccount.com"
-                for key in ("deployer_run", "deployer_appcheck"):
-                    grant = state[f'module.environment.google_project_iam_member.environment["{key}"]']
-                    self.assertEqual(grant["project"], f"chidock-{env}-abcd")
-                    self.assertEqual(grant["member"], deployer)
+                signer = f"appcheck-smoke@chidock-{env}-abcd.iam.gserviceaccount.com"
+                grant = state['module.environment.google_project_iam_member.environment["deployer_run"]']
+                self.assertEqual((grant["project"], grant["member"]), (f"chidock-{env}-abcd", deployer))
+                self.assertNotIn('module.environment.google_project_iam_member.environment["deployer_appcheck"]', state)
+                mint = state['module.environment.google_project_iam_member.environment["appcheck_smoke_mint"]']
+                self.assertEqual((mint["project"], mint["role"], mint["member"]), (f"chidock-{env}-abcd", "roles/firebaseappcheck.admin", f"serviceAccount:{signer}"))
+                self.assertEqual(state["module.environment.google_service_account.appcheck_smoke"]["project"], f"chidock-{env}-abcd")
+                for key, member in (("deployer", deployer), ("self", f"serviceAccount:{signer}")):
+                    creator = state[f'module.environment.google_service_account_iam_member.appcheck_smoke_token_creator["{key}"]']
+                    self.assertEqual((creator["role"], creator["member"]), ("roles/iam.serviceAccountTokenCreator", member))
+                    self.assertIn(signer, creator["service_account_id"])
                 for key in ("api", "refresh"):
                     grant = state[f'module.environment.google_service_account_iam_member.deployer_runtime["{key}"]']
                     self.assertEqual(grant["member"], deployer)
@@ -127,6 +134,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "firebase_ios_app_id": state["module.environment.google_firebase_apple_app.ios"]["app_id"],
                     "api_service_account": f"chidock-api@chidock-{env}-abcd.iam.gserviceaccount.com",
                     "refresh_service_account": f"chidock-refresh@chidock-{env}-abcd.iam.gserviceaccount.com",
+                    "appcheck_smoke_service_account": f"appcheck-smoke@chidock-{env}-abcd.iam.gserviceaccount.com",
                     "scheduler_job_name": "station-refresh-every-minute",
                     "apple_maps_secret_id": state["module.environment.google_secret_manager_secret.apple_maps_private_key"]["id"],
                 }

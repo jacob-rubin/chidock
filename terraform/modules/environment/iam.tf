@@ -6,6 +6,13 @@ resource "google_service_account" "runtime" {
   display_name = "ChiDock ${each.key} (${var.env})"
 }
 
+# App Check exchanges custom tokens only from an account in the app's project.
+resource "google_service_account" "appcheck_smoke" {
+  project      = var.project_id
+  account_id   = "appcheck-smoke"
+  display_name = "App Check smoke-test signer"
+}
+
 locals {
   project_grants = {
     api_read = {
@@ -20,9 +27,9 @@ locals {
       role   = "roles/run.developer"
       member = "serviceAccount:${var.deployer_service_account_email}"
     }
-    deployer_appcheck = {
+    appcheck_smoke_mint = {
       role   = "roles/firebaseappcheck.admin"
-      member = "serviceAccount:${var.deployer_service_account_email}"
+      member = "serviceAccount:${google_service_account.appcheck_smoke.email}"
     }
   }
 }
@@ -43,6 +50,18 @@ resource "google_service_account_iam_member" "deployer_runtime" {
   service_account_id = google_service_account.runtime[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.deployer_service_account_email}"
+}
+
+# The deployer impersonates the signer; Firebase Admin then signs through signBlob as the signer itself.
+resource "google_service_account_iam_member" "appcheck_smoke_token_creator" {
+  for_each = {
+    deployer = var.deployer_service_account_email
+    self     = google_service_account.appcheck_smoke.email
+  }
+
+  service_account_id = google_service_account.appcheck_smoke.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "serviceAccount:${each.value}"
 }
 
 resource "google_artifact_registry_repository_iam_member" "cloud_run" {

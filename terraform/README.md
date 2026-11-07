@@ -119,11 +119,19 @@ Set these under **Settings → Secrets and variables → Actions → Variables**
 | `GCP_DEV_DEPLOYER_SA` | `deployer_service_accounts["dev"]` from ops |
 | `GCP_PROD_DEPLOYER_SA` | `deployer_service_accounts["prod"]` from ops |
 
-The provider values are full resource names such as `projects/123456789012/locations/global/workloadIdentityPools/github-dev/providers/github`. EP-07 adds `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID`, `FIREBASE_DEV_IOS_APP_ID`, and `FIREBASE_PROD_IOS_APP_ID` after it creates those resources.
+The provider values are full resource names such as `projects/123456789012/locations/global/workloadIdentityPools/github-dev/providers/github`. The environment roots supply six more after they are applied:
+
+| Repository variable | Source |
+| --- | --- |
+| `GCP_DEV_PROJECT_ID`, `GCP_PROD_PROJECT_ID` | `project_id` from each environment |
+| `FIREBASE_DEV_IOS_APP_ID`, `FIREBASE_PROD_IOS_APP_ID` | `firebase_ios_app_id` from each environment |
+| `GCP_DEV_APPCHECK_SIGNER_SA`, `GCP_PROD_APPCHECK_SIGNER_SA` | `appcheck_smoke_service_account` from each environment |
+
+The smoke test authenticates as the deployer, then impersonates the environment's `appcheck-smoke` account to mint App Check tokens. App Check accepts custom tokens only from an account in the app's own project, and the deployers live in ops.
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -232,7 +240,7 @@ terraform -chdir=terraform/envs/dev init
 terraform -chdir=terraform/envs/prod init
 ```
 
-**4. Repository variables.** Set all ten from Terraform outputs; none is a secret. Copying the same values through **Settings → Secrets and variables → Actions → Variables** works too.
+**4. Repository variables.** Set all twelve from Terraform outputs; none is a secret. Copying the same values through **Settings → Secrets and variables → Actions → Variables** works too.
 
 ```sh
 gh variable set GCP_REGION --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/bootstrap output -raw region)"
@@ -243,8 +251,9 @@ for ROLL_ENV in dev prod; do
   gh variable set "GCP_${ROLL_PREFIX}_WIF_PROVIDER" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json workload_identity_providers | jq -r --arg env "$ROLL_ENV" '.[$env]')"
   gh variable set "GCP_${ROLL_PREFIX}_DEPLOYER_SA" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json deployer_service_accounts | jq -r --arg env "$ROLL_ENV" '.[$env]')"
   gh variable set "FIREBASE_${ROLL_PREFIX}_IOS_APP_ID" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/envs/$ROLL_ENV output -raw firebase_ios_app_id)"
+  gh variable set "GCP_${ROLL_PREFIX}_APPCHECK_SIGNER_SA" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/envs/$ROLL_ENV output -raw appcheck_smoke_service_account)"
 done
-gh variable list --repo jacob-rubin/chidock   # expect ten names
+gh variable list --repo jacob-rubin/chidock   # expect twelve names
 ```
 
 **5. PR checks and the first dev deployment.** Confirm a recent PR ran `pr-checks` successfully, then deploy dev from `main`.
@@ -326,11 +335,11 @@ terraform -chdir=terraform/envs/prod plan   # must report No changes.
 
 Finally, confirm both budgets appear under **Billing → Budgets & alerts**.
 
-**What to send back for EP-08:** project suffix and region; both provider names and deployer emails; the ten variable names; PR, dev, and prod run links with full commit SHAs; `pack` version and builder digest; image and runtime check results; both digests and the dev manifest; `verify-env.sh` output for each environment; negative-check denials with tokens and file paths removed; both `No changes.` confirmations; alert timings; and any drifting attribute proposed for `ignore_changes`.
+**What to send back for EP-08:** project suffix and region; both provider names and deployer emails; the twelve variable names; PR, dev, and prod run links with full commit SHAs; `pack` version and builder digest; image and runtime check results; both digests and the dev manifest; `verify-env.sh` output for each environment; negative-check denials with tokens and file paths removed; both `No changes.` confirmations; alert timings; and any drifting attribute proposed for `ignore_changes`.
 
 ## Verify
 
-`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all five checks pass. It reads the project, API URL, Firebase app ID, scheduler name, refresh interval, and stale threshold from the chosen environment's outputs; the deployer from ops `deployer_service_accounts`; and the region from bootstrap. Invalid or missing outputs fail before any Google call. It prints check names, counts, and ages only.
+`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all five checks pass. It reads the project, API URL, Firebase app ID, scheduler name, refresh interval, and stale threshold, and App Check signer (`appcheck_smoke_service_account`) from the chosen environment's outputs, and the region from bootstrap. Invalid or missing outputs fail before any Google call. It prints check names, counts, and ages only.
 
 | Check | Passes when | dev | prod |
 | --- | --- | --- | --- |
@@ -352,7 +361,7 @@ PASS smoke (authenticated endpoint checks as gha-deploy-dev@...)
 verify-env dev: all 5 checks passed
 ```
 
-Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Firestore in the environment project. The smoke check mints App Check tokens through your ADC, so your ADC principal also needs `iam.serviceAccounts.signBlob` on the environment's deployer. If smoke fails with `FAIL app-check-token`, stop and arrange a narrowly scoped, Terraform-managed signing grant in `terraform/ops`. Never grant it by hand, use a key file, or skip the smoke check.
+Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Firestore in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator (`iam.serviceAccounts.getAccessToken`) on that account; project Owner does not include it. If smoke fails with `FAIL app-check-token`, stop and arrange a narrowly scoped, Terraform-managed grant in `terraform/modules/environment`. Never grant it by hand, use a key file, or skip the smoke check.
 
 The script's own credential-free tests also run in CI: `bash terraform/scripts/test-verify-env.sh`.
 
@@ -482,10 +491,10 @@ Never paste or log raw OIDC tokens, access tokens, or credential files while deb
 - **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
 - **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ `google.ops` provider alias use ops through `billing_project`; their default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets and Artifact Registry IAM use the ops alias. An explicit provider setting takes precedence over the ADC quota project. For environment-resource `SERVICE_DISABLED` errors, check that the default provider’s quota project is the environment where the API is enabled; for Billing Budgets or Artifact Registry errors, check the ops alias; retrying does not enable an API missing from the configured quota project.
-- **Firebase App Check signing errors:** the smoke test signs as the deployer named in `SMOKE_SERVICE_ACCOUNT`. Check that it names the same deployer the workflow authenticated as and that its self Token Creator binding exists. Never add a service-account private key as a workaround.
+- **Firebase App Check signing errors:** the deployer impersonates the account in `SMOKE_SERVICE_ACCOUNT`, which must be the environment's `appcheck-smoke` account (`GCP_*_APPCHECK_SIGNER_SA`). An ops account fails with `app-check/permission-denied`. Check that the environment root is applied, so the signer exists with `roles/firebaseappcheck.admin` and Token Creator for both the deployer and itself, and that the variable matches the `appcheck_smoke_service_account` output. Never add a service-account private key as a workaround.
 - **Stopping federated deployments:** set `disabled = true` on the affected `google_iam_workload_identity_pool_provider` in `terraform/ops/main.tf` and apply ops. Tokens already issued stay valid until they expire; images and running services are unaffected. Remove the setting and apply again once trust or IAM is fixed.
 - **`verify-env.sh` prints `FAIL config`:** an output could not be read or is invalid. Initialize the named root (First rollout, steps 2–3), confirm your login can read the state bucket, and check that the environment exports `refresh_interval_minutes` and `snapshot_stale_after_seconds`. No Google checks run until the configuration is valid.
-- **`FAIL app-check-token` locally but not in GitHub Actions:** your ADC principal cannot sign as the deployer (`iam.serviceAccounts.signBlob`). See Verify; do not grant it by hand or skip smoke.
+- **`FAIL app-check-token` locally but not in GitHub Actions:** your ADC principal cannot impersonate the environment's `appcheck-smoke` account. See Verify; do not grant it by hand or skip smoke.
 - **Smoke gets `401` or `403` with App Check:** check that `FIREBASE_*_IOS_APP_ID` equals that environment's `firebase_ios_app_id` output, and that the project and deployer variables belong to the same environment.
 - **`promote-prod` reports a missing image or manifest:** the tagged SHA has no successful `deploy-dev` run within the manifest's 30-day retention, or its images were removed. Rerun `deploy-dev` for that SHA, then rerun the promotion run. Never re-push the tag.
 - **`FAIL execution` right after a deployment or the unreachable-feed test:** the newest finished execution failed. Wait one refresh interval plus two minutes for a scheduled success and run the script again; if it persists, inspect `gcloud run jobs executions list --job=station-refresh`.

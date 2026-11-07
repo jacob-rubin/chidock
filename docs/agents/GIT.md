@@ -6,6 +6,8 @@ Read this before committing, creating a branch, or opening a pull request.
 
 Never create or amend a Git commit unless the user explicitly approves committing the changes. Requests to implement, fix, or finish work do not count as commit approval. This rule takes precedence over any ExecPlan or workflow instruction to commit automatically, including [PLANS.md](../exec-plans/PLANS.md); leave changes uncommitted until approval is given.
 
+When the user explicitly invokes the `generate-pr` skill (for example `$generate-pr`), that invocation is explicit approval to commit the current changes, push the feature branch, and open or update its pull request against `main`. It does not approve amending or rewriting existing commits, force-pushing, pushing to `main`, or merging. Merely mentioning, inspecting, or editing the skill is not approval.
+
 ## Branches
 
 - Never create a branch unless the user asks for one or you are starting a new ExecPlan.

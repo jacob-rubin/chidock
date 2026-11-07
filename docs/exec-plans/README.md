@@ -28,6 +28,8 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
 | [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
 | [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | in progress |
+| [EP-12](EP-12-e2e-tests.md) | End-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges) | `e2e/**` | N | not started |
+| [EP-13](EP-13-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | not started |
 
 ## Dependencies
 
@@ -45,6 +47,8 @@ flowchart LR
     EP09["EP-09 Apple Maps enablement"]
     EP10["EP-10 Node 26 pnpm install compatibility"]
     EP11["EP-11 Postman collection"]
+    EP12["EP-12 E2E test harness"]
+    EP13["EP-13 Review, cleanup, final acceptance"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -60,6 +64,13 @@ flowchart LR
     EP00 --> EP10
     EP03 --> EP11
     EP04 --> EP11
+    EP02 --> EP12
+    EP03 --> EP12
+    EP04 --> EP12
+    EP05 --> EP13
+    EP08 --> EP13
+    EP11 --> EP13
+    EP12 --> EP13
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -68,6 +79,12 @@ flowchart LR
 - **Infrastructure:** EP-06, then EP-07.
 
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
+
+EP-12 can run as soon as EP-11's pull request merges, in parallel with the remaining EP-08 human steps, because it needs no cloud resources. EP-13 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`.
+
+## Plans added — 2026-11-07
+
+The owner added two closing plans. EP-12 adds a local end-to-end suite (`pnpm test:e2e`). It runs the compiled refresh job and API against a fake GBFS server and the Firestore emulator, and joins `scripts/ci/check.sh`. EP-13 reviews the whole backend and records the results in a Findings table and a Backend requirement matrix, then fixes only the findings the owner accepts. It finishes with a post-cleanup release verified in dev and prod. This revision changes documentation only; no statuses of existing plans changed.
 
 ## Design revision — 2026-10-16
 

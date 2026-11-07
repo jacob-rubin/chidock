@@ -102,6 +102,10 @@ This revision authors or updates only EP-12, EP-13, EP-14, and this index; it cr
 
 The owner moved the Cloud Build/Deploy migration from EP-14 to EP-13 so it runs before the final review and cleanup, now EP-14. File names, branch names, plan links, and dependencies reflect that order. EP-10 was already marked `done` in both the plan and this index; its status remains unchanged.
 
+## Review revision — 2026-11-07
+
+PR review findings were verified against Cloud Deploy, Cloud Build, and pack sources before EP-12 and EP-13 changed. Each Cloud Deploy target now deploys only the API service, and a predeploy hook applies the release's refresh-job digest; build callers receive the actAs grants Cloud Deploy requires; pack builds from an explicitly staged context; red evidence must come from assertion failures; and the deployed e2e suite no longer asserts rate limits that per-instance counters cannot guarantee.
+
 ## Plans added — 2026-11-07
 
 The owner added two closing plans. EP-12 originally proposed a local end-to-end suite against a fake GBFS server and the Firestore emulator; the later 2026-11-07 design revision above supersedes that execution model before implementation and makes the suite dev-only. EP-14 reviews the whole backend and records the results in a Findings table and a Backend requirement matrix, then fixes only the findings the owner accepts. It finishes with a post-cleanup release verified in dev and prod. This revision changes documentation only; no statuses of existing plans changed.

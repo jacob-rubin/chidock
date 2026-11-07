@@ -17,6 +17,7 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 ## Progress
 
 - [x] (2026-11-07 17:45Z) Revised the unstarted plan from a local emulator suite to a dev-only Cloud Deploy verification suite at the owner's request.
+- [x] (2026-11-07 18:25Z) Removed the deployed rate-limit scenarios after PR review: dev runs up to two API instances with per-process counters, so a healthy deployment cannot guarantee a 429. Unit tests keep the exact thresholds.
 - [ ] Confirm EP-02, EP-03, and EP-04 are done and EP-11 is merged; create `codex/ep-12-e2e-tests` from up-to-date `main`.
 - [ ] Add the package shell and failing configuration/output-sanitization unit tests; observe them fail on assertions against stubs, then pass after implementation.
 - [ ] Implement the deployed API, App Check, Firestore, and HTTP helpers with focused unit tests using fakes.
@@ -39,6 +40,7 @@ None yet.
 - Decision: import only the existing App Check token-minting helper from `services/api/scripts/smoke/`; never import API route, snapshot, or selection internals. Rationale: authentication setup is shared, while assertions must independently detect changes to the public API and snapshot contract. Date: 2026-11-07.
 - Decision: sanitize all child-process output before Cloud Deploy logs it. Rationale: default test reporters and SDK errors can include request URLs, query values, coordinates, or tokens. Date: 2026-11-07.
 - Decision: no local e2e red run is required. Rationale: the owner excluded local execution; helper tests provide red-green evidence, the first dev run provides live evidence, and EP-13's credential-free promotion harness proves failed dev verification blocks promotion. Date: 2026-11-07.
+- Decision: leave rate limits out of the deployed suite. Rationale: dev allows two API instances (`api_max_instances = 2`) and `@fastify/rate-limit` counts per process, so 61 nearby or 21 search requests spread across instances can all succeed and fail a healthy promotion gate. `services/api/test/rateLimit.test.ts` and `services/api/test/trip/routes.test.ts` already prove the exact 60 and 20 per-minute limits against a single process. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
@@ -61,7 +63,7 @@ The unit and Firestore integration suites continue to cover malformed feeds, fai
 
 ## Plan of Work
 
-1. **Package shell.** Create private ESM workspace package `@chidock/e2e` under `e2e/`. Add scripts `typecheck` (`tsc -p tsconfig.json`), `test` (`vitest run --config vitest.config.ts`), and `test:deployed` (`vitest run --config vitest.deployed.config.ts`). Add production dependencies `@google-cloud/firestore@^9`, `vitest@^5`, and `vite@^8`; record exact installed versions. Do not add a root script, a build script, an emulator script, or a `scripts/ci/check.sh` invocation. Include `e2e/**` in EP-13's image context.
+1. **Package shell.** Create private ESM workspace package `@chidock/e2e` under `e2e/`. Add scripts `typecheck` (`tsc -p tsconfig.json`), `test` (`vitest run --config vitest.config.ts`), and `test:deployed` (`vitest run --config vitest.deployed.config.ts`). Add production dependencies `@google-cloud/firestore@^9`, `vitest@^5`, and `vite@^8`; record exact installed versions. Do not add a root script, a build script, an emulator script, or a `scripts/ci/check.sh` invocation. EP-13's staged build context includes this package's `package.json`, TypeScript configs, `vitest.deployed.config.ts`, `src/**`, and `test/deployed/**`; keep every runtime file under those paths.
 
 2. **Configuration and safe output.** Implement `loadDeployedConfig(env)` to require an HTTPS `API_URL`, nonempty project/app/signer values, a 40-hex `APP_VERSION`, and `CLOUD_RUN_LOCATION=us-central1`. Implement a Vitest reporter that emits only `PASS <scenario>` and `FAIL <scenario>` lines, never assertion diffs, response bodies, errors, URLs, or stack traces. EP-13's adapter additionally discards every child stdout/stderr line that does not match the safe reporter format and emits `FAIL e2e: suite failed` when the process exits nonzero without a safe failure line.
 
@@ -100,7 +102,7 @@ The live `test:deployed` script is invoked only by EP-13's Cloud Deploy adapter 
 
 Pure helpers follow red-green-refactor. Configuration tests must reject missing values, non-HTTPS URLs, malformed versions, and a non-dev region. HTTP/App Check tests use fakes to prove timeouts, in-memory token handling, and sanitized errors. Reporter tests include assertion text containing a coordinate, search value, URL, and token sentinel and prove none reaches output. Firestore tests prove the helper exposes reads only. Each test first fails on an assertion against a stub, then passes.
 
-The deployed suite has these scenarios, all against dev:
+The deployed suite has these scenarios, all against dev. Rate limits are excluded because dev can run two API instances with separate in-memory counters; the API unit tests cover the exact thresholds.
 
 | Scenario | Expected evidence |
 | --- | --- |
@@ -112,15 +114,13 @@ The deployed suite has these scenarios, all against dev:
 | D6 trip | The public Loop-to-Navy-Pier request returns 200 with outcome `ok` or `walk_instead`; an `ok` result has distinct pickup/dropoff stations, three legs ordered walk/ride/walk, and a fresh snapshot. |
 | D7 place search | The configured dev provider returns 200 and at least one result with a nonempty place ID and name. |
 | D8 validation | An invalid latitude returns 400 `VALIDATION_ERROR`; no response body or request URL appears in test output. |
-| D9 API rate limit | At most 61 sequential authenticated nearby requests produce 429 `RATE_LIMITED`; earlier 429 responses are allowed if shared dev runner traffic consumed part of the limit, but every response must be 200 or 429. |
-| D10 search rate limit | At most 21 sequential place-search requests produce 429 with a `retry-after` header; every response is 200 or 429. |
-| D11 safe reporting | Passing and intentionally failing reporter fixtures emit only scenario names and safe failure codes, never URLs, coordinates, search values, tokens, response bodies, or stack traces. |
+| D9 safe reporting | Passing and intentionally failing reporter fixtures emit only scenario names and safe failure codes, never URLs, coordinates, search values, tokens, response bodies, or stack traces. |
 
-Local acceptance is complete when `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, and `bash scripts/ci/check.sh` pass without invoking `test:deployed`. Live acceptance requires a successful EP-13 dev rollout with D1–D10 passing and D11 proven by helper tests. A deliberately failing dev rollout must remain non-`SUCCEEDED`, and EP-13's promotion harness must reject it before creating a prod rollout. Never intentionally damage dev data to produce the negative case.
+Local acceptance is complete when `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, and `bash scripts/ci/check.sh` pass without invoking `test:deployed`. Live acceptance requires a successful EP-13 dev rollout with D1–D8 passing and D9 proven by helper tests. A deliberately failing dev rollout must remain non-`SUCCEEDED`, and EP-13's promotion harness must reject it before creating a prod rollout. Never intentionally damage dev data to produce the negative case.
 
 ## Idempotence and Recovery
 
-Pure unit tests are repeatable. The deployed suite reads the current snapshot and creates no Firestore documents, jobs, schedules, or configuration changes. Rate-limit counters are per API instance and reset with later revisions; reruns allow an already-consumed limit. If live availability changes a trip outcome, the test accepts the two successful public outcomes and smoke still rejects actual routing failures.
+Pure unit tests are repeatable. The deployed suite reads the current snapshot and creates no Firestore documents, jobs, schedules, or configuration changes. If live availability changes a trip outcome, the test accepts the two successful public outcomes and smoke still rejects actual routing failures.
 
 If the suite fails, Cloud Deploy marks dev verification and the rollout failed. Fix the code or configuration and rerun the same release to create a fresh dev rollout, or roll back dev with EP-13's runbook. Do not retry by skipping scenarios, weakening privacy checks, running the suite against prod, or promoting with a failed dev rollout.
 
@@ -134,7 +134,7 @@ PASS health-and-version
 PASS app-check
 PASS nearby-stations
 PASS trip
-FAIL rate-limit
+FAIL validation
 ```
 
 Record installed dependency versions and red/green helper-test output here. EP-13 records the Cloud Build build ID, Cloud Deploy dev rollout ID, safe PASS lines, and the negative promotion result. Do not record request URLs, coordinates, search text, tokens, raw SDK errors, or assertion response bodies.

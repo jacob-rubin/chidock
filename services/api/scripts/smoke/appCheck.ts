@@ -6,12 +6,13 @@ import {
   type GoogleOAuthAccessToken,
 } from 'firebase-admin/app';
 import { getAppCheck } from 'firebase-admin/app-check';
-import { GoogleAuth } from 'google-auth-library';
+import { GoogleAuth, Impersonated } from 'google-auth-library';
 
 import type { AppCheckMintConfig } from './config.js';
 
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 const SMOKE_APP_NAME = 'chidock-smoke';
+const SIGNER_TOKEN_LIFETIME_SECONDS = 300;
 
 // Federated tokens can expire sooner than Firebase assumes, so it asks again after a minute.
 export const ACCESS_TOKEN_CACHE_SECONDS = 60;
@@ -31,9 +32,33 @@ export class GoogleAuthCredential implements Credential {
   }
 }
 
-export async function createGoogleAuthCredential(): Promise<GoogleAuthCredential> {
-  const client = await new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] }).getClient();
-  return new GoogleAuthCredential(client);
+export interface ImpersonationRequest {
+  targetPrincipal: string;
+  targetScopes: string[];
+  lifetime: number;
+}
+
+export interface SignerCredentialDeps {
+  impersonate?: (request: ImpersonationRequest) => Promise<AccessTokenSource>;
+}
+
+async function impersonateFromAdc(request: ImpersonationRequest): Promise<AccessTokenSource> {
+  const sourceClient = await new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] }).getClient();
+  return new Impersonated({ sourceClient, delegates: [], ...request });
+}
+
+// App Check exchanges only custom tokens from an account in the app's project, so act as that account.
+export async function createSignerCredential(
+  serviceAccount: string,
+  deps: SignerCredentialDeps = {},
+): Promise<GoogleAuthCredential> {
+  const impersonate = deps.impersonate ?? impersonateFromAdc;
+  const source = await impersonate({
+    targetPrincipal: serviceAccount,
+    targetScopes: [CLOUD_PLATFORM_SCOPE],
+    lifetime: SIGNER_TOKEN_LIFETIME_SECONDS,
+  });
+  return new GoogleAuthCredential(source);
 }
 
 // With no private key, serviceAccountId makes Firebase Admin sign tokens through IAM signBlob.
@@ -49,7 +74,7 @@ export interface AppCheckTokenFactory {
 }
 
 export interface MintDeps {
-  createCredential?: () => Promise<Credential>;
+  createCredential?: (config: AppCheckMintConfig) => Promise<Credential>;
   withAppCheck?: <T>(
     options: AppOptions,
     use: (appCheck: AppCheckTokenFactory) => Promise<T>,
@@ -72,7 +97,10 @@ export async function mintAppCheckToken(
   config: AppCheckMintConfig,
   deps: MintDeps = {},
 ): Promise<string> {
-  const credential = await (deps.createCredential ?? createGoogleAuthCredential)();
+  const createCredential =
+    deps.createCredential ??
+    ((mint: AppCheckMintConfig) => createSignerCredential(mint.serviceAccount));
+  const credential = await createCredential(config);
   const withAppCheck = deps.withAppCheck ?? withFirebaseAppCheck;
   const { token } = await withAppCheck(smokeFirebaseAppOptions(credential, config), (appCheck) =>
     appCheck.createToken(config.appId),

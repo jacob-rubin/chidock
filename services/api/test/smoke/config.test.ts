@@ -28,7 +28,7 @@ describe('loadSmokeConfig', () => {
     expect(config.appCheck).toEqual({
       appId: '1:123456789:ios:abcdef',
       projectId: 'chidock-dev-1a2b',
-      serviceAccount: 'deployer@chidock-ops-1a2b.iam.gserviceaccount.com',
+      serviceAccount: 'appcheck-smoke@chidock-dev-1a2b.iam.gserviceaccount.com',
     });
     expect(config.maxSnapshotAgeSeconds).toBe(600);
   });

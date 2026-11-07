@@ -23,6 +23,11 @@ output "refresh_service_account" {
   value       = google_service_account.runtime["refresh"].email
 }
 
+output "appcheck_smoke_service_account" {
+  description = "Service-account email that smoke tests impersonate to mint App Check tokens."
+  value       = google_service_account.appcheck_smoke.email
+}
+
 output "scheduler_job_name" {
   description = "Cloud Scheduler job name."
   value       = google_cloud_scheduler_job.refresh.name

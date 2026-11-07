@@ -2,10 +2,12 @@ import type { AppOptions, Credential } from 'firebase-admin/app';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createSignerCredential,
   GoogleAuthCredential,
   mintAppCheckToken,
   smokeFirebaseAppOptions,
   type MintDeps,
+  type SignerCredentialDeps,
 } from '../../scripts/smoke/appCheck.js';
 import { MINT_CONFIG } from './fixtures.js';
 
@@ -47,7 +49,27 @@ describe('smokeFirebaseAppOptions', () => {
     expect(smokeFirebaseAppOptions(credential, MINT_CONFIG)).toEqual({
       credential,
       projectId: 'chidock-dev-1a2b',
-      serviceAccountId: 'deployer@chidock-ops-1a2b.iam.gserviceaccount.com',
+      serviceAccountId: 'appcheck-smoke@chidock-dev-1a2b.iam.gserviceaccount.com',
+    });
+  });
+});
+
+describe('createSignerCredential', () => {
+  it('impersonates the signing account so signing and the exchange both run as it', async () => {
+    const impersonate = vi.fn<NonNullable<SignerCredentialDeps['impersonate']>>(() =>
+      Promise.resolve(source('ya29.signer-token')),
+    );
+
+    const credential = await createSignerCredential(MINT_CONFIG.serviceAccount, { impersonate });
+
+    expect(impersonate).toHaveBeenCalledExactlyOnceWith({
+      targetPrincipal: 'appcheck-smoke@chidock-dev-1a2b.iam.gserviceaccount.com',
+      targetScopes: ['https://www.googleapis.com/auth/cloud-platform'],
+      lifetime: 300,
+    });
+    await expect(credential.getAccessToken()).resolves.toEqual({
+      access_token: 'ya29.signer-token',
+      expires_in: 60,
     });
   });
 });
@@ -55,6 +77,7 @@ describe('smokeFirebaseAppOptions', () => {
 describe('mintAppCheckToken', () => {
   it('mints a token for the app ID with the explicit signing account', async () => {
     const credential: Credential = new GoogleAuthCredential(source('t'));
+    const createCredential = vi.fn(() => Promise.resolve(credential));
     const createToken = vi.fn(() =>
       Promise.resolve({ token: 'app-check-token', ttlMillis: 3600000 }),
     );
@@ -66,10 +89,11 @@ describe('mintAppCheckToken', () => {
 
     await expect(
       mintAppCheckToken(MINT_CONFIG, {
-        createCredential: () => Promise.resolve(credential),
+        createCredential,
         withAppCheck,
       }),
     ).resolves.toBe('app-check-token');
+    expect(createCredential).toHaveBeenCalledExactlyOnceWith(MINT_CONFIG);
     expect(seen).toEqual([smokeFirebaseAppOptions(credential, MINT_CONFIG)]);
     expect(createToken).toHaveBeenCalledWith('1:123456789:ios:abcdef');
   });

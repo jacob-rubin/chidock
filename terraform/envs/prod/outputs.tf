@@ -23,6 +23,11 @@ output "refresh_service_account" {
   value       = module.environment.refresh_service_account
 }
 
+output "appcheck_smoke_service_account" {
+  description = "Service-account email that smoke tests impersonate to mint App Check tokens."
+  value       = module.environment.appcheck_smoke_service_account
+}
+
 output "scheduler_job_name" {
   description = "Cloud Scheduler job name."
   value       = module.environment.scheduler_job_name

@@ -19,7 +19,7 @@ The agent prepares a read-only verification script and the runbook, opens the ru
 - [x] (2026-11-06 20:33Z) Wrote `terraform/README.md` First rollout, Verify (including federation probes), and Rollback sections, plus Troubleshooting entries.
 - [x] (2026-11-06 20:35Z) Committed `125971d` with the owner's approval, pushed the branch, and opened [PR #17](https://github.com/jacob-rubin/chidock/pull/17) against `main`; index status `in progress`; human steps handed off in `terraform/README.md` First rollout.
 - [ ] (Human) Steps 1–4: login, bootstrap, ops federation/registry, paused environments, Actions variables.
-- [ ] (Human) Step 5: PR checks and first dev deployment from `main`, including authenticated smoke.
+- [x] (2026-11-07 04:14Z) (Human) Step 5: dev deployment from `main` with authenticated smoke passed in [deploy-dev run 42336375962](https://github.com/jacob-rubin/chidock/actions/runs/42336375962) (attempt 2) on `00cf2bd416881eecf51d399d4882de16db669e1a`, after the owner applied both environments and set the signer variables. The README's step 5 image and runtime checks (`/health` version, failing-feed execution, image inspection) are still unrecorded. Evidence is in Artifacts.
 - [x] (2026-11-06 21:06Z) Step 5 blocker fixed in [PR #18](https://github.com/jacob-rubin/chidock/pull/18): dev smoke failed `FAIL healthz: expected 200 with ok: true, got 404` because Cloud Run's front end reserves `/healthz`. The API now serves `/health` for clients and smoke, and keeps a hidden `/healthz` for the startup probe. See Decision Log and Artifacts.
 - [x] (2026-11-07 03:49Z) Second step 5 blocker fixed on `codex/appcheck-smoke-signer`: dev smoke failed `FAIL app-check-token: token minting failed (app-check/permission-denied)`. Each environment now has an `appcheck-smoke` signer that smoke impersonates. Needs human environment applies, two new repository variables, and a dev rerun. See Decision Log and Artifacts.
 - [ ] (Human) Steps 6–8: enable dev refresh, verify, check drift, and test the stale-data alert.
@@ -56,6 +56,8 @@ The original three-minute execution check, five-minute snapshot check, and ten-m
 - Decision: prove "job fails against an unreachable feed" in dev with a one-execution `--update-env-vars` override before the scheduler is enabled, and leave promotion negative cases to the local `test-promotion.sh` harness. Rationale: neither path changes stored configuration or creates permanent release tags. Date: 2026-11-06.
 - Decision: serve the public health check at `/health` and keep `/healthz` as a route hidden from OpenAPI, used only by the Terraform startup probe. Rename the smoke check output to `health`. Leave the probe path unchanged. Rationale: `/healthz` is unreachable through Cloud Run's front end (see Surprises). Moving the probe would need a Terraform apply ordered after the image deploy, and it would break rollbacks to older images that only serve `/healthz`. The owner asked for the smoke failure to be fixed, so this edits paths outside EP-08 (`services/api/src/routes/health.ts`, API tests, `services/api/scripts/smoke/checks.ts`, `docs/api/openapi.json`, TD-14, EP-05's smoke contract text, and the `test-verify-env.sh` stub output) on the checked-out branch, per GIT.md. Date: 2026-11-06.
 - Decision: add an `appcheck-smoke` service account to each environment project. It gets `roles/firebaseappcheck.admin`, Token Creator for the deployer and for itself, and an `appcheck_smoke_service_account` output. Smoke impersonates it through google-auth-library `Impersonated` (300 s), so signing and the exchange both run as an environment-project account. The workflows read the new `GCP_DEV_APPCHECK_SIGNER_SA` and `GCP_PROD_APPCHECK_SIGNER_SA` variables, and `verify-env.sh` reads the environment output instead of ops. The deployer loses `roles/firebaseappcheck.admin`. Ops is unchanged; the deployer's self Token Creator binding there is now unused and can be removed in a later ops change. Rationale: this covers both plausible causes (see Surprises) without enabling App Check in ops. The owner approved the plan, so edits outside EP-08's paths follow GIT.md: module IAM, outputs, and tests; environment outputs and tests; `test_roots.py`; both workflows; the smoke credential and its tests; and EP-05's contract text. Date: 2026-11-07.
+- Decision: clean up after the signer change. Remove ops `deployer_self_token_creator`, which nothing uses since smoke impersonates `appcheck-smoke`, and which let each deployer sign tokens as itself. Raise the signer token lifetime from 300 to 600 seconds: google-auth-library refreshes tokens within five minutes of expiry, so a 300-second token was replaced on every Firebase request. Rationale: owner requested the cleanup; removing a grant tightens least privilege, and the ops change needs a human apply. A Terraform assertion cannot reference a removed resource, so a one-off state check of the mocked ops `terraform test` run served as the red/green check (see Artifacts). Date: 2026-11-07.
+- Decision: hardcode `bucket = "chidock-tfstate-ef32"` in `terraform/ops/backend.tf` and drop `-backend-config` from the ops `init` commands; the ops `terraform.tfvars.example` now uses the same bucket for its bootstrap remote-state read. Bootstrap keeps `-backend-config` because it starts with local state before the bucket exists. Rationale: owner request; this matches the environment roots, and `test_roots.py` now checks the ops backend like the environment backends. Edits outside EP-08's paths (`terraform/ops`, `test_roots.py`, EP-06 text) follow GIT.md for owner-requested changes. Date: 2026-11-07.
 
 ## Outcomes & Retrospective
 
@@ -78,12 +80,12 @@ Expected inputs after dependencies are implemented:
 
 ## Plan of Work
 
-1. **`terraform/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, scheduler name, `refresh_interval_minutes`, and `snapshot_stale_after_seconds` from the chosen env root; read the signing deployer email from ops `deployer_service_accounts`. Print only PASS/FAIL names, counts, and ages:
+1. **`terraform/scripts/verify-env.sh <dev|prod>`**, bash with `set -euo pipefail`, accepts only those two arguments and performs read-only checks with the person's credentials. Read project ID, API URL, Firebase app ID, scheduler name, `refresh_interval_minutes`, `snapshot_stale_after_seconds`, and the App Check signer `appcheck_smoke_service_account` from the chosen env root. Print only PASS/FAIL names, counts, and ages:
    - Scheduler (using the `scheduler_job_name` output, currently `station-refresh-every-minute`) is `ENABLED` and its cron matches the interval output: `*/5 * * * *` in dev and `*/1 * * * *` in prod. The legacy resource name does not determine its cadence.
    - The newest job execution completed successfully less than `refresh_interval_minutes * 60 + 120` seconds ago (7 minutes in dev, 3 minutes in prod) (`gcloud run jobs executions list --job=station-refresh --region=us-central1 --project=<project> --limit=5`).
    - A masked Firestore REST get of `stations/latest` returns `stationCount >= 1500` and `fetchedAt` younger than `refresh_interval_minutes * 60 + 240` seconds (9 minutes in dev, 5 minutes in prod). Request only `stationCount` and `fetchedAt`; never print coordinates or full response bodies.
    - A read-only list of `snapshots` returns at least one document; mask content so station coordinates are not printed.
-   - Run `API_URL=... GCP_PROJECT_ID=... FIREBASE_IOS_APP_ID=... SMOKE_SERVICE_ACCOUNT=<deployer email> pnpm --filter @chidock/api smoke`. The script uses the EP-05 credential adapter and performs authenticated checks. The operator's ADC must have permission to sign as the chosen deployer (`iam.serviceAccounts.signBlob`), in addition to the read permissions above. Document this prerequisite; if absent, the owner must arrange a narrowly scoped Terraform-managed signing grant before running local verification. Never silently downgrade the smoke checks.
+   - Run `API_URL=... GCP_PROJECT_ID=... FIREBASE_IOS_APP_ID=... SMOKE_SERVICE_ACCOUNT=<appcheck-smoke email> pnpm --filter @chidock/api smoke`. The script uses the EP-05 credential adapter, impersonates the signer, and performs authenticated checks. The operator's ADC must have Token Creator on the environment's `appcheck-smoke` account, in addition to the read permissions above. Document this prerequisite; if absent, the owner must arrange a narrowly scoped Terraform-managed grant before running local verification. Never silently downgrade the smoke checks.
 
    Exit non-zero if any check fails. API requests must not log full URLs, coordinates, search text, raw SDK errors, or tokens. Define parsing of returned timestamps and missing values explicitly in the script; missing data is FAIL rather than a success with empty output. Reject invalid interval/stale-threshold outputs and future timestamps. Require the stale threshold to be at least the snapshot verification age limit; defaults are 900 seconds in dev and 300 seconds in prod, with a strict younger-than comparison. Verify timestamp boundaries with credential-free command stubs: healthy dev data six minutes old passes, data at or beyond each execution/snapshot age limit fails, the newest failed execution fails even if an older success exists, and a mismatched scheduler cron fails. Observe focused failures before implementing the script, then passing checks afterward.
 
@@ -276,6 +278,38 @@ $ actionlint .github/workflows/*.yml; shellcheck -x terraform/scripts/*.sh   # n
 ```
 
 The owner's ignored `terraform/envs/{dev,prod}/terraform.tfvars` set `refresh_schedule_enabled = true`, and `terraform test` loads them. In the repository checkout, two `defaults` assertions in `test_roots.py` therefore fail for reasons unrelated to this change; CI has no tfvars. `pnpm test:integration` was not run, because it needs the Firestore emulator and this change does not touch Firestore code. Live acceptance is pending human steps: apply both environments, set the two signer variables, rerun `deploy-dev`, and run `verify-env.sh dev`.
+
+Live dev evidence (2026-11-07, read from the run log by the agent):
+
+```text
+deploy-dev run 42336375962, attempt 2, head 00cf2bd416881eecf51d399d4882de16db669e1a
+pack 0.40.10; builder gcr.io/buildpacks/builder Digest: sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d (matches the EP-05 pin)
+api_image:     us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/api@sha256:7dd8961449b91940200dd6cb5b5c6f9098e01d5e17267ede5a843645b7ca790e
+refresh_image: us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/refresh-job@sha256:11412ab8b9faf2608486bb272c35b499f52919b38732bca95d5a7ef8357386d7
+PASS health
+PASS app-check-required
+PASS nearby (stations=5, snapshotAge=15s)
+PASS trip (outcome=ok)
+PASS places-search
+```
+
+Signer cleanup (2026-11-07, local, mock providers):
+
+```text
+# Red
+$ python3 /tmp/chidock-ops-token-creator-check.py   # lists Token Creator grants in the mocked ops test states
+Token Creator grants: ['...deployer_self_token_creator["dev"]', '...deployer_self_token_creator["prod"]']   # exit 1
+$ pnpm --filter @chidock/api exec vitest run test/smoke/appCheck.test.ts
+      Tests  1 failed | 8 passed (9)   # expected lifetime 600, got 300
+
+# Green
+$ python3 /tmp/chidock-ops-token-creator-check.py
+ops test exit 0; 6 mocked states; Token Creator grants: none
+$ terraform -chdir=terraform/ops test
+Success! 8 passed, 0 failed.
+$ pnpm --filter @chidock/api exec vitest run test/smoke
+      Tests  33 passed (33)
+```
 
 ## Interfaces and Dependencies
 

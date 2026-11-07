@@ -65,7 +65,7 @@ describe('createSignerCredential', () => {
     expect(impersonate).toHaveBeenCalledExactlyOnceWith({
       targetPrincipal: 'appcheck-smoke@chidock-dev-1a2b.iam.gserviceaccount.com',
       targetScopes: ['https://www.googleapis.com/auth/cloud-platform'],
-      lifetime: 300,
+      lifetime: 600,
     });
     await expect(credential.getAccessToken()).resolves.toEqual({
       access_token: 'ya29.signer-token',

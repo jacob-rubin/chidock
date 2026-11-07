@@ -197,6 +197,12 @@ class EnvironmentBackendsTest(unittest.TestCase):
                 self.assertRegex(backend, r'(?m)^\s*bucket\s*=\s*"chidock-tfstate-ef32"\s*$')
                 self.assertRegex(backend, rf'(?m)^\s*prefix\s*=\s*"envs/{env}"\s*$')
 
+    def test_ops_backend_declares_existing_bucket(self):
+        backend = (ENVIRONMENTS.parent / "ops" / "backend.tf").read_text()
+        self.assertRegex(backend, r'backend\s+"gcs"\s*\{')
+        self.assertRegex(backend, r'(?m)^\s*bucket\s*=\s*"chidock-tfstate-ef32"\s*$')
+        self.assertRegex(backend, r'(?m)^\s*prefix\s*=\s*"ops"\s*$')
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

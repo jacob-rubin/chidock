@@ -115,7 +115,7 @@ Facts:
 
 ### `terraform/ops`
 
-- **`backend.tf`:** `backend "gcs" { prefix = "ops" }`.
+- **`backend.tf`:** `backend "gcs" { bucket = "chidock-tfstate-ef32", prefix = "ops" }`. (Revised 2026-11-07 in EP-08: the owner hardcoded the existing bucket, matching the environment roots; `init` no longer needs `-backend-config`.)
 - **`variables.tf`:**
 
   | Variable | Default |
@@ -139,7 +139,7 @@ Facts:
   - IAM in ops:
     - Dev deployer: `roles/artifactregistry.writer` on this repository only.
     - Prod deployer: `roles/artifactregistry.reader` on this repository only.
-    - Each deployer: `roles/iam.serviceAccountTokenCreator` on itself for App Check remote signing; no permission to sign as the other deployer.
+    - Each deployer: no Token Creator on itself or on the other deployer. (Revised 2026-11-07 in EP-08: App Check smoke signing moved to each environment's `appcheck-smoke` account, so the original self grant was removed.)
     - No build log-writer role or Terraform state access is granted to either deployer.
   - `google_iam_workload_identity_pool.github` with `for_each` over `dev` and `prod`: `project = local.ops_project_id`, `workload_identity_pool_id = "github-${each.key}"`. Resources are global; keep them enabled for rollout.
   - `google_iam_workload_identity_pool_provider.github` in each matching pool: `workload_identity_pool_provider_id = "github"`, `oidc { issuer_uri = "https://token.actions.githubusercontent.com" }`. Leave `allowed_audiences` at the Google default; the auth action requests the provider's canonical audience. Map `google.subject = "assertion.sub"`, `attribute.repository_id = "assertion.repository_id"`, and `attribute.repository_owner_id = "assertion.repository_owner_id"`.
@@ -217,7 +217,7 @@ gh api repos/jacob-rubin/chidock --jq '{repository_id: (.id | tostring), owner_i
 # 3. Ops: set state_bucket, github_repository_id, and github_owner_id in the ignored tfvars
 cd ../ops
 cp terraform.tfvars.example terraform.tfvars
-terraform init -backend-config="bucket=$BUCKET"
+terraform init
 terraform apply
 terraform output artifact_registry_repo
 terraform output workload_identity_providers
@@ -294,7 +294,7 @@ Static review (Validation item 3):
 - `github_repository_id` and `github_owner_id` are required and digits-only; both provider conditions start with those IDs and `assertion.event_name == 'push'` (asserted as exact strings in `tests/ops.tftest.hcl`).
 - Dev accepts only `jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main` on `refs/heads/main`; prod accepts only `promote-prod.yml@` plus a `refs/tags/vMAJOR.MINOR.PATCH` ref, matching EP-05.
 - Pools `github-dev` and `github-prod` each bind `roles/iam.workloadIdentityUser` only on their own deployer, through a principalSet filtered by `attribute.repository_id`; no wildcard principal exists.
-- Registry roles are repository-scoped (dev writer, prod reader); Token Creator is granted to each deployer on itself only.
+- Registry roles are repository-scoped (dev writer, prod reader). Deployers hold no Token Creator grants in ops; each environment grants its deployer Token Creator on that environment's `appcheck-smoke` signer (EP-08).
 - No owner/editor, project-level IAM, bucket IAM, logging, or build roles; no secret, connection, or build resources; ops does not manage `iam` or `iamcredentials` APIs.
 - `terraform/README.md` contains all 28 human command lines verbatim (checked line by line) and maps all six GitHub repository variables.
 

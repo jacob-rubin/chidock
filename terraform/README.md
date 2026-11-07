@@ -86,7 +86,7 @@ gh api repos/jacob-rubin/chidock --jq '{repository_id: (.id | tostring), owner_i
 # 3. Ops: set state_bucket, github_repository_id, and github_owner_id in the ignored tfvars
 cd ../ops
 cp terraform.tfvars.example terraform.tfvars
-terraform init -backend-config="bucket=$BUCKET"
+terraform init   # backend.tf names chidock-tfstate-ef32
 terraform apply
 terraform output artifact_registry_repo
 terraform output workload_identity_providers
@@ -235,7 +235,7 @@ gh auth login
 
 ```sh
 terraform -chdir=terraform/bootstrap init -backend-config="bucket=chidock-tfstate-ef32"
-terraform -chdir=terraform/ops init -backend-config="bucket=chidock-tfstate-ef32"
+terraform -chdir=terraform/ops init
 terraform -chdir=terraform/envs/dev init
 terraform -chdir=terraform/envs/prod init
 ```

@@ -113,15 +113,6 @@ resource "google_artifact_registry_repository_iam_member" "deployer" {
   member     = "serviceAccount:${google_service_account.deployer[each.key].email}"
 }
 
-# App Check token minting signs remotely as the deployer itself.
-resource "google_service_account_iam_member" "deployer_self_token_creator" {
-  for_each = local.environments
-
-  service_account_id = google_service_account.deployer[each.key].name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "serviceAccount:${google_service_account.deployer[each.key].email}"
-}
-
 # Separate pools keep one environment's provider from impersonating the other environment's deployer.
 resource "google_iam_workload_identity_pool" "github" {
   for_each = local.environments

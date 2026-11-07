@@ -89,8 +89,8 @@ run "creates_the_registry_with_cleanup_policies" {
   }
 }
 
-run "deployers_get_repo_scoped_roles_and_self_token_creator" {
-  state_key = "deployers_get_repo_scoped_roles_and_self_token_creator"
+run "deployers_get_repo_scoped_roles" {
+  state_key = "deployers_get_repo_scoped_roles"
 
   assert {
     condition     = alltrue([for env in ["dev", "prod"] : google_service_account.deployer[env].account_id == "gha-deploy-${env}" && google_service_account.deployer[env].project == "chidock-ops-abcd"])
@@ -112,15 +112,6 @@ run "deployers_get_repo_scoped_roles_and_self_token_creator" {
       google_artifact_registry_repository_iam_member.deployer[env].project == "chidock-ops-abcd"
     )])
     error_message = "Registry roles must be granted to the matching deployer on the chidock repository only."
-  }
-
-  assert {
-    condition = length(google_service_account_iam_member.deployer_self_token_creator) == 2 && alltrue([for env in ["dev", "prod"] : (
-      google_service_account_iam_member.deployer_self_token_creator[env].service_account_id == google_service_account.deployer[env].name &&
-      google_service_account_iam_member.deployer_self_token_creator[env].role == "roles/iam.serviceAccountTokenCreator" &&
-      google_service_account_iam_member.deployer_self_token_creator[env].member == "serviceAccount:${google_service_account.deployer[env].email}"
-    )])
-    error_message = "Each deployer must hold Token Creator on itself only."
   }
 }
 

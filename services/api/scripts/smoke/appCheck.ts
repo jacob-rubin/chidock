@@ -12,16 +12,17 @@ import type { AppCheckMintConfig } from './config.js';
 
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 const SMOKE_APP_NAME = 'chidock-smoke';
-const SIGNER_TOKEN_LIFETIME_SECONDS = 300;
+// Longer than google-auth-library's five-minute early refresh, so one signer token is reused.
+const SIGNER_TOKEN_LIFETIME_SECONDS = 600;
 
-// Federated tokens can expire sooner than Firebase assumes, so it asks again after a minute.
+// Firebase Admin caches tokens by expires_in; a short value makes it ask the Google client, which refreshes as needed.
 export const ACCESS_TOKEN_CACHE_SECONDS = 60;
 
 export interface AccessTokenSource {
   getAccessToken(): Promise<{ token?: string | null }>;
 }
 
-// Firebase Admin cannot read the auth action's external-account credentials file.
+// Firebase Admin cannot read the auth action's external-account credentials file or impersonate.
 export class GoogleAuthCredential implements Credential {
   constructor(private readonly source: AccessTokenSource) {}
 

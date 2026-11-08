@@ -34,7 +34,7 @@ output "scheduler_job_name" {
 }
 
 output "apple_maps_secret_id" {
-  description = "Apple Maps secret resource ID; no secret version is created."
+  description = "Apple Maps secret resource ID; key material is never an output."
   value       = google_secret_manager_secret.apple_maps_private_key.id
 }
 

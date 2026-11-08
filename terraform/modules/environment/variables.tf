@@ -102,6 +102,18 @@ variable "apple_maps_key_id" {
   default     = ""
 }
 
+variable "apple_maps_private_key_file" {
+  description = "Required local .p8 path. File contents are used only for validation and the Secret Manager write-only argument."
+  type        = string
+  nullable    = false
+  validation {
+    condition = try(
+      length(trimspace(sensitive(file(var.apple_maps_private_key_file)))) > 0, false
+    )
+    error_message = "apple_maps_private_key_file must identify a readable, nonempty file."
+  }
+}
+
 variable "ios_bundle_id" {
   description = "Bundle ID registered with Firebase for the iOS app."
   type        = string

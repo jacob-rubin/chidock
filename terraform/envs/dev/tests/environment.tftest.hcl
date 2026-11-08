@@ -28,10 +28,15 @@ override_data {
   }
 }
 variables {
-  state_bucket               = "chidock-tfstate-abcd"
-  billing_account_id         = "000000-000000-000000"
-  alert_email                = "alerts@example.com"
-  appcheck_smoke_owner_email = "owner@example.com"
+  state_bucket                = "chidock-tfstate-abcd"
+  billing_account_id          = "000000-000000-000000"
+  alert_email                 = "alerts@example.com"
+  appcheck_smoke_owner_email  = "owner@example.com"
+  refresh_schedule_enabled    = false
+  maps_provider               = "fake"
+  apple_maps_team_id          = ""
+  apple_maps_key_id           = ""
+  apple_maps_private_key_file = "../tests/fixtures/apple-maps-key.txt"
 }
 override_resource {
   target = module.environment.google_service_account.runtime["api"]
@@ -93,10 +98,29 @@ run "configured" {
     }
   }
   variables {
-    state_bucket             = "chidock-alternate-state"
-    refresh_schedule_enabled = true
-    maps_provider            = "apple"
-    apple_maps_team_id       = "TEAM123456"
-    apple_maps_key_id        = "KEY1234567"
+    state_bucket                = "chidock-alternate-state"
+    refresh_schedule_enabled    = true
+    maps_provider               = "apple"
+    apple_maps_team_id          = "TEAM123456"
+    apple_maps_key_id           = "KEY1234567"
+    apple_maps_private_key_file = "../tests/fixtures/apple-maps-key.txt"
   }
+}
+
+run "configured_plan" {
+  command = plan
+  variables {
+    maps_provider               = "apple"
+    apple_maps_team_id          = "TEAM123456"
+    apple_maps_key_id           = "KEY1234567"
+    apple_maps_private_key_file = "../tests/fixtures/apple-maps-key.txt"
+  }
+}
+
+run "rejects_missing_key_file" {
+  command = plan
+  variables {
+    apple_maps_private_key_file = "../tests/fixtures/does-not-exist.txt"
+  }
+  expect_failures = [var.apple_maps_private_key_file]
 }

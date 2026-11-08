@@ -37,7 +37,7 @@ resource "google_cloud_run_v2_service" "api" {
           MAPS_PROVIDER         = var.maps_provider
           APPLE_MAPS_TEAM_ID    = var.apple_maps_team_id
           APPLE_MAPS_KEY_ID     = var.apple_maps_key_id
-          APPLE_MAPS_KEY_SECRET = "${google_secret_manager_secret.apple_maps_private_key.id}/versions/latest"
+          APPLE_MAPS_KEY_SECRET = google_secret_manager_secret_version.apple_maps_private_key.name
         }
         content {
           name  = env.key

@@ -41,3 +41,15 @@ variable "apple_maps_key_id" {
   type        = string
   default     = ""
 }
+
+variable "apple_maps_private_key_file" {
+  description = "Required local .p8 path, absolute or relative to this environment root."
+  type        = string
+  nullable    = false
+  validation {
+    condition = try(
+      fileexists(pathexpand(var.apple_maps_private_key_file)), false
+    )
+    error_message = "apple_maps_private_key_file must identify an existing file."
+  }
+}

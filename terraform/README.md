@@ -24,7 +24,7 @@ Apply order: **bootstrap → ops → envs/dev and envs/prod**. Later roots read 
 
 ## Prerequisites
 
-- Terraform >= 1.9: `brew install hashicorp/tap/terraform`
+- Terraform >= 1.11 for environment roots and write-only Apple key uploads (bootstrap and ops require >= 1.9): `brew install hashicorp/tap/terraform`
 - Google Cloud CLI: `brew install --cask google-cloud-sdk`
 - GitHub CLI: `brew install gh`
 - A Google account that can create projects and link them to a billing account, and its billing account ID (`gcloud billing accounts list`).
@@ -131,7 +131,7 @@ The smoke test authenticates as the deployer, then impersonates the environment'
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an empty Apple Maps secret, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an Apple Maps secret and its key version, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -153,7 +153,7 @@ Run these commands from the repository root after bootstrap and ops have been ap
 ```sh
 cp -n terraform/envs/dev/terraform.tfvars.example terraform/envs/dev/terraform.tfvars
 cp -n terraform/envs/prod/terraform.tfvars.example terraform/envs/prod/terraform.tfvars
-# Edit both terraform.tfvars files: billing_account_id and alert_email.
+# Edit both terraform.tfvars files: billing_account_id, alert_email, and the required apple_maps_private_key_file.
 # Keep state_bucket="chidock-tfstate-ef32" to match backend.tf.
 # Leave refresh_schedule_enabled=false and maps_provider="fake".
 
@@ -184,7 +184,7 @@ Keep `refresh_schedule_enabled = false` until EP-08 deploys real images, verifie
 
 Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
-The Apple Maps secret initially has no version. With `maps_provider="fake"`, the API does not read it. EP-09 covers adding key material and changing `maps_provider`, `apple_maps_team_id`, and `apple_maps_key_id`. Never put the private key in Terraform variables or state.
+Each environment manages one Apple Maps secret version through Terraform, even while `maps_provider="fake"` (the fake API does not read the key). Set the required `apple_maps_private_key_file` to a local file path, for example `../../../secrets/AuthKey_YOURKEYID.p8`, relative to the environment root, in the ignored environment tfvars. The module reads the file directly into `secret_data_wo`, keeping the payload out of Terraform plan/state. A SHA-256 fingerprint in a singleton built-in `terraform_data` resource detects changed contents automatically and triggers secret-version replacement; no count or rotation counter is required. The API revision always references the immutable managed version, keeping its Key ID and private key paired during rotation. Old versions are retained for rollback, and moved blocks migrate the prior counted resource addresses to singletons. Follow the [Apple Maps runbook](../docs/runbooks/apple-maps.md) for the human apply, dev-before-prod verification, rotation, and recovery. Store only the file path in tfvars, never the private-key contents. Keep the file available for future Terraform operations and leave Terraform/provider debug logging disabled.
 
 The refresh-failure alert fires for more than two failed executions within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
 

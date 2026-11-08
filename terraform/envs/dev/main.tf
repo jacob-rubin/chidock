@@ -73,4 +73,7 @@ module "environment" {
   maps_provider                   = var.maps_provider
   apple_maps_team_id              = var.apple_maps_team_id
   apple_maps_key_id               = var.apple_maps_key_id
+  apple_maps_private_key_file = abspath(
+    pathexpand(var.apple_maps_private_key_file)
+  )
 }

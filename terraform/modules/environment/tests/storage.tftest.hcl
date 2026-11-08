@@ -18,6 +18,7 @@ variables {
   appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
   firestore_delete_protection     = false
+  apple_maps_private_key_file     = "../../envs/tests/fixtures/apple-maps-key.txt"
 }
 
 run "owns_only_environment_apis" {

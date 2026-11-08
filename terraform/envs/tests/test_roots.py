@@ -1,5 +1,6 @@
 """Check root wiring and provider quota projects without cloud credentials."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -29,6 +30,8 @@ class EnvironmentRootsTest(unittest.TestCase):
                 check=False,
             )
             events = [json.loads(line) for line in result.stdout.splitlines()]
+            if "EP09_SYNTHETIC_KEY_PAYLOAD" in result.stdout:
+                raise AssertionError("Synthetic key payload leaked into Terraform plan/state JSON")
             if result.returncode:
                 errors = [event.get("diagnostic", {}) for event in events if event["type"] == "diagnostic"]
                 raise AssertionError(f"Mocked {env} scenarios failed: {errors}\n{result.stderr}")
@@ -123,6 +126,23 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(outputs.get("refresh_interval_minutes", {}).get("value"), 5 if env == "dev" else 1)
                 self.assertEqual(outputs.get("snapshot_stale_after_seconds", {}).get("value"), 900 if env == "dev" else 300)
 
+    def test_apple_key_version_and_runtime_are_paired(self):
+        address = "module.environment.google_secret_manager_secret_version.apple_maps_private_key"
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                api = state["module.environment.google_cloud_run_v2_service.api"]
+                settings = {item["name"]: item["value"] for item in api["template"][0]["containers"][0]["env"]}
+                self.assertTrue(address in state, "Apple key upload must use a singleton secret-version resource")
+                version = state[address]
+                fingerprint = state["module.environment.terraform_data.apple_maps_private_key"]
+                expected = hashlib.sha256((ENVIRONMENTS / "tests/fixtures/apple-maps-key.txt").read_bytes()).hexdigest()
+                self.assertEqual(fingerprint["triggers_replace"], expected)
+                self.assertEqual(version["deletion_policy"], "ABANDON")
+                self.assertIsNone(version.get("secret_data"))
+                self.assertIsNone(version.get("secret_data_wo"))
+                self.assertNotIn("EP09_SYNTHETIC_KEY_PAYLOAD", json.dumps(state))
+                self.assertEqual(settings["APPLE_MAPS_KEY_SECRET"], version["name"])
+
     def test_all_outputs(self):
         for (env, run), (state, outputs) in self.scenarios.items():
             with self.subTest(env=env, run=run):
@@ -139,6 +159,33 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "apple_maps_secret_id": state["module.environment.google_secret_manager_secret.apple_maps_private_key"]["id"],
                 }
                 self.assertEqual({name: output["value"] for name, output in outputs.items()}, expected)
+
+
+class AppleMapsRotationTest(unittest.TestCase):
+    def test_only_changed_key_contents_replace_the_version(self):
+        module = ENVIRONMENTS.parent / "modules/environment"
+        result = subprocess.run(
+            ["terraform", f"-chdir={module}", "test", "-filter=tests/apple_maps.tftest.hcl", "-json", "-verbose"],
+            capture_output=True, text=True, check=False,
+        )
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        diagnostics = [event.get("diagnostic", {}).get("summary", "") for event in events if event["type"] == "diagnostic"]
+        self.assertEqual(result.returncode, 0, diagnostics)
+        self.assertNotIn("EP09_SYNTHETIC_KEY_PAYLOAD", result.stdout)
+        states = {event["@testrun"]: resources(event["test_state"]["root_module"])
+                  for event in events if "test_state" in event}
+        address = "terraform_data.apple_maps_private_key"
+        initial = states["uploads_and_pins_matching_key_version"][address]
+        relocated = states["same_key_at_another_path"][address]
+        rotated = states["rotates_and_repoints_the_api"][address]
+        self.assertEqual(initial["id"], relocated["id"], "Moving unchanged key data must not replace its version")
+        self.assertNotEqual(initial["id"], rotated["id"], "Changed key data must trigger replacement")
+        self.assertNotEqual(initial["triggers_replace"], rotated["triggers_replace"])
+        secret = "google_secret_manager_secret_version.apple_maps_private_key"
+        self.assertEqual(states["uploads_and_pins_matching_key_version"][secret]["id"],
+                         states["same_key_at_another_path"][secret]["id"])
+        self.assertNotEqual(states["uploads_and_pins_matching_key_version"][secret]["id"],
+                            states["rotates_and_repoints_the_api"][secret]["id"])
 
 
 class ProviderQuotaProjectsTest(unittest.TestCase):

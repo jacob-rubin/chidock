@@ -25,7 +25,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-06](EP-06-terraform-bootstrap-and-ops.md) | Terraform bootstrap and ops project | EP-00 | `terraform/bootstrap/**`, `terraform/ops/**`, `terraform/README.md` | Y | in progress |
 | [EP-07](EP-07-terraform-environments.md) | Terraform dev and prod environments | EP-06 | `terraform/modules/environment/**`, `terraform/envs/**` | Y | in progress |
 | [EP-08](EP-08-first-rollout.md) | First rollout to dev and prod | EP-05, EP-07 | `terraform/scripts/**` | Y | in progress |
-| [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (needs Apple Maps credentials) |
+| [EP-09](EP-09-apple-maps-enablement.md) | Apple Maps enablement | EP-08 | `docs/runbooks/apple-maps.md` | Y | blocked (dev Apple Maps enabled and verified; prod verification awaits real image promotion) |
 | [EP-10](EP-10-node26-pnpm-install.md) | Node 26 pnpm install compatibility | EP-00 | `pnpm-workspace.yaml`, this plan | N | done |
 | [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | in progress |
 | [EP-12](EP-12-e2e-tests.md) | Dev end-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges); EP-13 performs live acceptance | `e2e/**` | Y | not started |

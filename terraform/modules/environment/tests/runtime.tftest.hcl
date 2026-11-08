@@ -18,6 +18,7 @@ variables {
   appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
   firestore_delete_protection     = false
+  apple_maps_private_key_file     = "../../envs/tests/fixtures/apple-maps-key.txt"
 }
 override_resource {
   target = google_service_account.runtime["api"]
@@ -82,7 +83,7 @@ run "api_runtime_contract" {
     error_message = "API placeholder, health probe, port, CPU/memory, idle CPU and startup boost must match the runtime contract."
   }
   assert {
-    condition     = tomap({ for item in one(one(google_cloud_run_v2_service.api.template).containers).env : item.name => item.value }) == tomap({ GCP_PROJECT_ID = var.project_id, APP_CHECK_ENFORCED = "true", SNAPSHOT_STORE = "firestore", MAPS_PROVIDER = "fake", APPLE_MAPS_TEAM_ID = "", APPLE_MAPS_KEY_ID = "", APPLE_MAPS_KEY_SECRET = "${google_secret_manager_secret.apple_maps_private_key.id}/versions/latest" })
+    condition     = tomap({ for item in one(one(google_cloud_run_v2_service.api.template).containers).env : item.name => item.value }) == tomap({ GCP_PROJECT_ID = var.project_id, APP_CHECK_ENFORCED = "true", SNAPSHOT_STORE = "firestore", MAPS_PROVIDER = "fake", APPLE_MAPS_TEAM_ID = "", APPLE_MAPS_KEY_ID = "", APPLE_MAPS_KEY_SECRET = google_secret_manager_secret_version.apple_maps_private_key.name })
     error_message = "API must enforce App Check and select Firestore/fake maps with only a secret reference."
   }
   assert {

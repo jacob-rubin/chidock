@@ -25,7 +25,8 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 - [x] (2026-11-08 01:08Z) Green: implemented configuration, safe reporter, HTTP, App Check, Firestore, shape, and paired-consistency helpers; 81 of 81 unit tests pass.
 - [x] (2026-11-08 01:09Z) Added the deployed config and D1–D8 scenarios; `vitest list` from the repo root collects all nine deployed tests without running them, and a throwaway real-Vitest fixture proved the reporter output (Artifacts).
 - [x] (2026-11-08 01:10Z) Ran all credential-free checks; `scripts/ci/check.sh` passed outside the sandbox. Updated `docs/agents/TESTING.md`, `AGENTS.md`, and the index row (`in progress`).
-- [ ] Open the pull request; merge only after owner approval.
+- [x] (2026-11-08 01:16Z) Opened pull request #26 against `main`.
+- [ ] (Human) Review and merge #26 after owner approval.
 - [ ] Through EP-13, grant read-only dev Firestore access, run the suite in Cloud Deploy dev verification, and prove a failure blocks prod promotion.
 - [ ] Record the live dev result and set the final status; do not require or claim a local e2e run.
 

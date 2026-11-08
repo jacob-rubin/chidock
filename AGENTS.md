@@ -20,6 +20,7 @@ Target layout once the ExecPlans are implemented. Some paths may not exist yet; 
 packages/shared/        GBFS schemas, feed merge, snapshot types, distance and station selection
 services/api/           Fastify API service (Cloud Run service)
 services/refresh-job/   Station refresh job (Cloud Run job, runs every minute)
+e2e/                    Dev-only end-to-end verification (run by Cloud Deploy)
 terraform/              Terraform: bootstrap/, ops/, modules/environment/, envs/{dev,prod}/, scripts/
 .github/workflows/      GitHub Actions: ci.yml, deploy-dev.yml, promote-prod.yml
 scripts/ci/             Shared CI and Terraform validation scripts

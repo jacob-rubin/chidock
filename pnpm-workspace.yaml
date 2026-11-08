@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - services/*
+  - e2e
 
 # pnpm 11 reads only registry and auth settings from .npmrc, so the engine check is set here.
 engineStrict: false

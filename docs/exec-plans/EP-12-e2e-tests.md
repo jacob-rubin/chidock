@@ -26,6 +26,7 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 - [x] (2026-11-08 01:09Z) Added the deployed config and D1–D8 scenarios; `vitest list` from the repo root collects all nine deployed tests without running them, and a throwaway real-Vitest fixture proved the reporter output (Artifacts).
 - [x] (2026-11-08 01:10Z) Ran all credential-free checks; `scripts/ci/check.sh` passed outside the sandbox. Updated `docs/agents/TESTING.md`, `AGENTS.md`, and the index row (`in progress`).
 - [x] (2026-11-08 01:16Z) Opened pull request #26 against `main`.
+- [x] (2026-11-08 01:20Z) At the owner's request, ran the deployed suite manually against dev; all nine scenarios passed. This is live evidence, not a replacement for EP-13's Cloud Deploy verification and blocked-promotion checks.
 - [ ] (Human) Review and merge #26 after owner approval.
 - [ ] Through EP-13, grant read-only dev Firestore access, run the suite in Cloud Deploy dev verification, and prove a failure blocks prod promotion.
 - [ ] Record the live dev result and set the final status; do not require or claim a local e2e run.
@@ -58,6 +59,7 @@ The suite runs only as a required Cloud Deploy verification step for the dev tar
 - Decision: D1 also reads `snapshots/<fetchedAt without milliseconds>Z` through `getAll` with a field mask of `fetchedAt` and `stationCount`, and requires its count to match `stations/latest`. Rationale: the job writes both documents in one batch, and the history copy survives later refreshes for 24 hours, so this check cannot race the scheduler. A field mask is the Node SDK's equivalent of `select` for a single document. Date: 2026-11-08.
 - Decision: `loadDeployedConfig` also returns a top-level `projectId`, used for Firestore, alongside `appCheck.projectId`. Rationale: readability; both come from `GCP_PROJECT_ID`. Date: 2026-11-08.
 - Decision: shape validators are handwritten and do not use zod, `@chidock/shared`, or API schemas. Rationale: sharing the producer's schema would hide the contract drift this suite exists to catch. Date: 2026-11-08.
+- Decision: ran `test:deployed` manually against dev at the owner's explicit request, using read-only Terraform outputs and existing Google credentials. Rationale: the owner asked for live confirmation before EP-13 exists; the suite only reads Firestore and sends API requests. Cloud Deploy remains the sole automated runner, and this does not change the general local/CI exclusion. Date: 2026-11-08.
 
 ## Outcomes & Retrospective
 
@@ -125,17 +127,17 @@ The D4/D5 paired-operation helper has focused tests with fake HTTP responses and
 
 The deployed suite has these scenarios, all against dev. Rate limits are excluded because dev can run two API instances with separate in-memory counters; the API unit tests cover the exact thresholds.
 
-| Scenario | Expected evidence |
-| --- | --- |
-| D1 refresh and snapshot | After EP-13's refresh execution, `stations/latest` has `stationCount >= 1500`, a recent `fetchedAt`, and the expected station-record shape; at least one history snapshot exists. No test writes data. |
-| D2 health and version | `/health` returns 200 with `ok: true` and the release's full 40-hex `APP_VERSION`. |
-| D3 App Check | `/v1/stations/nearby` without a token returns 401 `APP_CHECK_REQUIRED`; the same request with a freshly minted token succeeds. |
-| D4 nearby stations | A pickup request with `min=1` returns a nonempty array with required station/count fields, ascending distances, `stale: false`, and snapshot age at most 600 seconds. |
-| D5 station by ID | The first station from a fresh D4 response can be fetched by ID with matching counts when both `snapshot.fetchedAt` values agree. Different timestamps retry the pair at most three times within 25 seconds; exhaustion fails with `SNAPSHOT_CHANGED`. Equal-timestamp count mismatches fail immediately. Independently, a deliberately absent ID returns 404 `STATION_NOT_FOUND`. |
-| D6 trip | The public Loop-to-Navy-Pier request returns 200 with outcome `ok` or `walk_instead`; an `ok` result has distinct pickup/dropoff stations, three legs ordered walk/ride/walk, and a fresh snapshot. |
-| D7 place search | The configured dev provider returns 200 and at least one result with a nonempty name and in-range coordinates (the `Place` contract has no ID). |
-| D8 validation | An invalid latitude returns 400 `VALIDATION_ERROR`; no response body or request URL appears in test output. |
-| D9 safe reporting | Passing and intentionally failing reporter fixtures emit only scenario names and safe failure codes, never URLs, coordinates, search values, tokens, response bodies, or stack traces. |
+| Scenario                | Expected evidence                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1 refresh and snapshot | After EP-13's refresh execution, `stations/latest` has `stationCount >= 1500`, a recent `fetchedAt`, and the expected station-record shape; at least one history snapshot exists. No test writes data.                                                                                                                                                                             |
+| D2 health and version   | `/health` returns 200 with `ok: true` and the release's full 40-hex `APP_VERSION`.                                                                                                                                                                                                                                                                                                 |
+| D3 App Check            | `/v1/stations/nearby` without a token returns 401 `APP_CHECK_REQUIRED`; the same request with a freshly minted token succeeds.                                                                                                                                                                                                                                                     |
+| D4 nearby stations      | A pickup request with `min=1` returns a nonempty array with required station/count fields, ascending distances, `stale: false`, and snapshot age at most 600 seconds.                                                                                                                                                                                                              |
+| D5 station by ID        | The first station from a fresh D4 response can be fetched by ID with matching counts when both `snapshot.fetchedAt` values agree. Different timestamps retry the pair at most three times within 25 seconds; exhaustion fails with `SNAPSHOT_CHANGED`. Equal-timestamp count mismatches fail immediately. Independently, a deliberately absent ID returns 404 `STATION_NOT_FOUND`. |
+| D6 trip                 | The public Loop-to-Navy-Pier request returns 200 with outcome `ok` or `walk_instead`; an `ok` result has distinct pickup/dropoff stations, three legs ordered walk/ride/walk, and a fresh snapshot.                                                                                                                                                                                |
+| D7 place search         | The configured dev provider returns 200 and at least one result with a nonempty name and in-range coordinates (the `Place` contract has no ID).                                                                                                                                                                                                                                    |
+| D8 validation           | An invalid latitude returns 400 `VALIDATION_ERROR`; no response body or request URL appears in test output.                                                                                                                                                                                                                                                                        |
+| D9 safe reporting       | Passing and intentionally failing reporter fixtures emit only scenario names and safe failure codes, never URLs, coordinates, search values, tokens, response bodies, or stack traces.                                                                                                                                                                                             |
 
 Local acceptance is complete when `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, and `bash scripts/ci/check.sh` pass without invoking `test:deployed`. Live acceptance requires a successful EP-13 dev rollout with D1–D8 passing and D9 proven by helper tests. A deliberately failing dev rollout must remain non-`SUCCEEDED`, and EP-13's promotion harness must reject it before creating a prod rollout. Never intentionally damage dev data to produce the negative case.
 
@@ -186,6 +188,7 @@ FAIL setup: TOKEN_MINT_FAILED
 ```
 
 - `bash scripts/ci/check.sh` (outside the sandbox) exited 0: e2e 81, shared 155, refresh-job 64, and API 237 unit tests, both Firestore integration suites, and all CI and Terraform harnesses. Its log contains no `test:deployed` or deployed-config invocation.
+- Manual live dev run (2026-11-08 01:20Z), requested by the owner: `pnpm --filter @chidock/e2e run test:deployed` exited 0 with exactly the nine expected PASS lines shown above. No request URLs, coordinates, search text, tokens, or response bodies were emitted.
 
 ## Interfaces and Dependencies
 

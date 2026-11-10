@@ -33,7 +33,7 @@ After this plan, a person can observe a successful dev rollout with authenticate
 - [x] (2026-11-08 15:55Z) Ran every credential-free acceptance check; results are in Artifacts and Notes.
 - [x] (2026-11-08 18:40Z) At the owner's request, split Terraform into per-resource-type modules with a shared environment composition, moved the roots to `terraform/dev`, `terraform/prod`, and `terraform/ops/delivery`, and added `moved` blocks. The state-move test failed first (43 environment and 2 ops resources replaced), then passed with every kept resource a no-op move.
 - [x] (2026-11-09 15:00Z) Cutover step 1: the owner installed the Cloud Build GitHub App (installation `99456176`) and saved a classic token to `secrets/github-cloud-build-token.txt` (owner-only permissions). A read-only GitHub API check confirmed scopes `repo, read:user`, access to the private repository, and expiry 2027-11-09. Ops tfvars now set `github_app_installation_id` and `github_token_file`, and the obsolete GitHub ID lines are removed. Recorded the current images below as the first-release rollback point.
-- [ ] Open the pull request after the owner approves the commit.
+- [x] (2026-11-09 18:30Z) Opened pull request #27 against `main` at the owner's request.
 - [ ] Complete the human cutover and live dev/prod acceptance, including dev e2e passage, blocked promotion after an e2e failure, digest equality, and no-change Terraform plans.
 - [ ] Update EP-05 through EP-08 and EP-12 outcomes and statuses for their superseded acceptance work, set EP-13's final status, and open the pull request after explicit commit approval.
 

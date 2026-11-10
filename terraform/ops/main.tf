@@ -1,155 +1,146 @@
-data "terraform_remote_state" "bootstrap" {
-  backend = "gcs"
-
-  config = {
-    bucket = var.state_bucket
-    prefix = "bootstrap"
-  }
-}
-
 locals {
-  ops_project_id     = data.terraform_remote_state.bootstrap.outputs.ops_project_id
-  ops_project_number = data.terraform_remote_state.bootstrap.outputs.project_numbers["ops"]
-  environments       = toset(["dev", "prod"])
+  # Created once by terraform/bootstrap. Hardcoded so no root reads bootstrap state.
+  ops_project_id     = "chidock-ops-ef32"
+  ops_project_number = "352437610726"
 
-  # The GitHub OIDC issuer is shared by every GitHub user, so trust is pinned to numeric IDs that cannot be reused.
-  repository_condition = join(" && ", [
-    "assertion.repository_id == '${var.github_repository_id}'",
-    "assertion.repository_owner_id == '${var.github_owner_id}'",
-    "assertion.event_name == 'push'",
-  ])
-
-  workflows = "${var.github_owner}/${var.github_repo}/.github/workflows"
-
-  # These refs and workflow paths are the contract with EP-05's deploy-dev.yml and promote-prod.yml.
-  environment_conditions = {
-    dev  = "assertion.ref == 'refs/heads/main' && assertion.workflow_ref == '${local.workflows}/deploy-dev.yml@refs/heads/main'"
-    prod = "assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$') && assertion.workflow_ref == '${local.workflows}/promote-prod.yml@' + assertion.ref"
+  cloud_build_agent  = "serviceAccount:service-${local.ops_project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
+  cloud_deploy_agent = "serviceAccount:service-${local.ops_project_number}@gcp-sa-clouddeploy.iam.gserviceaccount.com"
+  build_members      = { for key, email in module.cloud_build_accounts.emails : key => "serviceAccount:${email}" }
+  registry = {
+    project    = local.ops_project_id
+    location   = module.artifact_registry.location
+    repository = module.artifact_registry.repository_id
   }
 
+  # Release builds push images; promotion builds only read them.
   registry_roles = {
-    dev  = "roles/artifactregistry.writer"
-    prod = "roles/artifactregistry.reader"
+    release = "roles/artifactregistry.writer"
+    promote = "roles/artifactregistry.reader"
   }
-}
 
-provider "google" {
-  project               = local.ops_project_id
-  region                = var.region
-  billing_project       = local.ops_project_id
-  user_project_override = true
-}
-
-provider "google-beta" {
-  project               = local.ops_project_id
-  region                = var.region
-  billing_project       = local.ops_project_id
-  user_project_override = true
+  # Creating a release renders for every target and starts the dev rollout; promotion creates
+  # only prod rollouts. Cloud Deploy requires callers to act as the account each job uses.
+  build_acts_as = {
+    release_dev  = { build = "release", env = "dev" }
+    release_prod = { build = "release", env = "prod" }
+    promote_prod = { build = "promote", env = "prod" }
+  }
 }
 
 # Bootstrap already enables iam and iamcredentials here; ops manages only the APIs it adds.
-resource "google_project_service" "ops" {
-  for_each = toset([
-    "artifactregistry.googleapis.com",
-    "sts.googleapis.com",
-  ])
+module "apis" {
+  source = "../modules/apis"
 
-  project            = local.ops_project_id
-  service            = each.key
-  disable_on_destroy = false
+  project_id = local.ops_project_id
+  services = [
+    "artifactregistry.googleapis.com",
+    "cloudbuild.googleapis.com",
+    "clouddeploy.googleapis.com",
+    "secretmanager.googleapis.com",
+  ]
 }
 
-resource "google_artifact_registry_repository" "chidock" {
-  project       = local.ops_project_id
+module "artifact_registry" {
+  source = "../modules/artifact-registry"
+
+  project_id    = local.ops_project_id
   location      = var.region
   repository_id = "chidock"
   description   = "ChiDock container images"
-  format        = "DOCKER"
+  labels        = { app = "chidock" }
 
-  labels = {
-    app = "chidock"
+  depends_on = [module.apis]
+}
+
+# A classic personal access token authorizes the connection. Terraform uploads it from a local file
+# through a write-only argument, so the token never reaches plan or state.
+module "github_token" {
+  source = "../modules/secrets"
+
+  project_id   = local.ops_project_id
+  secret_id    = "cloud-build-github-token"
+  labels       = { app = "chidock" }
+  payload_file = abspath(pathexpand(var.github_token_file))
+  accessors    = { cloud_build = local.cloud_build_agent }
+
+  depends_on = [module.apis]
+}
+
+module "github_connection" {
+  source = "../modules/cloud-build/connection"
+
+  project_id                 = local.ops_project_id
+  region                     = var.region
+  connection_name            = "chidock-github"
+  app_installation_id        = var.github_app_installation_id
+  oauth_token_secret_version = module.github_token.version_name
+  repository_name            = var.github_repo
+  remote_uri                 = "https://github.com/${var.github_owner}/${var.github_repo}.git"
+
+  # Cloud Build reads the token when it creates the connection.
+  depends_on = [module.apis, module.github_token]
+}
+
+module "cloud_build_accounts" {
+  source = "../modules/service-accounts"
+
+  project_id = local.ops_project_id
+  accounts = {
+    release = { account_id = "cloudbuild-release", display_name = "Cloud Build release" }
+    promote = { account_id = "cloudbuild-promote", display_name = "Cloud Build promote" }
   }
+}
 
-  # Promotion fails if a tested commit's images were cleaned up; EP-05 rebuilds through dev before retrying.
-  cleanup_policy_dry_run = false
+module "cloud_deploy_accounts" {
+  source = "../modules/service-accounts"
 
-  cleanup_policies {
-    id     = "keep-recent"
-    action = "KEEP"
+  project_id = local.ops_project_id
+  accounts = {
+    dev  = { account_id = "clouddeploy-dev", display_name = "Cloud Deploy dev execution" }
+    prod = { account_id = "clouddeploy-prod", display_name = "Cloud Deploy prod execution" }
+  }
+}
 
-    most_recent_versions {
-      keep_count = 30
+# Builds log only to Cloud Logging, so no storage grant is needed for build logs.
+module "iam" {
+  source = "../modules/iam"
+
+  project_members = {
+    for key, member in local.build_members : "${key}_logs" => {
+      project = local.ops_project_id
+      role    = "roles/logging.logWriter"
+      member  = member
     }
   }
 
-  cleanup_policies {
-    id     = "delete-old"
-    action = "DELETE"
-
-    condition {
-      tag_state  = "ANY"
-      older_than = "2592000s"
-    }
+  repository_members = {
+    for key, member in local.build_members : "${key}_registry" => merge(local.registry, {
+      role   = local.registry_roles[key]
+      member = member
+    })
   }
 
-  depends_on = [google_project_service.ops["artifactregistry.googleapis.com"]]
-}
-
-resource "google_service_account" "deployer" {
-  for_each = local.environments
-
-  project      = local.ops_project_id
-  account_id   = "gha-deploy-${each.key}"
-  display_name = "GitHub Actions ${each.key} deployer"
-}
-
-resource "google_artifact_registry_repository_iam_member" "deployer" {
-  for_each = local.registry_roles
-
-  project    = google_artifact_registry_repository.chidock.project
-  location   = google_artifact_registry_repository.chidock.location
-  repository = google_artifact_registry_repository.chidock.name
-  role       = each.value
-  member     = "serviceAccount:${google_service_account.deployer[each.key].email}"
-}
-
-# Separate pools keep one environment's provider from impersonating the other environment's deployer.
-resource "google_iam_workload_identity_pool" "github" {
-  for_each = local.environments
-
-  project                   = local.ops_project_id
-  workload_identity_pool_id = "github-${each.key}"
-  display_name              = "GitHub ${each.key}"
-  description               = "GitHub Actions deployments to ${each.key}"
-
-  depends_on = [google_project_service.ops["sts.googleapis.com"]]
-}
-
-resource "google_iam_workload_identity_pool_provider" "github" {
-  for_each = local.environments
-
-  project                            = local.ops_project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.github[each.key].workload_identity_pool_id
-  workload_identity_pool_provider_id = "github"
-  display_name                       = "GitHub Actions"
-  attribute_condition                = "${local.repository_condition} && ${local.environment_conditions[each.key]}"
-
-  attribute_mapping = {
-    "google.subject"                = "assertion.sub"
-    "attribute.repository_id"       = "assertion.repository_id"
-    "attribute.repository_owner_id" = "assertion.repository_owner_id"
-  }
-
-  oidc {
-    issuer_uri = "https://token.actions.githubusercontent.com"
-  }
-}
-
-resource "google_service_account_iam_member" "deployer_workload_identity" {
-  for_each = local.environments
-
-  service_account_id = google_service_account.deployer[each.key].name
-  role               = "roles/iam.workloadIdentityUser"
-  # Referencing the matching provider waits for its trust condition before the binding exists.
-  member = "principalSet://iam.googleapis.com/projects/${local.ops_project_number}/locations/global/workloadIdentityPools/${google_iam_workload_identity_pool_provider.github[each.key].workload_identity_pool_id}/attribute.repository_id/${var.github_repository_id}"
+  service_account_members = merge(
+    {
+      for key, name in module.cloud_build_accounts.names : "cloud_build_agent_${key}" => {
+        service_account_id = name
+        role               = "roles/iam.serviceAccountTokenCreator"
+        member             = local.cloud_build_agent
+      }
+    },
+    {
+      for env, name in module.cloud_deploy_accounts.names : "cloud_deploy_agent_${env}" => {
+        service_account_id = name
+        role               = "roles/iam.serviceAccountUser"
+        member             = local.cloud_deploy_agent
+      }
+    },
+    {
+      for key, binding in local.build_acts_as : key => {
+        service_account_id = module.cloud_deploy_accounts.names[binding.env]
+        role               = "roles/iam.serviceAccountUser"
+        member             = local.build_members[binding.build]
+      }
+    },
+  )
 }

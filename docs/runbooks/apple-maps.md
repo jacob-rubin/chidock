@@ -7,7 +7,7 @@ This runbook switches ChiDock from the fake maps provider to Apple Maps Server A
 - EP-08's dev and prod rollout is complete: real images, enabled refresh schedules, fresh station snapshots, and authenticated smoke checks.
 - An Apple Developer Program membership, a Maps ID, Team ID, Key ID, and the original downloaded `.p8` private key.
 - Node.js and pnpm, Terraform >= 1.11, the Google Cloud CLI, and installed workspace dependencies (`pnpm install --frozen-lockfile`).
-- Both environment Terraform roots and bootstrap are initialized, following [Terraform setup](../../terraform/README.md). Initialization against the cloud backend is a human step.
+- Both environment Terraform roots are initialized, following [Terraform setup](../../terraform/README.md). Initialization against the cloud backend is a human step.
 - Your Google account can create secret versions through Terraform and apply the environment configuration. Your application-default credentials (ADC, the credentials local libraries use) can impersonate each environment's `appcheck-smoke` signer. See [Verify](../../terraform/README.md#verify) for read permissions and the Terraform-managed signer grant.
 
 Dev and prod use the same Apple key unless the owner chooses separate keys. Each environment has its own `apple-maps-private-key` secret. Keep the private key in the ignored root `secrets/` folder or another secure local path, with owner-only file permissions. Retain a secure backup. Put only its path in ignored tfvars. The module reads key contents directly into a write-only provider argument; Terraform stores a SHA-256 fingerprint to detect file changes, not the key contents. Never share keys or authentication tokens in rollout evidence. Do not enable shell tracing (`set -x`).
@@ -32,27 +32,27 @@ Use the Google login and ADC established in EP-08. If they have expired, run `gc
 
 ```sh
 MAPS_ENV=dev
-MAPS_PROJECT=$(terraform -chdir="terraform/envs/$MAPS_ENV" output -raw project_id)
+MAPS_PROJECT=$(terraform -chdir="terraform/$MAPS_ENV" output -raw project_id)
 ```
 
-Edit the existing ignored `terraform/envs/dev/terraform.tfvars`. Replace existing settings rather than appending duplicate assignments. Preserve all other configuration, including the enabled refresh schedule.
+Edit the existing ignored `terraform/dev/terraform.tfvars`. Replace existing settings rather than appending duplicate assignments. Preserve all other configuration, including the enabled refresh schedule.
 
 ```hcl
 maps_provider                  = "apple"
 apple_maps_team_id             = "YOURTEAMID"
 apple_maps_key_id              = "YOURKEYID"
-apple_maps_private_key_file    = "../../../secrets/AuthKey_YOURKEYID.p8"
+apple_maps_private_key_file    = "../../secrets/AuthKey_YOURKEYID.p8"
 ```
 
-Replace Team ID, Key ID, and the filename with your values. The path is relative to `terraform/envs/dev` (and has the same form in prod), not the terminal's initial directory; absolute paths and `~/` paths also work. For the owner's current key, use `../../../secrets/AuthKey_F6YBZ7HRGT.p8` and Key ID `F6YBZ7HRGT`. HCL variable files contain literal values: do not put `file(...)` or the key contents in tfvars. Terraform reads the file for you.
+Replace Team ID, Key ID, and the filename with your values. The path is relative to `terraform/dev` (and has the same form in prod), not the terminal's initial directory; absolute paths and `~/` paths also work. For the owner's current key, use `../../secrets/AuthKey_F6YBZ7HRGT.p8` and Key ID `F6YBZ7HRGT`. HCL variable files contain literal values: do not put `file(...)` or the key contents in tfvars. Terraform reads the file for you.
 
 The key-file path is required for each environment, including while `maps_provider = "fake"`. Terraform always manages one secret version and one fingerprint tracker. The file must exist and be nonempty. Content changes trigger replacement automatically; moving an unchanged key to another path does not upload a new version.
 
 ### 2. Review and apply
 
 ```sh
-terraform -chdir="terraform/envs/$MAPS_ENV" plan
-terraform -chdir="terraform/envs/$MAPS_ENV" apply
+terraform -chdir="terraform/$MAPS_ENV" plan
+terraform -chdir="terraform/$MAPS_ENV" apply
 ```
 
 Review the plan before approving it. Expect a singleton `google_secret_manager_secret_version` to be created and the API's maps configuration to change, creating a new Cloud Run revision. The root passes the resolved file path to the module, which reads the key only for validation and the provider's `secret_data_wo` field. The payload is omitted from plan/state; the path and fingerprint are ordinary metadata. This requires [Terraform's write-only support](https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only), available from 1.11, and the existing Google 7.x provider.
@@ -77,10 +77,10 @@ Expect all five environment checks to pass and traffic to reach the new Apple-co
 Run this additional public-landmark check in the same terminal. It reads environment-specific Firebase configuration from Terraform, mints a Firebase App Check token (the attestation required by `/v1`), and sends that token only in request headers. It prints no tokens, queries, coordinates, full URLs, or raw response bodies.
 
 ```sh
-export MAPS_API_URL=$(terraform -chdir="terraform/envs/$MAPS_ENV" output -raw api_url)
+export MAPS_API_URL=$(terraform -chdir="terraform/$MAPS_ENV" output -raw api_url)
 export MAPS_PROJECT
-export MAPS_APP_ID=$(terraform -chdir="terraform/envs/$MAPS_ENV" output -raw firebase_ios_app_id)
-export MAPS_SIGNER=$(terraform -chdir="terraform/envs/$MAPS_ENV" output -raw appcheck_smoke_service_account)
+export MAPS_APP_ID=$(terraform -chdir="terraform/$MAPS_ENV" output -raw firebase_ios_app_id)
+export MAPS_SIGNER=$(terraform -chdir="terraform/$MAPS_ENV" output -raw appcheck_smoke_service_account)
 pnpm --silent --filter @chidock/api exec node \
   --conditions=@chidock/source --import tsx --input-type=module <<'JS'
 import assert from 'node:assert/strict';
@@ -150,7 +150,7 @@ jsonPayload.provider="apple"
 Use a time range covering the requests you just made. Confirm `search` and `directions` events with `outcome: "ok"` from the new revision. Maps events contain only the event, provider, operation, outcome, latency, and standard logger metadata. Inspect application request logs as well: they must use route patterns and contain no coordinates, search queries, destinations, full request URLs, or tokens. EP-07 excludes Cloud Run platform request logs for this API because their URLs can contain query parameters. Share only sanitized event summaries.
 
 ```sh
-terraform -chdir="terraform/envs/$MAPS_ENV" plan
+terraform -chdir="terraform/$MAPS_ENV" plan
 ```
 
 Expect `No changes.` Record the date, revision, environment verification output, Apple check summaries, manual geometry result, log privacy result, and drift result in EP-09.
@@ -159,7 +159,7 @@ Expect `No changes.` Record the date, revision, environment verification output,
 
 Proceed only after every dev check passes and any provider fixes have been merged, deployed, and reverified in dev.
 
-Set `MAPS_ENV=prod` and repeat the four numbered sections above, omitting the `MAPS_ENV=dev` assignment. Recompute `MAPS_PROJECT` for prod before applying. Edit `terraform/envs/prod/terraform.tfvars` instead of dev's file. Set the file path in prod as well, even if both environments use the same local key. Its Terraform apply uploads a separate version into prod's secret. Re-export every verification variable from prod's Terraform outputs so the App Check token belongs to prod.
+Set `MAPS_ENV=prod` and repeat the four numbered sections above, omitting the `MAPS_ENV=dev` assignment. Recompute `MAPS_PROJECT` for prod before applying. Edit `terraform/prod/terraform.tfvars` instead of dev's file. Set the file path in prod as well, even if both environments use the same local key. Its Terraform apply uploads a separate version into prod's secret. Re-export every verification variable from prod's Terraform outputs so the App Check token belongs to prod.
 
 Expect `verify-env prod: all 5 checks passed`, both Apple `PASS` summaries, successful manual inspection and log checks, and `No changes.` Record prod's results separately. Retain the local key and a secure backup; the file remains necessary for future Terraform operations.
 
@@ -192,10 +192,10 @@ Changing the file contents changes its [SHA-256 fingerprint](https://developer.h
 For the affected environment, replace `maps_provider` with `"fake"` in its ignored `terraform.tfvars`. Preserve the managed key path so rollback does not alter secret-version management, then run:
 
 ```sh
-terraform -chdir="terraform/envs/$MAPS_ENV" plan
-terraform -chdir="terraform/envs/$MAPS_ENV" apply
+terraform -chdir="terraform/$MAPS_ENV" plan
+terraform -chdir="terraform/$MAPS_ENV" apply
 terraform/scripts/verify-env.sh "$MAPS_ENV"
-terraform -chdir="terraform/envs/$MAPS_ENV" plan
+terraform -chdir="terraform/$MAPS_ENV" plan
 ```
 
 Expect authenticated smoke to pass and Terraform to report `No changes.` Confirm serving traffic and `maps_request` events with `provider: "fake"`. Apple-specific acceptance checks will fail intentionally while fake is selected. Record the rollback time and reason; do not mark EP-09 done. Restore a matching Apple key and Key ID, set the provider back to `apple`, apply, and repeat verification when ready. If traffic is pinned or the new revision fails readiness, use the existing [Cloud Run rollback procedure](../../terraform/README.md#rollback).

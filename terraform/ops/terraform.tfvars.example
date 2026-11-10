@@ -1,7 +1,9 @@
-state_bucket = "chidock-tfstate-ef32"
 github_owner = "jacob-rubin"
 github_repo  = "chidock"
 
-# Numeric IDs from: gh api repos/jacob-rubin/chidock --jq '{repository_id: (.id | tostring), owner_id: (.owner.id | tostring)}'
-github_repository_id = "1416279519"
-github_owner_id      = "113300226"
+# The number at the end of github.com/settings/installations/<id> after installing the Cloud Build GitHub App.
+github_app_installation_id = 12345678
+
+# Path, relative to terraform/ops, of a file holding a classic token with repo and read:user scopes.
+# Never put the token itself here.
+github_token_file = "../../secrets/github-cloud-build-token.txt"

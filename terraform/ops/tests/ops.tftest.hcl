@@ -1,214 +1,168 @@
-mock_provider "google" {}
-
-mock_provider "google-beta" {}
-
-override_data {
-  target = data.terraform_remote_state.bootstrap
-  values = {
-    outputs = {
-      ops_project_id  = "chidock-ops-abcd"
-      project_ids     = { dev = "chidock-dev-abcd", ops = "chidock-ops-abcd", prod = "chidock-prod-abcd" }
-      project_numbers = { dev = "111111111111", ops = "123456789012", prod = "333333333333" }
-      region          = "us-central1"
-      state_bucket    = "chidock-tfstate-abcd"
+mock_provider "google" {
+  mock_resource "google_secret_manager_secret_version" {
+    defaults = {
+      name    = "projects/352437610726/secrets/cloud-build-github-token/versions/1"
+      version = "1"
     }
   }
 }
 
+mock_provider "google-beta" {}
+
 override_resource {
-  target = google_service_account.deployer["dev"]
+  target = module.cloud_build_accounts.google_service_account.this["release"]
   values = {
-    email = "gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-    name  = "projects/chidock-ops-abcd/serviceAccounts/gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+    email = "cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com"
+    id    = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com"
+  }
+}
+override_resource {
+  target = module.cloud_build_accounts.google_service_account.this["promote"]
+  values = {
+    email = "cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com"
+    id    = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com"
+  }
+}
+override_resource {
+  target = module.cloud_deploy_accounts.google_service_account.this["dev"]
+  values = {
+    email = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com"
+    id    = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com"
+  }
+}
+override_resource {
+  target = module.cloud_deploy_accounts.google_service_account.this["prod"]
+  values = {
+    email = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com"
+    id    = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com"
   }
 }
 
 override_resource {
-  target = google_service_account.deployer["prod"]
+  target = module.github_connection.google_cloudbuildv2_repository.this
   values = {
-    email = "gha-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
-    name  = "projects/chidock-ops-abcd/serviceAccounts/gha-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    id = "projects/chidock-ops-ef32/locations/us-central1/connections/chidock-github/repositories/chidock"
   }
 }
 
 variables {
-  state_bucket         = "chidock-tfstate-abcd"
-  github_repository_id = "987654321"
-  github_owner_id      = "12345678"
+  github_app_installation_id = 12345678
+  github_token_file          = "../tests/fixtures/github-token.txt"
 }
 
 run "enables_only_the_apis_ops_owns" {
-  state_key = "enables_only_the_apis_ops_owns"
-
   assert {
-    condition     = sort(keys(google_project_service.ops)) == sort(["artifactregistry.googleapis.com", "sts.googleapis.com"])
-    error_message = "Ops must manage only the APIs bootstrap does not already own."
-  }
-
-  assert {
-    condition     = alltrue([for api in google_project_service.ops : api.project == "chidock-ops-abcd" && api.disable_on_destroy == false])
-    error_message = "Ops APIs must be in the ops project and not disabled on destroy."
+    condition     = toset(keys(module.apis.services)) == toset(["artifactregistry.googleapis.com", "cloudbuild.googleapis.com", "clouddeploy.googleapis.com", "secretmanager.googleapis.com"]) && alltrue([for project in values(module.apis.services) : project == "chidock-ops-ef32"])
+    error_message = "Ops manages only the APIs bootstrap does not already own."
   }
 }
 
-run "creates_the_registry_with_cleanup_policies" {
-  state_key = "creates_the_registry_with_cleanup_policies"
-
+run "connects_github_through_the_cloud_build_app" {
   assert {
     condition = (
-      google_artifact_registry_repository.chidock.project == "chidock-ops-abcd" &&
-      google_artifact_registry_repository.chidock.location == "us-central1" &&
-      google_artifact_registry_repository.chidock.repository_id == "chidock" &&
-      google_artifact_registry_repository.chidock.format == "DOCKER"
+      module.github_connection.connection.name == "chidock-github" &&
+      module.github_connection.connection.location == "us-central1" &&
+      module.github_connection.connection.app_installation_id == 12345678 &&
+      module.github_connection.repository.remote_uri == "https://github.com/jacob-rubin/chidock.git"
     )
-    error_message = "The registry must be the DOCKER repository chidock in the ops project and region."
+    error_message = "chidock-github links only jacob-rubin/chidock through the Cloud Build GitHub App installation."
   }
-
-  assert {
-    condition     = google_artifact_registry_repository.chidock.cleanup_policy_dry_run == false && length(google_artifact_registry_repository.chidock.cleanup_policies) == 2
-    error_message = "Exactly two cleanup policies must be enforced."
-  }
-
-  assert {
-    condition     = try({ for policy in google_artifact_registry_repository.chidock.cleanup_policies : policy.id => policy }["keep-recent"].action, null) == "KEEP" && try(one({ for policy in google_artifact_registry_repository.chidock.cleanup_policies : policy.id => policy }["keep-recent"].most_recent_versions).keep_count, null) == 30
-    error_message = "keep-recent must keep the 30 most recent versions."
-  }
-
   assert {
     condition = (
-      try({ for policy in google_artifact_registry_repository.chidock.cleanup_policies : policy.id => policy }["delete-old"].action, null) == "DELETE" &&
-      try(one({ for policy in google_artifact_registry_repository.chidock.cleanup_policies : policy.id => policy }["delete-old"].condition).tag_state, null) == "ANY" &&
-      try(one({ for policy in google_artifact_registry_repository.chidock.cleanup_policies : policy.id => policy }["delete-old"].condition).older_than, null) == "2592000s"
+      module.github_token.version_name == "projects/352437610726/secrets/cloud-build-github-token/versions/1" &&
+      module.github_connection.connection.oauth_token_secret_version == module.github_token.version_name
     )
-    error_message = "delete-old must delete any version older than 30 days."
+    error_message = "The connection authenticates with the Terraform-managed token version."
   }
-
   assert {
-    condition     = output.artifact_registry_repo == "us-central1-docker.pkg.dev/chidock-ops-abcd/chidock"
-    error_message = "artifact_registry_repo must be the image prefix."
+    condition     = module.github_token.accessors == tomap({ cloud_build = "serviceAccount:service-352437610726@gcp-sa-cloudbuild.iam.gserviceaccount.com" })
+    error_message = "Only Cloud Build's service agent may read the GitHub token."
   }
 }
 
-run "deployers_get_repo_scoped_roles" {
-  state_key = "deployers_get_repo_scoped_roles"
-
-  assert {
-    condition     = alltrue([for env in ["dev", "prod"] : google_service_account.deployer[env].account_id == "gha-deploy-${env}" && google_service_account.deployer[env].project == "chidock-ops-abcd"])
-    error_message = "Deployers must be gha-deploy-dev and gha-deploy-prod in the ops project."
-  }
-
+run "build_and_deploy_identities_are_isolated" {
   assert {
     condition = (
-      google_artifact_registry_repository_iam_member.deployer["dev"].role == "roles/artifactregistry.writer" &&
-      google_artifact_registry_repository_iam_member.deployer["prod"].role == "roles/artifactregistry.reader"
+      module.cloud_build_accounts.account_ids == tomap({ release = "cloudbuild-release", promote = "cloudbuild-promote" }) &&
+      module.cloud_deploy_accounts.account_ids == tomap({ dev = "clouddeploy-dev", prod = "clouddeploy-prod" })
     )
-    error_message = "The dev deployer writes images and the prod deployer only reads them."
+    error_message = "Builds and rollouts each run as their own ops accounts."
   }
-
   assert {
-    condition = alltrue([for env in ["dev", "prod"] : (
-      google_artifact_registry_repository_iam_member.deployer[env].member == "serviceAccount:${google_service_account.deployer[env].email}" &&
-      google_artifact_registry_repository_iam_member.deployer[env].repository == google_artifact_registry_repository.chidock.name &&
-      google_artifact_registry_repository_iam_member.deployer[env].project == "chidock-ops-abcd"
-    )])
-    error_message = "Registry roles must be granted to the matching deployer on the chidock repository only."
+    condition = module.iam.project_members == tomap({
+      release_logs = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      promote_logs = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
+    })
+    error_message = "Build accounts may write only their build logs at project level."
+  }
+  assert {
+    condition = module.iam.repository_members == tomap({
+      release_registry = { project = "chidock-ops-ef32", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.writer", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      promote_registry = { project = "chidock-ops-ef32", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.reader", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
+    })
+    error_message = "Release builds push to chidock; promotion builds only read it."
+  }
+  assert {
+    condition = module.iam.service_account_members == tomap({
+      cloud_build_agent_release = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:service-352437610726@gcp-sa-cloudbuild.iam.gserviceaccount.com" }
+      cloud_build_agent_promote = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:service-352437610726@gcp-sa-cloudbuild.iam.gserviceaccount.com" }
+      cloud_deploy_agent_dev    = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:service-352437610726@gcp-sa-clouddeploy.iam.gserviceaccount.com" }
+      cloud_deploy_agent_prod   = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:service-352437610726@gcp-sa-clouddeploy.iam.gserviceaccount.com" }
+      release_dev               = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      release_prod              = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      promote_prod              = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
+    })
+    error_message = "Service agents act only for their own builds and rollouts; release builds act as both execution accounts and promotion builds as prod only."
   }
 }
 
-run "pools_trust_only_their_deploy_workflow" {
-  state_key = "pools_trust_only_their_deploy_workflow"
-
-  assert {
-    condition     = alltrue([for env in ["dev", "prod"] : google_iam_workload_identity_pool.github[env].workload_identity_pool_id == "github-${env}" && google_iam_workload_identity_pool.github[env].project == "chidock-ops-abcd"])
-    error_message = "Pools must be github-dev and github-prod in the ops project."
-  }
-
-  assert {
-    condition = alltrue([for env in ["dev", "prod"] : (
-      google_iam_workload_identity_pool_provider.github[env].workload_identity_pool_id == "github-${env}" &&
-      google_iam_workload_identity_pool_provider.github[env].workload_identity_pool_provider_id == "github" &&
-      google_iam_workload_identity_pool_provider.github[env].project == "chidock-ops-abcd" &&
-      one(google_iam_workload_identity_pool_provider.github[env].oidc).issuer_uri == "https://token.actions.githubusercontent.com" &&
-      try(length(one(google_iam_workload_identity_pool_provider.github[env].oidc).allowed_audiences), 0) == 0
-    )])
-    error_message = "Each pool needs a github provider using GitHub's issuer and the default audience."
-  }
-
-  assert {
-    condition = alltrue([for env in ["dev", "prod"] : (
-      try(google_iam_workload_identity_pool_provider.github[env].attribute_mapping["google.subject"], null) == "assertion.sub" &&
-      try(google_iam_workload_identity_pool_provider.github[env].attribute_mapping["attribute.repository_id"], null) == "assertion.repository_id" &&
-      try(google_iam_workload_identity_pool_provider.github[env].attribute_mapping["attribute.repository_owner_id"], null) == "assertion.repository_owner_id" &&
-      try(length(google_iam_workload_identity_pool_provider.github[env].attribute_mapping), 0) == 3
-    )])
-    error_message = "Providers must map subject, repository_id, and repository_owner_id only."
-  }
-
-  assert {
-    condition     = google_iam_workload_identity_pool_provider.github["dev"].attribute_condition == "assertion.repository_id == '987654321' && assertion.repository_owner_id == '12345678' && assertion.event_name == 'push' && assertion.ref == 'refs/heads/main' && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
-    error_message = "The dev provider must accept only deploy-dev.yml pushes to main from this repository."
-  }
-
-  assert {
-    condition     = google_iam_workload_identity_pool_provider.github["prod"].attribute_condition == "assertion.repository_id == '987654321' && assertion.repository_owner_id == '12345678' && assertion.event_name == 'push' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$') && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref"
-    error_message = "The prod provider must accept only promote-prod.yml pushes of vMAJOR.MINOR.PATCH tags from this repository."
-  }
-}
-
-run "each_pool_can_impersonate_only_its_own_deployer" {
-  state_key = "each_pool_can_impersonate_only_its_own_deployer"
-
-  assert {
-    condition = length(google_service_account_iam_member.deployer_workload_identity) == 2 && alltrue([for env in ["dev", "prod"] : (
-      google_service_account_iam_member.deployer_workload_identity[env].service_account_id == google_service_account.deployer[env].name &&
-      google_service_account_iam_member.deployer_workload_identity[env].role == "roles/iam.workloadIdentityUser" &&
-      google_service_account_iam_member.deployer_workload_identity[env].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/github-${env}/attribute.repository_id/987654321"
-    )])
-    error_message = "Each deployer must be impersonable only from its own pool, filtered to this repository."
-  }
-}
-
-run "exposes_outputs_for_workflows_and_environments" {
-  state_key = "exposes_outputs_for_workflows_and_environments"
-
+run "exposes_outputs_for_environments_and_delivery" {
   assert {
     condition = (
-      output.ops_project_id == "chidock-ops-abcd" &&
+      output.ops_project_id == "chidock-ops-ef32" &&
+      output.artifact_registry_repo == "us-central1-docker.pkg.dev/chidock-ops-ef32/chidock" &&
       output.artifact_registry_repository_id == "chidock" &&
-      output.artifact_registry_location == "us-central1"
+      output.artifact_registry_location == "us-central1" &&
+      output.cloud_build_repository_id == "projects/chidock-ops-ef32/locations/us-central1/connections/chidock-github/repositories/chidock"
     )
-    error_message = "ops_project_id and registry outputs are wrong."
+    error_message = "Registry and repository outputs are wrong."
   }
-
   assert {
-    condition = alltrue([for env in ["dev", "prod"] : (
-      output.deployer_service_accounts[env] == google_service_account.deployer[env].email &&
-      output.workload_identity_providers[env] == google_iam_workload_identity_pool_provider.github[env].name
-    )])
-    error_message = "deployer_service_accounts and workload_identity_providers must map dev and prod."
+    condition = (
+      output.cloud_deploy_execution_service_accounts == tomap({ dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }) &&
+      output.cloud_build_service_accounts == tomap({ release = "cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com", promote = "cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }) &&
+      output.cloud_build_service_account_ids == tomap({ release = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com", promote = "projects/chidock-ops-ef32/serviceAccounts/cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" })
+    )
+    error_message = "Delivery and environments need the execution and build account outputs."
   }
 }
 
-run "rejects_non_numeric_github_ids" {
-  state_key = "rejects_non_numeric_github_ids"
-  command   = plan
-
+run "rejects_malformed_connection_inputs" {
+  command = plan
   variables {
-    github_repository_id = "jacob-rubin/chidock"
-    github_owner_id      = ""
+    github_app_installation_id = 0
+    github_token_file          = "../tests/fixtures/missing-github-token.txt"
   }
-
-  expect_failures = [var.github_repository_id, var.github_owner_id]
+  expect_failures = [var.github_app_installation_id, var.github_token_file]
 }
 
-run "rejects_names_that_could_break_the_trust_condition" {
-  state_key = "rejects_names_that_could_break_the_trust_condition"
-  command   = plan
-
+run "rejects_names_that_could_break_the_repository_uri" {
+  command = plan
   variables {
-    github_owner = "jacob-rubin' || true || '"
+    github_owner = "jacob-rubin/../other"
     github_repo  = "chi dock"
   }
-
   expect_failures = [var.github_owner, var.github_repo]
+}
+
+run "rejects_an_empty_token_file" {
+  command = plan
+  variables {
+    github_token_file = "../tests/fixtures/apple-maps-empty-key.txt"
+  }
+  expect_failures = [var.github_token_file]
 }

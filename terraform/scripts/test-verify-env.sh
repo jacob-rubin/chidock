@@ -25,15 +25,11 @@ set -euo pipefail
 printf 'terraform %s\n' "$*" >>"$STUB_DIR/calls"
 root="${1#-chdir=}"
 case "$root" in
-  "$EXPECTED_REPO/terraform/envs/dev" | "$EXPECTED_REPO/terraform/envs/prod")
+  "$EXPECTED_REPO/terraform/dev" | "$EXPECTED_REPO/terraform/prod")
     [ "$#" -eq 3 ] && [ "$2 $3" = 'output -json' ] || exit 92
     file="$STUB_DIR/env-${root##*/}.json"
     [ -f "$file" ] || exit 1
     jq 'map_values({sensitive: false, value: .})' "$file"
-    ;;
-  "$EXPECTED_REPO/terraform/bootstrap")
-    [ "$#" -eq 4 ] && [ "$2 $3 $4" = 'output -raw region' ] || exit 92
-    printf 'us-central1'
     ;;
   *) exit 91 ;;
 esac
@@ -119,7 +115,7 @@ set_env_outputs() {
   fi
   jq -n --arg p "$project" --arg e "$1" --arg a "$signer" --argjson i "$2" --argjson s "$3" \
     '{project_id: $p, api_url: "https://chidock-api-\($e).a.run.app", firebase_ios_app_id: "1:123:ios:\($e)",
-      scheduler_job_name: "station-refresh-every-minute", refresh_interval_minutes: $i,
+      scheduler_job_name: "station-refresh-every-minute", region: "us-central1", refresh_interval_minutes: $i,
       snapshot_stale_after_seconds: $s, appcheck_smoke_service_account: $a}' >"$WORK/env-$1.json"
 }
 
@@ -341,5 +337,11 @@ run_verify dev
 check 'missing App Check signer fails before gcloud' failed
 check 'missing App Check signer calls no gcloud' no_gcloud_calls
 check 'missing App Check signer is explained' stdout_has 'appcheck_smoke_service_account'
+healthy dev
+jq 'del(.region)' "$WORK/env-dev.json" >"$WORK/env.tmp" && mv "$WORK/env.tmp" "$WORK/env-dev.json"
+run_verify dev
+check 'missing region fails before gcloud' failed
+check 'missing region calls no gcloud' no_gcloud_calls
+check 'missing region is explained' stdout_has 'region'
 
 finish verify-env

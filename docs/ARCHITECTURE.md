@@ -195,6 +195,21 @@ stateDiagram-v2
 - API service and refresh job live in one repo and share the GBFS merge code.
 - Each snapshot read transfers the whole snapshot (a few hundred KB); this fits the Firestore free tier at v1 traffic.
 
+### Delivery
+
+Delivery runs entirely in the ops project. GitHub Actions only checks pull requests. A push to `main` starts the Cloud Build trigger `chidock-main`, which builds any missing API and refresh-job images with Google Cloud Buildpacks and creates the Cloud Deploy release `chidock-<commit>`. The `chidock` pipeline deploys each release to `chidock-dev` and then, on a `vX.Y.Z` tag, to `chidock-prod`:
+
+```mermaid
+flowchart LR
+    Push["push to main"] --> CB["Cloud Build: build missing images,<br/>create release"]
+    CB --> Dev["chidock-dev rollout"]
+    Tag["vX.Y.Z tag"] --> Promote["Cloud Build: promote if dev succeeded"]
+    Dev --> Promote
+    Promote --> Prod["chidock-prod rollout"]
+```
+
+Each rollout first points the refresh job at the release's refresh image (predeploy hook), then deploys the API service, then verifies: it executes the refresh job, runs the authenticated smoke checks, and in dev only runs the end-to-end suite read-only against dev Firestore. A failed dev verification blocks promotion. Terraform remains authoritative for every service setting except images and supplies them to Cloud Deploy as target parameters. Deployment identities never write Firestore and never call Divvy.
+
 ## 9. Out of scope / future
 
 These would change the architecture and are not part of v1:

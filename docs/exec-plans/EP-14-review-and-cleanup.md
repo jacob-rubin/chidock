@@ -65,7 +65,7 @@ ChiDock's backend is built and deployed. The product is described in `docs/PRODU
 - `packages/shared` (EP-01): GBFS feed parsing, the feed merge, the snapshot format, distances, and station selection.
 - `services/refresh-job` (EP-02): a Cloud Run job that fetches the Divvy feeds and writes `stations/latest` and `snapshots/<id>` in Firestore.
 - `services/api` (EP-03, EP-04): a Fastify API on Cloud Run that reads `stations/latest` and serves `/health` and four `/v1` endpoints, with App Check, rate limits, and a fake or Apple Maps provider.
-- `terraform/delivery`, `deploy/scripts`, `scripts/ci`, and `.github/workflows` (EP-05 and EP-13): Terraform-defined Cloud Build triggers and Cloud Deploy resources, credential-free `pr-checks`, digest promotion, plus smoke and dev-only e2e verification.
+- `terraform/ops/delivery`, `deploy/scripts`, `scripts/ci`, and `.github/workflows` (EP-05 and EP-13): Terraform-defined Cloud Build triggers and Cloud Deploy resources, credential-free `pr-checks`, digest promotion, plus smoke and dev-only e2e verification.
 - `terraform/` (EP-06, EP-07, EP-08, EP-13): the bootstrap, ops, dev/prod environment, and delivery roots, plus `terraform/scripts/verify-env.sh`. Human steps are in `terraform/README.md`.
 - `services/api/postman` (EP-11): a Postman collection and runner.
 - `e2e/` (EP-12): the deployed end-to-end suite, which Cloud Deploy runs only against dev as a required promotion gate.
@@ -91,7 +91,7 @@ These candidates were verified on 2026-11-07 while this plan was written. The re
 - `docs/exec-plans/README.md`, "Prerequisites on the developer machine", still describes tools as missing based on what was installed on 2026-10-13.
 - The Firestore document path is a contract shared by both services, yet it is written twice: as `LATEST_DOCUMENT_PATH` in `services/refresh-job/src/writers/firestore.ts` and as the literal `'stations/latest'` in `services/api/src/snapshot/firestoreStore.ts`.
 - Both services define their own `Severity` enum for Cloud Logging (`services/api/src/logging.ts`, `services/refresh-job/src/log.ts`).
-- `terraform/envs/tests/test_roots.py` fails 4 of 12 checks on a machine whose ignored `terraform.tfvars` enables the refresh schedule, because `terraform test` loads that file (EP-11, Surprises & Discoveries).
+- `terraform/tests/test_roots.py` fails 4 of 12 checks on a machine whose ignored `terraform.tfvars` enables the refresh schedule, because `terraform test` loads that file (EP-11, Surprises & Discoveries).
 - `services/api/test/server.test.ts` and `services/api/test/postman/collectionRun.test.ts` bind network ports inside the unit test layer, so `pnpm test` fails inside the agent sandbox.
 
 The agent sandbox denies binding ports and starting Terraform providers. Run `scripts/ci/check.sh` and `terraform test` outside it; they need no credentials. EP-12's `test:deployed` is intentionally absent from local checks and runs only in Cloud Deploy dev verification. Commands that need network access but no credentials, such as `pnpm outdated`, `pnpm audit`, and `pnpm dlx`, may also need to run outside the sandbox.
@@ -187,12 +187,12 @@ gcloud builds triggers run chidock-main --branch=main --region=us-central1 --pro
 gcloud builds describe DEV_BUILD_ID --region=us-central1 --project=OPS_PROJECT_ID
 pnpm postman dev
 terraform/scripts/verify-env.sh dev
-terraform -chdir=terraform/envs/dev plan        # No changes. (or exactly the change Artifacts predicts)
+terraform -chdir=terraform/dev plan        # No changes. (or exactly the change Artifacts predicts)
 git tag vX.Y.Z DEV_COMMIT_SHA                   # next patch after the latest release tag
 git push origin vX.Y.Z
 gcloud builds describe PROD_BUILD_ID --region=us-central1 --project=OPS_PROJECT_ID
 terraform/scripts/verify-env.sh prod
-terraform -chdir=terraform/envs/prod plan       # No changes. (or exactly the change Artifacts predicts)
+terraform -chdir=terraform/prod plan       # No changes. (or exactly the change Artifacts predicts)
 ```
 
 ## Validation and Acceptance
@@ -235,7 +235,7 @@ After merge, if the main Cloud Build or dev verification fails, fix forward on a
 
 | Spec section | Requirement | Implemented in | Proven by |
 | --- | --- | --- | --- |
-| Core user flow | Nearest stations with at least N bikes for pickup | `packages/shared/src/selection.ts`, `GET /v1/stations/nearby` | `e2e/test/pipeline.e2e.test.ts` P4–P5 (example row) |
+| Core user flow | Nearest stations with at least N bikes for pickup | `packages/shared/src/selection.ts`, `GET /v1/stations/nearby` | `e2e/test/deployed/api.test.ts` `nearby-stations` (example row) |
 
 Record here during execution: the baseline results, each area's commands and key output, installed versions (`@vitest/coverage-v8`), coverage numbers per package, per-finding evidence, predicted Terraform plan changes, and the human-step results with run links and commit SHAs. Never record coordinates, search text, full request URLs, tokens, or secret values.
 

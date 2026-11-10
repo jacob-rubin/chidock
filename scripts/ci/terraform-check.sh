@@ -11,7 +11,7 @@ fi
 
 terraform fmt -check -recursive terraform
 
-for root in terraform/bootstrap terraform/ops terraform/envs/dev terraform/envs/prod; do
+for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terraform/ops/delivery; do
   if [ -d "$root" ] && [ -n "$(find "$root" -maxdepth 1 -name '*.tf' -print | head -n 1)" ]; then
     echo "validating $root"
     terraform -chdir="$root" init -backend=false -input=false

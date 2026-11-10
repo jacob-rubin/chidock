@@ -21,10 +21,10 @@ packages/shared/        GBFS schemas, feed merge, snapshot types, distance and s
 services/api/           Fastify API service (Cloud Run service)
 services/refresh-job/   Station refresh job (Cloud Run job, runs every minute)
 e2e/                    Dev-only end-to-end verification (run by Cloud Deploy)
-terraform/              Terraform: bootstrap/, ops/, modules/environment/, envs/{dev,prod}/, scripts/
-.github/workflows/      GitHub Actions: ci.yml, deploy-dev.yml, promote-prod.yml
-scripts/ci/             Shared CI and Terraform validation scripts
-Dockerfile              Multi-stage build with targets api and refresh-job
+terraform/              Terraform roots bootstrap/, ops/, ops/delivery/, dev/, prod/; per-resource-type modules/; tests/, scripts/
+.github/workflows/      GitHub Actions: ci.yml (credential-free pull-request checks only)
+scripts/ci/             Shared checks, Terraform validation, and build-context staging
+deploy/scripts/         Cloud Build release and promotion control flow (Cloud Deploy)
 docs/                   Spec, architecture, decisions, exec plans, agent guides (docs/agents/), generated OpenAPI (docs/api/)
 ```
 

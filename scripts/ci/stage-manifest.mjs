@@ -8,7 +8,7 @@ const [source, target] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(source, 'utf8'));
 const match = /^pnpm@(\d+\.\d+\.\d+)(\+.*)?$/.exec(manifest.packageManager ?? '');
 if (!match) {
-  process.stderr.write('build-image: error: packageManager must be pnpm@<x.y.z>\n');
+  process.stderr.write('stage-build-context: error: packageManager must be pnpm@<x.y.z>\n');
   process.exit(1);
 }
 manifest.engines = { ...manifest.engines, node: '24.x', pnpm: match[1] };

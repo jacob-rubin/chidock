@@ -38,8 +38,8 @@ variable "artifact_registry_location" {
   type        = string
 }
 
-variable "deployer_service_account_email" {
-  description = "Matching environment deployer service-account email from ops."
+variable "cloud_deploy_execution_service_account_email" {
+  description = "Matching environment Cloud Deploy execution service-account email from ops."
   type        = string
 }
 

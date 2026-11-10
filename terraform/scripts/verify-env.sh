@@ -44,8 +44,8 @@ to_epoch() { jq -enr --arg t "$1" '$t | sub("\\.[0-9]+Z$"; "Z") | fromdateiso860
 # Succeeds when 0 <= age < limit; a future timestamp is a failure.
 fresh() { [ "$1" -ge 0 ] && [ "$1" -lt "$2" ]; }
 
-env_outputs="$(terraform -chdir="$tf_root/envs/$target_env" output -json 2>/dev/null)" ||
-  config_error "cannot read terraform/envs/$target_env outputs"
+env_outputs="$(terraform -chdir="$tf_root/$target_env" output -json 2>/dev/null)" ||
+  config_error "cannot read terraform/$target_env outputs"
 project_id="$(string_output "$env_outputs" project_id)" || config_error 'project_id output missing'
 [[ $project_id =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || config_error 'project_id output is not a project ID'
 api_url="$(string_output "$env_outputs" api_url)" || config_error 'api_url output missing'
@@ -60,8 +60,7 @@ stale_after="$(jq -er '.snapshot_stale_after_seconds.value
   | select(type == "number" and . == floor and . > 0)' <<<"$env_outputs")" ||
   config_error 'snapshot_stale_after_seconds must be a positive whole number'
 
-region="$(terraform -chdir="$tf_root/bootstrap" output -raw region 2>/dev/null)" ||
-  config_error 'cannot read terraform/bootstrap region'
+region="$(string_output "$env_outputs" region)" || config_error 'region output missing'
 [[ $region =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || config_error 'region output is not a Google Cloud region'
 
 execution_limit=$((interval * 60 + 120))

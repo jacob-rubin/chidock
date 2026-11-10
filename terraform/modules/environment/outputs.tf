@@ -1,11 +1,11 @@
 output "api_url" {
   description = "Cloud Run API URL."
-  value       = google_cloud_run_v2_service.api.uri
+  value       = module.cloud_run.api_url
 }
 
 output "firebase_ios_app_id" {
-  description = "Firebase iOS app ID for App Check and Actions smoke tests."
-  value       = google_firebase_apple_app.ios.app_id
+  description = "Firebase iOS app ID for App Check and deployment verification."
+  value       = module.firebase.ios_app_id
 }
 
 output "project_id" {
@@ -15,27 +15,27 @@ output "project_id" {
 
 output "api_service_account" {
   description = "API runtime service-account email."
-  value       = google_service_account.runtime["api"].email
+  value       = local.accounts["api"]
 }
 
 output "refresh_service_account" {
   description = "Refresh runtime service-account email."
-  value       = google_service_account.runtime["refresh"].email
+  value       = local.accounts["refresh"]
 }
 
 output "appcheck_smoke_service_account" {
   description = "Service-account email that smoke tests impersonate to mint App Check tokens."
-  value       = google_service_account.appcheck_smoke.email
+  value       = local.accounts["appcheck_smoke"]
 }
 
 output "scheduler_job_name" {
   description = "Cloud Scheduler job name."
-  value       = google_cloud_scheduler_job.refresh.name
+  value       = module.scheduler.job_name
 }
 
 output "apple_maps_secret_id" {
   description = "Apple Maps secret resource ID; key material is never an output."
-  value       = google_secret_manager_secret.apple_maps_private_key.id
+  value       = module.apple_maps_key.secret_id
 }
 
 output "refresh_interval_minutes" {
@@ -46,4 +46,22 @@ output "refresh_interval_minutes" {
 output "snapshot_stale_after_seconds" {
   description = "Effective snapshot absence alert threshold in seconds."
   value       = var.snapshot_stale_after_seconds
+}
+
+output "cloud_deploy_parameters" {
+  description = "Cloud Deploy target parameters for the API manifest, refresh hook, and verification."
+  value       = tomap(local.cloud_deploy_parameters)
+
+  precondition {
+    condition = (
+      alltrue([for value in values(local.cloud_deploy_parameters) : length(value) <= 512]) &&
+      !contains(keys(local.cloud_deploy_parameters), "REFRESH_JOB_IMAGE")
+    )
+    error_message = "Cloud Deploy parameter values must be at most 512 characters, and REFRESH_JOB_IMAGE belongs to releases only."
+  }
+}
+
+output "region" {
+  description = "Region of the Cloud Run service and job."
+  value       = var.region
 }

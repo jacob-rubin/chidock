@@ -117,6 +117,8 @@ class StateMovesTest(unittest.TestCase):
               }}
               variables {{
                 deployer_service_account_email = "gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+                # Both environments were applied with the schedule running, which is now the only behavior.
+                refresh_schedule_enabled       = true
               }}
               override_resource {{
                 target = google_service_account.runtime
@@ -147,6 +149,10 @@ class StateMovesTest(unittest.TestCase):
               }}
               variables {{
                 cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+                cloud_deploy_target_name                     = "chidock-dev"
+                cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
+                cloud_deploy_required_parameters             = ["ENV", "GCP_PROJECT_ID"]
+                cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
               }}
             }}
         """)

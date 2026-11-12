@@ -55,13 +55,19 @@ output "cloud_deploy_parameters" {
   precondition {
     condition = (
       alltrue([for value in values(local.cloud_deploy_parameters) : length(value) <= 512]) &&
-      !contains(keys(local.cloud_deploy_parameters), "REFRESH_JOB_IMAGE")
+      length(setsubtract(var.cloud_deploy_required_parameters, keys(local.cloud_deploy_parameters))) == 0 &&
+      length(setintersection(var.cloud_deploy_release_only_parameters, keys(local.cloud_deploy_parameters))) == 0
     )
-    error_message = "Cloud Deploy parameter values must be at most 512 characters, and REFRESH_JOB_IMAGE belongs to releases only."
+    error_message = "Cloud Deploy parameters must cover every key the ops release configuration requires, stay within 512 characters, and never set a release-only key such as REFRESH_JOB_IMAGE."
   }
 }
 
 output "region" {
   description = "Region of the Cloud Run service and job."
   value       = var.region
+}
+
+output "cloud_deploy_target" {
+  description = "Cloud Deploy target settings for this environment."
+  value       = module.cloud_deploy_target.target
 }

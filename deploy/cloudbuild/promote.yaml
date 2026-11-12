@@ -1,0 +1,21 @@
+# Promotion build for a vX.Y.Z tag, run by the chidock-prod-tag trigger. It never builds, pushes, or
+# creates a release, so prod runs exactly the digests dev verified.
+steps:
+  - id: promote
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/promote.sh
+    env:
+      - TAG_NAME=$TAG_NAME
+      - COMMIT_SHA=$COMMIT_SHA
+      - BUILD_ID=$BUILD_ID
+      - PROJECT_ID=$_OPS_PROJECT
+      - REGION=$_REGION
+      - PIPELINE=$_PIPELINE
+    timeout: 2100s
+
+timeout: 2100s
+options:
+  # Builds run as cloudbuild-promote, a user-managed account, which requires Cloud Logging-only logs.
+  logging: CLOUD_LOGGING_ONLY

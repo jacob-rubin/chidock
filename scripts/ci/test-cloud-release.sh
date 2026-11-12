@@ -6,6 +6,8 @@ set -euo pipefail
 SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 SCRIPT_DIR="$(cd "$SCRIPT_DIR" && pwd)"
 DEPLOY_SCRIPTS="$(cd "$SCRIPT_DIR/../../deploy/scripts" && pwd)"
+# release.sh uploads the checked-in release configuration next to the scripts.
+RELEASE_SOURCE="$(cd "$DEPLOY_SCRIPTS/.." && pwd)/release"
 SHA=0123456789abcdef0123456789abcdef01234567
 UPPER_SHA=0123456789ABCDEF0123456789ABCDEF01234567
 BUILD=f00dfeed-1234-5678-9abc-def012345678
@@ -37,6 +39,7 @@ arg_value() {
 }
 mode() { cat "$STATE/$1" 2>/dev/null || printf '%s\n' "$2"; }
 case "$1 $2 $3" in
+  'auth configure-docker '*) ;;
   'deploy releases describe')
     case "$(mode release missing)" in
       present) echo "$4" ;;
@@ -51,12 +54,6 @@ case "$1 $2 $3" in
       denied) echo 'ERROR: (gcloud.artifacts.docker.images.describe) PERMISSION_DENIED: denied' >&2; exit 1 ;;
       *) mode "image-$name" missing ;;
     esac ;;
-  'storage cp '*)
-    [ "$(mode storage ok)" = ok ] || { echo 'ERROR: 403 denied' >&2; exit 1; }
-    dest="${!#}"
-    for arg in "$@"; do
-      case "$arg" in gs://*) echo "config from $arg" >"$dest/${arg##*/}" ;; esac
-    done ;;
   'deploy releases create')
     [ "$(mode create ok)" = ok ] || { echo 'ERROR: ALREADY_EXISTS' >&2; exit 1; } ;;
   'deploy releases list')
@@ -91,11 +88,36 @@ esac
 STUB
 chmod +x "$STUBS/gcloud"
 
+# Records one argument per line so multi-word values such as entrypoints stay intact.
+cat >"$STUBS/pack" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$STATE/pack-args"
+STUB
+chmod +x "$STUBS/pack"
+
+# Serves the pack release tarball fixture for any -o destination.
+cat >"$STUBS/curl" <<'STUB'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >>"$STATE/calls"
+while [ $# -gt 0 ]; do
+  case "$1" in -o) cp "$PACK_TARBALL" "$2"; shift ;; esac
+  shift
+done
+STUB
+chmod +x "$STUBS/curl"
+
+PACK_TARBALL="$WORK/pack-fixture/pack.tgz"
+mkdir -p "$WORK/pack-fixture/bin"
+printf '#!/usr/bin/env bash\necho "pack 0.40.10"\n' >"$WORK/pack-fixture/bin/pack"
+chmod +x "$WORK/pack-fixture/bin/pack"
+tar -czf "$PACK_TARBALL" -C "$WORK/pack-fixture/bin" pack
+PACK_TARBALL_SHA="$(sha256sum "$PACK_TARBALL" | cut -d' ' -f1)"
+
 # Fresh state per scenario: $1 names it; later args are "key=value" stub modes.
 new_state() {
   STATE="$WORK/state-$1"
   rm -rf "$STATE"
-  mkdir -p "$STATE/workspace/deploy"
+  mkdir -p "$STATE/workspace"
   touch "$STATE/calls"
   shift
   local pair
@@ -105,16 +127,14 @@ new_state() {
 base_env() {
   BASE_ENV=(PATH="$PATH" STATE="$STATE" GCLOUD_BIN="$STUBS/gcloud" DEPLOY_POLL_SECONDS=0
     DEPLOY_MAX_POLLS=3 PROJECT_ID=chidock-ops-1a2b REGION=us-central1 PIPELINE=chidock
-    REGISTRY="$REGISTRY" RELEASE_ENV="$STATE/workspace/release.env"
-    DEPLOY_DIR="$STATE/workspace/deploy" COMMIT_SHA="$SHA" BUILD_ID="$BUILD")
+    REGISTRY="$REGISTRY" RELEASE_ENV="$STATE/workspace/release.env" COMMIT_SHA="$SHA" BUILD_ID="$BUILD")
 }
 
 run_release() {
   local step=$1
   shift
   base_env
-  run_capture "$STATE" env -i "${BASE_ENV[@]}" CONFIG_BUCKET=chidock-deploy-config-ops \
-    SOURCE_BUCKET=chidock-deploy-source-ops SKAFFOLD_VERSION=2.16.1 "$@" \
+  run_capture "$STATE" env -i "${BASE_ENV[@]}" SOURCE_BUCKET=chidock-deploy-source-ops SKAFFOLD_VERSION=2.16.1 "$@" \
     bash "$DEPLOY_SCRIPTS/release.sh" "$step"
 }
 
@@ -128,10 +148,6 @@ not_called() { ! grep -qF -- "$1" "$STATE/calls"; }
 no_gcloud_calls() { [ ! -s "$STATE/calls" ]; }
 env_is() { grep -qxF -- "$1" "$STATE/workspace/release.env"; }
 no_release_env() { [ ! -e "$STATE/workspace/release.env" ]; }
-config_downloaded() {
-  [ -f "$STATE/workspace/deploy/skaffold.yaml" ] && [ -f "$STATE/workspace/deploy/api-service.yaml" ]
-}
-no_config() { [ -z "$(ls -A "$STATE/workspace/deploy")" ]; }
 create_has() { grep -F 'deploy releases create' "$STATE/calls" | tr ' ' '\n' | grep -qxF -- "$1"; }
 promote_has() { grep -F 'deploy releases promote' "$STATE/calls" | tr ' ' '\n' | grep -qxF -- "$1"; }
 promote_lacks() {
@@ -157,14 +173,13 @@ release_env_for() {
 echo '# plan: new release'
 new_state plan-new releases=chidock-older
 run_release plan
-check 'plan new: exits 0' succeeded
+check 'plan new: exits 0 without a config bucket' succeeded
 check 'plan new: release name' env_is "RELEASE=$RELEASE"
 check 'plan new: release does not exist' env_is RELEASE_EXISTS=false
 check 'plan new: builds missing api' env_is BUILD_API=true
 check 'plan new: builds missing refresh job' env_is BUILD_REFRESH_JOB=true
 check 'plan new: checks the commit-tagged api image' called "artifacts docker images describe $REGISTRY/api:$SHA"
-check 'plan new: downloads the release configuration' config_downloaded
-check 'plan new: reads only the config bucket' called 'gs://chidock-deploy-config-ops/skaffold.yaml'
+check 'plan new: reads no configuration from storage' not_called 'storage'
 check 'plan new: no mutation' mutation_free
 
 new_state plan-partial "image-api=$API_DIGEST"
@@ -180,7 +195,7 @@ check 'plan existing: exits 0' succeeded
 check 'plan existing: marks the release as existing' env_is RELEASE_EXISTS=true
 check 'plan existing: builds no api image' env_is BUILD_API=false
 check 'plan existing: builds no refresh image' env_is BUILD_REFRESH_JOB=false
-check 'plan existing: downloads no configuration' no_config
+check 'plan existing: reads no configuration from storage' not_called 'storage'
 
 new_state plan-cleaned release=present "image-api=$API_DIGEST"
 run_release plan
@@ -205,10 +220,6 @@ done
 new_state plan-no-build
 run_release plan BUILD_ID=
 check 'plan rejects a missing build ID' rejects 'BUILD_ID'
-new_state plan-no-config
-run_release plan CONFIG_BUCKET=
-check 'plan rejects a missing config bucket' rejects 'CONFIG_BUCKET'
-check 'plan makes no gcloud call without a config bucket' no_gcloud_calls
 
 finish_new_state() {
   new_state "$1" "image-api=$API_DIGEST" "image-refresh-job=$REFRESH_DIGEST" "${@:2}"
@@ -225,9 +236,8 @@ check 'finish new: refresh digest is a release parameter' \
   create_has "--deploy-parameters=REFRESH_JOB_IMAGE=$REFRESH_REF"
 check 'finish new: explicit source staging prefix' \
   create_has "--gcs-source-staging-dir=gs://chidock-deploy-source-ops/$RELEASE/$BUILD/"
-check 'finish new: uploads only the downloaded config' create_has "--source=$STATE/workspace/deploy"
-check 'finish new: uses the downloaded skaffold file' \
-  create_has "--skaffold-file=$STATE/workspace/deploy/skaffold.yaml"
+check 'finish new: uploads only the checked-in release config' create_has "--source=$RELEASE_SOURCE"
+check 'finish new: uses the checked-in skaffold file' create_has "--skaffold-file=$RELEASE_SOURCE/skaffold.yaml"
 check 'finish new: pins the skaffold version' create_has '--skaffold-version=2.16.1'
 check 'finish new: targets the pipeline' create_has '--delivery-pipeline=chidock'
 check 'finish new: waits for dev before creating' waited_before 'releases create'
@@ -239,6 +249,23 @@ finish_new_state finish-no-source
 run_release finish SOURCE_BUCKET=
 check 'finish rejects a missing source bucket' rejects 'SOURCE_BUCKET'
 check 'finish creates nothing without a source bucket' mutation_free
+
+# Cloud Deploy uploads the whole source folder, so it may hold only the two release files.
+for extra in notes.txt none; do
+  finish_new_state "finish-source-$extra"
+  mkdir -p "$STATE/source"
+  printf 'apiVersion: skaffold/v4beta13\n' >"$STATE/source/skaffold.yaml"
+  if [ "$extra" = none ]; then
+    check_name='a source folder without api-service.yaml'
+  else
+    printf 'kind: Service\n' >"$STATE/source/api-service.yaml"
+    printf 'stray\n' >"$STATE/source/$extra"
+    check_name="a source folder holding $extra"
+  fi
+  run_release finish DEPLOY_DIR="$STATE/source"
+  check "finish rejects $check_name" rejects 'only skaffold.yaml and api-service.yaml'
+  check "finish creates nothing from $check_name" mutation_free
+done
 
 finish_new_state finish-bad-digest image-api=sha256:abc
 run_release finish
@@ -342,5 +369,84 @@ check 'promote makes no gcloud call for a malformed SHA' no_gcloud_calls
 new_state promote-prod-failed release=present newest-chidock-dev=SUCCEEDED states=FAILED
 run_promote
 check 'promote fails when the prod rollout fails' rejects 'FAILED'
+
+echo '# pack'
+BUILDER_IMAGE="gcr.io/buildpacks/builder:google-24@sha256:$(printf 'c%.0s' {1..64})"
+API_ENTRY='env NODE_ENV=production APP_VERSION=0123 node services/api/dist/server.js'
+REFRESH_ENTRY='env NODE_ENV=production node services/refresh-job/dist/main.js'
+
+# $2 and $3 are the planned BUILD_API and BUILD_REFRESH_JOB flags.
+pack_state() {
+  new_state "$1"
+  mkdir -p "$STATE/build-context/bin"
+  cp "$STUBS/pack" "$STATE/build-context/bin/pack"
+  printf 'RELEASE=%s\nRELEASE_EXISTS=false\nBUILD_API=%s\nBUILD_REFRESH_JOB=%s\n' "$RELEASE" "$2" "$3" \
+    >"$STATE/workspace/release.env"
+}
+
+run_pack() {
+  base_env
+  run_capture "$STATE" env -i "${BASE_ENV[@]}" BUILD_CONTEXT="$STATE/build-context" BUILDER="$BUILDER_IMAGE" \
+    CURL_BIN="$STUBS/curl" PACK_TARBALL="$PACK_TARBALL" "$@"
+}
+
+packed() { [ -s "$STATE/pack-args" ]; }
+not_packed() { [ ! -e "$STATE/pack-args" ]; }
+pack_has() { grep -qxF -- "$1" "$STATE/pack-args"; }
+# Some occurrence of flag $1 is immediately followed by value $2.
+pack_pair() { awk -v flag="$1" -v value="$2" 'prev == flag && $0 == value { found = 1 } { prev = $0 } END { exit !found }' "$STATE/pack-args"; }
+
+pack_state pack-api true false
+run_pack bash "$DEPLOY_SCRIPTS/pack.sh" build api "$API_ENTRY"
+check 'pack api: exits 0' succeeded
+check 'pack api: logs in to the registry first' called 'auth configure-docker us-central1-docker.pkg.dev'
+check 'pack api: builds the commit tag' pack_pair build "$REGISTRY/api:$SHA"
+check 'pack api: builds only the staged context' pack_pair --path "$STATE/build-context/staged"
+check 'pack api: uses the pinned builder' pack_pair --builder "$BUILDER_IMAGE"
+check 'pack api: builds amd64' pack_pair --platform linux/amd64
+check 'pack api: publishes to the registry' pack_has --publish
+check 'pack api: sets the entrypoint' pack_pair --env "GOOGLE_ENTRYPOINT=$API_ENTRY"
+check 'pack api: pins the Node major' pack_pair --env GOOGLE_NODEJS_VERSION=24.x.x
+
+pack_state pack-refresh-skip true false
+run_pack bash "$DEPLOY_SCRIPTS/pack.sh" build refresh-job "$REFRESH_ENTRY"
+check 'pack skip: exits 0' succeeded
+check 'pack skip: reads the refresh-job flag' stdout_has 'Reusing the existing refresh-job image'
+check 'pack skip: never overwrites an existing tag' not_packed
+check 'pack skip: makes no gcloud call' no_gcloud_calls
+
+pack_state pack-refresh true true
+run_pack bash "$DEPLOY_SCRIPTS/pack.sh" build refresh-job "$REFRESH_ENTRY"
+check 'pack refresh-job: builds its commit tag' pack_pair build "$REGISTRY/refresh-job:$SHA"
+check 'pack refresh-job: sets its entrypoint' pack_pair --env "GOOGLE_ENTRYPOINT=$REFRESH_ENTRY"
+
+pack_state pack-no-plan true true
+rm "$STATE/workspace/release.env"
+run_pack bash "$DEPLOY_SCRIPTS/pack.sh" build api "$API_ENTRY"
+check 'pack rejects a build without a plan' rejects 'release.sh plan'
+check 'pack builds nothing without a plan' not_packed
+
+pack_state pack-unknown true true
+run_pack bash "$DEPLOY_SCRIPTS/pack.sh" build worker "$API_ENTRY"
+check 'pack rejects an unknown image' rejects 'image must be api or refresh-job'
+check 'pack builds nothing for an unknown image' not_packed
+
+new_state pack-install
+run_pack PACK_VERSION=0.40.10 PACK_SHA256="$PACK_TARBALL_SHA" bash "$DEPLOY_SCRIPTS/pack.sh" install
+check 'pack install: exits 0' succeeded
+check 'pack install: downloads the pinned release' \
+  called 'https://github.com/buildpacks/pack/releases/download/v0.40.10/pack-v0.40.10-linux.tgz'
+check 'pack install: installs into the build context' test -x "$STATE/build-context/bin/pack"
+check 'pack install: runs the installed pack' stdout_has 'pack 0.40.10'
+
+new_state pack-install-bad
+run_pack PACK_VERSION=0.40.10 PACK_SHA256="$(printf '0%.0s' {1..64})" bash "$DEPLOY_SCRIPTS/pack.sh" install
+check 'pack install rejects a checksum mismatch' rejects 'checksum'
+check 'pack install leaves no binary after a mismatch' test ! -e "$STATE/build-context/bin/pack"
+
+new_state pack-install-unpinned
+run_pack PACK_VERSION=0.40.10 bash "$DEPLOY_SCRIPTS/pack.sh" install
+check 'pack install requires a checksum' rejects 'PACK_SHA256'
+check 'pack install downloads nothing without a checksum' no_gcloud_calls
 
 finish cloud-release

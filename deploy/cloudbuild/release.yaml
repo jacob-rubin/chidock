@@ -1,0 +1,119 @@
+# Release build for one main commit, run by the chidock-main trigger. It builds only the images the
+# plan finds missing, then creates release chidock-<sha> or redeploys it to dev. Image pins are
+# recorded in docs/exec-plans/EP-13-cloud-build-deploy.md; the Cloud SDK pin must match
+# deploy/cloudbuild/promote.yaml and deploy/release/skaffold.yaml.
+steps:
+  - id: plan
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/release.sh
+      - plan
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+      - BUILD_ID=$BUILD_ID
+      - PROJECT_ID=$_OPS_PROJECT
+      - REGION=$_REGION
+      - PIPELINE=$_PIPELINE
+      - REGISTRY=$_REGISTRY
+    waitFor: ['-']
+    timeout: 300s
+
+  - id: stage-context
+    name: node:24.22.2-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+    entrypoint: bash
+    args:
+      - scripts/ci/stage-build-context.sh
+      - /build-context/staged
+    waitFor: ['-']
+    timeout: 300s
+    volumes:
+      - name: build-context
+        path: /build-context
+
+  - id: install-pack
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/pack.sh
+      - install
+    env:
+      - PACK_VERSION=0.40.10
+      - PACK_SHA256=687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806
+    waitFor: ['-']
+    timeout: 300s
+    volumes:
+      - name: build-context
+        path: /build-context
+
+  - id: validate-config
+    name: gcr.io/k8s-skaffold/skaffold:v2.25.0@sha256:a5d912fff7d686358bb733a8069e50201cf418db7509c8a6a421a3620fd3c410
+    entrypoint: skaffold
+    args:
+      - diagnose
+      - --filename=deploy/release/skaffold.yaml
+    waitFor: ['-']
+    timeout: 300s
+
+  - id: pack-api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/pack.sh
+      - build
+      - api
+      - env NODE_ENV=production APP_VERSION=$COMMIT_SHA node services/api/dist/server.js
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+      - REGION=$_REGION
+      - REGISTRY=$_REGISTRY
+      - BUILDER=gcr.io/buildpacks/builder:google-24@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d
+    waitFor: [plan, stage-context, install-pack]
+    timeout: 1200s
+    volumes:
+      - name: build-context
+        path: /build-context
+
+  - id: pack-refresh-job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/pack.sh
+      - build
+      - refresh-job
+      - env NODE_ENV=production node services/refresh-job/dist/main.js
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+      - REGION=$_REGION
+      - REGISTRY=$_REGISTRY
+      - BUILDER=gcr.io/buildpacks/builder:google-24@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d
+    waitFor: [plan, stage-context, install-pack]
+    timeout: 1200s
+    volumes:
+      - name: build-context
+        path: /build-context
+
+  # Creating the release waits up to 35 minutes for the dev rollout and its verification.
+  - id: finish
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+    entrypoint: bash
+    args:
+      - deploy/scripts/release.sh
+      - finish
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+      - BUILD_ID=$BUILD_ID
+      - PROJECT_ID=$_OPS_PROJECT
+      - REGION=$_REGION
+      - PIPELINE=$_PIPELINE
+      - REGISTRY=$_REGISTRY
+      - SOURCE_BUCKET=$_SOURCE_BUCKET
+      - SKAFFOLD_VERSION=2.25.0
+    waitFor: [validate-config, pack-api, pack-refresh-job]
+    timeout: 2100s
+
+# The longest path is plan, pack, then finish: 60 minutes.
+timeout: 3600s
+options:
+  # Builds run as cloudbuild-release, a user-managed account, which requires Cloud Logging-only logs.
+  logging: CLOUD_LOGGING_ONLY

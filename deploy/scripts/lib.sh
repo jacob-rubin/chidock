@@ -3,7 +3,7 @@
 
 GCLOUD_BIN="${GCLOUD_BIN:-gcloud}"
 POLL_SECONDS="${DEPLOY_POLL_SECONDS:-15}"
-# 140 polls of 15 seconds is the 35-minute wait budget inside the 40-minute build timeout.
+# 140 polls of 15 seconds is the 35-minute wait budget; the finish and promote steps time out at 35 minutes.
 MAX_POLLS="${DEPLOY_MAX_POLLS:-140}"
 readonly DEV_TARGET=chidock-dev
 readonly PROD_TARGET=chidock-prod

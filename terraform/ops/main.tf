@@ -27,6 +27,25 @@ locals {
   }
 }
 
+# Delivery: the Cloud Deploy pipeline, release buckets, and Cloud Build triggers.
+locals {
+  registry_prefix = module.artifact_registry.image_prefix
+  pipeline_name   = "chidock"
+
+  source_bucket   = "chidock-deploy-source-${local.ops_project_id}"
+  artifact_bucket = "chidock-deploy-artifacts-${local.ops_project_id}"
+
+  # The environment roots create these targets; the pipeline stages and environments both read this map.
+  stage_order          = ["dev", "prod"]
+  cloud_deploy_targets = { for env in local.stage_order : env => "chidock-${env}" }
+
+  # Keys every target must set (manifest placeholders and verification inputs) and keys only releases set.
+  cloud_deploy_parameter_rules = {
+    required     = setunion(local.manifest_parameters, toset(local.runtime_parameters))
+    release_only = toset(["REFRESH_JOB_IMAGE"])
+  }
+}
+
 # Bootstrap already enables iam and iamcredentials here; ops manages only the APIs it adds.
 module "apis" {
   source = "../modules/apis"

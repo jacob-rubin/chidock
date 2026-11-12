@@ -5,7 +5,7 @@ resource "google_cloud_scheduler_job" "refresh" {
   region           = var.region
   schedule         = "*/${var.interval_minutes} * * * *"
   time_zone        = "America/Chicago"
-  paused           = !var.enabled
+  paused           = false
   attempt_deadline = "30s"
 
   retry_config {

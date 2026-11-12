@@ -57,12 +57,15 @@ module "environment" {
   artifact_registry_repository_id              = data.terraform_remote_state.ops.outputs.artifact_registry_repository_id
   artifact_registry_location                   = data.terraform_remote_state.ops.outputs.artifact_registry_location
   cloud_deploy_execution_service_account_email = data.terraform_remote_state.ops.outputs.cloud_deploy_execution_service_accounts[local.env]
+  cloud_deploy_target_name                     = data.terraform_remote_state.ops.outputs.cloud_deploy_target_names[local.env]
+  cloud_deploy_artifact_storage                = data.terraform_remote_state.ops.outputs.cloud_deploy_artifact_storage
+  cloud_deploy_required_parameters             = data.terraform_remote_state.ops.outputs.cloud_deploy_parameter_rules.required
+  cloud_deploy_release_only_parameters         = data.terraform_remote_state.ops.outputs.cloud_deploy_parameter_rules.release_only
   billing_account_id                           = var.billing_account_id
   alert_email                                  = var.alert_email
   appcheck_smoke_owner_email                   = var.appcheck_smoke_owner_email
   api_max_instances                            = 2
   firestore_delete_protection                  = false
-  refresh_schedule_enabled                     = var.refresh_schedule_enabled
   refresh_interval_minutes                     = 5
   snapshot_stale_after_seconds                 = 900
   refresh_failure_window_seconds               = 1200

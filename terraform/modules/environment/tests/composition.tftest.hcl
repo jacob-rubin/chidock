@@ -55,6 +55,10 @@ variables {
   artifact_registry_repository_id              = "chidock"
   artifact_registry_location                   = "us-central1"
   cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+  cloud_deploy_target_name                     = "chidock-dev"
+  cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
+  cloud_deploy_required_parameters             = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
+  cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
   billing_account_id                           = "000000-000000-000000"
   alert_email                                  = "alerts@example.com"
   appcheck_smoke_owner_email                   = "owner@example.com"

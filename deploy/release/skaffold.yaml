@@ -1,0 +1,45 @@
+# Skaffold configuration for releases created from this commit. Cloud Deploy stores each release's
+# copy, so later edits never change an existing release.
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: chidock
+manifests:
+  rawYaml:
+    - api-service.yaml
+deploy:
+  cloudrun: {}
+# The verify image is the release's API image, which carries the adapter and EP-12's suite.
+verify:
+  - name: deployment-checks
+    container:
+      name: deployment-checks
+      image: verify
+      command:
+        - /cnb/lifecycle/launcher
+      args:
+        - node
+        - --import
+        - /workspace/services/api/node_modules/tsx/dist/loader.mjs
+        - /workspace/services/api/scripts/verify.ts
+customActions:
+  - name: update-refresh-job
+    containers:
+      - name: update-refresh-job
+        image: gcr.io/google.com/cloudsdktool/cloud-sdk:592.0.0-slim@sha256:08c9cb2c82625689f26172f46f2cefdf30c3449959a71492569a824b537d369f
+        command:
+          - /bin/bash
+          - -c
+        args:
+          - |
+            set -euo pipefail
+            prefix='us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/refresh-job@sha256:'
+            image="${REFRESH_JOB_IMAGE:-}"
+            digest="${image#"$prefix"}"
+            if [[ $image != "$prefix"* || ! $digest =~ ^[0-9a-f]{64}$ ]]; then
+              echo 'REFRESH_JOB_IMAGE must be a refresh-job digest in the ops registry' >&2
+              exit 1
+            fi
+            gcloud run jobs update station-refresh --image="$image" --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_LOCATION" --quiet >/dev/null
+            echo "station-refresh runs refresh-job@sha256:$digest"

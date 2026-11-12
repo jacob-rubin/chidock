@@ -55,6 +55,10 @@ variables {
   artifact_registry_repository_id              = "chidock"
   artifact_registry_location                   = "us-central1"
   cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+  cloud_deploy_target_name                     = "chidock-dev"
+  cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
+  cloud_deploy_required_parameters             = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
+  cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
   billing_account_id                           = "000000-000000-000000"
   alert_email                                  = "alerts@example.com"
   appcheck_smoke_owner_email                   = "owner@example.com"
@@ -107,6 +111,40 @@ run "rejects_values_over_the_cloud_deploy_limit" {
   command = plan
   variables {
     apple_maps_team_id = join("", [for i in range(513) : "T"])
+  }
+  expect_failures = [output.cloud_deploy_parameters]
+}
+
+run "creates_its_target_in_ops_with_its_own_parameters" {
+  assert {
+    condition = output.cloud_deploy_target == {
+      name              = "chidock-dev"
+      project           = "chidock-ops-abcd"
+      location          = "us-central1"
+      run_location      = "projects/chidock-dev-abcd/locations/us-central1"
+      require_approval  = false
+      parameters        = output.cloud_deploy_parameters
+      usages            = toset(["RENDER", "PREDEPLOY", "DEPLOY", "VERIFY"])
+      service_account   = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+      artifact_storage  = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
+      execution_timeout = "3600s"
+    }
+    error_message = "The environment's target deploys to its own Cloud Run location with exactly its Terraform parameters."
+  }
+}
+
+run "rejects_a_parameter_set_that_misses_a_required_key" {
+  command = plan
+  variables {
+    cloud_deploy_required_parameters = ["ENV", "NOT_AN_ENVIRONMENT_PARAMETER"]
+  }
+  expect_failures = [output.cloud_deploy_parameters]
+}
+
+run "rejects_a_release_only_key_on_the_target" {
+  command = plan
+  variables {
+    cloud_deploy_release_only_parameters = ["ENV"]
   }
   expect_failures = [output.cloud_deploy_parameters]
 }

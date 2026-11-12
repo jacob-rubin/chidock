@@ -13,6 +13,12 @@ override_data {
       artifact_registry_repository_id         = "chidock"
       artifact_registry_location              = "us-central1"
       cloud_deploy_execution_service_accounts = { dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
+      cloud_deploy_target_names               = { dev = "chidock-dev", prod = "chidock-prod" }
+      cloud_deploy_artifact_storage           = "gs://chidock-deploy-artifacts-chidock-ops-ef32"
+      cloud_deploy_parameter_rules = {
+        required     = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
+        release_only = ["REFRESH_JOB_IMAGE"]
+      }
     }
   }
 }
@@ -20,7 +26,6 @@ variables {
   billing_account_id          = "000000-000000-000000"
   alert_email                 = "alerts@example.com"
   appcheck_smoke_owner_email  = "owner@example.com"
-  refresh_schedule_enabled    = false
   maps_provider               = "fake"
   apple_maps_team_id          = ""
   apple_maps_key_id           = ""
@@ -71,11 +76,16 @@ run "configured" {
         artifact_registry_repository_id         = "alternate-registry"
         artifact_registry_location              = "us-west1"
         cloud_deploy_execution_service_accounts = { dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
+        cloud_deploy_target_names               = { dev = "alternate-dev", prod = "alternate-prod" }
+        cloud_deploy_artifact_storage           = "gs://alternate-artifacts"
+        cloud_deploy_parameter_rules = {
+          required     = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
+          release_only = ["REFRESH_JOB_IMAGE"]
+        }
       }
     }
   }
   variables {
-    refresh_schedule_enabled    = true
     maps_provider               = "apple"
     apple_maps_team_id          = "TEAM123456"
     apple_maps_key_id           = "KEY1234567"

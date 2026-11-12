@@ -1,0 +1,51 @@
+# Mirrors terraform/modules/environment/runtime.tf; Cloud Deploy fills each from-param value from
+# the target's Terraform-managed deploy parameters.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: chidock-api
+  labels:
+    app: chidock
+    env: '' # from-param: ${ENV}
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '1' # from-param: ${API_MAX_INSTANCES}
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/startup-cpu-boost: 'true'
+    spec:
+      serviceAccountName: '' # from-param: ${API_SERVICE_ACCOUNT}
+      containerConcurrency: 80
+      timeoutSeconds: 30
+      containers:
+        - image: api
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          env:
+            - name: GCP_PROJECT_ID
+              value: '' # from-param: ${GCP_PROJECT_ID}
+            - name: APP_CHECK_ENFORCED
+              value: 'true'
+            - name: SNAPSHOT_STORE
+              value: firestore
+            - name: MAPS_PROVIDER
+              value: '' # from-param: ${MAPS_PROVIDER}
+            - name: APPLE_MAPS_TEAM_ID
+              value: '' # from-param: ${APPLE_MAPS_TEAM_ID}
+            - name: APPLE_MAPS_KEY_ID
+              value: '' # from-param: ${APPLE_MAPS_KEY_ID}
+            - name: APPLE_MAPS_KEY_SECRET
+              value: '' # from-param: ${APPLE_MAPS_KEY_SECRET}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080

@@ -17,11 +17,10 @@ Terraform roots (each has its own state under a prefix in the `chidock-tfstate-<
 | Root | State prefix | Creates |
 | --- | --- | --- |
 | `terraform/bootstrap` | `bootstrap` | The three projects, billing links, base APIs, and the versioned state bucket |
-| `terraform/ops` | `ops` | Artifact Registry repository `chidock`, the `chidock-github` Cloud Build connection and repository link, build accounts `cloudbuild-release` and `cloudbuild-promote`, execution accounts `clouddeploy-dev` and `clouddeploy-prod` |
-| `terraform/dev`, `terraform/prod` | `envs/dev`, `envs/prod` | Runtime resources (EP-07) and the execution accounts' environment grants |
-| `terraform/ops/delivery` | `delivery` | Cloud Deploy pipeline and targets, Cloud Build triggers, and the release configuration, source, and artifact buckets (EP-13) |
+| `terraform/ops` | `ops` | Artifact Registry repository `chidock`, the `chidock-github` Cloud Build connection and repository link, build accounts `cloudbuild-release` and `cloudbuild-promote`, execution accounts `clouddeploy-dev` and `clouddeploy-prod`, and delivery: the Cloud Deploy pipeline, Cloud Build triggers, and the release configuration, source, and artifact buckets (EP-13) |
+| `terraform/dev`, `terraform/prod` | `envs/dev`, `envs/prod` | Runtime resources (EP-07), the execution accounts' environment grants, and the environment's Cloud Deploy target in ops |
 
-Apply order: **bootstrap → ops → dev and prod → ops/delivery**. Bootstrap is the record of how the projects and the state bucket were first created; no other root reads its state. Ops, dev, and prod name their project IDs, project numbers, and region directly in a @locals@ block. Dev and prod read ops outputs, and ops/delivery reads ops, dev, and prod outputs, through remote state. The dev and prod roots keep their original `envs/dev` and `envs/prod` state prefixes.
+Apply order: **bootstrap → ops → dev and prod**. `./terraform-apply.sh` applies ops, dev, and prod in that order. Bootstrap is the record of how the projects and the state bucket were first created; no other root reads its state. Ops, dev, and prod name their project IDs, project numbers, and region directly in a `locals` block. Dev and prod read ops outputs through remote state; ops reads no other root's state. The dev and prod roots keep their original `envs/dev` and `envs/prod` state prefixes.
 
 ### Layout
 
@@ -30,16 +29,16 @@ Each root is a short composition of small modules, one per Google Cloud resource
 ```text
 terraform/
   bootstrap/               root: projects, billing links, base APIs, state bucket
-  ops/                     root: APIs, Artifact Registry, GitHub connection, build and deploy identities
-    delivery/              root: Cloud Deploy pipeline and targets, Cloud Build triggers, release buckets
-  dev/  prod/              roots: one call to modules/environment each
+  ops/                     root: APIs, Artifact Registry, GitHub connection, build and deploy identities,
+                           Cloud Deploy pipeline, Cloud Build triggers, release buckets
+  dev/  prod/              roots: one call to modules/environment each, including the Cloud Deploy target
   tests/                   root-wiring and state-move checks, shared fixtures
   scripts/                 verify-env.sh and its test
   modules/
     environment/           composes the per-type modules below for one environment
     apis/  service-accounts/  iam/
     secrets/  firestore/  firebase/  cloud-run/  scheduler/  monitoring/  budget/
-    artifact-registry/  storage/  cloud-deploy/
+    artifact-registry/  storage/  cloud-deploy/pipeline/  cloud-deploy/target/
     cloud-build/connection/  cloud-build/triggers/
 ```
 
@@ -58,7 +57,7 @@ Credential-free checks, safe to run anywhere:
 
 ```sh
 terraform fmt -check -recursive terraform
-for d in terraform/bootstrap terraform/ops terraform/ops/delivery; do
+for d in terraform/bootstrap terraform/ops; do
   terraform -chdir=$d init -backend=false -input=false && terraform -chdir=$d validate && terraform -chdir=$d test
 done
 ```
@@ -124,19 +123,21 @@ Terraform uploads the file into the `cloud-build-github-token` secret through a 
 | `clouddeploy-dev` | Runs dev render, predeploy, deploy, and verify jobs: Cloud Run developer in dev, acts as the dev API and refresh accounts, mints App Check tokens as dev `appcheck-smoke`, and reads dev Firestore for the e2e suite |
 | `clouddeploy-prod` | The same for prod, without any Firestore access because prod runs no e2e suite |
 
-Cloud Build's service agent can mint tokens only for the two build accounts and read only the connection's secret. Cloud Deploy's service agent can act only as the two execution accounts. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The execution accounts' environment-project and ops grants live in `terraform/modules/environment`; bucket and pipeline grants live in `terraform/ops/delivery`.
+Cloud Build's service agent can mint tokens only for the two build accounts and read only the connection's secret. Cloud Deploy's service agent can act only as the two execution accounts. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The execution accounts' environment-project and ops grants live in `terraform/modules/environment`; bucket and pipeline grants live in `terraform/ops`.
 
-## Delivery
+### Delivery
 
-`terraform/ops/delivery` is applied last because it reads ops, dev, and prod state. It creates, all in ops and `us-central1`:
+Ops also defines delivery, all in ops and `us-central1`:
 
-- the `chidock` Cloud Deploy pipeline with targets `chidock-dev` then `chidock-prod`. Each stage runs the `update-refresh-job` predeploy action, deploys the `chidock-api` service, and runs verification;
-- one explicit execution configuration per target for `RENDER`, `PREDEPLOY`, `DEPLOY`, and `VERIFY`, using that environment's execution account;
-- target deploy parameters taken from each environment's `cloud_deploy_parameters` output, so Terraform stays the source of runtime values;
-- `chidock-deploy-config-<ops>` (private, versioned) holding `skaffold.yaml` and `api-service.yaml`, `chidock-deploy-source-<ops>` for release source uploads, and `chidock-deploy-artifacts-<ops>` for Cloud Deploy job artifacts;
-- the Cloud Build triggers `chidock-main` (branch `^main$`) and `chidock-prod-tag` (tag `^v[0-9]+[.][0-9]+[.][0-9]+$`) with complete inline build steps.
+- the `chidock` Cloud Deploy pipeline with stages `chidock-dev` then `chidock-prod`. Each stage runs the `update-refresh-job` predeploy action, deploys the `chidock-api` service, and runs verification;
+- `chidock-deploy-source-<ops>` for release source uploads and `chidock-deploy-artifacts-<ops>` for Cloud Deploy job artifacts;
+- the Cloud Build triggers `chidock-main` (branch `^main$`, runs `deploy/cloudbuild/release.yaml`) and `chidock-prod-tag` (tag `^v[0-9]+[.][0-9]+[.][0-9]+$`, runs `deploy/cloudbuild/promote.yaml`). Terraform sets each trigger's account, ref filter, and substitutions; the steps live in the build file in the pushed commit, and an ops output precondition fails the plan if a build file reads a substitution its trigger does not define, or the reverse.
 
-Both triggers stay disabled until `cloud_build_triggers_enabled = true` is set in the ignored `terraform/ops/delivery/terraform.tfvars`.
+Each new release uploads `deploy/release/skaffold.yaml` and `deploy/release/api-service.yaml` from its commit. Ops reads both files only to check them against the targets' deploy parameters. The old `chidock-deploy-config-<ops>` bucket is forgotten by a `removed` block; delete it once with `gcloud storage rm --recursive --all-versions gs://chidock-deploy-config-<ops>` after that apply, then drop the block.
+
+The two targets live in ops beside the pipeline, but the dev and prod roots create them, because their deploy parameters come from each environment's `cloud_deploy_parameters` output (for example the Firebase app ID and the Apple Maps secret version). Ops reads no environment state, so it can apply first, and each target picks up new parameters in the same apply that changes them. Ops tells each environment its target name, the artifact bucket, and the parameter keys the release configuration requires; an environment plan fails if its parameters miss a required key or set the release-only `REFRESH_JOB_IMAGE`. Each target has one explicit execution configuration for `RENDER`, `PREDEPLOY`, `DEPLOY`, and `VERIFY`, using that environment's execution account. The pipeline can exist before its targets; releases can be created only after dev and prod have applied.
+
+Both triggers are always enabled; Terraform sets `disabled = false`, so an ops apply also re-enables a trigger someone turned off in the console.
 
 A push to `main` builds any missing image for that commit with Google Buildpacks, creates release `chidock-<full-sha>` with image aliases `api` and `verify` (both the API digest) and release parameter `REFRESH_JOB_IMAGE` (the refresh-job digest), and waits for the dev rollout. Dev verification executes `station-refresh`, runs the authenticated smoke checks, and then runs the EP-12 e2e suite. A `vX.Y.Z` tag promotes that same release to prod only when its newest dev rollout succeeded; prod verification runs refresh and smoke only. Rerunning a build reuses the release and its images and creates a new rollout.
 
@@ -144,7 +145,7 @@ Changing the config objects affects only releases created afterwards; each relea
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, paused scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an Apple Maps secret and its key version, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, refresh scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an Apple Maps secret and its key version, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -167,7 +168,7 @@ Run these commands from the repository root after preparing `terraform/ops/terra
 cp -n terraform/dev/terraform.tfvars.example terraform/dev/terraform.tfvars
 cp -n terraform/prod/terraform.tfvars.example terraform/prod/terraform.tfvars
 # Edit both terraform.tfvars files: billing_account_id, alert_email, and the required apple_maps_private_key_file.
-# Leave refresh_schedule_enabled=false and maps_provider="fake".
+# Leave maps_provider="fake" until the Apple Maps runbook.
 
 ./terraform-apply.sh
 ```
@@ -182,9 +183,9 @@ To apply only one root (a single environment does not need the ops input file):
 ./terraform-apply.sh prod
 ```
 
-No ops input or follow-up ops apply is needed after creating the Firebase apps. Each root exports `cloud_deploy_parameters` and `region` for `terraform/ops/delivery`, `refresh_interval_minutes` and `snapshot_stale_after_seconds` for EP-08’s cadence-aware rollout checks, plus `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
+No ops input or follow-up ops apply is needed after creating the Firebase apps; each environment sets the new values on its own Cloud Deploy target. Each root exports `cloud_deploy_parameters`, `cloud_deploy_target_name`, and `region`, `refresh_interval_minutes` and `snapshot_stale_after_seconds` for EP-08’s cadence-aware rollout checks, plus `api_service_account`, `refresh_service_account`, `scheduler_job_name`, and `apple_maps_secret_id` for rollout and future Maps setup.
 
-Keep `refresh_schedule_enabled = false` until a Cloud Deploy rollout has deployed real images, passed verification, and Terraform reports no drift afterwards. The initial images are Google placeholders. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so Cloud Deploy can change images independently; every other service setting comes from the same Terraform values through deploy parameters, so a rollout leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
+The refresh scheduler always runs. Until an environment's first Cloud Deploy rollout, its job runs Google's placeholder image, which writes no snapshot, so the stale-data alert can fire until that rollout. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so Cloud Deploy can change images independently; every other service setting comes from the same Terraform values through deploy parameters, so a rollout leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
 
 Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
@@ -206,7 +207,7 @@ for ROOT in $(find terraform -name '*.tftest.hcl' -not -path '*/.terraform/*' | 
 done
 python3 terraform/tests/test_roots.py
 python3 terraform/tests/test_state_moves.py
-python3 terraform/ops/delivery/tests/test_release_config.py   # runs skaffold diagnose and render when installed
+python3 terraform/ops/tests/test_release_config.py   # checks deploy/cloudbuild pins; runs skaffold diagnose and render when installed
 bash scripts/ci/test-terraform-apply.sh
 ```
 
@@ -232,26 +233,21 @@ for ROLL_ENV in dev prod; do
 done
 ```
 
-**2. After merging, apply in order.** The old deployment workflows are already gone from `main`, and the new triggers stay disabled. The dev, prod, and delivery roots moved folders, so initialize each once; their backends and state prefixes are unchanged. Review every plan first: dev and prod should list existing resources as moved into modules, with no destroy except the retired deployer grants.
+**2. After merging, apply in order.** The old deployment workflows are already gone from `main`. The triggers are enabled as soon as ops applies, but no build starts until the next push or a manual run, and dev and prod create their targets in the same `./terraform-apply.sh` run. The dev and prod roots moved folders, so initialize each once; their backends and state prefixes are unchanged. Review every plan first. Ops should only add the delivery resources (three buckets, two configuration objects, their bucket grants, the pipeline, two releaser grants, and two enabled triggers). Dev and prod should list existing resources as moved into modules, add their Cloud Deploy target, and destroy nothing except the retired deployer grants.
 
 ```sh
-terraform -chdir=terraform/ops init
-terraform -chdir=terraform/ops apply
-terraform -chdir=terraform/dev init
-terraform -chdir=terraform/dev apply
-terraform -chdir=terraform/prod init
-terraform -chdir=terraform/prod apply
-cp -n terraform/ops/delivery/terraform.tfvars.example terraform/ops/delivery/terraform.tfvars
-terraform -chdir=terraform/ops/delivery init
-terraform -chdir=terraform/ops/delivery apply
+for ROLL_ROOT in ops dev prod; do
+  terraform -chdir=terraform/$ROLL_ROOT init
+  terraform -chdir=terraform/$ROLL_ROOT plan
+done
+./terraform-apply.sh
 ```
 
-Applying ops removes the Workload Identity pools and the `gha-deploy-*` accounts.
+Applying ops removes the Workload Identity pools and the `gha-deploy-*` accounts, if an earlier ops apply has not already.
 
-**3. Enable the triggers and deploy dev.** Set `cloud_build_triggers_enabled = true` in `terraform/ops/delivery/terraform.tfvars`, apply delivery again, and start the first build:
+**3. Deploy dev.** The merge commit was pushed before the triggers existed, so start the first build by hand:
 
 ```sh
-terraform -chdir=terraform/ops/delivery apply
 ROLL_OPS=chidock-ops-ef32
 gcloud builds triggers run chidock-main --branch=main --region=us-central1 --project="$ROLL_OPS"
 gcloud builds list --region=us-central1 --project="$ROLL_OPS" --limit=3
@@ -290,7 +286,7 @@ done
 
 ### Refresh schedule and alerts
 
-Keep `refresh_schedule_enabled = false` in an environment until its first Cloud Deploy rollout has passed. Then set it to `true` in that environment's ignored `terraform.tfvars`, apply, and run `terraform/scripts/verify-env.sh <env>` after one interval plus two minutes. To test the dev stale-data alert, note the last `snapshot_written` log time, pause the scheduler, and wait for the **Station data stale** email about 15–20 minutes after that write; then apply dev again to restore the schedule.
+The scheduler always runs; Terraform has no switch for it. After an environment's first Cloud Deploy rollout passes, run `terraform/scripts/verify-env.sh <env>` after one interval plus two minutes. To test the dev stale-data alert, note the last `snapshot_written` log time, pause the scheduler, and wait for the **Station data stale** email about 15–20 minutes after that write; then apply dev again to restore the schedule.
 
 ```sh
 gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="station-refresh" AND jsonPayload.event="snapshot_written"' \
@@ -342,31 +338,32 @@ gcloud run deploy chidock-api --image=PREVIOUS_API_DIGEST_REF --region=us-centra
 gcloud run jobs update station-refresh --image=PREVIOUS_JOB_DIGEST_REF --region=us-central1 --project="$ROLL_PROJECT" --quiet
 ```
 
-**Pause refresh.** Set `refresh_schedule_enabled = false` in that environment's ignored `terraform.tfvars` and apply that environment.
+**Pause refresh.** Pause `station-refresh-every-minute` with `gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 --project=<env-project>` or in the console. The next apply of that environment resumes it.
 
 **Retry.** Rerun the failed build with `gcloud builds triggers run` or from the Cloud Build history page; it reuses the release and creates a new rollout. Never move, delete, or re-push a release tag. If a release's images were cleaned up, push a new commit; an existing release is never rebuilt.
 
-**Stop deployments.** Set `cloud_build_triggers_enabled = false` and apply delivery. Running builds and rollouts finish; cancel them in the console if needed.
+**Stop deployments.** Disable `chidock-main` and `chidock-prod-tag` on the Cloud Build triggers page. Running builds and rollouts finish; cancel them in the console if needed. The next ops apply re-enables both triggers.
 
-**Configuration.** To return to an earlier Skaffold or service configuration for new releases, restore a previous generation of the object in `chidock-deploy-config-<ops>`. Existing releases keep their own copy.
+**Configuration.** To return to an earlier Skaffold or service configuration for new releases, revert the change to `deploy/release/` and merge; the next release uses it. Existing releases keep their own copy.
 
 ## Troubleshooting
 
 Never paste or log access tokens, OAuth tokens, or credential files while debugging.
 
-- **Trigger never starts:** confirm `cloud_build_triggers_enabled = true` was applied, the ref matches `^main$` or `^vX.Y.Z$` exactly, and the `chidock-github` connection is installed with access to `jacob-rubin/chidock`.
+- **Trigger never starts:** confirm ops has been applied (it re-enables a trigger disabled in the console), the ref matches `^main$` or `^vX.Y.Z$` exactly, and the `chidock-github` connection is installed with access to `jacob-rubin/chidock`.
 - **Connection or build cannot read the repository:** confirm the Cloud Build GitHub App is installed with access to `jacob-rubin/chidock`, that `github_app_installation_id` matches that installation, and that the token file holds an unexpired classic token with `repo` and `read:user` scopes. Replace the file and apply ops again to rotate it.
-- **`could not read release` or image errors in `plan`:** the release build account lacks registry or pipeline access. Apply ops and delivery again; IAM changes can take several minutes to propagate.
+- **`could not read release` or image errors in `plan`:** the release build account lacks registry or pipeline access. Apply ops again; IAM changes can take several minutes to propagate.
 - **`iam.serviceAccounts.actAs` denied during release or promotion:** `cloudbuild-release` must act as both execution accounts and `cloudbuild-promote` as `clouddeploy-prod`. Check the `build_acts_as` bindings in ops.
 - **`a rollout on chidock-<env> is still active`:** another rollout held the target for the whole wait. Let it finish, then rerun the build.
 - **`images for release ... were cleaned up`:** the release's images aged out of the registry. Push a new commit; existing releases are never rebuilt.
 - **`newest dev rollout ... is not SUCCEEDED`:** dev verification failed or is still running for the tagged commit. Fix dev and tag a commit whose dev rollout succeeded with a new version.
 - **Predeploy fails with `REFRESH_JOB_IMAGE must be a refresh-job digest`:** the release was created outside the `chidock-main` build. Create releases only through the trigger.
-- **Verification prints `FAIL config`:** a target parameter is missing. Check the environment's `cloud_deploy_parameters` output and apply delivery again.
+- **Verification prints `FAIL config`:** a target parameter is missing. Check the environment's `cloud_deploy_parameters` output and apply that environment again.
+- **Release creation reports a missing target:** `chidock-dev` or `chidock-prod` does not exist yet. Apply the matching environment root, which creates its target in ops.
 - **Fails right after an apply:** IAM changes can take several minutes to propagate. Wait, then rerun the build.
 - **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
-- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops and delivery roots and the environment roots’ `google.ops` provider alias use ops through `billing_project`; the environment roots' default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets, Artifact Registry IAM, and the execution accounts' ops grants use the ops alias. An explicit provider setting takes precedence over the ADC quota project.
+- **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ `google.ops` provider alias use ops through `billing_project`; the environment roots' default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets, Artifact Registry IAM, the execution accounts' ops grants, and each environment's Cloud Deploy target use the ops alias. An explicit provider setting takes precedence over the ADC quota project.
 - **Firebase App Check signing errors:** verification impersonates the account in `SMOKE_SERVICE_ACCOUNT`, which must be the environment's `appcheck-smoke` account. An ops account fails with `app-check/permission-denied`. Check that the environment root is applied, so the signer exists with `roles/firebaseappcheck.admin` and Token Creator for both the execution account and itself. Never add a service-account private key as a workaround.
 - **`verify-env.sh` prints `FAIL config`:** an output could not be read or is invalid. Initialize the named root, confirm your login can read the state bucket, and check that the environment exports `refresh_interval_minutes` and `snapshot_stale_after_seconds`. No Google checks run until the configuration is valid.
 - **`FAIL app-check-token` locally but not in Cloud Deploy:** your ADC principal cannot impersonate the environment's `appcheck-smoke` account. See Verify; do not grant it by hand or skip smoke.

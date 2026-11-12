@@ -54,6 +54,11 @@ output "region" {
 }
 
 output "cloud_deploy_parameters" {
-  description = "Cloud Deploy target parameters that terraform/ops/delivery reads."
+  description = "Cloud Deploy parameters this environment sets on its target."
   value       = module.environment.cloud_deploy_parameters
+}
+
+output "cloud_deploy_target_name" {
+  description = "Cloud Deploy target this environment owns in the ops pipeline."
+  value       = module.environment.cloud_deploy_target.name
 }

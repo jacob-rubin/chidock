@@ -43,6 +43,26 @@ variable "cloud_deploy_execution_service_account_email" {
   type        = string
 }
 
+variable "cloud_deploy_target_name" {
+  description = "Cloud Deploy target name the ops pipeline stage for this environment refers to."
+  type        = string
+}
+
+variable "cloud_deploy_artifact_storage" {
+  description = "gs:// URI of the ops bucket for Cloud Deploy job artifacts."
+  type        = string
+}
+
+variable "cloud_deploy_required_parameters" {
+  description = "Parameter keys the target must set, from the ops release configuration."
+  type        = set(string)
+}
+
+variable "cloud_deploy_release_only_parameters" {
+  description = "Parameter keys that only releases may set, from the ops release configuration."
+  type        = set(string)
+}
+
 variable "appcheck_smoke_owner_email" {
   description = "Google account allowed to mint App Check tokens as the smoke signer."
   type        = string
@@ -74,11 +94,6 @@ variable "firestore_delete_protection" {
   type        = bool
 }
 
-variable "refresh_schedule_enabled" {
-  description = "Enable only after real images and authenticated smoke checks pass."
-  type        = bool
-  default     = false
-}
 
 variable "maps_provider" {
   description = "Maps implementation: fake initially, apple after EP-09 setup."

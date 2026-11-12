@@ -37,3 +37,58 @@ output "cloud_deploy_execution_service_accounts" {
   description = "Cloud Deploy execution service-account email for dev and prod."
   value       = module.cloud_deploy_accounts.emails
 }
+
+output "cloud_deploy_target_names" {
+  description = "Cloud Deploy target each environment root creates for its pipeline stage."
+  value       = local.cloud_deploy_targets
+}
+
+output "cloud_deploy_artifact_storage" {
+  description = "gs:// URI each environment's target stores Cloud Deploy job artifacts in."
+  value       = "gs://${module.artifact_bucket.name}"
+}
+
+output "cloud_deploy_parameter_rules" {
+  description = "Parameter keys every target must set and keys only releases may set."
+  value       = local.cloud_deploy_parameter_rules
+}
+
+output "pipeline_name" {
+  description = "Cloud Deploy delivery pipeline."
+  value       = module.cloud_deploy_pipeline.pipeline_name
+}
+
+output "trigger_names" {
+  description = "Cloud Build trigger names."
+  value       = tomap({ for key, trigger in module.triggers.triggers : key => trigger.name })
+}
+
+output "cloud_build_files" {
+  description = "Build config file each trigger runs, relative to the repository root."
+  value       = { for key, trigger in local.triggers : key => trigger.filename }
+
+  precondition {
+    condition     = alltrue([for key, trigger in local.triggers : local.build_file_substitutions[key] == toset(keys(trigger.substitutions))])
+    error_message = "Each Cloud Build file must read exactly the _SUBSTITUTIONS its trigger defines."
+  }
+}
+
+output "source_bucket" {
+  description = "Bucket holding each release's uploaded configuration source."
+  value       = module.source_bucket.name
+}
+
+output "artifact_bucket" {
+  description = "Bucket holding Cloud Deploy render, hook, deploy, and verify artifacts."
+  value       = module.artifact_bucket.name
+}
+
+output "skaffold_config" {
+  description = "Skaffold configuration in deploy/release that new releases upload."
+  value       = local.skaffold_config
+}
+
+output "api_service_manifest" {
+  description = "Cloud Run service manifest in deploy/release that new releases upload."
+  value       = local.api_service_manifest
+}

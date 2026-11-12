@@ -1,2 +1,0 @@
-# Leave false until ops, dev, prod, and delivery have all been applied after the EP-13 merge.
-cloud_build_triggers_enabled = false

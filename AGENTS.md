@@ -21,10 +21,12 @@ packages/shared/        GBFS schemas, feed merge, snapshot types, distance and s
 services/api/           Fastify API service (Cloud Run service)
 services/refresh-job/   Station refresh job (Cloud Run job, runs every minute)
 e2e/                    Dev-only end-to-end verification (run by Cloud Deploy)
-terraform/              Terraform roots bootstrap/, ops/, ops/delivery/, dev/, prod/; per-resource-type modules/; tests/, scripts/
+terraform/              Terraform roots bootstrap/, ops/ (including delivery), dev/, prod/; per-resource-type modules/; tests/, scripts/
 .github/workflows/      GitHub Actions: ci.yml (credential-free pull-request checks only)
 scripts/ci/             Shared checks, Terraform validation, and build-context staging
-deploy/scripts/         Cloud Build release and promotion control flow (Cloud Deploy)
+deploy/cloudbuild/      Cloud Build files the release (main) and promotion (vX.Y.Z tag) triggers run
+deploy/release/         Skaffold config and Cloud Run service manifest each release uploads
+deploy/scripts/         Cloud Build release, promotion, and Buildpacks control flow (Cloud Deploy)
 docs/                   Spec, architecture, decisions, exec plans, agent guides (docs/agents/), generated OpenAPI (docs/api/)
 ```
 
@@ -53,6 +55,7 @@ Each rule is summarized here; the linked guide has the full text.
 - Never create a branch unless the user asks or you are starting a new ExecPlan. [GIT.md](docs/agents/GIT.md)
 - Never log coordinates, search queries, destinations, or full request URLs. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
+- Never add on/off toggles to Terraform; everything it declares is always enabled. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never commit secrets, `.env` files, Terraform state, or real `*.tfvars`. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - The API service never writes Firestore and never calls Divvy; only the refresh job does. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Read [STYLE.md](docs/agents/STYLE.md) before writing code (short comments, string enums).

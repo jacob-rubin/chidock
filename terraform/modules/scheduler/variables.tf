@@ -13,10 +13,6 @@ variable "interval_minutes" {
   type        = number
 }
 
-variable "enabled" {
-  description = "Run on schedule; false keeps the job paused."
-  type        = bool
-}
 
 variable "job_name" {
   description = "Cloud Run job to execute."

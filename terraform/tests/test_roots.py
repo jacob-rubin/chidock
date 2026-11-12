@@ -108,6 +108,25 @@ class EnvironmentRootsTest(unittest.TestCase):
                 channel = state["module.environment.module.monitoring.google_monitoring_notification_channel.email"]
                 self.assertEqual(channel["labels"], {"email_address": "alerts@example.com"})
 
+    def test_environment_owns_its_cloud_deploy_target(self):
+        address = "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this"
+        for (env, run), (state, outputs) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                self.assertTrue(address in state, "Each environment creates its own Cloud Deploy target in ops")
+                target = state[address]
+                configured = run == "configured"
+                self.assertEqual((target["project"], target["location"]), ("chidock-ops-ef32", "us-central1"))
+                self.assertEqual(target["name"], f"alternate-{env}" if configured else f"chidock-{env}")
+                self.assertFalse(target["require_approval"])
+                self.assertEqual(target["run"][0]["location"], f"projects/chidock-{env}-ef32/locations/us-central1")
+                execution = target["execution_configs"][0]
+                self.assertEqual(set(execution["usages"]), {"RENDER", "PREDEPLOY", "DEPLOY", "VERIFY"})
+                self.assertEqual(execution["service_account"], f"clouddeploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com")
+                self.assertEqual(execution["artifact_storage"],
+                                 "gs://alternate-artifacts" if configured else "gs://chidock-deploy-artifacts-chidock-ops-ef32")
+                self.assertEqual(target["deploy_parameters"], outputs["cloud_deploy_parameters"]["value"])
+                self.assertNotIn("REFRESH_JOB_IMAGE", target["deploy_parameters"])
+
     def test_configuration_reaches_runtime(self):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
@@ -120,7 +139,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(settings["APPLE_MAPS_TEAM_ID"], "TEAM123456" if configured else "")
                 self.assertEqual(settings["APPLE_MAPS_KEY_ID"], "KEY1234567" if configured else "")
                 schedule = state["module.environment.module.scheduler.google_cloud_scheduler_job.refresh"]
-                self.assertEqual(schedule["paused"], not configured)
+                self.assertFalse(schedule["paused"])
                 self.assertEqual(schedule["project"], f"chidock-{env}-ef32")
 
     def test_refresh_cadence_and_monitoring(self):
@@ -129,7 +148,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                 schedule = state["module.environment.module.scheduler.google_cloud_scheduler_job.refresh"]
                 self.assertEqual(schedule["schedule"], "*/5 * * * *" if env == "dev" else "*/1 * * * *")
                 self.assertEqual(schedule["name"], "station-refresh-every-minute")
-                self.assertEqual(schedule["paused"], run == "defaults")
+                self.assertFalse(schedule["paused"])
                 absent = state["module.environment.module.monitoring.google_monitoring_alert_policy.station_stale"]["conditions"][0]["condition_absent"][0]
                 failed = state["module.environment.module.monitoring.google_monitoring_alert_policy.refresh_failed"]["conditions"][0]["condition_threshold"][0]
                 self.assertEqual(absent["duration"], "900s" if env == "dev" else "300s")
@@ -169,6 +188,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "scheduler_job_name": "station-refresh-every-minute",
                     "apple_maps_secret_id": state["module.environment.module.apple_maps_key.google_secret_manager_secret.this"]["id"],
                     "region": "us-central1",
+                    "cloud_deploy_target_name": f"alternate-{env}" if run == "configured" else f"chidock-{env}",
                     "cloud_deploy_parameters": {
                         "ENV": env,
                         "GCP_PROJECT_ID": f"chidock-{env}-ef32",
@@ -216,7 +236,7 @@ class BootstrapIndependenceTest(unittest.TestCase):
     """Bootstrap records how the projects were first created; no other root may read its state."""
 
     def test_no_root_reads_bootstrap_state(self):
-        for root in ("ops", "ops/delivery", "dev", "prod"):
+        for root in ("ops", "dev", "prod"):
             with self.subTest(root=root):
                 for path in sorted((ENVIRONMENTS / root).glob("*.tf")):
                     source = path.read_text()
@@ -232,6 +252,55 @@ class GitHubTokenTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout[-2000:])
         self.assertIn("cloud_build", result.stdout)
         self.assertNotIn("EP13_SYNTHETIC_GITHUB_TOKEN", result.stdout + result.stderr)
+
+
+class OpsDeliveryTest(unittest.TestCase):
+    """Ops owns the delivery control plane and never reads environment state, so it can apply first."""
+
+    PIPELINE = "module.cloud_deploy_pipeline.google_clouddeploy_delivery_pipeline.this"
+
+    @classmethod
+    def setUpClass(cls):
+        ops = ENVIRONMENTS / "ops"
+        result = subprocess.run(["terraform", f"-chdir={ops}", "test", "-json", "-verbose"],
+                                capture_output=True, text=True, check=False)
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        if result.returncode:
+            errors = [event.get("diagnostic", {}) for event in events if event["type"] == "diagnostic"]
+            raise AssertionError(f"Mocked ops tests failed: {errors}\n{result.stderr}")
+        cls.states = [(resources(event["test_state"]["root_module"]), event["test_state"]["outputs"])
+                      for event in events if "test_state" in event]
+
+    def delivery_state(self):
+        states = [state for state in self.states if self.PIPELINE in state[0]]
+        self.assertTrue(states, "No mocked ops state contains the Cloud Deploy pipeline")
+        return states[0]
+
+    def test_ops_reads_no_remote_state(self):
+        for path in sorted((ENVIRONMENTS / "ops").glob("*.tf")):
+            with self.subTest(path=path.name):
+                self.assertNotIn("terraform_remote_state", path.read_text())
+
+    def test_pipeline_triggers_and_buckets_live_in_ops(self):
+        state, outputs = self.delivery_state()
+        pipeline = state[self.PIPELINE]
+        self.assertEqual((pipeline["project"], pipeline["location"], pipeline["name"]), ("chidock-ops-ef32", "us-central1", "chidock"))
+        stages = [stage["target_id"] for stage in pipeline["serial_pipeline"][0]["stages"]]
+        self.assertEqual(stages, ["chidock-dev", "chidock-prod"])
+        self.assertEqual(sorted(trigger["name"] for address, trigger in state.items()
+                                if address.endswith("google_cloudbuild_trigger.this") or ".google_cloudbuild_trigger.this[" in address),
+                         ["chidock-main", "chidock-prod-tag"])
+        self.assertFalse([address for address in state if "google_clouddeploy_target" in address],
+                         "Targets belong to the environment roots")
+        values = {name: output["value"] for name, output in outputs.items()}
+        self.assertEqual(values["cloud_deploy_target_names"], {"dev": "chidock-dev", "prod": "chidock-prod"})
+        self.assertEqual(values["cloud_deploy_artifact_storage"], "gs://chidock-deploy-artifacts-chidock-ops-ef32")
+        self.assertEqual(values["artifact_bucket"], "chidock-deploy-artifacts-chidock-ops-ef32")
+        self.assertEqual(set(values["cloud_deploy_parameter_rules"]["release_only"]), {"REFRESH_JOB_IMAGE"})
+        self.assertEqual(set(values["cloud_deploy_parameter_rules"]["required"]), {
+            "ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID",
+            "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT",
+        })
 
 
 class ProviderQuotaProjectsTest(unittest.TestCase):
@@ -292,11 +361,13 @@ class EnvironmentBackendsTest(unittest.TestCase):
                 self.assertRegex(backend, r'(?m)^\s*bucket\s*=\s*"chidock-tfstate-ef32"\s*$')
                 self.assertRegex(backend, rf'(?m)^\s*prefix\s*=\s*"envs/{env}"\s*$')
 
-    def test_delivery_backend_declares_existing_bucket(self):
-        backend = (ENVIRONMENTS / "ops" / "delivery" / "backend.tf").read_text()
-        self.assertRegex(backend, r'backend\s+"gcs"\s*\{')
-        self.assertRegex(backend, r'(?m)^\s*bucket\s*=\s*"chidock-tfstate-ef32"\s*$')
-        self.assertRegex(backend, r'(?m)^\s*prefix\s*=\s*"delivery"\s*$')
+    def test_no_separate_delivery_root_or_state(self):
+        self.assertFalse((ENVIRONMENTS / "ops" / "delivery").exists(), "Delivery is part of the ops root")
+        backends = sorted(path for path in ENVIRONMENTS.rglob("backend.tf") if ".terraform" not in path.parts)
+        self.assertTrue(backends)
+        for backend in backends:
+            with self.subTest(backend=str(backend.relative_to(ENVIRONMENTS))):
+                self.assertNotRegex(backend.read_text(), r'(?m)^\s*prefix\s*=\s*"delivery"\s*$')
 
     def test_ops_backend_declares_existing_bucket(self):
         backend = (ENVIRONMENTS / "ops" / "backend.tf").read_text()

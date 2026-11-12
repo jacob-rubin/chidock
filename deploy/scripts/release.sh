@@ -7,11 +7,12 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 RELEASE_ENV="${RELEASE_ENV:-/workspace/release.env}"
-DEPLOY_DIR="${DEPLOY_DIR:-/workspace/deploy}"
+# The checked-in release configuration; Cloud Deploy uploads this whole folder as release source.
+DEPLOY_DIR="${DEPLOY_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/release}"
 
 plan() {
   require_sha
-  require BUILD_ID PROJECT_ID REGION PIPELINE REGISTRY CONFIG_BUCKET
+  require BUILD_ID PROJECT_ID REGION PIPELINE REGISTRY
   local release="chidock-$COMMIT_SHA" exists=false build_api=true build_refresh=true status api refresh
   status="$(release_status "$release")" || exit 1
   api="$(image_digest api)" || exit 1
@@ -26,10 +27,6 @@ plan() {
   else
     [ "$api" = missing ] || build_api=false
     [ "$refresh" = missing ] || build_refresh=false
-    mkdir -p "$DEPLOY_DIR"
-    "$GCLOUD_BIN" storage cp "gs://$CONFIG_BUCKET/skaffold.yaml" \
-      "gs://$CONFIG_BUCKET/api-service.yaml" "$DEPLOY_DIR/" ||
-      die 'could not download the release configuration'
   fi
   printf 'RELEASE=%s\nRELEASE_EXISTS=%s\nBUILD_API=%s\nBUILD_REFRESH_JOB=%s\n' \
     "$release" "$exists" "$build_api" "$build_refresh" >"$RELEASE_ENV"
@@ -59,6 +56,8 @@ finish() {
   fi
 
   require SOURCE_BUCKET SKAFFOLD_VERSION
+  [ "$(ls -A "$DEPLOY_DIR" 2>/dev/null | sort | tr '\n' ' ')" = 'api-service.yaml skaffold.yaml ' ] ||
+    die "release source $DEPLOY_DIR must hold only skaffold.yaml and api-service.yaml"
   local api refresh rollout
   api="$(digest_ref api)" || exit 1
   refresh="$(digest_ref refresh-job)" || exit 1

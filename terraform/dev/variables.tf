@@ -13,11 +13,6 @@ variable "appcheck_smoke_owner_email" {
   type        = string
 }
 
-variable "refresh_schedule_enabled" {
-  description = "Enable only after real images and authenticated smoke checks pass."
-  type        = bool
-  default     = false
-}
 
 variable "maps_provider" {
   description = "Maps implementation: fake initially, apple after EP-09 setup."

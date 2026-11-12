@@ -65,8 +65,8 @@ ChiDock's backend is built and deployed. The product is described in `docs/PRODU
 - `packages/shared` (EP-01): GBFS feed parsing, the feed merge, the snapshot format, distances, and station selection.
 - `services/refresh-job` (EP-02): a Cloud Run job that fetches the Divvy feeds and writes `stations/latest` and `snapshots/<id>` in Firestore.
 - `services/api` (EP-03, EP-04): a Fastify API on Cloud Run that reads `stations/latest` and serves `/health` and four `/v1` endpoints, with App Check, rate limits, and a fake or Apple Maps provider.
-- `terraform/ops/delivery`, `deploy/scripts`, `scripts/ci`, and `.github/workflows` (EP-05 and EP-13): Terraform-defined Cloud Build triggers and Cloud Deploy resources, credential-free `pr-checks`, digest promotion, plus smoke and dev-only e2e verification.
-- `terraform/` (EP-06, EP-07, EP-08, EP-13): the bootstrap, ops, dev/prod environment, and delivery roots, plus `terraform/scripts/verify-env.sh`. Human steps are in `terraform/README.md`.
+- `terraform/ops` delivery resources, `deploy/scripts`, `scripts/ci`, and `.github/workflows` (EP-05 and EP-13): Terraform-defined Cloud Build triggers and Cloud Deploy resources, credential-free `pr-checks`, digest promotion, plus smoke and dev-only e2e verification.
+- `terraform/` (EP-06, EP-07, EP-08, EP-13): the bootstrap, ops (including delivery), and dev/prod environment roots, plus `terraform/scripts/verify-env.sh`. Human steps are in `terraform/README.md`.
 - `services/api/postman` (EP-11): a Postman collection and runner.
 - `e2e/` (EP-12): the deployed end-to-end suite, which Cloud Deploy runs only against dev as a required promotion gate.
 

@@ -133,6 +133,24 @@ module "ops_iam" {
   depends_on = [module.apis]
 }
 
+# The target lives in ops beside the pipeline, but its parameters come from this environment, so the
+# environment root creates it and ops never reads environment state.
+module "cloud_deploy_target" {
+  source = "../cloud-deploy/target"
+  providers = {
+    google = google.ops
+  }
+
+  project_id        = var.ops_project_id
+  region            = var.region
+  name              = var.cloud_deploy_target_name
+  description       = "ChiDock ${var.env} Cloud Run service"
+  run_location      = "projects/${var.project_id}/locations/${var.region}"
+  parameters        = local.cloud_deploy_parameters
+  execution_account = var.cloud_deploy_execution_service_account_email
+  artifact_storage  = var.cloud_deploy_artifact_storage
+}
+
 module "apple_maps_key" {
   source = "../secrets"
 
@@ -197,7 +215,6 @@ module "scheduler" {
   project_id            = var.project_id
   region                = var.region
   interval_minutes      = var.refresh_interval_minutes
-  enabled               = var.refresh_schedule_enabled
   job_name              = module.cloud_run.refresh_job_name
   service_account_email = local.accounts["scheduler"]
 

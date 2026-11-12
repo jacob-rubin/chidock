@@ -12,6 +12,10 @@ Never run commands that need Google Cloud, GitHub, Apple, or billing credentials
 
 Read-only inspection is allowed: `gcloud` `describe`, `list`, and `get-iam-policy` commands, and `gh` `view`/`list` commands. Use them to verify applied infrastructure. Never read secret values (for example `gcloud secrets versions access`).
 
+## Terraform toggles
+
+Do not add on/off switches to Terraform: no boolean `*_enabled` inputs, no `count = var.x ? 1 : 0`, and no `paused` or `disabled` arguments driven by a variable. Everything Terraform declares is always enabled. To stop something temporarily, a person pauses or disables it in the console, and the next apply restores it. Inputs that pick a value, such as deletion protection, a provider, or a cadence, are settings, not toggles.
+
 ## Secrets
 
 Never commit secrets, `.env` files, Terraform state, or `*.tfvars` files with real values (`*.tfvars.example` is fine).

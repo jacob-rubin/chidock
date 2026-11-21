@@ -21,7 +21,12 @@ packages/shared/        GBFS schemas, feed merge, snapshot types, distance and s
 services/api/           Fastify API service (Cloud Run service)
 services/refresh-job/   Station refresh job (Cloud Run job, runs every minute)
 e2e/                    Dev-only end-to-end verification (run by Cloud Deploy)
-terraform/              Terraform roots bootstrap/, ops/ (including delivery), dev/, prod/; per-resource-type modules/; tests/, scripts/
+terraform/              Terraform; a person applies ops, then dev, then prod with ./terraform-apply.sh
+  bootstrap/            Root: projects, billing links, base APIs, and the state bucket (applied once by hand)
+  ops/                  Root: Artifact Registry, GitHub connection, build and deploy identities, Cloud Deploy pipeline, Cloud Build triggers, release buckets
+  dev/  prod/           Roots: one call to modules/environment each, including that environment's Cloud Deploy target in ops
+  modules/              One module per Google Cloud resource type, plus environment/, which composes them for one environment
+  tests/  scripts/      Root-wiring and state-move checks; verify-env.sh and its test
 .github/workflows/      GitHub Actions: ci.yml (credential-free pull-request checks only)
 scripts/ci/             Shared checks, Terraform validation, and build-context staging
 deploy/cloudbuild/      Cloud Build files the release (main) and promotion (vX.Y.Z tag) triggers run

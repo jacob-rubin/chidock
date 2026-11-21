@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cloud Build release control flow for one main commit.
 #   release.sh plan    checks the release and image tags and writes RELEASE_ENV
-#   release.sh finish  resolves digests, then creates the release or redeploys it to dev
+#   release.sh finish  resolves digests, creates the release if needed, then deploys it to dev
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -58,24 +58,23 @@ finish() {
   require SOURCE_BUCKET SKAFFOLD_VERSION
   [ "$(ls -A "$DEPLOY_DIR" 2>/dev/null | sort | tr '\n' ' ')" = 'api-service.yaml skaffold.yaml ' ] ||
     die "release source $DEPLOY_DIR must hold only skaffold.yaml and api-service.yaml"
-  local api refresh rollout
+  local api refresh
   api="$(digest_ref api)" || exit 1
   refresh="$(digest_ref refresh-job)" || exit 1
   echo "API image: $api"
   echo "Refresh job image: $refresh"
   wait_for_quiet_target "$DEV_TARGET"
-  # REFRESH_JOB_IMAGE is release-level only; Cloud Deploy rejects a key set at two levels.
+  # REFRESH_JOB_IMAGE is release-level only; Cloud Deploy rejects a key set at two levels. The
+  # automatic first rollout would be named <release>-to-chidock-dev-0001, past Cloud Deploy's
+  # 63-character ID limit, so the dev rollout is created separately with a short ID.
   "$GCLOUD_BIN" deploy releases create "$release" $(scope) \
     "--source=$DEPLOY_DIR" "--skaffold-file=$DEPLOY_DIR/skaffold.yaml" \
     "--skaffold-version=$SKAFFOLD_VERSION" \
     "--gcs-source-staging-dir=gs://$SOURCE_BUCKET/$release/$BUILD_ID/" \
-    "--images=api=$api,verify=$api" "--deploy-parameters=REFRESH_JOB_IMAGE=$refresh" --quiet ||
+    "--images=api=$api,verify=$api" "--deploy-parameters=REFRESH_JOB_IMAGE=$refresh" \
+    --disable-initial-rollout --quiet ||
     die "could not create release $release; if another build created it, retry this build"
-  rollout="$("$GCLOUD_BIN" deploy rollouts list "--release=$release" $(scope) \
-    "--filter=targetId=$DEV_TARGET" '--sort-by=~createTime' '--limit=1' '--format=value(name)')" ||
-    die "could not find the dev rollout for $release"
-  [ -n "$rollout" ] || die "release $release has no dev rollout"
-  wait_for_rollout "$release" "${rollout##*/}"
+  promote_to "$release" "$DEV_TARGET" "$(rollout_id dev)"
 }
 
 case "${1:-}" in

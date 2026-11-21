@@ -55,7 +55,14 @@ case "$1 $2 $3" in
       *) mode "image-$name" missing ;;
     esac ;;
   'deploy releases create')
-    [ "$(mode create ok)" = ok ] || { echo 'ERROR: ALREADY_EXISTS' >&2; exit 1; } ;;
+    [ "$(mode create ok)" = ok ] || { echo 'ERROR: ALREADY_EXISTS' >&2; exit 1; }
+    # Like Cloud Deploy, reject an automatic first rollout whose generated ID exceeds 63 characters.
+    case " $* " in
+      *' --disable-initial-rollout '*) ;;
+      *)
+        auto="$4-to-chidock-dev-0001"
+        [ "${#auto}" -le 63 ] || { echo "ERROR: INVALID_ARGUMENT: \"$auto\" is not a valid resource ID" >&2; exit 1; } ;;
+    esac ;;
   'deploy releases list')
     mode releases chidock-older ;;
   'deploy releases promote')
@@ -65,9 +72,7 @@ case "$1 $2 $3" in
     target="$(arg_value filter "$@")"
     target="${target#targetId=}"
     [ "$(mode rollouts-list ok)" = ok ] || { echo 'ERROR: PERMISSION_DENIED' >&2; exit 1; }
-    if [ "$format" = 'value(name)' ]; then
-      mode created-rollout "projects/p/locations/us-central1/deliveryPipelines/chidock/releases/r/rollouts/initial-rollout"
-    elif [ -n "$(arg_value limit "$@")" ]; then
+    if [ -n "$(arg_value limit "$@")" ]; then
       mode "newest-$target" ''
     else
       busy="$(mode "busy-$target" 0)"
@@ -156,13 +161,15 @@ promote_lacks() {
 }
 mutation_free() { not_called 'releases create' && not_called 'releases promote'; }
 quiescence_lines() { grep -nF -- '--filter=targetId=' "$STATE/calls" | grep -vF -- '--limit' || true; }
-# The last quiescence check must precede the mutation it guards.
-waited_before() {
-  local last_list mutation
-  last_list="$(quiescence_lines | tail -n 1 | cut -d: -f1)"
+# Counts quiescence checks that ran before the first call matching $1.
+checks_before() {
+  local mutation
   mutation="$(grep -nF -- "$1" "$STATE/calls" | head -n 1 | cut -d: -f1)"
-  [ -n "$last_list" ] && [ -n "$mutation" ] && [ "$last_list" -lt "$mutation" ]
+  [ -n "$mutation" ] || { echo 0; return; }
+  quiescence_lines | awk -F: -v limit="$mutation" '$1 < limit { n++ } END { print n + 0 }'
 }
+waited_before() { [ "$(checks_before "$1")" -ge 1 ]; }
+polled_before() { [ "$(checks_before "$2")" -ge "$1" ]; }
 quiescence_count_at_least() { [ "$(quiescence_lines | wc -l)" -ge "$1" ]; }
 stdout_has() { grep -qF -- "$1" "$RUN_OUT"; }
 release_env_for() {
@@ -241,9 +248,13 @@ check 'finish new: uses the checked-in skaffold file' create_has "--skaffold-fil
 check 'finish new: pins the skaffold version' create_has '--skaffold-version=2.16.1'
 check 'finish new: targets the pipeline' create_has '--delivery-pipeline=chidock'
 check 'finish new: waits for dev before creating' waited_before 'releases create'
-check 'finish new: waits for the rollout' called 'deploy rollouts describe initial-rollout'
+check 'finish new: creates the release without an automatic rollout' create_has '--disable-initial-rollout'
+check 'finish new: then deploys to dev' promote_has '--to-target=chidock-dev'
+check 'finish new: with a short unique dev rollout ID' promote_has "--rollout-id=$DEV_ROLLOUT"
+check 'finish new: rollout ID fits the 63-character limit' test "${#DEV_ROLLOUT}" -le 63
+check 'finish new: waits for dev before deploying' waited_before 'releases promote'
+check 'finish new: waits for its rollout' called "deploy rollouts describe $DEV_ROLLOUT"
 check 'finish new: reports both digests' stdout_has "$REFRESH_REF"
-check 'finish new: no promote call' not_called 'releases promote'
 
 finish_new_state finish-no-source
 run_release finish SOURCE_BUCKET=
@@ -281,6 +292,10 @@ finish_new_state finish-race create=fail
 run_release finish
 check 'finish race: fails with retry instructions' rejects 'retry'
 
+finish_new_state finish-rollout-fails promote=fail
+run_release finish
+check 'finish new: a failed first rollout asks for a retry' rejects 'retry'
+
 echo '# finish: rollout outcomes'
 for state in FAILED CANCELLED HALTED; do
   finish_new_state "finish-$state" "states=$state"
@@ -296,7 +311,7 @@ finish_new_state finish-busy releases=chidock-older busy-chidock-dev=2
 run_release finish
 check 'finish waits for active dev rollouts' succeeded
 check 'finish polled until dev was quiet' quiescence_count_at_least 3
-check 'finish busy: still creates after waiting' waited_before 'releases create'
+check 'finish busy: still creates after waiting' polled_before 3 'releases create'
 finish_new_state finish-stuck releases=chidock-older busy-chidock-dev=99
 run_release finish
 check 'finish stuck: fails while dev stays active' rejects 'still active'

@@ -118,8 +118,8 @@ Terraform uploads the file into the `cloud-build-github-token` secret through a 
 
 | Identity | Can do |
 | --- | --- |
-| `cloudbuild-release` | Runs `chidock-main` builds: pushes images to `chidock`, writes build logs, creates releases on the `chidock` pipeline, uploads release source, and acts as both execution accounts so release creation can render every target |
-| `cloudbuild-promote` | Runs `chidock-prod-tag` builds: reads images, writes build logs, promotes on the `chidock` pipeline, and acts only as `clouddeploy-prod` |
+| `cloudbuild-release` | Runs `chidock-main` builds: pushes images to `chidock`, writes build logs, reads Cloud Deploy in ops, creates releases on the `chidock` pipeline, uploads release source, and acts as both execution accounts so release creation can render every target |
+| `cloudbuild-promote` | Runs `chidock-prod-tag` builds: reads images, writes build logs, reads Cloud Deploy in ops, promotes on the `chidock` pipeline, and acts only as `clouddeploy-prod` |
 | `clouddeploy-dev` | Runs dev render, predeploy, deploy, and verify jobs: Cloud Run developer in dev, acts as the dev API and refresh accounts, mints App Check tokens as dev `appcheck-smoke`, and reads dev Firestore for the e2e suite |
 | `clouddeploy-prod` | The same for prod, without any Firestore access because prod runs no e2e suite |
 
@@ -354,6 +354,7 @@ Never paste or log access tokens, OAuth tokens, or credential files while debugg
 - **Connection or build cannot read the repository:** confirm the Cloud Build GitHub App is installed with access to `jacob-rubin/chidock`, that `github_app_installation_id` matches that installation, and that the token file holds an unexpired classic token with `repo` and `read:user` scopes. Replace the file and apply ops again to rotate it.
 - **`could not read release` or image errors in `plan`:** the release build account lacks registry or pipeline access. Apply ops again; IAM changes can take several minutes to propagate.
 - **`iam.serviceAccounts.actAs` denied during release or promotion:** `cloudbuild-release` must act as both execution accounts and `cloudbuild-promote` as `clouddeploy-prod`. Check the `build_acts_as` bindings in ops.
+- **`clouddeploy.releases.list` denied, then `could not list releases`:** the pipeline's releaser grant alone does not let builds list releases or rollouts. Both build accounts need `roles/clouddeploy.viewer` on the ops project (the `*_deploy_read` grants). Apply ops, wait a few minutes, then rerun the build.
 - **`a rollout on chidock-<env> is still active`:** another rollout held the target for the whole wait. Let it finish, then rerun the build.
 - **`images for release ... were cleaned up`:** the release's images aged out of the registry. Push a new commit; existing releases are never rebuilt.
 - **`newest dev rollout ... is not SUCCEEDED`:** dev verification failed or is still running for the tagged commit. Fix dev and tag a commit whose dev rollout succeeded with a new version.

@@ -94,10 +94,12 @@ run "build_and_deploy_identities_are_isolated" {
   }
   assert {
     condition = module.iam.project_members == tomap({
-      release_logs = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
-      promote_logs = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
+      release_logs        = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      promote_logs        = { project = "chidock-ops-ef32", role = "roles/logging.logWriter", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
+      release_deploy_read = { project = "chidock-ops-ef32", role = "roles/clouddeploy.viewer", member = "serviceAccount:cloudbuild-release@chidock-ops-ef32.iam.gserviceaccount.com" }
+      promote_deploy_read = { project = "chidock-ops-ef32", role = "roles/clouddeploy.viewer", member = "serviceAccount:cloudbuild-promote@chidock-ops-ef32.iam.gserviceaccount.com" }
     })
-    error_message = "Build accounts may write only their build logs at project level."
+    error_message = "Build accounts may only write build logs and read Cloud Deploy at project level."
   }
   assert {
     condition = module.iam.repository_members == tomap({

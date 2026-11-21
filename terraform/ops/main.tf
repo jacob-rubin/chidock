@@ -120,17 +120,27 @@ module "cloud_deploy_accounts" {
   }
 }
 
-# Builds log only to Cloud Logging, so no storage grant is needed for build logs.
+# Builds log only to Cloud Logging, so no storage grant is needed for build logs. The pipeline
+# releaser grant still denies listing releases, so builds also read Cloud Deploy project-wide.
 module "iam" {
   source = "../modules/iam"
 
-  project_members = {
-    for key, member in local.build_members : "${key}_logs" => {
-      project = local.ops_project_id
-      role    = "roles/logging.logWriter"
-      member  = member
-    }
-  }
+  project_members = merge(
+    {
+      for key, member in local.build_members : "${key}_logs" => {
+        project = local.ops_project_id
+        role    = "roles/logging.logWriter"
+        member  = member
+      }
+    },
+    {
+      for key, member in local.build_members : "${key}_deploy_read" => {
+        project = local.ops_project_id
+        role    = "roles/clouddeploy.viewer"
+        member  = member
+      }
+    },
+  )
 
   repository_members = {
     for key, member in local.build_members : "${key}_registry" => merge(local.registry, {

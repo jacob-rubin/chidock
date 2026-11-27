@@ -31,7 +31,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - [x] (2026-11-27 04:31Z) Created `scripts/ios-build-check.sh`; native config generation and a 1,255-module iOS Metro export passed.
 - [ ] (Human) `scripts/ios-build-check.sh` prints `PASS ios build`; `pnpm ios` shows the placeholder in the simulator; compare the screenshot with `docs/design/screens/00-first-launch.png`.
 - [x] (2026-11-27 04:34Z) Added the local Xcode simulator guide; lint, typecheck, all unit suites, Expo Doctor (20/20), Metro startup, and `scripts/ci/check.sh` passed; generated paths are ignored.
-- [ ] Verify frozen-lockfile installation from a clean clone and open the pull request.
+- [x] (2026-11-27 04:39Z) Clean-clone frozen install, app tests, and typecheck passed; opened pull request #31. Native acceptance remains unchecked above.
 
 ## Surprises & Discoveries
 
@@ -212,7 +212,11 @@ Final unit run: app 12 suites / 39 tests passed; shared 7 / 155; API 28 / 261; r
 
 `git status --short --ignored apps/mobile` showed `!! apps/mobile/ios/`, `!! apps/mobile/.expo/`, `!! apps/mobile/dist/`, and `!! apps/mobile/expo-env.d.ts`.
 
+A clean clone of the branch completed `pnpm install --frozen-lockfile` in 4.9 seconds; the app then passed all 12 suites / 39 tests and typecheck in that clone.
+
 `ios:check` tail and simulator screenshot comparison: pending the human Xcode/CocoaPods setup; no native pass or screenshot is claimed.
+
+Pull request: [#31](https://github.com/jacob-rubin/chidock/pull/31).
 
 ## Interfaces and Dependencies
 

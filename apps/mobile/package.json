@@ -7,12 +7,16 @@
     "start": "expo start --dev-client",
     "ios": "expo run:ios",
     "ios:check": "bash scripts/ios-build-check.sh",
+    "api:types": "openapi-typescript ../../docs/api/openapi.json -o src/api/schema.d.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
     "doctor": "expo-doctor"
   },
   "dependencies": {
     "@chidock/shared": "workspace:*",
+    "@react-native-firebase/app": "^27.2.0",
+    "@react-native-firebase/app-check": "^27.2.0",
+    "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.0",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
@@ -23,6 +27,7 @@
     "expo-router": "~58.0.33",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "openapi-fetch": "^0.17.0",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -36,6 +41,7 @@
     "expo-doctor": "^1.21.8",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~6.0.3"
   }
 }

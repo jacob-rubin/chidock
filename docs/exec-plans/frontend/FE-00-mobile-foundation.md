@@ -20,7 +20,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 ## Progress
 
 - [x] (2026-11-27 04:06Z) The owner confirmed EP-14 is complete and its index row is now `done`; created `codex/fe-00-mobile-foundation` from up-to-date `main`; baseline `bash scripts/ci/check.sh` exited 0.
-- [ ] (Human) Machine setup from the frontend index prerequisites; confirm `xcodebuild -version` and `pod --version` print versions.
+- [x] (2026-11-27 05:00Z) (Human) The owner selected Xcode, installed CocoaPods and Watchman, and completed the native toolchain setup.
 - [x] (2026-11-27 04:14Z) Workspace package and Expo/Jest/TypeScript configuration installed; the Jest smoke test passed (1 suite, 1 test).
 - [x] (2026-11-27 04:16Z) App config: red 3 failed tests on the stub, green 3 passed tests with the full config.
 - [x] (2026-11-27 04:18Z) Formatting helpers: red 14 failed assertions against stubs, green 14 passed tests.
@@ -29,7 +29,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - [x] (2026-11-27 04:26Z) Added the Expo Router shell and placeholder screen.
 - [x] (2026-11-27 04:29Z) Integrated root lint, Prettier, ESLint React Hooks rules, ignore files, and scripts; `pnpm lint` and `pnpm typecheck` pass.
 - [x] (2026-11-27 04:31Z) Created `scripts/ios-build-check.sh`; native config generation and a 1,255-module iOS Metro export passed.
-- [ ] (Human) `scripts/ios-build-check.sh` prints `PASS ios build`; `pnpm ios` shows the placeholder in the simulator; compare the screenshot with `docs/design/screens/00-first-launch.png`.
+- [x] (2026-11-27 05:00Z) (Human) The owner confirmed `ios:check` ended with `PASS ios build`; `pnpm ios` launched the placeholder and the supplied simulator screenshot matches the required dark background, glass search bar, and accent button.
 - [x] (2026-11-27 04:34Z) Added the local Xcode simulator guide; lint, typecheck, all unit suites, Expo Doctor (20/20), Metro startup, and `scripts/ci/check.sh` passed; generated paths are ignored.
 - [x] (2026-11-27 04:40Z) Expanded the guide with the daily Metro + Xcode Debug workflow, a visible-text Fast Refresh check, and connection/cache troubleshooting.
 - [x] (2026-11-27 04:39Z) Clean-clone frozen install, app tests, and typecheck passed; opened pull request #31. Native acceptance remains unchecked above.
@@ -41,7 +41,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - pnpm reports one peer warning: the Expo CLI's transitive `react-dom@19.3.1` wants `react ^19.3.1`, while SDK 58 pins the app to `react@19.3.0`. Expo Doctor nevertheless passes all 20 checks, so the SDK-pinned React version remains unchanged.
 - React Native Testing Library 14's `render` and `fireEvent` methods are asynchronous, and its old `UNSAFE_queryByType` helper no longer exists. Tests use awaited async APIs and host-tree queries. Also, `react-native-svg` places drawing elements under one native `RNSVGGroup`, so the icon-child assertions inspect that group.
 - The plan's `doctor` script initially could not run because `expo-doctor` was not listed as a dependency. After adding it, Doctor requested `expo ~58.1.0` rather than the initially installed 58.0.26; the SDK-compatible upgrade passes.
-- Native acceptance remains blocked on machine setup: `xcodebuild` still points to Command Line Tools and `pod` is not installed. `expo prebuild --clean --no-install` and Metro export succeeded, but no Xcode build or simulator screenshot is claimed.
+- Before the human setup, `xcodebuild` pointed to Command Line Tools and `pod` was absent. The owner subsequently completed setup and the native build passed. During compilation, React Native prebuilt headers emitted `@deprecated` documentation warnings and `react-native-screens` emitted property-synthesis and unused-variable warnings; these third-party warnings did not fail the build.
 
 ## Decision Log
 
@@ -60,7 +60,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 
 ## Outcomes & Retrospective
 
-The JavaScript and generated-native foundation is complete: the workspace app, design tokens and primitives, formatting and geo helpers, placeholder route, local simulator guide, native build script, and all credential-free checks are in place. The full CI script passes and Expo Doctor reports 20/20 checks. Native Xcode compilation and simulator screenshot acceptance remain for a person after selecting Xcode and installing CocoaPods, so the plan stays `in progress`.
+The mobile foundation is complete: the workspace app, design tokens and primitives, formatting and geo helpers, placeholder route, local simulator and Fast Refresh guide, and native build script are in place. The full CI script passes, Expo Doctor reports 20/20 checks, the owner confirmed `PASS ios build`, and the simulator screenshot satisfies the placeholder acceptance criteria. FE-00 is `done`.
 
 The main implementation lesson is to validate SDK tooling early: Doctor caught the Expo patch mismatch, and React Native Testing Library 14 required asynchronous tests and host-tree queries rather than the older synchronous API assumed by the plan.
 
@@ -215,7 +215,9 @@ Final unit run: app 12 suites / 39 tests passed; shared 7 / 155; API 28 / 261; r
 
 A clean clone of the branch completed `pnpm install --frozen-lockfile` in 4.9 seconds; the app then passed all 12 suites / 39 tests and typecheck in that clone.
 
-`ios:check` tail and simulator screenshot comparison: pending the human Xcode/CocoaPods setup; no native pass or screenshot is claimed.
+Native acceptance: the owner reported that `pnpm --filter @chidock/mobile run ios:check` ended with `PASS ios build`. The third-party React Native and `react-native-screens` compiler warnings did not fail the build.
+
+Simulator screenshot: `/tmp/fe-00-placeholder.png` (copied from the owner-supplied `Screenshot iPhone 18 Pro 11-26-2026 at 10.58.17 PM.png`, 1206 × 2622). Comparison with `docs/design/screens/00-first-launch.png`: the placeholder is intentionally simpler than the full first-launch design, but its required pieces match: dark `#1C1F25` background, a rounded glass `Where to?` bar with search icon, centered `ChiDock` title, and an accent-blue 54-point `Use my location` button with radius 27, white label, and locate icon.
 
 Pull request: [#31](https://github.com/jacob-rubin/chidock/pull/31).
 

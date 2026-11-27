@@ -32,7 +32,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-11](EP-11-postman-collection.md) | Postman collection for local and dev API testing | EP-03, EP-04 | `services/api/postman/**`, `services/api/test/postman/**` | Y | in progress |
 | [EP-12](EP-12-e2e-tests.md) | Dev end-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges); EP-13 performs live acceptance | `e2e/**` | Y | in progress |
 | [EP-13](EP-13-cloud-build-deploy.md) | Cloud Build and Cloud Deploy | EP-05 through EP-08 and EP-12 merged implementations (owner-approved rollout exception) | `deploy/**`, deployment workflows/helpers, API smoke and dev e2e integration, Terraform roots and per-resource-type modules, deployment docs | Y | in progress |
-| [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | not started |
+| [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | done |
 
 ## Dependencies
 

@@ -46,13 +46,15 @@ Run from the repo root (available after EP-00):
 | `pnpm install` | Install workspace dependencies |
 | `pnpm lint` | ESLint and Prettier check |
 | `pnpm typecheck` | TypeScript check in every package |
-| `pnpm test` | Unit tests (Vitest) in every package |
+| `pnpm test` | Unit tests (Vitest and Jest) in every package |
 | `pnpm test:integration` | Integration tests against the Firestore emulator (needs Java 21) |
 | `pnpm dev:api` | Run the API locally in watch mode |
 | `pnpm job:run` | Run the refresh job once locally |
 | `pnpm openapi` | Regenerate `docs/api/openapi.json` |
 | `pnpm postman` | Run the Postman collection against the local API (`pnpm postman dev` for dev) |
 | `pnpm appcheck-token` | Copy a one-hour dev App Check token to the clipboard for the Postman app |
+| `pnpm mobile` | Start Metro for the iOS development build |
+| `pnpm ios` | Build and run the app in the iOS simulator |
 
 ## Rules
 

@@ -8,8 +8,8 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "build": "pnpm -r run build",
-    "lint": "eslint . && prettier --check \"**/*.{ts,js,mjs,json,yaml,yml}\"",
-    "format": "prettier --write \"**/*.{ts,js,mjs,json,yaml,yml}\"",
+    "lint": "eslint . && prettier --check \"**/*.{ts,tsx,js,mjs,json,yaml,yml}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yaml,yml}\"",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "test:integration": "pnpm -r --workspace-concurrency=1 --if-present run test:integration",
@@ -17,13 +17,16 @@
     "job:run": "pnpm --filter @chidock/refresh-job run start:local",
     "openapi": "pnpm --filter @chidock/api run openapi",
     "postman": "pnpm --filter @chidock/api run postman",
-    "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token"
+    "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token",
+    "mobile": "pnpm --filter @chidock/mobile run start",
+    "ios": "pnpm --filter @chidock/mobile run ios"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^24.19.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "firebase-tools": "^15.34.0",
     "prettier": "^3.9.10",
     "tsx": "^4.23.15",

@@ -19,21 +19,28 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 
 ## Progress
 
-- [ ] Confirm EP-14 is `done` in `docs/exec-plans/README.md`; create `codex/fe-00-mobile-foundation` from an up-to-date `main`; confirm `bash scripts/ci/check.sh` passes unchanged (baseline).
+- [x] (2026-11-27 04:06Z) The owner confirmed EP-14 is complete and its index row is now `done`; created `codex/fe-00-mobile-foundation` from up-to-date `main`; baseline `bash scripts/ci/check.sh` exited 0.
 - [ ] (Human) Machine setup from the frontend index prerequisites; confirm `xcodebuild -version` and `pod --version` print versions.
-- [ ] Workspace package: `pnpm-workspace.yaml`, `apps/mobile/package.json`, Expo and test dependencies, `tsconfig.json`, `jest.config.js`; a trivial test passes under `pnpm test`.
-- [ ] App config test (red against a stub config), then `app.config.ts` (green).
-- [ ] Formatting helpers: tests red against stubs that return empty strings, then green.
-- [ ] Geo helpers and selection constants, including the parity test against `@chidock/shared`: red, then green.
-- [ ] Theme tokens and UI primitives (`AppText`, `GlassSurface`, `Button`, `IconButton`, `Icon`, `Card`, `Panel`, `Banner`): component tests red, then green.
-- [ ] Router shell (`app/_layout.tsx`) and placeholder screen (`app/index.tsx`).
-- [ ] Root lint, Prettier, ESLint, and ignore-file integration; `pnpm lint` and `pnpm typecheck` pass.
-- [ ] `scripts/ios-build-check.sh` prints `PASS ios build` (outside the sandbox); `pnpm ios` shows the placeholder in the simulator; screenshot compared with `docs/design/screens/00-first-launch.png`.
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [x] (2026-11-27 04:14Z) Workspace package and Expo/Jest/TypeScript configuration installed; the Jest smoke test passed (1 suite, 1 test).
+- [x] (2026-11-27 04:16Z) App config: red 3 failed tests on the stub, green 3 passed tests with the full config.
+- [x] (2026-11-27 04:18Z) Formatting helpers: red 14 failed assertions against stubs, green 14 passed tests.
+- [x] (2026-11-27 04:19Z) Geo helpers and shared-selection parity: red 12 failed / 2 passed, green 14 passed tests.
+- [x] (2026-11-27 04:25Z) Theme tokens and UI primitives: red 7 failed assertions against null components, green 7 passed tests.
+- [x] (2026-11-27 04:26Z) Added the Expo Router shell and placeholder screen.
+- [x] (2026-11-27 04:29Z) Integrated root lint, Prettier, ESLint React Hooks rules, ignore files, and scripts; `pnpm lint` and `pnpm typecheck` pass.
+- [x] (2026-11-27 04:31Z) Created `scripts/ios-build-check.sh`; native config generation and a 1,255-module iOS Metro export passed.
+- [ ] (Human) `scripts/ios-build-check.sh` prints `PASS ios build`; `pnpm ios` shows the placeholder in the simulator; compare the screenshot with `docs/design/screens/00-first-launch.png`.
+- [x] (2026-11-27 04:34Z) Added the local Xcode simulator guide; lint, typecheck, all unit suites, Expo Doctor (20/20), Metro startup, and `scripts/ci/check.sh` passed; generated paths are ignored.
+- [ ] Verify frozen-lockfile installation from a clean clone and open the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- `expo install` generated an `app.json` containing only its automatically selected plugins. It was removed after `app.config.ts` became the single native configuration source, as required by TD-22.
+- pnpm 11 initially rejected the install because `@parcel/watcher@2.6.0` has a build script. Allowing that script succeeded; Expo's CLI also added exact versions to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` during installation.
+- pnpm reports one peer warning: the Expo CLI's transitive `react-dom@19.3.1` wants `react ^19.3.1`, while SDK 58 pins the app to `react@19.3.0`. Expo Doctor nevertheless passes all 20 checks, so the SDK-pinned React version remains unchanged.
+- React Native Testing Library 14's `render` and `fireEvent` methods are asynchronous, and its old `UNSAFE_queryByType` helper no longer exists. Tests use awaited async APIs and host-tree queries. Also, `react-native-svg` places drawing elements under one native `RNSVGGroup`, so the icon-child assertions inspect that group.
+- The plan's `doctor` script initially could not run because `expo-doctor` was not listed as a dependency. After adding it, Doctor requested `expo ~58.1.0` rather than the initially installed 58.0.26; the SDK-compatible upgrade passes.
+- Native acceptance remains blocked on machine setup: `xcodebuild` still points to Command Line Tools and `pod` is not installed. `expo prebuild --clean --no-install` and Metro export succeeded, but no Xcode build or simulator screenshot is claimed.
 
 ## Decision Log
 
@@ -45,10 +52,16 @@ None yet.
 - Decision: Libraries that Expo manages are installed with `expo install`, which picks the version matching the SDK, rather than the latest release of the major version (PLANS.md rule 11). Rationale: Expo tests each SDK against specific native library versions; mismatches break native builds. Date: 2026-11-26.
 - Decision: No macOS job in GitHub Actions; native builds are checked locally with `ios:check` in each frontend plan and by EAS Build in FE-07. Rationale: TD-24; macOS runner minutes are expensive on private repositories, and the JavaScript checks already run in `scripts/ci/check.sh`. Date: 2026-11-26.
 - Decision: Map panels are fixed-height and not draggable, so the app omits the decorative grabber bar that the design draws on them; native sheets (Settings, search) keep the iOS grabber. Rationale: a grabber that does not drag misleads; draggable sheets would add Reanimated and a sheet library for little v1 value. Date: 2026-11-26.
+- Decision: Allow `@parcel/watcher`'s install script in `allowBuilds`. Rationale: the package needs its install step to select or build its native file-watching binding; all other blocked build policies remain unchanged. Date: 2026-11-27.
+- Decision: Keep the pnpm-generated `minimumReleaseAgeExclude` entries for the Expo packages installed inside the repository's minimum-release-age window. Rationale: `expo install` added the exact versions automatically and a clean frozen-lockfile install must resolve the same SDK-matched versions. Date: 2026-11-27.
+- Decision: Add `expo-doctor` as an app dev dependency and use `expo@~58.1.0`. Rationale: the checked-in `doctor` script needs its executable, and Doctor identifies 58.1.0 as the compatible SDK 58 patch release; all 20 checks then pass. Date: 2026-11-27.
+- Decision: Add `apps/mobile/README.md` and link it from the root `README.md`, which is outside the plan's original integration list. Rationale: the owner asked for local Xcode simulator instructions during implementation; the guide covers terminal and manual Xcode workflows. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 
-Not started.
+The JavaScript and generated-native foundation is complete: the workspace app, design tokens and primitives, formatting and geo helpers, placeholder route, local simulator guide, native build script, and all credential-free checks are in place. The full CI script passes and Expo Doctor reports 20/20 checks. Native Xcode compilation and simulator screenshot acceptance remain for a person after selecting Xcode and installing CocoaPods, so the plan stays `in progress`.
+
+The main implementation lesson is to validate SDK tooling early: Doctor caught the Expo patch mismatch, and React Native Testing Library 14 required asynchronous tests and host-tree queries rather than the older synchronous API assumed by the plan.
 
 ## Context and Orientation
 
@@ -82,7 +95,7 @@ ChiDock helps Chicago commuters find a Divvy bike near them and an open dock nea
 | `test` | `jest` |
 | `doctor` | `expo-doctor` |
 
-Install `expo@~58` with `pnpm --filter @chidock/mobile add expo@~58`, then the rest through `expo install` so versions match the SDK: `expo-router`, `expo-dev-client`, `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-system-ui`, `expo-build-properties`, `expo-blur`, `expo-linear-gradient`, `react`, `react-native`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`; dev dependencies `jest-expo`, `jest`, `@types/jest`, `@testing-library/react-native`, `typescript`, `@types/react`. If pnpm 11 reports blocked build scripts, add each named package to `allowBuilds` in `pnpm-workspace.yaml` with `true` only if the package needs its script to work (record each in the Decision Log), otherwise `false`.
+Install `expo@~58` with `pnpm --filter @chidock/mobile add expo@~58`, then the rest through `expo install` so versions match the SDK: `expo-router`, `expo-dev-client`, `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-system-ui`, `expo-build-properties`, `expo-blur`, `expo-linear-gradient`, `react`, `react-native`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`; dev dependencies `jest-expo`, `jest`, `@types/jest`, `@testing-library/react-native`, `typescript`, `@types/react`, and `expo-doctor` (the last installed with `pnpm add -D` because it is a standalone development tool). If pnpm 11 reports blocked build scripts, add each named package to `allowBuilds` in `pnpm-workspace.yaml` with `true` only if the package needs its script to work (record each in the Decision Log), otherwise `false`.
 
 Expo SDK 52 and later configure Metro for monorepos automatically. Add `apps/mobile/metro.config.js` (from `expo/metro-config`'s `getDefaultConfig`) only if bundling fails to resolve a workspace or pnpm path, and record why. If a native module fails to autolink because pnpm did not hoist it, add it as a direct dependency of `@chidock/mobile`; do not switch the whole workspace to a hoisted `node-linker`.
 
@@ -141,6 +154,7 @@ cd apps/mobile
 pnpm exec expo install expo-router expo-dev-client expo-constants expo-linking expo-status-bar expo-system-ui expo-build-properties expo-blur expo-linear-gradient react react-native react-native-safe-area-context react-native-screens react-native-svg
 pnpm exec expo install jest-expo jest @types/jest @testing-library/react-native typescript @types/react -- -D
 cd ../..
+pnpm --filter @chidock/mobile add -D expo-doctor
 pnpm add -D -w eslint-plugin-react-hooks@^7
 pnpm --filter @chidock/mobile test             # red runs, then green runs
 ```
@@ -180,7 +194,25 @@ transformIgnorePatterns: [
 ],
 ```
 
-Record here: installed versions of `expo`, `react-native`, `react`, `expo-router`, `jest-expo`, `jest`, `@testing-library/react-native`, `react-native-svg`, `expo-blur`, `eslint-plugin-react-hooks`; the red and green Jest summaries; the `ios:check` tail; the screenshot comparison.
+Installed versions: `expo` 58.1.0; `react-native` 0.88.1; `react` 19.3.0; `expo-router` 58.0.33; `jest-expo` 58.0.16; `jest` 30.5.2; `@testing-library/react-native` 14.1.0; `react-native-svg` 15.16.0; `expo-blur` 58.0.6; `expo-doctor` 1.21.8; `eslint-plugin-react-hooks` 7.1.1.
+
+Red-green evidence:
+
+| Increment | Red | Green |
+| --- | --- | --- |
+| Workspace smoke test | Not applicable; tooling check | 1 suite, 1 test passed |
+| App config | 3 failed assertions | 3 tests passed |
+| Formatting | 3 suites, 14 tests failed (`Expected: "210 m" Received: ""`) | 3 suites, 14 tests passed |
+| Geo and shared parity | 3 suites, 12 failed / 2 passed | 3 suites, 14 tests passed |
+| UI primitives | 4 suites, 7 failed assertions against null components | 4 suites, 7 tests passed |
+
+Final unit run: app 12 suites / 39 tests passed; shared 7 / 155; API 28 / 261; refresh job 7 / 64; e2e helpers 7 / 81. `pnpm lint` and `pnpm typecheck` exited 0. `bash scripts/ci/check.sh` exited 0, including integration tests. `expo-doctor` reported `20/20 checks passed. No issues detected!`
+
+`expo prebuild --platform ios --clean --no-install` generated the native project successfully. The generated project contains `PRODUCT_BUNDLE_IDENTIFIER = "com.jacobrubin.chidock"`, target-level `IPHONEOS_DEPLOYMENT_TARGET = 18.4`, `UIUserInterfaceStyle = Dark`, and `ITSAppUsesNonExemptEncryption = false`. `expo export --platform ios` bundled 1,255 modules successfully. Offline Metro startup reached `Waiting on http://localhost:8099` before the expected `simctl` failure from the unselected Xcode installation.
+
+`git status --short --ignored apps/mobile` showed `!! apps/mobile/ios/`, `!! apps/mobile/.expo/`, `!! apps/mobile/dist/`, and `!! apps/mobile/expo-env.d.ts`.
+
+`ios:check` tail and simulator screenshot comparison: pending the human Xcode/CocoaPods setup; no native pass or screenshot is claimed.
 
 ## Interfaces and Dependencies
 
@@ -193,6 +225,6 @@ At completion these exist and later plans rely on them:
 - `src/theme/`: `colors`, `TextVariant`, `textStyles`, `layout`, `glass`.
 - `src/ui/`: `AppText`, `Icon` and `IconName`, `GlassSurface`, `Button` and `ButtonKind`, `IconButton`, `Card`, `Panel`, `Banner` and `BannerTone`.
 - `apps/mobile/scripts/ios-build-check.sh` printing `PASS ios build`.
-- Libraries: `expo@~58` and the SDK-matched packages listed in Plan of Work; dev: `jest-expo`, `jest`, `@testing-library/react-native`; root dev: `eslint-plugin-react-hooks@^7`.
+- Libraries: `expo@~58` and the SDK-matched packages listed in Plan of Work; dev: `jest-expo`, `jest`, `@testing-library/react-native`, `expo-doctor`; root dev: `eslint-plugin-react-hooks@^7`.
 - Depends on EP-14 only for sequencing (owner requirement 1); this plan calls no API.
 

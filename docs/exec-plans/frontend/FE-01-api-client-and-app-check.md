@@ -31,7 +31,7 @@ To see it working: run the app in the simulator against the dev API. FE-00's pla
 - [x] (2026-11-27 17:36Z) Launched the placeholder build with `pnpm ios` on the iPhone 18 Pro simulator: the app starts with Firebase linked and shows the "Can't verify this app" card with a working "Try again" button, as expected with the placeholder config and no debug token. This proves the native wiring and the App Check failure path; the connected and offline states need the human steps below.
 - [ ] (Human) Download the dev `GoogleService-Info.plist`; create and register a debug token.
 - [ ] Manual simulator checks against dev: connected, offline, and unregistered-token states (Validation 4 to 6).
-- [x] (2026-11-27 17:40Z) Ran the automated checks in Validation and Acceptance (1, 2, 3, 7) and `scripts/ci/check.sh` (exit 0); recorded evidence below; set the index row to `in progress` because the human steps remain; opened the pull request.
+- [x] (2026-11-27 17:40Z) Ran the automated checks in Validation and Acceptance (1, 2, 3, 7) and `scripts/ci/check.sh` (exit 0); recorded evidence below; set the index row to `in progress` because the human steps remain; opened pull request #32.
 
 ## Surprises & Discoveries
 
@@ -183,6 +183,8 @@ All steps repeat safely. Regenerating `schema.d.ts` is deterministic. A wrong or
 Record: installed versions of `openapi-fetch`, `openapi-typescript`, `@tanstack/react-query`, `@react-native-firebase/app`, `@react-native-firebase/app-check`; red and green summaries; the exact modular App Check function names used (they changed across React Native Firebase majors); screenshots of the three placeholder states.
 
 Never paste the debug token, a request URL with coordinates, or the contents of a real `GoogleService-Info.plist` here.
+
+Pull request: [#32](https://github.com/jacob-rubin/chidock/pull/32).
 
 **Installed versions** (2026-11-27): `openapi-fetch` 0.17.0, `openapi-typescript` 7.13.0 (dev), `@tanstack/react-query` 5.108.4, `@react-native-firebase/app` 27.2.0, `@react-native-firebase/app-check` 27.2.0.
 

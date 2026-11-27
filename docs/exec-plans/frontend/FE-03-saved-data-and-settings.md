@@ -28,7 +28,7 @@ The Settings rows "Add commute" and "Station data" come in FE-04, which owns pla
 - [x] (2026-11-27 23:19Z) Settings sheet (`app/settings.tsx` and `src/settings/` components): render tests red, then green.
 - [x] (2026-11-27 23:20Z) Commute edit sheet (`app/commute/[id].tsx`): red, then green.
 - [x] (2026-11-27 23:27Z) Placeholder settings button; simulator check of persistence; `ios:check` passes. The stepper's VoiceOver value fix found in the simulator went through its own red-green cycle.
-- [x] (2026-11-27 23:29Z) Ran every check in Validation and Acceptance, recorded evidence, updated the index, and opened the pull request.
+- [x] (2026-11-27 23:29Z) Ran every check in Validation and Acceptance, recorded evidence, updated the index, and opened pull request #34.
 
 ## Surprises & Discoveries
 
@@ -153,6 +153,8 @@ Rule examples (each is a test case):
 Test coordinates use the Loop and Navy Pier only. Record installed versions of `zustand`, `zod`, `@react-native-async-storage/async-storage`, and `expo-crypto`.
 
 **Installed versions.** `zustand` 5.1.0, `zod` 4.6.7 (same as the backend), `@react-native-async-storage/async-storage` 2.2.0, `expo-crypto` 58.0.9.
+
+Pull request: [#34](https://github.com/jacob-rubin/chidock/pull/34).
 
 **Red evidence** (`pnpm --filter @chidock/mobile exec jest --no-watchman <path>`, against stubs that return defaults or render nothing):
 

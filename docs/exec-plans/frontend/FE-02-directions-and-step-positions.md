@@ -24,7 +24,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 - [x] (2026-11-27 22:55Z) Regenerated `docs/api/openapi.json` (and `apps/mobile/src/api/schema.d.ts`, see Decision Log); `openapi.test.ts` green.
 - [x] (2026-11-27 23:01Z) Updated the `docs/ARCHITECTURE.md` endpoint table.
 - [x] (2026-11-27 23:01Z) Ran every local check in Validation and Acceptance, recorded evidence, and updated the index.
-- [ ] Open the pull request.
+- [x] (2026-11-27 23:10Z) Opened the pull request: https://github.com/jacob-rubin/chidock/pull/33.
 - [ ] After merge: Cloud Deploy dev rollout verification (refresh, smoke, e2e) passes unchanged (acceptance 5).
 
 ## Surprises & Discoveries
@@ -46,7 +46,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 
 ## Outcomes & Retrospective
 
-Code complete locally (2026-11-27). `GET /v1/directions` returns one `TripLeg` for `walk` or `ride`, rejects points more than 25 km apart with 400 `VALIDATION_ERROR`, and turns maps failures into 502 `MAPS_UPSTREAM_ERROR`. Every step from `/v1/trip` and `/v1/directions` carries `pathIndex`. `docs/api/openapi.json`, the app's generated `schema.d.ts`, and the `docs/ARCHITECTURE.md` endpoint table match. Lint, typecheck, `pnpm test`, and `scripts/ci/check.sh` pass. What remains: opening the pull request and the post-merge dev rollout verification (acceptance 5).
+Code complete locally (2026-11-27). `GET /v1/directions` returns one `TripLeg` for `walk` or `ride`, rejects points more than 25 km apart with 400 `VALIDATION_ERROR`, and turns maps failures into 502 `MAPS_UPSTREAM_ERROR`. Every step from `/v1/trip` and `/v1/directions` carries `pathIndex`. `docs/api/openapi.json`, the app's generated `schema.d.ts`, and the `docs/ARCHITECTURE.md` endpoint table match. Lint, typecheck, `pnpm test`, and `scripts/ci/check.sh` pass. Pull request: https://github.com/jacob-rubin/chidock/pull/33. What remains: the post-merge dev rollout verification (acceptance 5), after which the index row can move to `done`.
 
 Lesson: any API contract change now also touches the mobile app's generated types, because FE-01's `schema.test.ts` compares them with `docs/api/openapi.json`. Future backend plans that change the contract should list `apps/mobile/src/api/schema.d.ts` under May also edit.
 

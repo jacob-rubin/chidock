@@ -50,7 +50,7 @@ Not started.
 
 ## Context and Orientation
 
-FE-00 created `@chidock/mobile` (Expo SDK 58, Expo Router, Jest tests under `apps/mobile/test/`), theme tokens (`src/theme`), UI primitives (`src/ui`: `AppText`, `Button`, `IconButton`, `Card`, `Icon` with `IconName`), geo helpers (`src/geo`: `LatLng`, `haversineMeters`, `MIN_THRESHOLD` 1, `MAX_THRESHOLD` 20, `DEFAULT_THRESHOLD` 2), and a placeholder home screen at `app/index.tsx`. `app/_layout.tsx` renders an Expo Router `Stack`.
+FE-00 created `@chidock/mobile` (Expo SDK 58, Expo Router, Jest tests under `apps/mobile/test/`), theme tokens (`src/theme`), UI primitives (`src/ui`: `AppText`, `Button`, `IconButton`, `Card`, `Icon` with `IconName`), geo helpers (`@chidock/shared/mobile`: `LatLng`, `haversineMeters`, `MIN_THRESHOLD` 1, `MAX_THRESHOLD` 20, `DEFAULT_THRESHOLD` 2), and a placeholder home screen at `app/index.tsx`. `app/_layout.tsx` renders an Expo Router `Stack`.
 
 **Terms.** **AsyncStorage** is React Native's on-device key-value store; it persists across launches and is removed when the app is deleted. **Zustand** is a small state library; its `persist` middleware saves a store to AsyncStorage. A **form sheet** is an iOS sheet presentation that slides up over the current screen with a grabber.
 

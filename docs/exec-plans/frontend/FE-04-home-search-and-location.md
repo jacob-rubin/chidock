@@ -49,7 +49,7 @@ Not started.
 
 Earlier frontend plans provide, inside `apps/mobile`:
 
-- FE-00: Expo SDK 58 app with Expo Router; `src/theme` (`colors`, `TextVariant`, `layout`); `src/ui` (`AppText`, `Icon`/`IconName`, `GlassSurface`, `Button`, `IconButton`, `Card`, `Panel`, `Banner`/`BannerTone` with `actionIcon`); `src/geo` (`LatLng`, `haversineMeters`, `NEAR_RADIUS_METERS`, `LOOP`); `src/format` (`formatDistance`, `formatAge`, `formatCount`); `ios:check`.
+- FE-00: Expo SDK 58 app with Expo Router; `src/theme` (`colors`, `TextVariant`, `layout`); `src/ui` (`AppText`, `Icon`/`IconName`, `GlassSurface`, `Button`, `IconButton`, `Card`, `Panel`, `Banner`/`BannerTone` with `actionIcon`); `@chidock/shared/mobile` (`LatLng`, `haversineMeters`, `NEAR_RADIUS_METERS`) and `src/geo` (`LOOP`); `src/format` (`formatDistance`, `formatAge`, `formatCount`); `ios:check`.
 - FE-01: `useApi()` returning `ApiClient` (`nearbyStations`, `searchPlaces`, `trip`, `station`); `ApiFailure` with `kind`; `ServerErrorCard`; `useSnapshotAge()`; enums `StationMode` and types `Station`, `Place`.
 - FE-03: `useSettings` (`minBikes`, `minDocks`, `welcomeSeen`, `markWelcomeSeen`); `useCommutes`, `addCommute`; `commuteIcon`, `savedPlaces`, `validateName`, `MAX_COMMUTES`; Settings components `SettingsSection` and `CommuteRow`; routes `/settings` and `/commute/[id]`.
 

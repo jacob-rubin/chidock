@@ -27,5 +27,11 @@ ui-debug.log
 # GitHub Actions federated credentials
 gha-creds-*.json
 
+# Expo and generated native projects
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/mobile/expo-env.d.ts
+*.ipa
+
 # macOS
 .DS_Store

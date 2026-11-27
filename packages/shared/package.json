@@ -13,6 +13,11 @@
       "@chidock/source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
+    },
+    "./mobile": {
+      "@chidock/source": "./src/mobile.ts",
+      "types": "./dist/mobile.d.ts",
+      "default": "./dist/mobile.js"
     }
   },
   "files": [

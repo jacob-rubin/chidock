@@ -47,7 +47,7 @@ Not started.
 
 ## Context and Orientation
 
-FE-00 created `@chidock/mobile` in `apps/mobile`: an Expo SDK 58 app with Expo Router, Jest tests in `apps/mobile/test/`, theme tokens in `src/theme/`, UI primitives in `src/ui/` (`AppText`, `Button`, `GlassSurface`, `Icon`, `Banner`, and others), geo helpers in `src/geo/` (`LatLng`, `LOOP`), and formatting helpers in `src/format/` (`formatAge`). `pnpm --filter @chidock/mobile run ios:check` builds the simulator app from scratch.
+FE-00 created `@chidock/mobile` in `apps/mobile`: an Expo SDK 58 app with Expo Router, Jest tests in `apps/mobile/test/`, theme tokens in `src/theme/`, UI primitives in `src/ui/` (`AppText`, `Button`, `GlassSurface`, `Icon`, `Banner`, and others), geo helpers (`LOOP` from `src/geo/`, `LatLng` and `haversineMeters` from `@chidock/shared/mobile`), and formatting helpers in `src/format/` (`formatAge`). `pnpm --filter @chidock/mobile run ios:check` builds the simulator app from scratch.
 
 **The API.** The contract is `docs/api/openapi.json`, generated from `services/api` (`pnpm openapi`). All routes are under `/v1/`, use the header `X-Firebase-AppCheck`, and share a limit of 60 requests per minute per IP:
 
@@ -106,7 +106,7 @@ Errors have the body `{ error: { code, message } }` with codes `VALIDATION_ERROR
 
 Coordinates are sent as `lat,lng` with six decimal places. Each request gets the App Check header (a token failure becomes an AppCheck failure before any request is sent), a 10-second abort timer, and every non-200 response or thrown error goes through `toApiFailure`. Every successful response that carries `snapshot` is passed to `recordSnapshot`.
 
-**Snapshot age** (`src/api/snapshotStatus.ts`). `recordSnapshot(meta: SnapshotMeta, receivedAt: Date)` keeps the newest; `snapshotAge(now: Date): { ageSeconds: number; stale: boolean } | null` returns `meta.ageSeconds` plus the seconds since `receivedAt`, and `stale` when that exceeds `STALE_AFTER_SECONDS` or `meta.stale` was true; `useSnapshotAge()` subscribes through `useSyncExternalStore` and re-renders every 10 seconds. FE-03's Settings row and FE-04's home pill read it.
+**Snapshot age** (`src/api/snapshotStatus.ts`). `recordSnapshot(meta: SnapshotMeta, receivedAt: Date)` keeps the newest; `snapshotAge(now: Date): { ageSeconds: number; stale: boolean } | null` returns `meta.ageSeconds` plus the seconds since `receivedAt`, and `stale` when that exceeds `STALE_SNAPSHOT_SECONDS` (from `@chidock/shared/mobile`) or `meta.stale` was true; `useSnapshotAge()` subscribes through `useSyncExternalStore` and re-renders every 10 seconds. FE-03's Settings row and FE-04's home pill read it.
 
 **Query layer** (`src/api/queryClient.ts`, `src/api/ApiProvider.tsx`). `createQueryClient()`: queries retry at most twice and only when `isRetryable` and the kind is not RateLimited; `staleTime` 30 seconds; `refetchOnReconnect`. React Native's `AppState` drives TanStack's `focusManager`, so queries refetch when the app returns to the foreground. `ApiProvider` builds the client from `getAppConfig()` and `getAppCheckToken`, provides it through context with `useApi(): ApiClient`, and wraps children in `QueryClientProvider`. `app/_layout.tsx` wraps the stack in `ApiProvider`.
 
@@ -176,5 +176,5 @@ Never paste the debug token, a request URL with coordinates, or the contents of 
 - `src/ui/ServerErrorCard.tsx`: `ServerErrorCard`, `failureCopy`.
 - Environment variables: `APP_ENV`, `API_BASE_URL`, `GOOGLE_SERVICE_INFO_PLIST` (build time); `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` (development builds only).
 - Libraries: `openapi-fetch@^0`, `openapi-typescript@^7` (dev), `@tanstack/react-query@^5`, `@react-native-firebase/app` and `@react-native-firebase/app-check` (same major).
-- Depends on FE-00's `src/geo`, `src/format`, `src/ui`, and `ios:check`.
+- Depends on FE-00's `@chidock/shared/mobile`, `src/geo`, `src/format`, `src/ui`, and `ios:check`.
 

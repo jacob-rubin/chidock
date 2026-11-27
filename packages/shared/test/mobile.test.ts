@@ -11,8 +11,12 @@ describe('@chidock/shared/mobile entry point', () => {
       'NEAR_RADIUS_METERS',
       'SERVICE_AREA_RADIUS_METERS',
       'STALE_SNAPSHOT_SECONDS',
+      'SelectionWarning',
+      'StationMode',
       'haversineMeters',
     ]);
+    expect(mobile.StationMode.Pickup).toBe('pickup');
+    expect(mobile.SelectionWarning.FarDropoff).toBe('FAR_DROPOFF');
     expect(mobile.NEAR_RADIUS_METERS).toBe(400);
     expect(mobile.STALE_SNAPSHOT_SECONDS).toBe(600);
   });

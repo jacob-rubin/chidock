@@ -31,7 +31,7 @@ export interface ApiClient {
   searchPlaces(q: { query: string; near: LatLng }): Promise<Place[]>;
 }
 
-interface RequestInit {
+interface SendInit {
   signal: AbortSignal;
   headers: Record<string, string>;
 }
@@ -62,7 +62,7 @@ export function createApiClient({
     fetch: (request) => (fetchImpl ?? globalThis.fetch)(request),
   });
 
-  async function send<T>(call: (init: RequestInit) => Promise<RawResult<T>>): Promise<T> {
+  async function send<T>(call: (init: SendInit) => Promise<RawResult<T>>): Promise<T> {
     let token: string;
     try {
       token = await getAppCheckToken();

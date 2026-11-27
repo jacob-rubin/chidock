@@ -1,5 +1,8 @@
 import type { components } from './schema';
 
+// Selection model shared with the API contract.
+export { SelectionWarning, StationMode } from '@chidock/shared/mobile';
+
 type Schemas = components['schemas'];
 
 export type Trip = Schemas['Trip'];
@@ -14,18 +17,6 @@ export enum TripOutcome {
   WalkInstead = 'walk_instead',
   DestinationOutsideServiceArea = 'destination_outside_service_area',
   OriginOutsideServiceArea = 'origin_outside_service_area',
-}
-
-export enum TripWarning {
-  LowAvailabilityPickup = 'LOW_AVAILABILITY_PICKUP',
-  LowAvailabilityDropoff = 'LOW_AVAILABILITY_DROPOFF',
-  FarPickup = 'FAR_PICKUP',
-  FarDropoff = 'FAR_DROPOFF',
-}
-
-export enum StationMode {
-  Pickup = 'pickup',
-  Dropoff = 'dropoff',
 }
 
 export enum LegKind {

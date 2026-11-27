@@ -3,7 +3,13 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ApiErrorCode, LegKind, StationMode, TripOutcome, TripWarning } from '../../src/api/types';
+import {
+  ApiErrorCode,
+  LegKind,
+  SelectionWarning,
+  StationMode,
+  TripOutcome,
+} from '../../src/api/types';
 
 interface EnumSchema {
   enum: string[];
@@ -33,7 +39,7 @@ function queryParam(route: string, name: string): EnumSchema {
 
 test.each([
   ['TripOutcome', TripOutcome, schemas.Trip.properties.outcome],
-  ['TripWarning', TripWarning, schemas.Trip.properties.warnings.items],
+  ['SelectionWarning', SelectionWarning, schemas.Trip.properties.warnings.items],
   ['LegKind', LegKind, schemas.TripLeg.properties.kind],
   ['StationMode', StationMode, queryParam('/v1/stations/nearby', 'mode')],
   ['ApiErrorCode', ApiErrorCode, schemas.ErrorResponse.properties.error.properties.code],

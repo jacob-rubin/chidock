@@ -29,6 +29,8 @@ Every ExecPlan contains these twelve `##` sections, in this order, with these ex
 11. **Artifacts and Notes** — short examples (payloads, expected logs, snippets) that help the implementer.
 12. **Interfaces and Dependencies** — the exact types, function signatures, paths, environment variables, libraries, and resource names that must exist at the end, plus the earlier plans this one depends on.
 
+Frontend (iOS app) plans live in [frontend/](frontend/README.md), use the prefix `FE` in place of `EP` (`# FE-NN: Title`, branch `codex/fe-NN-<slug>`), and keep their status in the frontend index; every other rule here applies to them unchanged.
+
 Each plan starts with a header block before section 1:
 
 ```md
@@ -43,9 +45,9 @@ Each plan starts with a header block before section 1:
 
 ## Rules for implementing agents
 
-1. **Read first.** Read `AGENTS.md` and the guides it links in `docs/agents/`, `docs/TECHNICAL_DECISIONS.md`, this file, and the whole ExecPlan before changing anything. Confirm every plan under "Depends on" is `done` in `docs/exec-plans/README.md`; if not, stop and report.
+1. **Read first.** Read `AGENTS.md` and the guides it links in `docs/agents/`, `docs/TECHNICAL_DECISIONS.md`, this file, and the whole ExecPlan before changing anything. Confirm every plan under "Depends on" is `done` in `docs/exec-plans/README.md` (or `docs/exec-plans/frontend/README.md` for `FE` plans); if not, stop and report.
 2. **Branch.** Start from an up-to-date `main` and work on the branch named in the plan header (`codex/ep-NN-<slug>`).
-3. **Stay in your lane.** Edit only the paths under **Owns**, the integration points under **May also edit**, the plan file itself, and the plan's row in `docs/exec-plans/README.md`. Changes the owner asks for outside those paths go on the current branch and are recorded in the `Decision Log`; if you find on your own that something else must change, stop and record why. See [`docs/agents/GIT.md`](../agents/GIT.md).
+3. **Stay in your lane.** Edit only the paths under **Owns**, the integration points under **May also edit**, the plan file itself, and the plan's row in `docs/exec-plans/README.md` (or the frontend index). Changes the owner asks for outside those paths go on the current branch and are recorded in the `Decision Log`; if you find on your own that something else must change, stop and record why. See [`docs/agents/GIT.md`](../agents/GIT.md).
 4. **No cloud credentials.** Never run the credential-requiring commands listed in [`docs/agents/GUARDRAILS.md`](../agents/GUARDRAILS.md). Write such commands into a clearly marked **Human steps** block in the plan (and in `terraform/README.md` where relevant) for a person to run.
 5. **Keep the plan current.** Update `Progress` after each step and record surprises and decisions as they happen, not at the end.
 6. **Prove it.** Run every command in `Validation and Acceptance` and paste the key output into `Artifacts and Notes` or the pull request description.

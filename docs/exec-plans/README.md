@@ -2,6 +2,8 @@
 
 Implementation plans for the ChiDock backend MVP. The format and rules are in [PLANS.md](PLANS.md); the decisions they rely on are in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md).
 
+The iOS app plans (`FE-00` to `FE-07`) have their own index in [frontend/README.md](frontend/README.md). They start after EP-14.
+
 ## How to run a plan
 
 Give a coding agent this prompt, replacing `NN`:
@@ -89,6 +91,10 @@ flowchart LR
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
 
 EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`.
+
+## Frontend plans added — 2026-11-26
+
+The owner added the iOS design (`docs/design/`) and asked for frontend ExecPlans in `docs/exec-plans/frontend/`. Eight plans, FE-00 to FE-07, cover the app from the Expo foundation to TestFlight; FE-02 is a small API change (`GET /v1/directions` and step positions) that trip mode needs. FE-00 and FE-02 depend on EP-14, so the backend MVP still finishes first. TD-22 to TD-29 record the frontend decisions as Planned. This revision changes documentation only; backend plan statuses are unchanged.
 
 ## Build files revision — 2026-11-11
 

@@ -168,9 +168,9 @@ describe('AppleMapsProvider.directions', () => {
       distanceMeters: 3120,
       durationSeconds: 744,
       steps: [
-        { instruction: '', distanceMeters: 0 },
-        { instruction: 'Turn left onto E Randolph St', distanceMeters: 1200 },
-        { instruction: 'Turn right onto Lakefront Trail', distanceMeters: 1920 },
+        { instruction: '', distanceMeters: 0, pathIndex: 0 },
+        { instruction: 'Turn left onto E Randolph St', distanceMeters: 1200, pathIndex: 0 },
+        { instruction: 'Turn right onto Lakefront Trail', distanceMeters: 1920, pathIndex: 1 },
       ],
       polyline: [
         [41.8781, -87.6298],
@@ -178,6 +178,52 @@ describe('AppleMapsProvider.directions', () => {
         [41.8917, -87.6086],
       ],
     });
+  });
+
+  it('starts each step after the previous path when paths do not share an endpoint', async () => {
+    const body = {
+      routes: [{ distanceMeters: 300, durationSeconds: 60, stepIndexes: [0, 1, 2] }],
+      steps: [
+        { stepPathIndex: 0, distanceMeters: 100, instructions: 'Head north' },
+        { stepPathIndex: 1, distanceMeters: 0, instructions: 'Continue' },
+        { stepPathIndex: 2, distanceMeters: 200, instructions: 'Turn right' },
+      ],
+      stepPaths: [
+        [
+          { latitude: 41.8781, longitude: -87.6298 },
+          { latitude: 41.879, longitude: -87.6298 },
+        ],
+        [],
+        [
+          { latitude: 41.8791, longitude: -87.6297 },
+          { latitude: 41.8791, longitude: -87.628 },
+        ],
+      ],
+    };
+    const { maps } = setup(jsonResponse(body));
+    const result = await maps.directions(LOOP, NAVY_PIER, TransportType.Walking);
+    expect(result.polyline).toHaveLength(4);
+    expect(result.steps.map((step) => step.pathIndex)).toEqual([0, 1, 2]);
+  });
+
+  it('gives a step with an empty path index 0 when the polyline is still empty', async () => {
+    const body = {
+      routes: [{ distanceMeters: 100, durationSeconds: 60, stepIndexes: [0, 1] }],
+      steps: [
+        { stepPathIndex: 0, distanceMeters: 0 },
+        { stepPathIndex: 1, distanceMeters: 100, instructions: 'Head north' },
+      ],
+      stepPaths: [
+        [],
+        [
+          { latitude: 41.8781, longitude: -87.6298 },
+          { latitude: 41.879, longitude: -87.6298 },
+        ],
+      ],
+    };
+    const { maps } = setup(jsonResponse(body));
+    const result = await maps.directions(LOOP, NAVY_PIER, TransportType.Walking);
+    expect(result.steps.map((step) => step.pathIndex)).toEqual([0, 0]);
   });
 
   it('throws "No route found" when there are no routes', async () => {

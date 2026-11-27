@@ -28,6 +28,8 @@ export interface Place {
 export interface RouteStep {
   instruction: string;
   distanceMeters: number;
+  /** Index in the leg polyline where this step starts. */
+  pathIndex: number;
 }
 
 export interface Directions {

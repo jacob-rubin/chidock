@@ -104,6 +104,7 @@ Other v1 endpoints (all under `/v1/`, all require an App Check token, all statio
 | `GET /places/search?q=&near=` | Calls Apple Maps Server API search/autocomplete, biased to Chicago. Results cached; rate-limited per IP. |
 | `GET /stations/nearby?lat=&lng=&mode=&min=` | Reads `stations/latest`, returns nearest stations meeting the threshold for `pickup` or `dropoff`. No routing. |
 | `GET /stations/{id}` | Reads `stations/latest`, returns live bikes, docks, last-reported time for one station. |
+| `GET /directions?from=&to=&mode=` | Calls Apple Maps Server API walking or cycling directions for one leg (trip-mode reroutes). Points at most 25 km apart; rate-limited per IP. |
 
 ## 4. Station refresh flow
 

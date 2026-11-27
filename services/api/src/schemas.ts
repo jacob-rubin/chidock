@@ -99,9 +99,17 @@ export const LegSchema = z
     distanceMeters: z.int(),
     durationSeconds: z.int(),
     polyline: z.array(z.tuple([z.number(), z.number()])).describe('[lat, lng] points'),
-    steps: z.array(z.object({ instruction: z.string(), distanceMeters: z.number() })),
+    steps: z.array(
+      z.object({
+        instruction: z.string(),
+        distanceMeters: z.number(),
+        pathIndex: z.int().min(0).describe("Index in this leg's polyline where the step starts"),
+      }),
+    ),
   })
   .meta({ id: 'TripLeg' });
+
+export const DirectionsResponseSchema = z.object({ leg: LegSchema });
 
 export const TripResponseSchema = z
   .object({

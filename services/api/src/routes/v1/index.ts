@@ -7,6 +7,7 @@ import { ApiError, ErrorCode } from '../../errors.js';
 import type { MapsProvider } from '../../maps/types.js';
 import { errorResponses } from '../../schemas.js';
 import type { SnapshotStore } from '../../snapshot/store.js';
+import { directionsRoutes } from './directions.js';
 import { placeRoutes } from './places.js';
 import { stationRoutes } from './stations.js';
 import { tripRoutes } from './trip.js';
@@ -46,4 +47,5 @@ export const v1Routes: FastifyPluginAsyncZod<V1Options> = async (app, options) =
     now: options.now,
   });
   await app.register(placeRoutes, { maps: options.maps });
+  await app.register(directionsRoutes, { maps: options.maps });
 };

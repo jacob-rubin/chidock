@@ -148,19 +148,27 @@ function toDirections(body: z.output<typeof DirectionsResponseSchema>): Directio
     return step;
   });
   const polyline: Array<[number, number]> = [];
-  for (const step of steps) {
-    for (const { latitude, longitude } of body.stepPaths[step.stepPathIndex] ?? []) {
-      const last = polyline.at(-1);
-      if (last?.[0] !== latitude || last[1] !== longitude) polyline.push([latitude, longitude]);
+  const isLast = (latitude: number, longitude: number) => {
+    const last = polyline.at(-1);
+    return last?.[0] === latitude && last[1] === longitude;
+  };
+  const routeSteps = steps.map((step) => {
+    const path = body.stepPaths[step.stepPathIndex] ?? [];
+    const first = path[0];
+    // A step with no points of its own starts where the line so far ends.
+    const pathIndex =
+      !first || isLast(first.latitude, first.longitude)
+        ? Math.max(0, polyline.length - 1)
+        : polyline.length;
+    for (const { latitude, longitude } of path) {
+      if (!isLast(latitude, longitude)) polyline.push([latitude, longitude]);
     }
-  }
+    return { instruction: step.instructions ?? '', distanceMeters: step.distanceMeters, pathIndex };
+  });
   return {
     distanceMeters: route.distanceMeters,
     durationSeconds: route.durationSeconds,
     polyline,
-    steps: steps.map((step) => ({
-      instruction: step.instructions ?? '',
-      distanceMeters: step.distanceMeters,
-    })),
+    steps: routeSteps,
   };
 }

@@ -402,6 +402,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/directions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Directions for one leg
+         * @description One walk or ride leg from from to to, for trip-mode reroutes. The points must be at most 25 km apart.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Start as "lat,lng" */
+                    from: string;
+                    /** @description End as "lat,lng" */
+                    to: string;
+                    /** @description walk uses walking directions; ride uses cycling directions */
+                    mode: "walk" | "ride";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            leg: components["schemas"]["TripLeg"];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -465,6 +549,8 @@ export interface components {
             steps: {
                 instruction: string;
                 distanceMeters: number;
+                /** @description Index in this leg's polyline where the step starts */
+                pathIndex: number;
             }[];
         };
         TripInput: {
@@ -544,6 +630,8 @@ export interface components {
             steps: {
                 instruction: string;
                 distanceMeters: number;
+                /** @description Index in this leg's polyline where the step starts */
+                pathIndex: number;
             }[];
         };
         Trip: {

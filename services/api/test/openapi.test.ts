@@ -42,6 +42,7 @@ describe('OpenAPI document', () => {
     const { paths } = await render();
     expect(Object.keys(paths).sort()).toEqual([
       '/health',
+      '/v1/directions',
       '/v1/places/search',
       '/v1/stations/nearby',
       '/v1/stations/{id}',
@@ -57,6 +58,7 @@ describe('OpenAPI document', () => {
       ['/v1/stations/{id}', ['200', '400', '401', '404', '429', '503']],
       ['/v1/trip', ['200', '400', '401', '429', '502', '503']],
       ['/v1/places/search', ['200', '400', '401', '429', '502']],
+      ['/v1/directions', ['200', '400', '401', '429', '502']],
     ] as const) {
       const op = paths[route]?.get;
       expect(op?.security).toEqual([{ AppCheck: [] }]);
@@ -111,6 +113,27 @@ describe('OpenAPI document', () => {
     expect(search.q?.schema).toMatchObject({ type: 'string', minLength: 2, maxLength: 100 });
     expect(search.near?.required).not.toBe(true);
     expect(search.near?.schema).toMatchObject({ default: '41.8781,-87.6298' });
+  });
+
+  it('lists the directions parameters and step positions', async () => {
+    const doc = await render();
+    const directions = Object.fromEntries(
+      (doc.paths['/v1/directions']?.get?.parameters ?? []).map((p) => [p.name, p]),
+    );
+    expect(Object.keys(directions).sort()).toEqual(['from', 'mode', 'to']);
+    for (const name of ['from', 'to', 'mode']) {
+      expect(directions[name]).toMatchObject({ in: 'query', required: true });
+    }
+    expect(directions.mode?.schema).toMatchObject({ enum: ['walk', 'ride'] });
+
+    const leg = doc.components.schemas.TripLeg as {
+      properties: { steps: { items: { properties: Record<string, unknown>; required: string[] } } };
+    };
+    expect(leg.properties.steps.items.properties.pathIndex).toMatchObject({
+      type: 'integer',
+      minimum: 0,
+    });
+    expect(leg.properties.steps.items.required).toContain('pathIndex');
   });
 
   it('names the trip and place schemas', async () => {

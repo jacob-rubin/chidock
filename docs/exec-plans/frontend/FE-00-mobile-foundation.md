@@ -31,6 +31,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - [x] (2026-11-27 04:31Z) Created `scripts/ios-build-check.sh`; native config generation and a 1,255-module iOS Metro export passed.
 - [ ] (Human) `scripts/ios-build-check.sh` prints `PASS ios build`; `pnpm ios` shows the placeholder in the simulator; compare the screenshot with `docs/design/screens/00-first-launch.png`.
 - [x] (2026-11-27 04:34Z) Added the local Xcode simulator guide; lint, typecheck, all unit suites, Expo Doctor (20/20), Metro startup, and `scripts/ci/check.sh` passed; generated paths are ignored.
+- [x] (2026-11-27 04:40Z) Expanded the guide with the daily Metro + Xcode Debug workflow, a visible-text Fast Refresh check, and connection/cache troubleshooting.
 - [x] (2026-11-27 04:39Z) Clean-clone frozen install, app tests, and typecheck passed; opened pull request #31. Native acceptance remains unchecked above.
 
 ## Surprises & Discoveries
@@ -55,7 +56,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - Decision: Allow `@parcel/watcher`'s install script in `allowBuilds`. Rationale: the package needs its install step to select or build its native file-watching binding; all other blocked build policies remain unchanged. Date: 2026-11-27.
 - Decision: Keep the pnpm-generated `minimumReleaseAgeExclude` entries for the Expo packages installed inside the repository's minimum-release-age window. Rationale: `expo install` added the exact versions automatically and a clean frozen-lockfile install must resolve the same SDK-matched versions. Date: 2026-11-27.
 - Decision: Add `expo-doctor` as an app dev dependency and use `expo@~58.1.0`. Rationale: the checked-in `doctor` script needs its executable, and Doctor identifies 58.1.0 as the compatible SDK 58 patch release; all 20 checks then pass. Date: 2026-11-27.
-- Decision: Add `apps/mobile/README.md` and link it from the root `README.md`, which is outside the plan's original integration list. Rationale: the owner asked for local Xcode simulator instructions during implementation; the guide covers terminal and manual Xcode workflows. Date: 2026-11-27.
+- Decision: Add `apps/mobile/README.md` and link it from the root `README.md`, which is outside the plan's original integration list. Rationale: the owner asked for local Xcode simulator instructions during implementation and then requested explicit Fast Refresh guidance; the guide covers terminal and manual Xcode workflows, watch mode, and a concrete reload verification. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 

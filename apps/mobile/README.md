@@ -34,30 +34,64 @@ pnpm --filter @chidock/mobile run ios:check
 
 A successful check ends with `PASS ios build`.
 
-## Run through Xcode
+## Daily development in the Xcode simulator
 
-Generate the workspace and install its native dependencies from the repository root:
+Use an Expo development build in **Debug** configuration and keep Metro running. This enables Fast Refresh: saving JavaScript or TypeScript updates the running app without another Xcode build, preserving component state when possible.
 
-```sh
-pnpm --filter @chidock/mobile exec expo prebuild --platform ios --clean
-open apps/mobile/ios/ChiDock.xcworkspace
-```
+1. From the repository root, start Metro in a terminal and leave it running:
 
-Open `ChiDock.xcworkspace`, not `ChiDock.xcodeproj`. In Xcode:
+   ```sh
+   pnpm mobile
+   ```
 
-1. Select the **ChiDock** scheme.
-2. Select an iPhone simulator running iOS 18.4 or newer.
-3. Choose **Product → Run** (⌘R).
+   This runs `expo start --dev-client` on port 8081. **Do not set `CI=1` or `CI=true`** in this terminal: Expo's CI mode disables watch mode and reloads. If your environment sets `CI` globally, start it with:
 
-For JavaScript changes and reloads, leave Metro running in a separate terminal:
+   ```sh
+   unset CI
+   pnpm mobile
+   ```
 
-```sh
-pnpm mobile
-```
+2. In a second terminal, open the generated workspace from the repository root:
 
-## Iterating and troubleshooting
+   ```sh
+   open apps/mobile/ios/ChiDock.xcworkspace
+   ```
 
-- JavaScript and component changes normally reload through Metro; rerun `pnpm ios` after changing native configuration or dependencies.
+   If `ios/` does not exist yet, or after changing native configuration or native dependencies, generate it first:
+
+   ```sh
+   pnpm --filter @chidock/mobile exec expo prebuild --platform ios --clean
+   open apps/mobile/ios/ChiDock.xcworkspace
+   ```
+
+3. Open `ChiDock.xcworkspace`, not `ChiDock.xcodeproj`. In Xcode, select the **ChiDock** scheme and an iPhone simulator running iOS 18.4 or newer, then choose **Product → Run** (⌘R). Use the normal Debug run, not an Archive or Release build.
+
+4. Wait for the app to launch and connect to the Metro terminal. Leave both Metro and the simulator running while you edit source files. You do not need to rerun `pnpm ios`, prebuild, or Xcode for ordinary JavaScript and component changes.
+
+### Verify Fast Refresh works
+
+1. Confirm the Metro terminal shows its `Waiting on http://localhost:8081` address and does **not** say `Metro is running in CI mode, reloads are disabled`.
+2. With the app visible in the simulator, open `apps/mobile/app/index.tsx` and temporarily change the visible text `ChiDock` to `ChiDock Reloaded`.
+3. Save the file. The simulator should update automatically without an Xcode rebuild. Undo the edit and save again; the original text should return.
+
+If the text does not update, focus the simulator and press **⌘R** to request a reload, or **⌘D** to open the development menu and choose **Reload**. Then check the troubleshooting steps below.
+
+### Fast Refresh troubleshooting
+
+- Stop Metro and restart it with `CI` unset as shown above. Watch mode must be enabled for automatic reloads.
+- Make sure the app is the ChiDock development build launched in Debug mode, not Expo Go, a Release build, or a previously exported production bundle.
+- Keep Metro on the same Mac as the simulator. If the app cannot connect, reload it from the development menu after Metro is ready, then stop and relaunch it from Xcode.
+- Clear Metro's transform cache if reloading still fails:
+
+  ```sh
+  pnpm --filter @chidock/mobile exec expo start --dev-client --clear
+  ```
+
+- Confirm Watchman is installed with `watchman version`; reinstall it with `brew install watchman` if needed.
+- Fast Refresh does not apply native changes. After editing `app.config.ts`, config plugins, or native dependencies, regenerate and rebuild with `pnpm ios` (or prebuild followed by **Product → Run** in Xcode).
+
+## Other iteration and troubleshooting
+
 - `expo prebuild --clean` deletes and recreates `ios/`. Do not keep manual edits there.
 - If `xcodebuild` is unavailable, confirm `xcode-select -p` points to `/Applications/Xcode.app/Contents/Developer`.
 - Confirm `xcodebuild -version` and `pod --version` both print versions before investigating app code.

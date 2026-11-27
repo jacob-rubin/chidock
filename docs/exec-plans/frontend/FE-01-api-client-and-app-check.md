@@ -33,6 +33,7 @@ To see it working: run the app in the simulator against the dev API. FE-00's pla
 - [ ] Manual simulator checks against dev: connected, offline, and unregistered-token states (Validation 4 to 6).
 - [x] (2026-11-27 17:40Z) Ran the automated checks in Validation and Acceptance (1, 2, 3, 7) and `scripts/ci/check.sh` (exit 0); recorded evidence below; set the index row to `in progress` because the human steps remain; opened pull request #32.
 - [x] (2026-11-27 17:41Z) Code review follow-up: re-exported `StationMode` and `SelectionWarning` from `@chidock/shared/mobile` and deleted the local duplicates; renamed the client's shadowing `RequestInit` to `SendInit`; documented why `BuildAppEnv` stays separate from `AppEnv`; noted that query cancellation signals are not yet forwarded to `fetch`.
+- [x] (2026-11-27 23:10Z) CI fix: PR checks (Node 24.22.2) failed `test/api/types.test.ts` and `test/api/schema.test.ts` with "You are trying to `require` a file outside of the scope of the test code" (see Surprises). Added `test/config/testEnvironment.test.ts`: red 1 failed (listed both files as `@jest-environment` overrides); removed the `@jest-environment node` docblocks; green, app suite 21 suites / 127 tests.
 
 ## Surprises & Discoveries
 
@@ -46,6 +47,8 @@ To see it working: run the app in the simulator against the dev API. FE-00's pla
 - `xcodebuild -quiet` prints "error: the following command failed with exit code 0 but produced no further output" (12 times) after compile steps that emitted only third-party warnings; the build still succeeds and `ios:check` exits 0.
 - `pnpm ios` reused the `ios:check` build and installed it, but the deep link it sent did not open the app. `xcrun simctl launch booted com.jacobrubin.chidock` followed by `xcrun simctl openurl booted 'exp+chidock://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'` loaded the bundle.
 - Validation 7's `git grep -n "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=."` always matches this plan's own text (the check itself and `=<uuid>`) and FE-07's all-zero throwaway value. Scoped to the app, `git grep -n --untracked "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=." -- apps/mobile` finds nothing.
+
+- The two contract tests used `@jest-environment node`, which replaces jest-expo's environment. At teardown, Jest 30's `resetModules` calls `clearMocksOnScope`, which reads every enumerable global, including Expo's lazy `fetch`, `structuredClone`, and `__ExpoImportMetaRegistry` getters; each `require()`s its module between tests and throws. jest-expo's environment skips accessor globals for this reason. Locally (Node 26.11.1) the error is thrown but does not fail the suite, so the failure shows only in CI (Node 24.22.2); the Node version is the likely cause, but this was not confirmed. All mobile tests now use the preset environment, and a test keeps it that way.
 
 ## Decision Log
 

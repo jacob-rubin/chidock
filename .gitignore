@@ -36,7 +36,7 @@ apps/mobile/expo-env.d.ts
 # Firebase config files and local app settings (FE-01); the placeholder plist and .env.example are committed
 apps/mobile/firebase/dev/
 apps/mobile/firebase/prod/
-apps/mobile/.env.local
+apps/mobile/.env
 !apps/mobile/.env.example
 
 # macOS

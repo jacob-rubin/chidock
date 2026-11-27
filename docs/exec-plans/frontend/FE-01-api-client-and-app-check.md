@@ -3,7 +3,7 @@
 - **Depends on:** FE-00
 - **Branch:** `codex/fe-01-api-client-and-app-check`
 - **Owns:** `apps/mobile/src/api/**`, `apps/mobile/src/appcheck/**`, `apps/mobile/src/config/**`, `apps/mobile/src/ui/ServerErrorCard.tsx`, `apps/mobile/firebase/**`, `apps/mobile/.env.example`, `apps/mobile/test/api/**`, `apps/mobile/test/appcheck/**`, `apps/mobile/test/config/env.test.ts`, `apps/mobile/test/ui/ServerErrorCard.test.tsx`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `apps/mobile/package.json` (dependencies and an `api:types` script); `apps/mobile/app.config.ts` (Firebase plugins, `ios.googleServicesFile`, `extra`, development-only local networking, `useFrameworks`); `apps/mobile/app/_layout.tsx` (initialize App Check and add the API provider); `apps/mobile/app/index.tsx` (FE-00's placeholder: a connection status line); `apps/mobile/test/config/appConfig.test.ts`; `.gitignore`, `.prettierignore`, and `eslint.config.js` (ignore rules for the generated schema, local Firebase files, and `apps/mobile/.env.local`)
+- **May also edit:** `apps/mobile/package.json` (dependencies and an `api:types` script); `apps/mobile/app.config.ts` (Firebase plugins, `ios.googleServicesFile`, `extra`, development-only local networking, `useFrameworks`); `apps/mobile/app/_layout.tsx` (initialize App Check and add the API provider); `apps/mobile/app/index.tsx` (FE-00's placeholder: a connection status line); `apps/mobile/test/config/appConfig.test.ts`; `.gitignore`, `.prettierignore`, and `eslint.config.js` (ignore rules for the generated schema, local Firebase files, and `apps/mobile/.env`)
 - **Human steps:** Yes. A person downloads the dev Firebase config file and registers an App Check debug token for the simulator.
 
 ## Purpose / Big Picture
@@ -60,6 +60,7 @@ To see it working: run the app in the simulator against the dev API. FE-00's pla
 - Decision: Only development builds use a debug token: `getAppConfig` returns `appCheckDebugToken: null` in production, and `initAppCheck` omits the `debugToken` key when it is null. Rationale: the token is for the simulator only (TD-26). Date: 2026-11-27.
 - Decision: `snapshotStatus.ts` keeps the newest snapshot by `fetchedAt`, and its logic lives in `createSnapshotStore()` so tests get a fresh store; the exported `recordSnapshot`, `snapshotAge`, and `useSnapshotAge` use one app-wide instance. Rationale: a slow response can carry an older snapshot than one already shown. Date: 2026-11-27.
 - Decision: Query retries use a function that allows at most two retries for retryable kinds other than rate limits and never retries errors that are not `ApiFailure`s. A unit test covers it although the plan listed no test for the query layer. Rationale: it is behavior every screen depends on. Date: 2026-11-27.
+- Decision: The mobile app's local environment file is `apps/mobile/.env`, not `.env.local`; `.env.example` still documents the keys, and the root `.gitignore` already ignores `.env` and `.env.*`. Rationale: user preference for a single `.env` file. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 
@@ -98,7 +99,7 @@ Errors have the body `{ error: { code, message } }` with codes `VALIDATION_ERROR
 
 **Types and enums** (`src/api/types.ts`). Aliases from `components['schemas']`: `Trip`, `TripLeg`, `Station`, `SnapshotMeta`, `Place`, `LatLngDto`. String enums whose values equal the wire strings: `TripOutcome { Ok = 'ok', WalkInstead = 'walk_instead', DestinationOutsideServiceArea = 'destination_outside_service_area', OriginOutsideServiceArea = 'origin_outside_service_area' }`, `LegKind { Walk = 'walk', Ride = 'ride' }`, and `ApiErrorCode` with the ten error codes; `StationMode` and `SelectionWarning` are re-exported from `@chidock/shared/mobile` (Decision Log). `test/api/types.test.ts` reads `docs/api/openapi.json` and asserts each enum's values equal the corresponding `enum` list in the document.
 
-**Config** (`src/config/env.ts`). `enum AppEnv { Development = 'development', Production = 'production' }` and `getAppConfig(): AppConfig` returning `{ appEnv: AppEnv; apiBaseUrl: string; appCheckDebugToken: string | null }` from `Constants.expoConfig.extra` and `process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN`. In `app.config.ts`, add a pure exported helper `resolveExtra(env: Record<string, string | undefined>)` that reads `APP_ENV` (default `development`) and `API_BASE_URL`; the default URL for `development` is the dev API URL above; `production` has no default yet and throws `API_BASE_URL is required for production builds` until FE-07 sets it. For `development` only, set `ios.infoPlist.NSAppTransportSecurity = { NSAllowsLocalNetworking: true }` so the simulator may call `http://localhost:8080`. `ios.googleServicesFile` is `GOOGLE_SERVICE_INFO_PLIST` if set, else `./firebase/dev/GoogleService-Info.plist` (development) or `./firebase/prod/GoogleService-Info.plist` (production) when that file exists, else `./firebase/placeholder/GoogleService-Info.plist`. Add `apps/mobile/firebase/dev/`, `apps/mobile/firebase/prod/`, and `apps/mobile/.env.local` to `.gitignore`, and the exception `!apps/mobile/.env.example` (the root rule `.env.*` would otherwise ignore it). `.env.example` documents `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=` and `API_BASE_URL=` with empty values.
+**Config** (`src/config/env.ts`). `enum AppEnv { Development = 'development', Production = 'production' }` and `getAppConfig(): AppConfig` returning `{ appEnv: AppEnv; apiBaseUrl: string; appCheckDebugToken: string | null }` from `Constants.expoConfig.extra` and `process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN`. In `app.config.ts`, add a pure exported helper `resolveExtra(env: Record<string, string | undefined>)` that reads `APP_ENV` (default `development`) and `API_BASE_URL`; the default URL for `development` is the dev API URL above; `production` has no default yet and throws `API_BASE_URL is required for production builds` until FE-07 sets it. For `development` only, set `ios.infoPlist.NSAppTransportSecurity = { NSAllowsLocalNetworking: true }` so the simulator may call `http://localhost:8080`. `ios.googleServicesFile` is `GOOGLE_SERVICE_INFO_PLIST` if set, else `./firebase/dev/GoogleService-Info.plist` (development) or `./firebase/prod/GoogleService-Info.plist` (production) when that file exists, else `./firebase/placeholder/GoogleService-Info.plist`. Add `apps/mobile/firebase/dev/`, `apps/mobile/firebase/prod/`, and `apps/mobile/.env` to `.gitignore`, and the exception `!apps/mobile/.env.example` (the root rule `.env.*` would otherwise ignore it). `.env.example` documents `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=` and `API_BASE_URL=` with empty values.
 
 **Placeholder Firebase file** (`apps/mobile/firebase/placeholder/GoogleService-Info.plist`): `BUNDLE_ID` `com.jacobrubin.chidock`, `PROJECT_ID` `chidock-placeholder`, `GOOGLE_APP_ID` `1:000000000000:ios:0000000000000000000000`, `GCM_SENDER_ID` `000000000000`, `API_KEY` a 39-character fake starting with `AIza` followed by zeros, and `IS_APPCHECK_ENABLED` unset. A comment at the top says it is a non-functional placeholder. Builds with it launch, and every API call fails App Check, which shows the "Can't verify this app" card.
 
@@ -161,7 +162,7 @@ pnpm --filter @chidock/mobile run ios:check # outside the sandbox; PASS ios buil
 **Human steps** (the owner; Firebase credentials required):
 
 1. Download the dev config: `pnpm exec firebase apps:sdkconfig IOS 1:1003446721573:ios:9cfa22a4dc758f4ad9b3cc --project chidock-dev-ef32 --out apps/mobile/firebase/dev/GoogleService-Info.plist` (after `pnpm exec firebase login`), or download it from the Firebase console under Project settings → Your apps → ChiDock iOS (dev).
-2. Create a debug token with `uuidgen` and put it in `apps/mobile/.env.local` as `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=<uuid>`. Never commit it.
+2. Create a debug token with `uuidgen` and put it in `apps/mobile/.env` as `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=<uuid>`. Never commit it.
 3. In the Firebase console for `chidock-dev-ef32`: App Check → Apps → ChiDock iOS (dev) → overflow menu → Manage debug tokens → Add, with the same value. If the console requires a registered attestation provider first, stop and record it; FE-07 registers App Attest through Terraform, and the owner may move that Terraform step earlier.
 
 Then the agent (outside the sandbox) runs `pnpm ios` and checks the three states in Validation and Acceptance.
@@ -174,11 +175,11 @@ Then the agent (outside the sandbox) runs `pnpm ios` and checks the three states
 4. With the dev file and a registered debug token, `pnpm ios` shows "Connected · data updated …" on the placeholder.
 5. With the simulator's network off (turn off the Mac's Wi-Fi or use Network Link Conditioner's 100% Loss profile), the placeholder shows "Can't reach ChiDock"; after restoring the network, "Try again" shows "Connected".
 6. With `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` removed, the placeholder shows "Can't verify this app".
-7. `git status --ignored` lists `apps/mobile/firebase/dev/` and `apps/mobile/.env.local` as ignored; `git grep -n "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=."` finds nothing.
+7. `git status --ignored` lists `apps/mobile/firebase/dev/` and `apps/mobile/.env` as ignored; `git grep -n "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=."` finds nothing.
 
 ## Idempotence and Recovery
 
-All steps repeat safely. Regenerating `schema.d.ts` is deterministic. A wrong or expired debug token is fixed by registering a new one and updating `.env.local`; delete the old one in the console. If `useFrameworks: 'static'` breaks another native module, record it and follow the module's documented workaround; rerun `ios:check`.
+All steps repeat safely. Regenerating `schema.d.ts` is deterministic. A wrong or expired debug token is fixed by registering a new one and updating `.env`; delete the old one in the console. If `useFrameworks: 'static'` breaks another native module, record it and follow the module's documented workaround; rerun `ios:check`.
 
 ## Artifacts and Notes
 
@@ -215,7 +216,7 @@ Tests that passed against a stub did so because the stub's default happened to b
 - 2: adding `scooter` to `TripLeg.kind` in `docs/api/openapi.json` failed 2 tests (`LegKind` parity and the schema up-to-date test); restoring the file passed all 6.
 - 3: `ios:check` printed `PASS ios build` with only the placeholder plist present.
 - 4 to 6: not run yet (human steps). The placeholder build shows "Can't verify this app" in the simulator.
-- 7: `git check-ignore -v --no-index` matches `apps/mobile/firebase/dev/`, `apps/mobile/firebase/prod/`, and `apps/mobile/.env.local`; `apps/mobile/.env.example` and the placeholder plist are not ignored. The scoped token grep finds nothing (see Surprises).
+- 7: `git check-ignore -v --no-index` matches `apps/mobile/firebase/dev/`, `apps/mobile/firebase/prod/`, and `apps/mobile/.env`; `apps/mobile/.env.example` and the placeholder plist are not ignored. The scoped token grep finds nothing (see Surprises).
 
 ## Interfaces and Dependencies
 

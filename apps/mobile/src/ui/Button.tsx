@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { colors } from '../theme/colors';
 import { glass } from '../theme/glass';
 import { layout } from '../theme/layout';
@@ -20,48 +20,6 @@ export interface ButtonProps {
   onPress: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
-}
-
-export function Button({
-  kind = ButtonKind.Primary,
-  label,
-  icon,
-  trailingIcon,
-  onPress,
-  disabled = false,
-  accessibilityLabel,
-}: ButtonProps) {
-  const foreground = kind === ButtonKind.Text ? colors.accentText : colors.white;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        kind !== ButtonKind.Text && styles.filled,
-        kind === ButtonKind.Primary && styles.primary,
-        kind === ButtonKind.Secondary && styles.secondary,
-        kind === ButtonKind.Text && styles.text,
-        kind === ButtonKind.Primary && glass.buttonShadow,
-        pressed && !disabled && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-    >
-      {icon ? <Icon name={icon} size={18} color={foreground} /> : null}
-      <AppText
-        variant={kind === ButtonKind.Text ? TextVariant.Body : TextVariant.Headline}
-        color={foreground}
-        style={kind === ButtonKind.Text ? styles.textLabel : null}
-      >
-        {label}
-      </AppText>
-      {trailingIcon ? <Icon name={trailingIcon} size={18} color={foreground} /> : null}
-    </Pressable>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -95,3 +53,63 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
 });
+
+interface ButtonKindStyle {
+  foreground: string;
+  variant: TextVariant;
+  style: readonly ViewStyle[];
+  labelStyle?: TextStyle;
+}
+
+const kindStyles: Record<ButtonKind, ButtonKindStyle> = {
+  [ButtonKind.Primary]: {
+    foreground: colors.white,
+    variant: TextVariant.Headline,
+    style: [styles.filled, styles.primary, glass.buttonShadow],
+  },
+  [ButtonKind.Secondary]: {
+    foreground: colors.white,
+    variant: TextVariant.Headline,
+    style: [styles.filled, styles.secondary],
+  },
+  [ButtonKind.Text]: {
+    foreground: colors.accentText,
+    variant: TextVariant.Body,
+    style: [styles.text],
+    labelStyle: styles.textLabel,
+  },
+};
+
+export function Button({
+  kind = ButtonKind.Primary,
+  label,
+  icon,
+  trailingIcon,
+  onPress,
+  disabled = false,
+  accessibilityLabel,
+}: ButtonProps) {
+  const { foreground, variant, style: kindStyle, labelStyle } = kindStyles[kind];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.base,
+        ...kindStyle,
+        pressed && !disabled && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      {icon ? <Icon name={icon} size={18} color={foreground} /> : null}
+      <AppText variant={variant} color={foreground} style={labelStyle ?? null}>
+        {label}
+      </AppText>
+      {trailingIcon ? <Icon name={trailingIcon} size={18} color={foreground} /> : null}
+    </Pressable>
+  );
+}

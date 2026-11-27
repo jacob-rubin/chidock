@@ -67,7 +67,8 @@ Each rule is summarized here; the linked guide has the full text.
 - Never add on/off toggles to Terraform; everything it declares is always enabled. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never commit secrets, `.env` files, Terraform state, or real `*.tfvars`. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - The API service never writes Firestore and never calls Divvy; only the refresh job does. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
-- Read [STYLE.md](docs/agents/STYLE.md) before writing code (short comments, string enums).
+- Reuse types from `@chidock/shared` (`packages/shared/`) where possible instead of duplicating them locally. [STYLE.md](docs/agents/STYLE.md)
+- Read [STYLE.md](docs/agents/STYLE.md) before writing code (shared types, short comments, string enums).
 - Read [PLANS.md](docs/exec-plans/PLANS.md) in full before creating or updating an ExecPlan. Start new plans from [TEMPLATE.md](docs/exec-plans/TEMPLATE.md), and keep each plan's Progress, Decision Log, Surprises & Discoveries, Outcomes & Retrospective, and validation evidence current.
 
 ## Agent guides

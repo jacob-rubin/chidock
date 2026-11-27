@@ -62,7 +62,7 @@ Inside `apps/mobile`, earlier plans provide:
 - FE-03: `useSettings` (`minBikes`, `minDocks`); `addCommute`.
 - FE-04: `useJourney`; `useLocationPermission`; `src/map` (`useMapScene`, `RouteLine` with `RouteState.Active` / `Upcoming` / `Completed`, `StationPinMarker`, `DestinationMarker`, `LegTimeLabel`, camera kinds).
 - FE-05: `useSelectedTrip` (`{ request, trip, minBikes, minDocks, plannedAt }` for an `ok` trip with legs walk, ride, walk); `appleMapsDirectionsUrl` and `TravelMode`; `SaveCommuteForm`; "Start trip" pushes `/trip` (a placeholder).
-- FE-00: `Panel`, `Banner` (`BannerTone.Riding`, `Dropoff`), `Button`, `AppText`, `Icon` (`turnRight`, `turnLeft`, `straight`, `checkCircle`, `pin`, `dock`, `unlock`, `locate`, `star`, `check`), `formatDistance`, `formatMinutes`, `formatClock`, `formatAge`, `haversineMeters`.
+- FE-00: `Panel`, `Banner` (`BannerTone.Riding`, `Dropoff`), `Button`, `AppText`, `Icon` (`turnRight`, `turnLeft`, `straight`, `checkCircle`, `pin`, `dock`, `unlock`, `locate`, `star`, `check`), `formatDistance`, `formatMinutes`, `formatClock`, `formatAge`, `haversineMeters` from `@chidock/shared/mobile`.
 
 **API from FE-02.** `GET /v1/directions?from=&to=&mode=walk|ride` returns `{ leg: TripLeg }`, and every step in every leg has `pathIndex`, the index in the leg's `polyline` where that step starts. It must be deployed to dev before this plan's simulator checks against dev; local checks can use the local API.
 

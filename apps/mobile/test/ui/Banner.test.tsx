@@ -38,3 +38,26 @@ test('Banner calls onAction when its action is pressed', async () => {
   }
   expect(onAction).toHaveBeenCalledTimes(1);
 });
+
+test('a Warning banner renders the icon the caller passed', async () => {
+  await render(<Banner tone={BannerTone.Warning} icon={IconName.CloudOff} title="Stale data" />);
+
+  expect(screen.queryByLabelText(IconName.CloudOff)).toBeTruthy();
+  expect(screen.queryByLabelText(IconName.Warning)).toBeNull();
+});
+
+test('an icon-only Banner action uses its accessibility label', async () => {
+  await render(
+    <Banner
+      tone={BannerTone.Info}
+      icon={IconName.CloudOff}
+      title="Offline"
+      actionIcon={IconName.Close}
+      actionAccessibilityLabel="Dismiss"
+      onAction={() => undefined}
+    />,
+  );
+
+  expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: IconName.Close })).toBeNull();
+});

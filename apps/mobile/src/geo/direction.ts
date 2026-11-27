@@ -1,4 +1,4 @@
-import type { LatLng } from './types';
+import type { LatLng } from '@chidock/shared/mobile';
 
 export enum CompassDirection {
   North = 'north',

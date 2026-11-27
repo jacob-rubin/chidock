@@ -5,5 +5,5 @@ export function formatDistance(meters: number): string {
     return `${roundedMeters} m`;
   }
 
-  return `${(meters / 1000).toFixed(1)} km`;
+  return `${(roundedMeters / 1000).toFixed(1)} km`;
 }

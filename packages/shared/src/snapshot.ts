@@ -3,8 +3,9 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-/** A snapshot older than this many seconds is stale (the refresh job is likely failing). */
-export const STALE_SNAPSHOT_SECONDS = 600;
+import { STALE_SNAPSHOT_SECONDS } from './stale.js';
+
+export { STALE_SNAPSHOT_SECONDS };
 
 const nonNegativeInt = z.int().nonnegative();
 

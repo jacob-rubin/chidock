@@ -21,16 +21,47 @@ export interface BannerProps {
   body?: string;
   actionLabel?: string;
   actionIcon?: IconName;
+  actionAccessibilityLabel?: string;
   onAction?: () => void;
   linkLabel?: string;
   onLink?: () => void;
 }
 
+interface BannerToneStyle {
+  iconBackground: string;
+  iconColor: string;
+  surface: 'glass' | 'warning';
+}
+
+const toneStyles: Record<BannerTone, BannerToneStyle> = {
+  [BannerTone.Info]: {
+    iconBackground: colors.fillControl,
+    iconColor: colors.white,
+    surface: 'glass',
+  },
+  [BannerTone.Warning]: {
+    iconBackground: colors.warning,
+    iconColor: colors.ink,
+    surface: 'warning',
+  },
+  [BannerTone.Riding]: {
+    iconBackground: colors.riding,
+    iconColor: colors.white,
+    surface: 'glass',
+  },
+  [BannerTone.Dropoff]: {
+    iconBackground: colors.dropoff,
+    iconColor: colors.white,
+    surface: 'glass',
+  },
+};
+
 function BannerAction({
   actionLabel,
   actionIcon,
+  actionAccessibilityLabel,
   onAction,
-}: Pick<BannerProps, 'actionLabel' | 'actionIcon' | 'onAction'>) {
+}: Pick<BannerProps, 'actionLabel' | 'actionIcon' | 'actionAccessibilityLabel' | 'onAction'>) {
   if (actionLabel) {
     return (
       <Pressable
@@ -55,7 +86,7 @@ function BannerAction({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={actionIcon}
+        accessibilityLabel={actionAccessibilityLabel}
         onPress={onAction}
         style={({ pressed }) => [styles.roundAction, pressed && styles.pressed]}
       >
@@ -74,28 +105,17 @@ export function Banner({
   body,
   actionLabel,
   actionIcon,
+  actionAccessibilityLabel,
   onAction,
   linkLabel,
   onLink,
 }: BannerProps) {
-  const warning = tone === BannerTone.Warning;
-  const iconBackground =
-    tone === BannerTone.Riding
-      ? colors.riding
-      : tone === BannerTone.Dropoff
-        ? colors.dropoff
-        : warning
-          ? colors.warning
-          : colors.fillControl;
+  const toneStyle = toneStyles[tone];
   const content = (
     <>
       <View style={styles.row}>
-        <View style={[styles.iconCircle, { backgroundColor: iconBackground }]}>
-          <Icon
-            name={warning ? IconName.Warning : icon}
-            size={21}
-            color={warning ? colors.ink : colors.white}
-          />
+        <View style={[styles.iconCircle, { backgroundColor: toneStyle.iconBackground }]}>
+          <Icon name={icon} size={21} color={toneStyle.iconColor} />
         </View>
         <View style={styles.copy}>
           <AppText style={styles.title}>{title}</AppText>
@@ -105,7 +125,12 @@ export function Banner({
             </AppText>
           ) : null}
         </View>
-        <BannerAction actionLabel={actionLabel} actionIcon={actionIcon} onAction={onAction} />
+        <BannerAction
+          actionLabel={actionLabel}
+          actionIcon={actionIcon}
+          actionAccessibilityLabel={actionAccessibilityLabel}
+          onAction={onAction}
+        />
       </View>
       {linkLabel ? (
         <Pressable accessibilityRole="link" onPress={onLink} style={styles.link}>
@@ -121,7 +146,7 @@ export function Banner({
     </>
   );
 
-  if (warning) {
+  if (toneStyle.surface === 'warning') {
     return (
       <View style={[styles.surface, styles.warning]}>
         <LinearGradient

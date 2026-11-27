@@ -2,6 +2,7 @@ module.exports = {
   preset: 'jest-expo',
   testMatch: ['<rootDir>/test/**/*.test.ts?(x)'],
   moduleNameMapper: {
+    '^@chidock/shared/mobile$': '<rootDir>/../../packages/shared/src/mobile.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transformIgnorePatterns: [

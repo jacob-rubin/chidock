@@ -142,25 +142,40 @@ export class AppleMapsProvider implements MapsProvider {
 function toDirections(body: z.output<typeof DirectionsResponseSchema>): Directions {
   const route = body.routes[0];
   if (!route) throw new MapsUpstreamError('No route found');
+  const polyline: Directions['polyline'] = [];
   const steps = route.stepIndexes.map((index) => {
     const step = body.steps[index];
     if (!step) throw new MapsUpstreamError('Apple Maps directions response was malformed');
-    return step;
+    const path = body.stepPaths[step.stepPathIndex] ?? [];
+    return {
+      instruction: step.instructions ?? '',
+      distanceMeters: step.distanceMeters,
+      pathIndex: appendPath(polyline, path),
+    };
   });
-  const polyline: Array<[number, number]> = [];
-  for (const step of steps) {
-    for (const { latitude, longitude } of body.stepPaths[step.stepPathIndex] ?? []) {
-      const last = polyline.at(-1);
-      if (last?.[0] !== latitude || last[1] !== longitude) polyline.push([latitude, longitude]);
-    }
-  }
   return {
     distanceMeters: route.distanceMeters,
     durationSeconds: route.durationSeconds,
     polyline,
-    steps: steps.map((step) => ({
-      instruction: step.instructions ?? '',
-      distanceMeters: step.distanceMeters,
-    })),
+    steps,
   };
+}
+
+/**
+ * Appends a step's path to the polyline, skipping repeated points, and returns the index where
+ * the step starts. A step with no points of its own starts where the line so far ends.
+ */
+function appendPath(
+  polyline: Directions['polyline'],
+  path: ReadonlyArray<z.output<typeof LocationSchema>>,
+): number {
+  const isNew = ({ latitude, longitude }: z.output<typeof LocationSchema>) => {
+    const last = polyline.at(-1);
+    return last?.[0] !== latitude || last[1] !== longitude;
+  };
+  const start = path[0] && isNew(path[0]) ? polyline.length : Math.max(0, polyline.length - 1);
+  for (const point of path) {
+    if (isNew(point)) polyline.push([point.latitude, point.longitude]);
+  }
+  return start;
 }

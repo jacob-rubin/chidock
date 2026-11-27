@@ -54,8 +54,13 @@ describe('GET /v1/trip', () => {
     expect(body.legs.map((leg: { kind: string }) => leg.kind)).toEqual(['walk', 'ride', 'walk']);
     expect(body.legs[0]).toMatchObject({
       from: ORIGIN,
-      steps: [{ instruction: 'Walk to destination', distanceMeters: expect.any(Number) }],
+      steps: [
+        { instruction: 'Walk to destination', distanceMeters: expect.any(Number), pathIndex: 0 },
+      ],
     });
+    for (const leg of body.legs) {
+      expect(leg.steps).toEqual([expect.objectContaining({ pathIndex: 0 })]);
+    }
     expect(body.legs[0].polyline[0]).toEqual([ORIGIN.lat, ORIGIN.lng]);
     expect(body.totals.distanceMeters).toBe(
       body.legs.reduce(

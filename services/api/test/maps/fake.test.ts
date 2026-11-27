@@ -27,7 +27,7 @@ describe('FakeMapsProvider.directions', () => {
         [LOOP.lat, LOOP.lng],
         [to.lat, to.lng],
       ],
-      steps: [{ instruction: 'Walk to destination', distanceMeters: distance }],
+      steps: [{ instruction: 'Walk to destination', distanceMeters: distance, pathIndex: 0 }],
     });
     expect(distance).toBe(1300);
   });
@@ -36,7 +36,9 @@ describe('FakeMapsProvider.directions', () => {
     const result = await fake().maps.directions(LOOP, to, TransportType.Cycling);
     expect(result.distanceMeters).toBe(1300);
     expect(result.durationSeconds).toBe(Math.round(1300 / 4.5));
-    expect(result.steps).toEqual([{ instruction: 'Ride to destination', distanceMeters: 1300 }]);
+    expect(result.steps).toEqual([
+      { instruction: 'Ride to destination', distanceMeters: 1300, pathIndex: 0 },
+    ]);
   });
 });
 

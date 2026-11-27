@@ -44,7 +44,7 @@ function noTrip(outcome: TripOutcome): TripResult {
   };
 }
 
-async function fetchLeg(
+export async function fetchLeg(
   maps: MapsProvider,
   kind: LegKind,
   from: LatLng,

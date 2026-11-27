@@ -240,11 +240,18 @@
                 },
                 "distanceMeters": {
                   "type": "number"
+                },
+                "pathIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Index in this leg's polyline where the step starts"
                 }
               },
               "required": [
                 "instruction",
-                "distanceMeters"
+                "distanceMeters",
+                "pathIndex"
               ]
             }
           }
@@ -578,11 +585,18 @@
                 },
                 "distanceMeters": {
                   "type": "number"
+                },
+                "pathIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Index in this leg's polyline where the step starts"
                 }
               },
               "required": [
                 "instruction",
-                "distanceMeters"
+                "distanceMeters",
+                "pathIndex"
               ],
               "additionalProperties": false
             }
@@ -1152,6 +1166,113 @@
                   },
                   "required": [
                     "places"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/directions": {
+      "get": {
+        "summary": "Directions for one leg",
+        "description": "One walk or ride leg from from to to, for trip-mode reroutes. The points must be at most 25 km apart.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d+)?,-?\\d{1,3}(\\.\\d+)?$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "description": "Start as \"lat,lng\""
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d+)?,-?\\d{1,3}(\\.\\d+)?$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "description": "End as \"lat,lng\""
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "walk",
+                "ride"
+              ]
+            },
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "description": "walk uses walking directions; ride uses cycling directions"
+          }
+        ],
+        "security": [
+          {
+            "AppCheck": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "leg": {
+                      "$ref": "#/components/schemas/TripLeg"
+                    }
+                  },
+                  "required": [
+                    "leg"
                   ],
                   "additionalProperties": false
                 }

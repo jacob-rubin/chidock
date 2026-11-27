@@ -55,7 +55,7 @@ export class FakeMapsProvider implements MapsProvider {
           [from.lat, from.lng],
           [to.lat, to.lng],
         ],
-        steps: [{ instruction: INSTRUCTION[transport], distanceMeters }],
+        steps: [{ instruction: INSTRUCTION[transport], distanceMeters, pathIndex: 0 }],
       };
     });
   }

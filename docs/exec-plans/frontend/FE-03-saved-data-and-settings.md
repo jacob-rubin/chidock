@@ -20,19 +20,23 @@ The Settings rows "Add commute" and "Station data" come in FE-04, which owns pla
 
 ## Progress
 
-- [ ] Confirm FE-00 is `done`; create `codex/fe-03-saved-data-and-settings` from an up-to-date `main`; `pnpm test` passes (baseline).
-- [ ] Install `zustand`, `@react-native-async-storage/async-storage`, `zod`, `expo-crypto`.
-- [ ] Settings store (defaults, clamping, persistence, invalid stored data): red, then green.
-- [ ] Commute rules (`labelsFromName`, `commuteIcon`, `savedPlaces`, name validation): red, then green.
-- [ ] Commute store (add, rename, delete, limit of 10, persistence): red, then green.
-- [ ] Settings sheet (`app/settings.tsx` and `src/settings/` components): render tests red, then green.
-- [ ] Commute edit sheet (`app/commute/[id].tsx`): red, then green.
-- [ ] Placeholder settings button; simulator check of persistence; `ios:check` passes.
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [x] (2026-11-27 23:12Z) Confirmed FE-00 is `done`; created `codex/fe-03-saved-data-and-settings` from an up-to-date `main` (b42a22c); baseline mobile tests pass (21 suites, 127 tests).
+- [x] (2026-11-27 23:13Z) Installed `zustand`, `@react-native-async-storage/async-storage`, `zod`, `expo-crypto` (versions in Artifacts and Notes).
+- [x] (2026-11-27 23:15Z) Settings store (defaults, clamping, persistence, invalid stored data): red, then green.
+- [x] (2026-11-27 23:16Z) Commute rules (`labelsFromName`, `commuteIcon`, `savedPlaces`, name validation): red, then green.
+- [x] (2026-11-27 23:17Z) Commute store (add, rename, delete, limit of 10, persistence): red, then green.
+- [x] (2026-11-27 23:19Z) Settings sheet (`app/settings.tsx` and `src/settings/` components): render tests red, then green.
+- [x] (2026-11-27 23:20Z) Commute edit sheet (`app/commute/[id].tsx`): red, then green.
+- [x] (2026-11-27 23:27Z) Placeholder settings button; simulator check of persistence; `ios:check` passes. The stepper's VoiceOver value fix found in the simulator went through its own red-green cycle.
+- [x] (2026-11-27 23:29Z) Ran every check in Validation and Acceptance, recorded evidence, updated the index, and opened the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- jest-expo's automatic native mock makes `expo-crypto`'s `randomUUID()` return `undefined` (the first green run of the commute store showed `"id": undefined`). Store tests mock `expo-crypto` with Node's `crypto.randomUUID`.
+- iOS turns an `accessibilityValue` of `{ min, max, now }` into a percentage: VoiceOver read the stepper buttons as "11%" at a value of 2. Adding `text: String(value)` makes it read "2"; the render test now asserts the text value.
+- ESLint's `no-require-imports` rejects `require()` inside `jest.mock` factories; the tests use `jest.requireActual` instead.
+- Inside the agent sandbox, Jest needs `--no-watchman` (Watchman fails with `fchmod ... Operation not permitted`), and three API tests fail because they bind local ports (`listen EPERM`), as EP-11 recorded. Outside the sandbox, `pnpm test` passes in every package.
+- This machine's Xcode has no `Simulator.app`; the simulator window is `/Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
 
 ## Decision Log
 
@@ -43,10 +47,19 @@ None yet.
 - Decision: Commute icons are derived from the start label: "Home" gets the home icon on `accent`, "Work" the briefcase on `dropoff`, anything else a pin on `fillControl`. Rationale: matches the design's chips and list without an icon picker. Date: 2026-11-26.
 - Decision: At most 10 saved commutes; names are 1 to 40 characters after trimming. Rationale: keeps the home chips and lists usable; the design shows two. Date: 2026-11-26.
 - Decision: Tapping a commute in Settings opens a small edit sheet (rename or delete) that the design does not show; it reuses the design's field, button, and list styles. Rationale: the design's rows have chevrons, and users need a way to fix or remove a commute. Date: 2026-11-26.
+- Decision: `createValidatedStorage(schema)` takes no `defaults` argument. A missing key, unreadable storage, bad JSON, or data failing the schema loads as `null`, and the store keeps the defaults it was created with. Rationale: same result as returning the defaults, but a change made before loading finishes is never overwritten with defaults. Date: 2026-11-27.
+- Decision: The stored shape is Zustand's persist envelope, `{ "state": {...}, "version": 1 }`, and the schema requires `version` to be `1`. Rationale: this is the `version: 1` field the plan asks for, without a second wrapper. Date: 2026-11-27.
+- Decision: Store errors other than name errors are a string enum, `CommuteStoreError { Limit = 'limit', NotFound = 'not_found' }`. `renameCommute` returns the same result type as `addCommute`, with `NotFound` for an unknown ID. Rationale: STYLE.md prefers string enums to literal unions; the wire value `'limit'` is unchanged. Date: 2026-11-27.
+- Decision: `setMinBikes` and `setMinDocks` ignore `NaN` and keep the current value. Rationale: rounding and clamping cannot turn `NaN` into a valid threshold. Date: 2026-11-27.
+- Decision: Both sheets use `SheetBackground` (`src/settings/`), the design's glass gradient over `mapBase`, with a full-height form-sheet detent. Save closes the edit sheet. Deleting closes it through the same effect that closes it for an unknown ID. That effect waits for the commute store to load (`useHydrated` in `src/storage/`), so opening a commute link at launch does not close the sheet early. Rationale: one close path, and no false "unknown" before loading finishes. Date: 2026-11-27.
+- Decision: "Delete commute" is a `Pressable` with `danger` text inside the edit sheet. Rationale: `Button`'s Text kind is always `accentText`, and `src/ui` belongs to FE-00. Date: 2026-11-27.
+- Decision: The placeholder's settings button has no automated test. It was checked in the simulator. Rationale: FE-00's placeholder screen is temporary (FE-04 replaces it), and testing it means rendering the API provider and query client for one `router.push`. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 
-Not started.
+Done. Thresholds and saved commutes persist on the device through validated Zustand stores, and the commute rules FE-04 and FE-05 need are in place. The Settings sheet and the commute edit sheet work in the simulator: minimums set to 3 and 1 survived a force-quit and relaunch, and a rename saved from the edit sheet showed up in the list. The "Add commute" and "Station data" rows remain for FE-04, as planned.
+
+Lessons: write the persist stubs with a no-op storage from the start, so a red run fails on assertions instead of a missing `persist` API (the first settings-store red run was a setup error and was redone). Checking VoiceOver output in the simulator caught the percentage problem, which the Jest render tests could not show.
 
 ## Context and Orientation
 
@@ -138,6 +151,24 @@ Rule examples (each is a test case):
 | `validateName('   ')`, a 41-character name | `Empty`, `TooLong` |
 
 Test coordinates use the Loop and Navy Pier only. Record installed versions of `zustand`, `zod`, `@react-native-async-storage/async-storage`, and `expo-crypto`.
+
+**Installed versions.** `zustand` 5.1.0, `zod` 4.6.7 (same as the backend), `@react-native-async-storage/async-storage` 2.2.0, `expo-crypto` 58.0.9.
+
+**Red evidence** (`pnpm --filter @chidock/mobile exec jest --no-watchman <path>`, against stubs that return defaults or render nothing):
+
+- `test/storage/settingsStore.test.ts`: 2 failed, 6 passed. Clamping received the default `2`, and persistence read `null` from `chidock.settings.v1`. The four fallback cases passed against the stub because it never reads storage; they guard the real loader.
+- `test/storage/commuteRules.test.ts`: 12 failed, 2 passed (the passing ones are the constants). For example, `validateName('   ')` returned `null`.
+- `test/storage/commutesStore.test.ts`: 9 failed, 3 passed. The stub's `addCommute` returned `limit`.
+- `test/settings/SettingsScreen.test.tsx`: 7 failed ("Unable to find an element with text: Settings", etc.). The later VoiceOver fix failed with "Received … {"max": 20, "min": 1, "now": 4}" before `text` was added.
+- `test/settings/CommuteEditScreen.test.tsx`: 6 failed ("Unable to find an element with text: Edit commute"; `router.back` called 0 times for an unknown ID).
+
+**Green evidence.**
+
+- `pnpm lint`: `All matched files use Prettier code style!`, ESLint clean. `pnpm typecheck`: every package `Done`.
+- `pnpm test` (outside the sandbox): shared 156, e2e 81, refresh-job 64, mobile 26 suites / 174 tests, API 275, all passed.
+- `pnpm --filter @chidock/mobile run ios:check`: `PASS ios build`.
+
+**Simulator check** (iPhone 18 Pro, iOS 27.0, `pnpm ios`). Opened Settings from the placeholder's sliders button. Pressed "+" on bikes (2 → 3) and "−" on docks (2 → 1); "Decrease minimum docks" then reported disabled. Pressed Done, ran `xcrun simctl terminate booted com.jacobrubin.chidock` and `xcrun simctl launch booted com.jacobrubin.chidock`, and reopened Settings: bikes 3, docks 1, docks "−" disabled. AsyncStorage on the device held `{"state":{"minBikes":3,"minDocks":1,"welcomeSeen":false},"version":1}`. With two commutes seeded into the simulator's AsyncStorage ("Home → Work" and "Work → Home", West Loop and River North), the sheet matched `docs/design/screens/settings.png` without the FE-04 rows. It showed the large title and blue Done pill, uppercase section headers, both steppers (blue 3, orange 1) in one grouped card with a separator, the caption copy, and commute rows with a blue home icon and an orange briefcase, name, subtitle ("West Loop to River North"), and chevron. Tapping "Home → Work" opened "Edit commute" with the name filled in and Save disabled. Renaming it to "Weekday ride" and saving closed the sheet, and the row showed "Weekday ride" with the same icon and subtitle.
 
 ## Interfaces and Dependencies
 

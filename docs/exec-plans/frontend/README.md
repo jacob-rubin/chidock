@@ -24,7 +24,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | FE | Title | Depends on | Owned paths | Human steps | Status |
 | --- | --- | --- | --- | --- | --- |
 | [FE-00](FE-00-mobile-foundation.md) | Mobile app foundation | EP-14 | `apps/mobile/**` except the paths owned by FE-01 and FE-03 to FE-07 below | Y | done |
-| [FE-01](FE-01-api-client-and-app-check.md) | API client, App Check, and error states | FE-00 | `apps/mobile/src/api/**`, `src/appcheck/**`, `src/config/**`, `src/ui/ServerErrorCard.tsx`, `apps/mobile/firebase/**`, and their tests | Y | not started |
+| [FE-01](FE-01-api-client-and-app-check.md) | API client, App Check, and error states | FE-00 | `apps/mobile/src/api/**`, `src/appcheck/**`, `src/config/**`, `src/ui/ServerErrorCard.tsx`, `apps/mobile/firebase/**`, and their tests | Y | in progress |
 | [FE-02](FE-02-directions-and-step-positions.md) | Backend: directions endpoint and step positions | EP-14 | `services/api/src/routes/v1/directions.ts`, `services/api/src/services/directionsService.ts`, `services/api/test/directions/**` | N | not started |
 | [FE-03](FE-03-saved-data-and-settings.md) | On-device settings, saved commutes, and Settings screen | FE-00 | `apps/mobile/src/storage/**`, `src/settings/**`, `app/settings.tsx`, `app/commute/**`, and their tests (FE-04 adds the "Add commute" and "Station data" rows) | N | not started |
 | [FE-04](FE-04-home-search-and-location.md) | Home map, location, and search | FE-01, FE-03 | `app/(map)/_layout.tsx`, `app/(map)/index.tsx`, `app/welcome.tsx`, `app/search.tsx`, `app/plan.tsx`, `src/home/**`, `src/search/**`, `src/location/**`, `src/map/**`, `src/journey/**`, `test/setup.ts`, and their tests | N | not started |

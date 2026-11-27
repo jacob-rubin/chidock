@@ -14,23 +14,36 @@ To see it working: run the app in the simulator against the dev API. FE-00's pla
 
 ## Progress
 
-- [ ] Confirm FE-00 is `done`; create `codex/fe-01-api-client-and-app-check` from an up-to-date `main`; `pnpm test` passes (baseline).
-- [ ] Generated API types: `api:types` script and the up-to-date test (red with an empty `schema.d.ts`, green after generating).
-- [ ] Wire enums (`TripOutcome`, `TripWarning`, `StationMode`, `LegKind`, `ApiErrorCode`) and their parity test against `docs/api/openapi.json`: red, then green.
-- [ ] App config resolution (`extra.appEnv`, `extra.apiBaseUrl`; production without a URL fails) and `getAppConfig`: red, then green.
-- [ ] Error mapping (`toApiFailure`, `isRetryable`): red, then green, including the privacy assertions.
-- [ ] API client (paths, query strings, App Check header, timeout): red, then green.
-- [ ] Snapshot age tracking: red, then green.
-- [ ] App Check provider choice and initialization; Firebase config plugins and placeholder plist; `ios:check` passes.
-- [ ] `ServerErrorCard` and `failureCopy`: red, then green.
-- [ ] Query client, `ApiProvider`, and the placeholder status line.
+- [x] (2026-11-27 16:40Z) FE-00 merged to `main` in pull request #31 (its index row is `done`); fast-forwarded `main` to `b3316ed` and created `codex/fe-01-api-client-and-app-check`. Baseline `pnpm test` exits 0 outside the sandbox (app 11 suites / 39 tests; shared 156, e2e 81, refresh job 64, API 261).
+- [x] (2026-11-27 16:48Z) Installed `openapi-fetch`, `@tanstack/react-query`, `@react-native-firebase/app`, `@react-native-firebase/app-check`, and `openapi-typescript` (versions in Artifacts and Notes).
+- [x] (2026-11-27 16:49Z) Generated API types: red 1 failed ("src/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types") against an empty `schema.d.ts`; `api:types` wrote 575 lines; green 1 passed.
+- [x] (2026-11-27 16:50Z) Wire enums: red 5 failed (each value list differed from the document's) with empty enums; green 5 passed.
+- [x] (2026-11-27 16:52Z) App config resolution and `getAppConfig`: red 14 failed / 3 passed against stubs (the passes were FE-00's bundle-identifier and dark-only checks and the empty-token case, which a stub returning `null` satisfies); green 17 passed. The tests also cover the Firebase file choice, development-only local networking, the React Native Firebase plugins, and `useFrameworks: 'dynamic'` (see Surprises).
+- [x] (2026-11-27 16:53Z) Error mapping: red 24 failed / 6 passed against the all-`Unavailable` stub (the passes were the unreadable-body row, the four non-retryable kinds, and the privacy guard, which a stub that copies nothing satisfies); green 30 passed.
+- [x] (2026-11-27 16:54Z) Snapshot age tracking: red 5 failed / 1 passed ("no age yet" matches the `null` stub); green 6 passed, including the 10-second re-render with fake timers.
+- [x] (2026-11-27 16:55Z) API client: red 9 failed / 1 passed (the timer-cleared check passes when no timer is started) against a client that resolves `{}`; green 10 passed. `pnpm run typecheck` passes.
+- [x] (2026-11-27 16:58Z) App Check provider choice and initialization: red 6 failed against stubs (the first attempt used dynamic `import()`, which this Jest setup cannot run, so it did not count; the tests now load a fresh module with `jest.isolateModules`); green 6 passed.
+- [x] (2026-11-27 17:00Z) Firebase config plugins and placeholder plist: red 1 failed ("points at a Google services file for this bundle identifier": the file did not exist); green 18 passed in `test/config`; `plutil -lint` reports the placeholder OK. Added the `.gitignore` rules and `.env.example`.
+- [x] (2026-11-27 17:29Z) `pnpm --filter @chidock/mobile run ios:check` (outside the sandbox, placeholder plist, no real Firebase file) ended with `PASS ios build` and exit 0; prebuild and `pod install` accepted the dynamic frameworks, and the "[RNFB] Embed Firebase SPM Frameworks" phase ran.
+- [x] (2026-11-27 17:02Z) `ServerErrorCard` and `failureCopy`: red 11 failed against a `null` component and empty copy; green 11 passed.
+- [x] (2026-11-27 17:04Z) Query client: red 3 failed against a client that always retries; green 3 passed. Added `ApiProvider`/`useApi`, App Check start-up and the provider in `app/_layout.tsx`, and the placeholder status line. App suite 20 suites / 126 tests; `pnpm lint` and `pnpm typecheck` pass.
+- [x] (2026-11-27 17:06Z) Validation 2: changing `TripLeg.kind` to include `scooter` in `docs/api/openapi.json` failed 2 tests (`LegKind` parity and "schema.d.ts is out of date"); restoring the file from a backup made all 6 contract tests pass.
+- [x] (2026-11-27 17:36Z) Launched the placeholder build with `pnpm ios` on the iPhone 18 Pro simulator: the app starts with Firebase linked and shows the "Can't verify this app" card with a working "Try again" button, as expected with the placeholder config and no debug token. This proves the native wiring and the App Check failure path; the connected and offline states need the human steps below.
 - [ ] (Human) Download the dev `GoogleService-Info.plist`; create and register a debug token.
-- [ ] Manual simulator checks against dev: connected, offline, and unregistered-token states.
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [ ] Manual simulator checks against dev: connected, offline, and unregistered-token states (Validation 4 to 6).
+- [x] (2026-11-27 17:40Z) Ran the automated checks in Validation and Acceptance (1, 2, 3, 7) and `scripts/ci/check.sh` (exit 0); recorded evidence below; set the index row to `in progress` because the human steps remain; opened the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- React Native Firebase 27 (the latest major) distributes the Firebase Apple SDK only through Swift Package Manager and requires dynamic frameworks: its Podfile hook `rnfirebase_fail_if_spm_static_linkage!` fails `pod install` under `use_frameworks! :linkage => :static`, and its README says to use `expo-build-properties` `ios.useFrameworks: "dynamic"`. The plan's `'static'` would not build, so `app.config.ts` uses `'dynamic'` (Idempotence and Recovery: follow the module's documented workaround).
+- openapi-fetch wraps response types in `Readable<T>`, whose array mapping widens tuples, so the `/v1/trip` result types `polyline` as `number[][]` while `components['schemas']['Trip']` has `[number, number][]`. `client.ts` narrows that one result with `as Trip`, which TypeScript still checks for compatibility.
+- `openapi-typescript@7` declares a peer dependency on TypeScript 5; the repo uses TypeScript 6. Generation works and the up-to-date test passes, so this is only a `pnpm peers check` warning.
+- Adding `openapi-typescript` made pnpm re-key existing lockfile entries from `supports-color@8.1.1` to `supports-color@10.2.2` peer suffixes; no package versions changed, but the lockfile diff is large.
+- Jest inside the agent sandbox fails to start Watchman (`fchmod ... Operation not permitted`); running `jest --no-watchman` avoids it. The API's server tests also need to bind a port, so the root `pnpm test` runs outside the sandbox, as EP-11 recorded.
+- TanStack Query's `refetchOnReconnect` needs a network-state source in React Native (its `onlineManager` listens for browser `online` events). The plan lists no such library (for example `expo-network`), so reconnects are not detected automatically yet; "Try again" and refetch on app focus cover recovery. FE-04 can add a network listener if the home screen needs it.
+- `xcodebuild -quiet` prints "error: the following command failed with exit code 0 but produced no further output" (12 times) after compile steps that emitted only third-party warnings; the build still succeeds and `ios:check` exits 0.
+- `pnpm ios` reused the `ios:check` build and installed it, but the deep link it sent did not open the app. `xcrun simctl launch booted com.jacobrubin.chidock` followed by `xcrun simctl openurl booted 'exp+chidock://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'` loaded the bundle.
+- Validation 7's `git grep -n "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=."` always matches this plan's own text (the check itself and `=<uuid>`) and FE-07's all-zero throwaway value. Scoped to the app, `git grep -n --untracked "EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN=." -- apps/mobile` finds nothing.
 
 ## Decision Log
 
@@ -40,10 +53,17 @@ None yet.
 - Decision: Firebase config files are not committed. `apps/mobile/firebase/placeholder/GoogleService-Info.plist` holds well-formed fake values so native builds and tests work without credentials; real files live in gitignored `apps/mobile/firebase/dev/` and `apps/mobile/firebase/prod/`, or come from the `GOOGLE_SERVICE_INFO_PLIST` environment variable in EAS builds (FE-07). Rationale: the files carry a Google API key and project identifiers; keeping them out of git follows the secrets guardrail, and the placeholder keeps `ios:check` credential-free. Date: 2026-11-26.
 - Decision: Requests time out after 10 seconds. Rationale: a commuter on a weak signal should see the retry card quickly; the API's own upstream calls finish well within that. Date: 2026-11-26.
 - Decision: Rate-limit (429) and App Check (401) failures reuse the "Can't reach ChiDock" card layout with their own title and body. Rationale: the design has one error card; these failures need different advice. Date: 2026-11-26.
+- Decision: `StationMode` is defined in `src/api/types.ts` as the plan says, with a parity test against the OpenAPI document, even though `packages/shared/src/selection.ts` has an identical enum. Rationale: `@chidock/shared/mobile` does not export it, and changing the shared package is outside this plan's paths; a later plan can re-export the shared enum. Date: 2026-11-27.
+- Decision: `ApiFailure` takes no `cause`; `toApiFailure` recognizes the timeout and token failures through two small error classes in `errors.ts` (`RequestTimeoutError`, `AppCheckTokenError`). Rationale: a thrown `TypeError` or server message can contain the request URL and coordinates, and nothing printable may carry them. Date: 2026-11-27.
+- Decision: Only development builds use a debug token: `getAppConfig` returns `appCheckDebugToken: null` in production, and `initAppCheck` omits the `debugToken` key when it is null. Rationale: the token is for the simulator only (TD-26). Date: 2026-11-27.
+- Decision: `snapshotStatus.ts` keeps the newest snapshot by `fetchedAt`, and its logic lives in `createSnapshotStore()` so tests get a fresh store; the exported `recordSnapshot`, `snapshotAge`, and `useSnapshotAge` use one app-wide instance. Rationale: a slow response can carry an older snapshot than one already shown. Date: 2026-11-27.
+- Decision: Query retries use a function that allows at most two retries for retryable kinds other than rate limits and never retries errors that are not `ApiFailure`s. A unit test covers it although the plan listed no test for the query layer. Rationale: it is behavior every screen depends on. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 
-Not started.
+2026-11-27, code complete; human steps outstanding. The app has a typed API client generated from the contract, App Check on every request, failures reduced to eight kinds with no URLs or coordinates in them, snapshot age tracking, TanStack Query with a bounded retry policy, and the "Can't reach ChiDock" card with rate-limit and App Check variants. The placeholder build compiles and launches with Firebase linked, and shows the App Check card. The connected and offline states against dev (Validation 4 and 5) and the unregistered-token check against the real dev Firebase app (Validation 6) wait for the owner to download the dev config and register a debug token; set the index row to `done` after they pass.
+
+Lessons: React Native Firebase 27 needs dynamic frameworks, which the plan did not anticipate; it built cleanly with Expo SDK 58. Writing the failure mapping before the client kept the client small, because every error path goes through `toApiFailure`.
 
 ## Context and Orientation
 
@@ -163,6 +183,35 @@ All steps repeat safely. Regenerating `schema.d.ts` is deterministic. A wrong or
 Record: installed versions of `openapi-fetch`, `openapi-typescript`, `@tanstack/react-query`, `@react-native-firebase/app`, `@react-native-firebase/app-check`; red and green summaries; the exact modular App Check function names used (they changed across React Native Firebase majors); screenshots of the three placeholder states.
 
 Never paste the debug token, a request URL with coordinates, or the contents of a real `GoogleService-Info.plist` here.
+
+**Installed versions** (2026-11-27): `openapi-fetch` 0.17.0, `openapi-typescript` 7.13.0 (dev), `@tanstack/react-query` 5.108.4, `@react-native-firebase/app` 27.2.0, `@react-native-firebase/app-check` 27.2.0.
+
+**Modular App Check API used (React Native Firebase 27):** `getApp()` from `@react-native-firebase/app`; `new ReactNativeFirebaseAppCheckProvider()` and `provider.configure({ apple: { provider: 'debug' | 'appAttest', debugToken? } })`; `initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true })`, which returns the `AppCheck` instance synchronously in v27; `getToken(appCheck, false)`, which resolves `{ token, expireTimeMillis }`.
+
+**Red and green** (`pnpm exec jest --no-watchman <file>` in `apps/mobile`):
+
+| Increment | Red | Green |
+| --- | --- | --- |
+| `test/api/schema.test.ts` | 1 failed: "src/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types" | 1 passed |
+| `test/api/types.test.ts` | 5 failed | 5 passed |
+| `test/config/appConfig.test.ts`, `test/config/env.test.ts` | 14 failed, 3 passed | 17 passed |
+| `test/api/errors.test.ts` | 24 failed, 6 passed | 30 passed |
+| `test/api/snapshotStatus.test.ts` | 5 failed, 1 passed | 6 passed |
+| `test/api/client.test.ts` | 9 failed, 1 passed | 10 passed |
+| `test/appcheck/appCheck.test.ts` | 6 failed | 6 passed |
+| Placeholder plist (`appConfig.test.ts`) | 1 failed (file missing) | `test/config` 18 passed |
+| `test/ui/ServerErrorCard.test.tsx` | 11 failed | 11 passed |
+| `test/api/queryClient.test.ts` | 3 failed | 3 passed |
+
+Tests that passed against a stub did so because the stub's default happened to be the right answer (for example `null` before any snapshot, or a stub that copies nothing satisfying the privacy guard); Progress names each one.
+
+**Validation run** (2026-11-27 17:40Z):
+
+- 1: `pnpm lint` and `pnpm typecheck` pass; `pnpm test` (outside the sandbox) passes with app 20 suites / 126 tests, shared 156, e2e 81, refresh job 64, API 261. `bash scripts/ci/check.sh` exits 0, including the frozen-lockfile install and the Firestore emulator integration tests.
+- 2: adding `scooter` to `TripLeg.kind` in `docs/api/openapi.json` failed 2 tests (`LegKind` parity and the schema up-to-date test); restoring the file passed all 6.
+- 3: `ios:check` printed `PASS ios build` with only the placeholder plist present.
+- 4 to 6: not run yet (human steps). The placeholder build shows "Can't verify this app" in the simulator.
+- 7: `git check-ignore -v --no-index` matches `apps/mobile/firebase/dev/`, `apps/mobile/firebase/prod/`, and `apps/mobile/.env.local`; `apps/mobile/.env.example` and the placeholder plist are not ignored. The scoped token grep finds nothing (see Surprises).
 
 ## Interfaces and Dependencies
 

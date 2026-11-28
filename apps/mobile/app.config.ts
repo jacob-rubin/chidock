@@ -89,6 +89,18 @@ export function createAppConfig(
       ['expo-build-properties', { ios: { deploymentTarget: '18.4', useFrameworks: 'dynamic' } }],
       '@react-native-firebase/app',
       '@react-native-firebase/app-check',
+      // When In Use only: trip mode follows the rider only while the app is open (TD-28).
+      [
+        'expo-location',
+        {
+          locationWhenInUsePermission:
+            "ChiDock uses your location to find bikes near you and follow your trip. It's never stored or logged.",
+          locationAlwaysAndWhenInUsePermission: false,
+          locationAlwaysPermission: false,
+          motionUsagePermission: false,
+          isIosBackgroundLocationEnabled: false,
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,

@@ -16,7 +16,8 @@ export interface PlaceResultsProps {
 
 /** The PLACES group: results, or the searching, empty, and failed states. */
 export function PlaceResults({ places, from, onChoose }: PlaceResultsProps) {
-  const list = places.isError ? null : places.data;
+  // A previous query's places stay on `data` while the next one loads. That is still searching.
+  const list = places.isError || places.isPlaceholderData ? null : places.data;
 
   return (
     <SettingsSection

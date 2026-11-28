@@ -51,10 +51,14 @@ export function resetLocationPermission(): void {
   usePermissionStore.setState({ status: null });
 }
 
-/** Shared by every caller; re-read on each return to the foreground since iOS Settings can change it. */
+/** The shared status. LocationBinder is what refreshes it. */
 export function useLocationPermission(): LocationPermissionState {
   const status = usePermissionStore((state) => state.status);
+  return { status, request };
+}
 
+/** One subscription for the app. iOS Settings can change the answer while we are backgrounded. */
+export function useBindLocationPermission(): void {
   useEffect(() => {
     if (usePermissionStore.getState().status === null) {
       void refresh();
@@ -66,6 +70,4 @@ export function useLocationPermission(): LocationPermissionState {
     });
     return () => subscription.remove();
   }, []);
-
-  return { status, request };
 }

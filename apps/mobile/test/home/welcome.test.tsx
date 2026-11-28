@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { shouldShowWelcome, useLaunchRouting } from '../../src/home/launch';
 import { WelcomeScreen } from '../../src/home/WelcomeScreen';
+import { LocationBinder } from '../../src/location/LocationBinder';
 import { LocationPermission, resetLocationPermission } from '../../src/location/permission';
 import { DEFAULT_SETTINGS, useSettings } from '../../src/storage/settingsStore';
 
@@ -13,6 +15,15 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
 }));
+
+function bindLocation({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <LocationBinder />
+      {children}
+    </>
+  );
+}
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
 const requestPermission = jest.mocked(Location.requestForegroundPermissionsAsync);
@@ -48,7 +59,7 @@ describe('shouldShowWelcome', () => {
 describe('useLaunchRouting', () => {
   test('opens the welcome once on first launch', async () => {
     getPermission.mockResolvedValue(permissionResponse('undetermined'));
-    const { rerender } = await renderHook(() => useLaunchRouting());
+    const { rerender } = await renderHook(() => useLaunchRouting(), { wrapper: bindLocation });
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/welcome'));
     await rerender({});
@@ -58,7 +69,7 @@ describe('useLaunchRouting', () => {
   test('stays home once the welcome was seen', async () => {
     getPermission.mockResolvedValue(permissionResponse('undetermined'));
     useSettings.setState({ welcomeSeen: true });
-    await renderHook(() => useLaunchRouting());
+    await renderHook(() => useLaunchRouting(), { wrapper: bindLocation });
 
     await waitFor(() => expect(getPermission).toHaveBeenCalled());
     expect(router.push).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
+import { PlanPurpose } from '../src/search/purpose';
 import { AddCommuteRow } from '../src/settings/AddCommuteRow';
 import { COMMUTE_ROW_TEXT_INSET, CommuteRow, EmptyCommutesRow } from '../src/settings/CommuteRow';
 import { SettingsHeader } from '../src/settings/SettingsHeader';
@@ -68,7 +69,9 @@ export default function SettingsScreen() {
           )}
           <AddCommuteRow
             disabled={commutes.length >= MAX_COMMUTES}
-            onPress={() => router.push({ pathname: '/plan', params: { purpose: 'commute' } })}
+            onPress={() =>
+              router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
+            }
           />
         </SettingsSection>
         <SettingsSection title="Station data">

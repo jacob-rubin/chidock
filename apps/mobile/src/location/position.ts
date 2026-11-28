@@ -26,15 +26,21 @@ function subscribeAppState(listener: () => void): () => void {
   return () => subscription.remove();
 }
 
-export function useAppActive(): boolean {
+function useAppActive(): boolean {
   return useSyncExternalStore(subscribeAppState, () => AppState.currentState !== 'background');
 }
 
-/** The latest position while location is granted and the app is open; kept in memory only. */
+/** The latest position while location is granted. LocationBinder is what watches. */
 export function useCurrentPosition(): LatLng | null {
   const granted = useLocationPermission().status === LocationPermission.Granted;
-  const active = useAppActive();
   const position = usePositionStore((state) => state.position);
+  return granted ? position : null;
+}
+
+/** The one watch. It runs while location is granted and the app is open. */
+export function useBindCurrentPosition(): void {
+  const granted = useLocationPermission().status === LocationPermission.Granted;
+  const active = useAppActive();
 
   useEffect(() => {
     if (!granted || !active) {
@@ -68,6 +74,4 @@ export function useCurrentPosition(): LatLng | null {
       subscription?.remove();
     };
   }, [granted, active]);
-
-  return granted ? position : null;
 }

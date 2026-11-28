@@ -6,6 +6,7 @@ import { Linking } from 'react-native';
 import { useApi } from '../../src/api/ApiProvider';
 import type { Place } from '../../src/api/types';
 import { OriginKind, useJourney } from '../../src/journey/journey';
+import { LocationBinder } from '../../src/location/LocationBinder';
 import { resetLocationPermission } from '../../src/location/permission';
 import { resetCurrentPosition } from '../../src/location/position';
 import { PlanScreen } from '../../src/search/PlanScreen';
@@ -53,6 +54,7 @@ async function renderPlan(purpose?: string) {
   jest.mocked(useLocalSearchParams).mockReturnValue(purpose ? { purpose } : {});
   await render(
     <QueryClientProvider client={client}>
+      <LocationBinder />
       <PlanScreen />
     </QueryClientProvider>,
   );
@@ -125,6 +127,17 @@ describe('Plan a ride', () => {
     await renderPlan();
 
     await waitFor(() => expect(screen.queryByText('Location is off.')).toBeNull());
+    expect(screen.queryByText(/Trip mode can't follow you/)).toBeNull();
+  });
+
+  test('says nothing about location until iOS has answered', async () => {
+    jest
+      .mocked(Location.getForegroundPermissionsAsync)
+      .mockReturnValue(new Promise(() => undefined));
+    await renderPlan();
+
+    expect(screen.getByText('Plan a ride')).toBeOnTheScreen();
+    expect(screen.queryByText('Location is off.')).toBeNull();
     expect(screen.queryByText(/Trip mode can't follow you/)).toBeNull();
   });
 

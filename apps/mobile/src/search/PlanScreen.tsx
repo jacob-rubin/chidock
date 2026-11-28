@@ -20,14 +20,10 @@ import { EndpointFields, PlanField } from './EndpointFields';
 import { LocationOffCard } from './LocationOffCard';
 import { MIN_QUERY_LENGTH } from './logic';
 import { PlaceResults } from './PlaceResults';
+import { PlanPurpose } from './purpose';
 import { PLACE_ROW_TEXT_INSET, SavedPlaceRow } from './rows';
 import { useDebouncedValue } from './useDebouncedValue';
 import { usePlaceSearch } from './usePlaceSearch';
-
-export enum PlanPurpose {
-  Ride = 'ride',
-  Commute = 'commute',
-}
 
 const purposeCopy: Record<PlanPurpose, { title: string; savedTitle: string }> = {
   [PlanPurpose.Ride]: { title: 'Plan a ride', savedTitle: 'Start from a saved place' },
@@ -71,8 +67,7 @@ export function PlanScreen() {
   const saved = useMemo(() => savedPlaces(commutes), [commutes]);
 
   const locationOff =
-    purpose === PlanPurpose.Ride &&
-    (status === LocationPermission.Denied || status === LocationPermission.Undetermined)
+    purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
       ? status
       : null;
   const from = fields[PlanField.From].endpoint;
@@ -197,7 +192,7 @@ export function PlanScreen() {
           </>
         ) : null}
 
-        {purpose === PlanPurpose.Ride && status !== LocationPermission.Granted ? (
+        {locationOff ? (
           <AppText variant={TextVariant.Caption} style={styles.notice}>
             Trip mode can&apos;t follow you without location. You&apos;ll still get the stations and
             route.

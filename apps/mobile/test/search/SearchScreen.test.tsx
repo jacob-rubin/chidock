@@ -6,6 +6,7 @@ import { useApi } from '../../src/api/ApiProvider';
 import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
 import type { Place } from '../../src/api/types';
 import { OriginKind, useJourney } from '../../src/journey/journey';
+import { LocationBinder } from '../../src/location/LocationBinder';
 import { resetLocationPermission } from '../../src/location/permission';
 import { resetCurrentPosition } from '../../src/location/position';
 import { SearchScreen } from '../../src/search/SearchScreen';
@@ -42,6 +43,7 @@ let client: QueryClient;
 async function renderSearch() {
   await render(
     <QueryClientProvider client={client}>
+      <LocationBinder />
       <SearchScreen />
     </QueryClientProvider>,
   );
@@ -148,6 +150,27 @@ test('filters saved places and shows their detail and distance', async () => {
   expect(screen.queryByText('Home')).toBeNull();
   expect(screen.getByText('Work')).toBeOnTheScreen();
   expect(screen.getByText('River North · 1.6 km')).toBeOnTheScreen();
+});
+
+test('a new query shows Searching instead of the previous places', async () => {
+  await renderSearch();
+  await type('Union');
+  await wait(300);
+  await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
+
+  let resolve: (places: Place[]) => void = () => undefined;
+  searchPlaces.mockReturnValue(new Promise<Place[]>((done) => (resolve = done)));
+  await type('Millenium');
+  await wait(300);
+
+  expect(screen.getByText('Searching…')).toBeOnTheScreen();
+  expect(screen.queryByText('Union Station')).toBeNull();
+  expect(screen.queryByText('Results near Chicago')).toBeNull();
+
+  await act(async () =>
+    resolve([{ name: 'Millennium Park', address: null, lat: 41.88, lng: -87.62 }]),
+  );
+  await waitFor(() => expect(screen.getByText('Millennium Park')).toBeOnTheScreen());
 });
 
 test('shows "Searching…" and then "No places found"', async () => {

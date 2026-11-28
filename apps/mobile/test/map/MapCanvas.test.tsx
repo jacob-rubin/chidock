@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
+import { LocationBinder } from '../../src/location/LocationBinder';
 import { resetLocationPermission } from '../../src/location/permission';
 import { MapCanvas } from '../../src/map/MapCanvas';
 import {
@@ -29,7 +30,12 @@ beforeEach(() => {
 });
 
 test('draws a dark Apple Map without compass, pitch, or toolbar', async () => {
-  await render(<MapCanvas />);
+  await render(
+    <>
+      <LocationBinder />
+      <MapCanvas />
+    </>,
+  );
 
   expect(screen.getByTestId('map-view').props).toMatchObject({
     userInterfaceStyle: 'dark',
@@ -44,7 +50,12 @@ test('shows the user location once location is granted', async () => {
   jest
     .mocked(Location.getForegroundPermissionsAsync)
     .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-  await render(<MapCanvas />);
+  await render(
+    <>
+      <LocationBinder />
+      <MapCanvas />
+    </>,
+  );
 
   await waitFor(() => expect(screen.getByTestId('map-view')).toHaveProp('showsUserLocation', true));
 });
@@ -65,7 +76,12 @@ test('renders scene markers, routes, and route labels', async () => {
       },
     ],
   });
-  await render(<MapCanvas />);
+  await render(
+    <>
+      <LocationBinder />
+      <MapCanvas />
+    </>,
+  );
 
   expect(screen.getByText('8')).toBeOnTheScreen();
   expect(screen.getByTestId('destination-marker')).toBeOnTheScreen();
@@ -80,7 +96,12 @@ test('renders scene markers, routes, and route labels', async () => {
 });
 
 test('dims the map when the scene asks', async () => {
-  await render(<MapCanvas />);
+  await render(
+    <>
+      <LocationBinder />
+      <MapCanvas />
+    </>,
+  );
   expect(screen.queryByTestId('map-dim')).toBeNull();
 
   await act(async () => useMapScene.setState({ dimmed: true }));
@@ -88,7 +109,12 @@ test('dims the map when the scene asks', async () => {
 });
 
 test('moves the camera when the scene camera changes', async () => {
-  await render(<MapCanvas />);
+  await render(
+    <>
+      <LocationBinder />
+      <MapCanvas />
+    </>,
+  );
 
   await act(async () =>
     useMapScene.setState({ camera: { kind: CameraKind.Center, at: LOOP, spanMeters: 1200 } }),

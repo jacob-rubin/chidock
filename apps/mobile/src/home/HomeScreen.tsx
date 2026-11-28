@@ -8,6 +8,7 @@ import { LOOP } from '../geo/constants';
 import { OriginKind, useJourney } from '../journey/journey';
 import { LocationPermission, useLocationPermission } from '../location/permission';
 import { useCurrentPosition } from '../location/position';
+import { PlanPurpose } from '../search/purpose';
 import { useCommutes } from '../storage/commutesStore';
 import { useSettings } from '../storage/settingsStore';
 import type { Commute } from '../storage/types';
@@ -78,7 +79,9 @@ export function HomeScreen() {
           <CommuteChips
             commutes={commutes}
             onOpen={openCommute}
-            onAdd={() => router.push({ pathname: '/plan', params: { purpose: 'commute' } })}
+            onAdd={() =>
+              router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
+            }
           />
         )}
       </View>

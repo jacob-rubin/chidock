@@ -7,6 +7,7 @@ import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
 import { useSnapshotAge } from '../../src/api/snapshotStatus';
 import type { Station } from '../../src/api/types';
 import { HomeScreen } from '../../src/home/HomeScreen';
+import { LocationBinder } from '../../src/location/LocationBinder';
 import { OriginKind, useJourney } from '../../src/journey/journey';
 import { resetLocationPermission } from '../../src/location/permission';
 import { resetCurrentPosition } from '../../src/location/position';
@@ -85,8 +86,9 @@ function denyLocation() {
 }
 
 async function renderHome() {
-  await render(
+  return render(
     <QueryClientProvider client={client}>
+      <LocationBinder />
       <HomeScreen />
     </QueryClientProvider>,
   );
@@ -205,6 +207,47 @@ describe('map scene and summary', () => {
     });
     expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Locate me' })).toBeNull();
+  });
+
+  test('leaving home clears the scene', async () => {
+    grantLocation(LOOP);
+    const view = await renderHome();
+
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => view.unmount());
+
+    expect(useMapScene.getState()).toMatchObject(EMPTY_SCENE);
+  });
+
+  test('a later position fix keeps the markers and the camera', async () => {
+    let report: Location.LocationCallback = () => undefined;
+    jest.mocked(Location.watchPositionAsync).mockImplementation(async (_options, callback) => {
+      report = callback;
+      return { remove: jest.fn() };
+    });
+    grantLocation(LOOP);
+    await renderHome();
+
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    const camera = useMapScene.getState().camera;
+
+    await act(async () => {
+      report({
+        coords: {
+          latitude: LOOP.lat + 0.0002,
+          longitude: LOOP.lng,
+          altitude: null,
+          accuracy: 10,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+        },
+        timestamp: 1,
+      });
+    });
+
+    expect(useMapScene.getState().markers).toHaveLength(6);
+    expect(useMapScene.getState().camera).toBe(camera);
   });
 
   test('the locate button recenters on the rider', async () => {

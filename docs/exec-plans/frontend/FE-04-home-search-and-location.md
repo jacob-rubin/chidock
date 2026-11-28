@@ -29,6 +29,7 @@ The edge states around the home screen work too: first launch asks for location 
 - [x] (2026-11-28 00:37Z) Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, location set to the Loop): first launch, home with counts, stale, unreachable, and home without location. Comparisons are in Artifacts and Notes.
 - [ ] Simulator walkthrough, part 2 (needs a person: the Simulator app is not installed with this Xcode, so nothing could tap or type): the iOS permission prompt from "Use my location", "Where to?" opening Plan a ride with location denied (`edge-location-off.png`), search for "Union" (`01b-search-suggestions.png`), each path to the results placeholder, Settings "Add commute" creating a chip, and the one-minute refresh. Steps are in Validation and Acceptance.
 - [x] (2026-11-28 00:45Z) `scripts/ci/check.sh` exits 0 (app 41 suites / 273 tests); recorded evidence; set the index row to `in progress` because walkthrough part 2 needs a person; opened pull request #35.
+- [x] (2026-11-28 02:10Z) Review follow-up. Red: binder read permission twice and started a second watch for a second reader; Plan a ride showed the trip-mode footer while permission was still null; a second place query kept the previous rows instead of "Searching…". Home scene characterization (unmount clears the scene; a later fix keeps markers and the camera) was already green. Green: app 42 suites / 279 tests; `pnpm typecheck` and `pnpm lint` pass.
 
 ## Surprises & Discoveries
 
@@ -39,6 +40,7 @@ The edge states around the home screen work too: first launch asks for location 
 - The stale `.expo/types/router.d.ts` (git-ignored, written by Metro) rejected the new routes in `pnpm typecheck` until Metro had run once. Without the file, as in CI, typecheck also passes.
 - This Xcode install has no Simulator app, so the booted simulator is headless: no taps or typing. `xcrun simctl openurl booted chidock://…` shows an "Open in “ChiDock”?" alert that cannot be answered headless (a reboot clears it); `exp+chidock://` dev-client URLs open without the alert. The dev menu's first-launch sheet was turned off with `defaults write com.jacobrubin.chidock EXDevMenuIsOnboardingFinished -bool YES` (and `EXDevMenuShowsAtLaunch -bool NO`) through `simctl spawn`.
 - On the 402-point-wide iPhone 18 Pro the stale banner body "Station counts last updated 14 min ago" wraps to two lines, where the 390-point design fits it on one. The banner is FE-00's component; left as is.
+- Importing `PlanPurpose` from `PlanScreen` into Settings loaded `ApiProvider` and the Firebase native module, so `SettingsAdditions` failed with "Native module NativeRNFBTurboApp is not registered." The enum moved to `src/search/purpose.ts`, which imports nothing.
 - Metro logs "(ADVICE) View … has a shadow set but cannot calculate shadow efficiently" for `GlassSurface` containers (FE-00). Harmless; not changed here.
 
 ## Decision Log
@@ -65,10 +67,15 @@ The edge states around the home screen work too: first launch asks for location 
 - Decision: A search row tapped before the first position fix does nothing. Rationale: search opens only with location granted, and the last known position arrives almost at once; a current-location origin without a position cannot be built. Date: 2026-11-27.
 - Decision: The 100 m rounding used by nearby and place queries is `roundLatLng` in `src/location/round.ts`. Rationale: one rule for cache keys and for not sending precise positions with searches. Date: 2026-11-27.
 - Decision: `useNearbyStations` sets `refetchOnWindowFocus: 'always'`. Rationale: "whenever the app returns to the foreground" must refetch even inside the default 30-second stale time. Date: 2026-11-27.
+- Decision: `LocationBinder`, mounted once in `app/_layout.tsx`, is the only place that refreshes permission and watches position. `useLocationPermission` and `useCurrentPosition` only read the stores. Rationale: each mounted reader was starting its own `AppState` subscription and its own `watchPositionAsync`. Home stays mounted under Search and Plan, so those screens held a second GPS watch. Date: 2026-11-28.
+- Decision: `usePublishedScene` writes markers, routes, and dimming, and its unmount is the only `resetScene`. The home camera ("Loop until the first fix, then once on the rider") is a separate effect with no cleanup. Rationale: the previous home effect reset the whole scene from a mount effect that read `position` while depending on `[]`, with an `eslint-disable`. Adding `position` to that array would have cleared markers on every move. FE-05 should publish through this hook. Date: 2026-11-28.
+- Decision: Plan a ride treats location as off only when the status is `Denied` or `Undetermined`. The card and the trip-mode footer both use that value. Rationale: while the status is still null the footer said trip mode cannot follow you and the card was absent. Date: 2026-11-28.
+- Decision: `PlaceResults` treats `isPlaceholderData` as still searching. Rationale: `keepPreviousData` leaves the previous places on `data` while the next query loads, so "Searching…" only appeared for the first query. Date: 2026-11-28.
+- Decision: `PlanPurpose` lives in `src/search/purpose.ts`. Home and Settings pass `PlanPurpose.Commute`. Rationale: the enum value is the route param, and importing it from `PlanScreen` pulled the API client into Settings. Date: 2026-11-28.
 
 ## Outcomes & Retrospective
 
-(2026-11-28) The home map, location, journey store, map primitives, welcome, search, Plan a ride / Add commute, and the Settings additions are built and covered by 99 new tests (app suite 41 suites / 273 tests); `scripts/ci/check.sh` and `ios:check` pass. On the simulator the first launch, home, stale, and unreachable states match their designs. What remains is part 2 of the walkthrough, which needs a person because this machine cannot tap or type in the simulator: the permission prompt, the Plan a ride and search screens, and the paths into the results placeholder. Lesson: plan device walkthroughs around the input tools that actually exist. Driving state through `simctl privacy`, `simctl location`, separate Metro instances per `API_BASE_URL`, and `exp+chidock://` URLs covered every state that needs no input.
+(2026-11-28) The home map, location, journey store, map primitives, welcome, search, Plan a ride / Add commute, and the Settings additions are built and covered by 99 new tests (app suite 41 suites / 273 tests); `scripts/ci/check.sh` and `ios:check` pass. A later pass the same day moved location side effects into one `LocationBinder`, split map publishing from the home camera, and fixed the pending-permission footer and placeholder search results (app suite 42 suites / 279 tests). On the simulator the first launch, home, stale, and unreachable states match their designs. What remains is part 2 of the walkthrough, which needs a person because this machine cannot tap or type in the simulator: the permission prompt, the Plan a ride and search screens, and the paths into the results placeholder. Lesson: plan device walkthroughs around the input tools that actually exist. Driving state through `simctl privacy`, `simctl location`, separate Metro instances per `API_BASE_URL`, and `exp+chidock://` URLs covered every state that needs no input.
 
 ## Context and Orientation
 
@@ -192,6 +199,17 @@ Every red failure was an assertion or a missing element, not a setup error.
 
 Final checks: `pnpm lint` clean; `pnpm typecheck` passes (with and without `.expo/types`); `bash scripts/ci/check.sh` exit 0 (app 41 suites / 273 tests; shared 156, e2e 81, refresh job 64, API 275); `ios:check` ends `PASS ios build`.
 
+Review follow-up (2026-11-28), `pnpm --filter @chidock/mobile exec jest <path>` before the code change:
+
+| Tests | Red |
+| --- | --- |
+| `test/location/binder.test.tsx` | permission read called 2 times (wanted 1); a second reader started a second watch |
+| `test/search/PlanScreen.test.tsx` | trip-mode footer was on screen while permission was still pending |
+| `test/search/SearchScreen.test.tsx` | "Searching…" was missing; the previous "Union Station" row was still shown |
+| `test/home/HomeScreen.test.tsx` | the new unmount and later-fix scene cases passed before the scene split |
+
+Afterward: those suites pass, and `pnpm --filter @chidock/mobile exec jest --no-coverage` is 42 suites / 279 tests. `pnpm typecheck` and `pnpm lint` pass. `scripts/ci/check.sh` was not re-run.
+
 Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, `xcrun simctl location booted set 41.8781,-87.6298`; screenshots were kept locally under the git-ignored `apps/mobile/.expo/fe04/`):
 
 | State | How | Compared with | Result |
@@ -214,7 +232,9 @@ Simulator walkthrough, part 2 (for a person; run `pnpm ios` with location reset 
 ## Interfaces and Dependencies
 
 - Routes: `/` (home in the `(map)` group), `/welcome`, `/search`, `/plan?purpose=ride|commute`; `/results` placeholder for FE-05.
-- `src/location/`: `LocationPermission`, `useLocationPermission`, `useCurrentPosition`.
+- `src/location/`: `LocationPermission`, `useLocationPermission`, `useCurrentPosition`, `LocationBinder` (mounted once from `app/_layout.tsx`; the hooks only read).
+- `src/map/usePublishedScene`: writes `{ markers, routes, dimmed }` for the focused screen and calls `resetScene` on unmount. The camera is not part of that write.
+- `src/search/purpose.ts`: `PlanPurpose` (`ride` | `commute`).
 - `src/journey/`: `OriginKind`, `JourneyEndpoint`, `JourneyRequest`, `useJourney`.
 - `src/map/`: `MapCanvas`, `useMapScene`, `MarkerKind`, `MarkerTone`, `RouteStyle`, `RouteState`, `CameraKind`, `StationCountMarker`, `StationPinMarker`, `DestinationMarker`, `RouteLine`, `LegTimeLabel`.
 - `src/home/logic.ts`: `markerTone`, `summaryFor`, `useNearbyStations`.

@@ -1,9 +1,16 @@
 import type { LatLng } from '@chidock/shared/mobile';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Station } from '../api/types';
 import { LOOP } from '../geo/constants';
 import { DEFAULT_SPAN_METERS } from '../map/MapCanvas';
-import { CameraKind, MarkerKind, useMapScene, type SceneMarker } from '../map/scene';
+import {
+  CameraKind,
+  MarkerKind,
+  useMapScene,
+  type SceneMarker,
+  type SceneRoute,
+} from '../map/scene';
+import { usePublishedScene } from '../map/usePublishedScene';
 import { markerTone } from './logic';
 
 export interface HomeSceneInput {
@@ -14,6 +21,9 @@ export interface HomeSceneInput {
   failed: boolean;
 }
 
+const NO_MARKERS: SceneMarker[] = [];
+const NO_ROUTES: SceneRoute[] = [];
+
 function centerOn(at: LatLng): void {
   useMapScene
     .getState()
@@ -22,35 +32,33 @@ function centerOn(at: LatLng): void {
 
 /** Draws nearby counts on the shared map; returns a recenter action. */
 export function useHomeScene({ stations, position, minBikes, stale, failed }: HomeSceneInput) {
+  const markers = useMemo(
+    () =>
+      failed
+        ? NO_MARKERS
+        : stations.map((station) => ({
+            kind: MarkerKind.NearbyStation,
+            id: station.id,
+            at: { lat: station.lat, lng: station.lng },
+            count: station.bikes,
+            tone: markerTone(station, minBikes, stale),
+          })),
+    [failed, stations, minBikes, stale],
+  );
+  usePublishedScene({ markers, routes: NO_ROUTES, dimmed: failed });
+
   const centeredOnRider = useRef(false);
-
   useEffect(() => {
-    const markers: SceneMarker[] = failed
-      ? []
-      : stations.map((station) => ({
-          kind: MarkerKind.NearbyStation,
-          id: station.id,
-          at: { lat: station.lat, lng: station.lng },
-          count: station.bikes,
-          tone: markerTone(station, minBikes, stale),
-        }));
-    useMapScene.getState().setScene({ markers, routes: [], dimmed: failed });
-  }, [stations, minBikes, stale, failed]);
-
-  useEffect(() => {
-    if (!position) {
-      centerOn(LOOP);
+    // The first fix centers the map once. Later fixes leave a pan where the rider left it.
+    if (centeredOnRider.current) {
+      return;
     }
-    return () => useMapScene.getState().resetScene();
-    // Only on first show; later moves never pull the camera away from where the rider panned.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (position && !centeredOnRider.current) {
+    if (position) {
       centeredOnRider.current = true;
       centerOn(position);
+      return;
     }
+    centerOn(LOOP);
   }, [position]);
 
   return useCallback(() => {

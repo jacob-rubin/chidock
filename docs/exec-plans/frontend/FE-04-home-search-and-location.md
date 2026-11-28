@@ -28,7 +28,7 @@ The edge states around the home screen work too: first launch asks for location 
 - [x] (2026-11-28 00:24Z) `pnpm --filter @chidock/mobile run ios:check` printed `PASS ios build` (exit 0). The generated Info.plist has `NSLocationWhenInUseUsageDescription` with the plan's text and no Always keys or background modes.
 - [x] (2026-11-28 00:37Z) Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, location set to the Loop): first launch, home with counts, stale, unreachable, and home without location. Comparisons are in Artifacts and Notes.
 - [ ] Simulator walkthrough, part 2 (needs a person: the Simulator app is not installed with this Xcode, so nothing could tap or type): the iOS permission prompt from "Use my location", "Where to?" opening Plan a ride with location denied (`edge-location-off.png`), search for "Union" (`01b-search-suggestions.png`), each path to the results placeholder, Settings "Add commute" creating a chip, and the one-minute refresh. Steps are in Validation and Acceptance.
-- [x] (2026-11-28 00:45Z) `scripts/ci/check.sh` exits 0 (app 41 suites / 273 tests); recorded evidence; set the index row to `in progress` because walkthrough part 2 needs a person; opened the pull request.
+- [x] (2026-11-28 00:45Z) `scripts/ci/check.sh` exits 0 (app 41 suites / 273 tests); recorded evidence; set the index row to `in progress` because walkthrough part 2 needs a person; opened pull request #35.
 
 ## Surprises & Discoveries
 

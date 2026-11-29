@@ -20,20 +20,24 @@ To see it working: in the simulator at the Loop, search for "Navy Pier", and the
 
 ## Progress
 
-- [ ] Confirm FE-04 is `done`; create `codex/fe-05-results-and-route` from an up-to-date `main`; `pnpm test` passes (baseline).
-- [ ] Apple Maps link builder: red, then green.
-- [ ] Trip query and the selected-trip store: red, then green.
-- [ ] `resultViewFor` (outcomes, warnings, commute away) and `warningCopy`: red, then green.
-- [ ] Card and leg formatting (`stationCardLines`, `legRows`): red, then green.
-- [ ] Results screen views (ready, warning, walk instead, outside, no usable station, loading, error): render tests red, then green.
-- [ ] Route screen (legs, times, labels, no-location variant, star): red, then green.
-- [ ] Save-commute sheet and `SaveCommuteForm`: red, then green.
-- [ ] Simulator walkthrough, including Apple Maps handoff checks for walking and cycling.
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [x] (2026-11-29 03:56Z) FE-04's code is merged (pull request #35, `main` at `1309fc4`); its index row is `in progress` only for walkthrough part 2, which needs a person (see the Decision Log). Created `codex/fe-05-results-and-route` from the updated `main`. Baseline app suite: 42 suites / 279 tests pass.
+- [x] (2026-11-29 03:58Z) Apple Maps link builder: red 4 failed (stub returns an empty string); green 4 passed.
+- [x] (2026-11-29 04:00Z) Trip query and the selected-trip store: red 4 failed (no data, no selection); green 4 passed.
+- [x] (2026-11-29 04:01Z) `resultViewFor` and `warningCopy`: red 10 failed / 3 passed (a plain `ok` trip, a commute 300 m from its start, and no position all match the stub's "Ready, not away"); green 13 passed.
+- [x] (2026-11-29 04:02Z) `stationCardLines` and `legRows`: red 4 failed; green 4 passed (8:32, 8:35, 8:44, arrive 8:46 AM in America/Chicago).
+- [x] (2026-11-29 04:05Z) Results screen: red 17 failed / 1 passed (the redirect without a request was already FE-04's placeholder behavior); green 18 passed after one test expectation was corrected to reuse the returned trip object instead of building a second one with new timestamps.
+- [x] (2026-11-29 04:06Z) Route screen: red 6 failed / 2 passed (the redirect, and "leaving clears the scene", which a stub that draws nothing also satisfies); green 9 passed with the formatting and legs tests.
+- [x] (2026-11-29 04:08Z) Save-commute sheet and `SaveCommuteForm`: red 7 failed (missing elements); green 7 passed after mocking `expo-crypto` (see Surprises). App suite: 50 suites / 337 tests; `pnpm lint` and `pnpm typecheck` pass.
+- [x] (2026-11-29 04:12Z) `pnpm --filter @chidock/mobile run ios:check` printed `PASS ios build` (exit 0, no compile errors), run outside the sandbox.
+- [ ] Simulator walkthrough, screenshot comparisons, Apple Maps handoffs, and saving "Home → Work" (needs a person): this Xcode install has no Simulator app, so nothing here can tap or type, and every FE-05 screen needs a trip request entered by hand. Opening the Apple Maps links headless with `simctl openurl` was rejected by the agent's automatic approval review because the URLs carry coordinates to an outside service. Steps are under "Remaining for a person" in Validation and Acceptance.
+- [x] (2026-11-29 04:15Z) `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass (app 50 suites / 337 tests; shared 156, e2e 81, refresh job 64, API 275; `pnpm test` run outside the sandbox for the API's port binding and the app's Watchman). Recorded evidence, set the index row to `in progress` for the walkthrough, and opened the pull request.
 
 ## Surprises & Discoveries
 
-None yet.
+- jest-expo's native mock makes `expo-crypto`'s `randomUUID` return `undefined`, so a saved commute had no `id` and the form test's `onSaved(commute?.id)` assertion passed as `undefined === undefined`. The save tests now mock `randomUUID` with Node's, as FE-03's store tests do, and assert the ID is a string.
+- ESLint's `react-hooks/refs` rule rejects reading `ref.current` during render. The results screen keeps its last request with the derived-state pattern (`useState` plus a conditional `setState` during render) instead.
+- The git-ignored `.expo/types/router.d.ts` (typed routes) rejected `/route`, `/trip`, and `/save-commute` until regenerated. It can be regenerated without starting Metro: `EXPO_ROUTER_APP_ROOT="$PWD/app" node -e "require('<path to @expo/router-server>/build/typed-routes/index.js').regenerateDeclarations('.expo/types', {})"` from `apps/mobile` (`@expo/router-server` is not resolvable from the app under pnpm, so use its `node_modules/.pnpm` path). CI has no such file and is unaffected.
+- Watchman cannot write its state directory inside the agent sandbox, so `pnpm --filter @chidock/mobile test` stops at a Watchman error there; `pnpm exec jest --watchman=false` from `apps/mobile` runs the same suite.
 
 ## Decision Log
 
@@ -44,10 +48,25 @@ None yet.
 - Decision: Apple Maps handoffs use the unified URL `https://maps.apple.com/directions?source=<lat,lng>&destination=<lat,lng>&mode=walking|cycling` (`source` omitted when it is the current location; `mode` omitted for general directions). Rationale: TD-23 sets iOS 18.4 as the minimum, where these URLs open cycling directions without a native module. Date: 2026-11-26.
 - Decision: Without location permission, the route screen replaces "Start trip" with the line "Trip mode can't follow you without location." and makes each leg row open Apple Maps for that leg. Rationale: the design's location-off screen promises stations and route without trip mode; per-leg Apple Maps keeps the trip usable. Date: 2026-11-26.
 - Decision: The save-commute name field starts empty with the placeholder "Home → Work". Rationale: the app cannot know what the user calls their start; an empty field with the design's example nudges the "A → B" form that names both ends (FE-03). Date: 2026-11-26.
+- Decision: Start FE-05 although FE-04's index row is `in progress`. Rationale: all FE-04 code this plan uses (journey store, map scene, location hooks, the `(map)` group) is merged in pull request #35; only FE-04's walkthrough part 2 remains for a person. FE-04 started from the same position with FE-01. Date: 2026-11-29.
+- Decision: `useTripPlan` sends the same 5-decimal coordinates it caches by. "Reopening refetches" means opening the results after the 60-second stale time: back from the route within a minute shows the same answer. Rationale: the key and the request then describe one trip; the `(map)` `Slot` unmounts results under the route screen, so a refetch on every mount would change what the rider just read. Date: 2026-11-29.
+- Decision: The warned pickup is the scene's `NearbyStation` marker in `MarkerTone.Low` (the filled `warningMarker` pill with the count), as `edge-few-bikes.png` draws it. A warned dropoff keeps its dropoff pin. Rationale: `src/map/**` is FE-04's and has no low-tone pin or dock pill; the low pill already exists and matches the screenshot. Date: 2026-11-29.
+- Decision: "You're 3.1 km south" is the commute-origin marker's text label with an arrow glyph pointing toward the rider (`↓`, `↙`, …) instead of a rotated `arrowDown` icon. Rationale: `SceneMarker.label` is text only (FE-04 Decision Log) and `src/map/**` is outside this plan's paths. Date: 2026-11-29.
+- Decision: The route screen marks the stations with pickup and dropoff pins without counts instead of the design's 10-point stop rings. Rationale: the scene has no ring marker kind and `src/map/**` is FE-04's. A `MarkerKind` for rings in `src/map` would match `03-route.png`; FE-06's trip map is the natural place to add it. Date: 2026-11-29.
+- Decision: The title, close button, and 42-point station icons appear only in the plain ready view; warning and commute-away panels show banners and cards without them, and the commute-away dropoff card shows its name and count only. The warning view shows only the warned stations' cards. Rationale: appearance follows `02-results.png`, `02b-commute-away-from-start.png`, and `edge-few-bikes.png`. Date: 2026-11-29.
+- Decision: When a trip has both a warning and a commute-away notice, the button reads "See route anyway". Rationale: the warning is the more important thing to acknowledge; the banner above still says where the pickup is. Date: 2026-11-29.
+- Decision: "Pick another destination" and "Search somewhere else" push `/search` (or `/plan` without location, as the home search bar does) instead of replacing. Rationale: results is inside the `(map)` `Slot`; `replace('/search')` would swap out the whole `(map)` route, map included, on the root stack (see FE-04's `navigate` decision). Choosing a place navigates back to `/results` with the new request, and Cancel returns to these results. Date: 2026-11-29.
+- Decision: Close calls `router.dismissTo('/')` and then clears the journey; the results screen keeps drawing its last request (derived state) so clearing does not also fire its `<Redirect href="/">`. Rationale: one navigation per tap. Date: 2026-11-29.
+- Decision: The route star reads the journey's `commuteId`, which the save sheet sets; the selected trip is not changed. Rationale: the journey is what "this trip is a commute" means elsewhere (FE-06's arrival checks the journey). Date: 2026-11-29.
+- Decision: The star is a local `StarButton` in `src/route/` that draws the star with `react-native-svg`. Rationale: FE-00's `IconButton` has no disabled or selected state, and `Icon` draws strokes only, so neither can show a filled star. Date: 2026-11-29.
+- Decision: Route row clock times drop AM/PM ("8:35"); the header keeps it ("arrive 8:46 AM"). `legRows` lives in `src/route/legs.ts` and takes optional `FormatClockOptions` for tests. Rationale: matches `03-route.png`; Interfaces and Dependencies place `legRows` in `src/route/`. Date: 2026-11-29.
+- Decision: The results screen uses `useSnapshotAge()` for staleness, as home does, and falls back to the trip's own `snapshot.stale`. "Refresh station data" on its banner refetches the trip. Rationale: one rule for stale counts across screens; a user-pressed refresh is not the results changing "on their own". Date: 2026-11-29.
+- Decision: A start that is not the rider's location (a commute or a typed-in place) draws the commute-origin marker with its Home, Work, or pin icon on results and route. Rationale: without it the map shows no start at all for those trips. Date: 2026-11-29.
+- Decision: The save sheet is a form sheet with `sheetAllowedDetents: 'fitToContents'`; the `/trip` placeholder shows a back button and "Trip mode is coming soon." Rationale: the form is short; the placeholder needs a way back until FE-06. Date: 2026-11-29.
 
 ## Outcomes & Retrospective
 
-Not started.
+(2026-11-29) The results screen, route screen, save-commute sheet, per-leg Apple Maps links, and the `/trip` placeholder are built and covered by 58 new tests (app suite 50 suites / 337 tests). Every results state in the plan renders from one `/v1/trip` answer: ready, few bikes or docks (one banner per warning), commute away from its start, walk instead, origin or destination outside the service area, no usable station, other failures, loading, and stale data. `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `ios:check` pass. Three map details differ from the design because `src/map/**` belongs to FE-04 (route stop rings, the rotated arrow in the commute-away pill, and a warning tone for a dropoff pin); they are in the Decision Log. What remains is the device walkthrough, the screenshot comparisons, and the Apple Maps handoff checks, which need a person on this machine. Lesson: plans that touch the shared map should list the `src/map` additions they need under May also edit.
 
 ## Context and Orientation
 
@@ -127,6 +146,21 @@ To reach the edge cases against the local API (fake maps provider, live snapshot
 4. On an iOS 18.4+ simulator, "Walk with Apple Maps" opens Apple Maps with walking directions, and a ride row in the no-location route opens cycling directions. If either opens in the wrong mode, record it in Surprises & Discoveries with the URL form that worked.
 5. Saving "Home → Work" from the route star fills the star, and the home screen shows a "Home → Work" chip with the home icon.
 
+**Remaining for a person** (2026-11-29). Items 1 and 2 pass. Items 3 to 5 need someone at the simulator: this Xcode install has no Simulator app for taps or typing, and the agent's approval review rejected opening Apple Maps links headless. Run from `apps/mobile` outside the sandbox, with the local API (`pnpm dev:api`) or dev:
+
+```sh
+xcrun simctl location booted set 41.8781,-87.6298
+pnpm ios
+```
+
+- Search "Navy Pier": results match `02-results.png` (pickup and dropoff cards, counts, ages, "See route"). "See route" matches `03-route.png` (three legs with leg times, clock times, "Start trip", star). "Start trip" opens the placeholder.
+- Star → "Home → Work" → "Save commute": the star fills, and back on home a "Home → Work" chip with the home icon appears.
+- Settings: set both minimums to 20, search "Navy Pier" again: the warning banners and "See route anyway" (`edge-few-bikes.png`). Set them back to 2.
+- Set the location 3 km south (`xcrun simctl location booted set 41.8502,-87.6298`) and tap the "Home → Work" chip: `02b-commute-away-from-start.png`; "Start from my location instead" refetches from there.
+- Search "Union Station" from the Loop; if live data gives a walk instead, compare with `edge-walk-instead.png` and tap "Walk with Apple Maps": Apple Maps opens walking directions.
+- Deny location (`xcrun simctl privacy booted revoke location com.jacobrubin.chidock`), plan a ride by hand to a place outside Chicago (for example "Oakbrook Center"): `edge-outside-service-area.png`. Plan a ride inside Chicago, "See route": the footer says "Trip mode can't follow you without location.", and tapping the ride row opens cycling directions in Apple Maps.
+- Record each comparison and the Apple Maps results in Artifacts and Notes; if a link opens in the wrong mode, record the URL form that worked in Surprises & Discoveries. Then set the FE-05 row in `docs/exec-plans/frontend/README.md` to `done`.
+
 ## Idempotence and Recovery
 
 All steps repeat safely. Saved test commutes can be deleted in Settings; deleting the app clears everything.
@@ -136,6 +170,15 @@ All steps repeat safely. Saved test commutes can be deleted in Settings; deletin
 Example link: `appleMapsDirectionsUrl({ destination: { lat: 41.8916, lng: -87.6094 }, mode: TravelMode.Walking })` → `https://maps.apple.com/directions?destination=41.891600%2C-87.609400&mode=walking`.
 
 Record the screenshot comparisons and the Apple Maps handoff results.
+
+**Evidence (2026-11-29).**
+
+- Red, then green, per increment (`pnpm exec jest --watchman=false <path>` from `apps/mobile`): links 4 failed → 4 passed; trip query and store 4 failed → 4 passed; view model 10 failed / 3 passed → 13 passed; formatting 4 failed → 4 passed; results screen 17 failed / 1 passed → 18 passed; route screen 6 failed / 2 passed → 9 passed (with the legs and formatting tests); save form and sheet 7 failed → 7 passed. Every red failure was a missing element, a missing value, or an empty stub result.
+- `pnpm lint`: ESLint clean; "All matched files use Prettier code style!". `pnpm typecheck`: every package "Done".
+- `pnpm test` (outside the sandbox): shared 156, e2e 81, refresh job 64, API 275, app 50 suites / 337 tests, all passed.
+- `pnpm --filter @chidock/mobile run ios:check`: `PASS ios build`, exit 0.
+- Results views without live data (warnings, commute away, walk instead, both outside cases, no usable station, server error, stale) are covered by render tests in `test/results/ResultsScreen.test.tsx`; the no-location route by `test/route/RouteScreen.test.tsx`.
+- No new libraries.
 
 ## Interfaces and Dependencies
 

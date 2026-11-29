@@ -30,7 +30,8 @@ To see it working: in the simulator at the Loop, search for "Navy Pier", and the
 - [x] (2026-11-29 04:08Z) Save-commute sheet and `SaveCommuteForm`: red 7 failed (missing elements); green 7 passed after mocking `expo-crypto` (see Surprises). App suite: 50 suites / 337 tests; `pnpm lint` and `pnpm typecheck` pass.
 - [x] (2026-11-29 04:12Z) `pnpm --filter @chidock/mobile run ios:check` printed `PASS ios build` (exit 0, no compile errors), run outside the sandbox.
 - [ ] Simulator walkthrough, screenshot comparisons, Apple Maps handoffs, and saving "Home → Work" (needs a person): this Xcode install has no Simulator app, so nothing here can tap or type, and every FE-05 screen needs a trip request entered by hand. Opening the Apple Maps links headless with `simctl openurl` was rejected by the agent's automatic approval review because the URLs carry coordinates to an outside service. Steps are under "Remaining for a person" in Validation and Acceptance.
-- [x] (2026-11-29 04:15Z) `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass (app 50 suites / 337 tests; shared 156, e2e 81, refresh job 64, API 275; `pnpm test` run outside the sandbox for the API's port binding and the app's Watchman). Recorded evidence, set the index row to `in progress` for the walkthrough, and opened the pull request.
+- [x] (2026-11-29 04:15Z) `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass (app 50 suites / 337 tests; shared 156, e2e 81, refresh job 64, API 275; `pnpm test` run outside the sandbox for the API's port binding and the app's Watchman). Recorded evidence, set the index row to `in progress` for the walkthrough, and committed on `codex/fe-05-results-and-route`.
+- [ ] Push the branch and open the pull request: the agent's approval review rejected `git push` without the owner's explicit go-ahead.
 
 ## Surprises & Discoveries
 

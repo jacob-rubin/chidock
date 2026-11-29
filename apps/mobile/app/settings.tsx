@@ -1,11 +1,15 @@
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
+import { PlanPurpose } from '../src/search/purpose';
+import { AddCommuteRow } from '../src/settings/AddCommuteRow';
 import { COMMUTE_ROW_TEXT_INSET, CommuteRow, EmptyCommutesRow } from '../src/settings/CommuteRow';
 import { SettingsHeader } from '../src/settings/SettingsHeader';
 import { SettingsSection } from '../src/settings/SettingsSection';
 import { SheetBackground } from '../src/settings/SheetBackground';
+import { StationDataRow } from '../src/settings/StationDataRow';
 import { StepperRow } from '../src/settings/StepperRow';
+import { MAX_COMMUTES } from '../src/storage/commuteRules';
 import { useCommutes } from '../src/storage/commutesStore';
 import { useSettings } from '../src/storage/settingsStore';
 import { colors } from '../src/theme/colors';
@@ -63,6 +67,15 @@ export default function SettingsScreen() {
           ) : (
             <EmptyCommutesRow />
           )}
+          <AddCommuteRow
+            disabled={commutes.length >= MAX_COMMUTES}
+            onPress={() =>
+              router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
+            }
+          />
+        </SettingsSection>
+        <SettingsSection title="Station data">
+          <StationDataRow />
         </SettingsSection>
       </ScrollView>
     </SheetBackground>

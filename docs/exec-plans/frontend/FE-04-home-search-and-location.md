@@ -14,23 +14,34 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Progress
 
-- [ ] Confirm FE-01 and FE-03 are `done`; create `codex/fe-04-home-search-and-location` from an up-to-date `main`; `pnpm test` passes (baseline).
-- [ ] Install `react-native-maps` and `expo-location`; location permission text; `test/setup.ts` with the maps mock; `ios:check` passes.
-- [ ] Location permission and position hooks: red, then green.
-- [ ] Journey request store: red, then green.
-- [ ] Map primitives (`MapCanvas`, scene store, markers, route lines, labels): render tests red, then green.
-- [ ] Home logic (`summaryFor`, `markerTone`, nearby query): red, then green.
-- [ ] Home screen: chips, search bar, summary pill, recenter, stale banner, error card: red, then green.
-- [ ] Welcome screen and launch routing: red, then green.
-- [ ] Search screen (saved and place sections, debounce, states): red, then green.
-- [ ] Plan screen (ride and commute purposes): red, then green.
-- [ ] Settings "Add commute" row and "Station data" section: red, then green.
-- [ ] Simulator walkthrough with screenshots against the six design screens.
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [x] (2026-11-27 23:57Z) FE-03 is `done` (pull request #34 merged; local `main` fast-forwarded to `01d2c43`). FE-01's code is merged (pull request #32) but its index row is `in progress` for its human steps; see the Decision Log. Created `codex/fe-04-home-search-and-location`. Baseline `pnpm test` passes (app 26 suites / 174 tests; shared 156, e2e 81, refresh job 64, API 275).
+- [x] (2026-11-27 23:59Z) Installed `react-native-maps` 1.29.11 and `expo-location` 58.0.23 with `expo install`. Location permission text: red 1 failed / 1 passed (`test/location/appConfig.test.ts`; the no-background-modes guard passes before the change), green 2 passed. Added `test/setup.ts` (maps, location, and safe-area mocks) to `setupFiles`.
+- [x] (2026-11-28 00:01Z) Location permission and position hooks: red 8 failed / 1 passed ("is null until the status has been read" matches the stub); green 9 passed.
+- [x] (2026-11-28 00:02Z) Journey request store: red 2 failed / 2 passed (the empty start and the not-persisted guard match the stub); green 4 passed.
+- [x] (2026-11-28 00:07Z) Map primitives: red 19 failed / 1 passed ("has no pill without a count" matches a `null` stub); green 20 passed after making one marker-order assertion order-independent. Commute-origin label: red 1 failed, green 21 passed.
+- [x] (2026-11-28 00:10Z) Home logic: red 10 failed / 3 passed (two `Normal` tone rows and the hidden summary match the stubs); green 13 passed.
+- [x] (2026-11-28 00:13Z) Home screen: red 10 failed (missing elements, empty scene); green 10 passed.
+- [x] (2026-11-28 00:15Z) Welcome screen and launch routing: red 6 failed / 5 passed (the five `false` rows of `shouldShowWelcome` match the stub); green 11 passed.
+- [x] (2026-11-28 00:18Z) Search: red 14 failed / 1 passed ("sends nothing under 2 characters" matches a disabled stub query); green 15 passed. One test expectation was corrected from "1.3 km" to the true 1.6 km straight-line distance before implementing.
+- [x] (2026-11-28 00:20Z) Plan screen: red 10 failed; green 10 passed.
+- [x] (2026-11-28 00:21Z) Settings "Add commute" row and "Station data" section: red 4 failed (missing elements); green 4 passed.
+- [x] (2026-11-28 00:24Z) `pnpm --filter @chidock/mobile run ios:check` printed `PASS ios build` (exit 0). The generated Info.plist has `NSLocationWhenInUseUsageDescription` with the plan's text and no Always keys or background modes.
+- [x] (2026-11-28 00:37Z) Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, location set to the Loop): first launch, home with counts, stale, unreachable, and home without location. Comparisons are in Artifacts and Notes.
+- [ ] Simulator walkthrough, part 2 (needs a person: the Simulator app is not installed with this Xcode, so nothing could tap or type): the iOS permission prompt from "Use my location", "Where to?" opening Plan a ride with location denied (`edge-location-off.png`), search for "Union" (`01b-search-suggestions.png`), each path to the results placeholder, Settings "Add commute" creating a chip, and the one-minute refresh. Steps are in Validation and Acceptance.
+- [x] (2026-11-28 00:45Z) `scripts/ci/check.sh` exits 0 (app 41 suites / 273 tests); recorded evidence; set the index row to `in progress` because walkthrough part 2 needs a person; opened pull request #35.
+- [x] (2026-11-28 02:10Z) Review follow-up. Red: binder read permission twice and started a second watch for a second reader; Plan a ride showed the trip-mode footer while permission was still null; a second place query kept the previous rows instead of "Searching…". Home scene characterization (unmount clears the scene; a later fix keeps markers and the camera) was already green. Green: app 42 suites / 279 tests; `pnpm typecheck` and `pnpm lint` pass.
 
 ## Surprises & Discoveries
 
-None yet.
+- The `expo-location` config plugin writes default `NSLocationAlwaysAndWhenInUseUsageDescription` and `NSLocationAlwaysUsageDescription` strings unless those options are `false` (`createPermissionsPlugin` in `plugin/build/withLocation.js`). The config now sets them to `false`, and the prebuilt Info.plist has only the When In Use key (plus the plugin's temporary full-accuracy dictionary).
+- TanStack Query clients created inside tests left garbage-collection timers running, so Jest printed "Jest did not exit one second after the test run has completed" and hung. Test clients now use `gcTime: Infinity` and are cleared after each test.
+- `react-native-safe-area-context` needs its Jest mock (`jest/mock`, default export) for screens that read insets; it is in `test/setup.ts`.
+- Expo Router's `Slot` is a `StackRouter` navigator that renders only the focused route with no wrapper view (`build/views/Navigator.js`), so screens drawn over the map receive touches only where they draw; screen roots use `pointerEvents="box-none"`.
+- The stale `.expo/types/router.d.ts` (git-ignored, written by Metro) rejected the new routes in `pnpm typecheck` until Metro had run once. Without the file, as in CI, typecheck also passes.
+- This Xcode install has no Simulator app, so the booted simulator is headless: no taps or typing. `xcrun simctl openurl booted chidock://…` shows an "Open in “ChiDock”?" alert that cannot be answered headless (a reboot clears it); `exp+chidock://` dev-client URLs open without the alert. The dev menu's first-launch sheet was turned off with `defaults write com.jacobrubin.chidock EXDevMenuIsOnboardingFinished -bool YES` (and `EXDevMenuShowsAtLaunch -bool NO`) through `simctl spawn`.
+- On the 402-point-wide iPhone 18 Pro the stale banner body "Station counts last updated 14 min ago" wraps to two lines, where the 390-point design fits it on one. The banner is FE-00's component; left as is.
+- Importing `PlanPurpose` from `PlanScreen` into Settings loaded `ApiProvider` and the Firebase native module, so `SettingsAdditions` failed with "Native module NativeRNFBTurboApp is not registered." The enum moved to `src/search/purpose.ts`, which imports nothing.
+- Metro logs "(ADVICE) View … has a shadow set but cannot calculate shadow efficiently" for `GlassSurface` containers (FE-00). Harmless; not changed here.
 
 ## Decision Log
 
@@ -40,10 +51,31 @@ None yet.
 - Decision: Location permission is "When In Use" only. Rationale: trip mode follows the user only while the app is open; handoffs to Apple Maps or Divvy advance the trip when the user returns (`docs/PRODUCT_SPEC.md`, Trip mode), so background location is unnecessary (TD-28). Date: 2026-11-26.
 - Decision: When the user has not granted location, the search bar opens the "Plan a ride" screen instead of destination search. Rationale: the API needs an origin; the design's location-off screen collects it. Date: 2026-11-26.
 - Decision: Search results show straight-line distance from the user, and place queries are debounced by 300 ms and sent only at 2 or more characters. Rationale: the API requires 2 to 100 characters and is rate-limited at 60 requests per minute per IP. Date: 2026-11-26.
+- Decision: Start FE-04 although FE-01's index row is `in progress`. Rationale: all FE-01 code FE-04 uses (`useApi`, `ServerErrorCard`, `useSnapshotAge`, enums) is merged in pull request #32; only FE-01's human Firebase steps and manual checks remain, and the dev `GoogleService-Info.plist` and debug token were already present locally, so the simulator reached the dev API. Date: 2026-11-27.
+- Decision: `useLocationPermission().status` is `LocationPermission | null`, with `null` until iOS answers, and the status lives in one shared store. Rationale: launch routing must not open the welcome before the real status is known, and an answer given on the welcome screen must reach the home screen and the map at once. Date: 2026-11-27.
+- Decision: `useLaunchRouting()` runs in `app/(map)/_layout.tsx`, not `app/_layout.tsx`. Rationale: `router.push('/welcome')` needs the root navigator mounted; inside the root layout the effect can run before the `Stack` is ready. The behavior is the same. Date: 2026-11-27.
+- Decision: Center cameras with `animateToRegion` (span in meters converted to latitude and longitude deltas, `regionFor`) and fit cameras with `fitToCoordinates`. Rationale: Apple Maps' `animateCamera` takes altitude, not span, so a meter span is exact only as a region. Date: 2026-11-27.
+- Decision: Search and Plan a ride open results with `router.navigate('/results')` instead of `replace`. Rationale: `navigate` returns to the existing `(map)` route and pushes `results` in its `Slot`, closing the modal; `replace` would put a second `(map)` route, and a second map, on the root stack. Part 2 of the walkthrough confirms it on device. Date: 2026-11-27.
+- Decision: `summaryFor` also returns `null` before any snapshot age is known. Rationale: an empty station list before the first response would otherwise read "No stations with bikes nearby". Date: 2026-11-27.
+- Decision: The `expo-location` plugin sets `locationAlwaysAndWhenInUsePermission`, `locationAlwaysPermission`, `motionUsagePermission`, and `isIosBackgroundLocationEnabled` to `false`. Rationale: keeps When In Use as the only location string in Info.plist (TD-28); motion is unused. Date: 2026-11-27.
+- Decision: `test/setup.ts` also mocks `expo-location` (undetermined, no position) and `react-native-safe-area-context`. Rationale: every screen test touches both; tests override the location mocks per case. Date: 2026-11-27.
+- Decision: The app-config test is `test/location/appConfig.test.ts` and the Settings test is `test/settings/SettingsAdditions.test.tsx`. Rationale: `test/config/` belongs to FE-01, and tests follow their source folder (`src/settings/**` is in this plan's May also edit). Date: 2026-11-27.
+- Decision: `SceneMarker.label` is drawn only for `CommuteOrigin` markers (a glass pill beside the circle); `SceneRoute.label` is a `LegTimeLabel` at the line's halfway point (walk in `textPrimary`; ride with the bike icon in `accentText`). Route stop rings are not part of FE-04's interfaces. Rationale: matches `02b` and `03`; FE-05 can draw the "You're 3.1 km south" pill and leg times through the scene. Date: 2026-11-27.
+- Decision: When the nearby query fails, the home screen also hides the sliders button. Rationale: `edge-server-unreachable.png` shows only the search bar (appearance follows the screenshot). Date: 2026-11-27.
+- Decision: The map hides Apple's points of interest (`showsPointsOfInterests={false}`). Rationale: the design's map shows only streets and labels, and POI pins compete with station counts. Date: 2026-11-27.
+- Decision: The search and plan groups reuse FE-03's `SettingsSection` (uppercase caption title, `fillCard` group, separators, caption footer). Rationale: same visual group as the design; avoids a second copy. Date: 2026-11-27.
+- Decision: A search row tapped before the first position fix does nothing. Rationale: search opens only with location granted, and the last known position arrives almost at once; a current-location origin without a position cannot be built. Date: 2026-11-27.
+- Decision: The 100 m rounding used by nearby and place queries is `roundLatLng` in `src/location/round.ts`. Rationale: one rule for cache keys and for not sending precise positions with searches. Date: 2026-11-27.
+- Decision: `useNearbyStations` sets `refetchOnWindowFocus: 'always'`. Rationale: "whenever the app returns to the foreground" must refetch even inside the default 30-second stale time. Date: 2026-11-27.
+- Decision: `LocationBinder`, mounted once in `app/_layout.tsx`, is the only place that refreshes permission and watches position. `useLocationPermission` and `useCurrentPosition` only read the stores. Rationale: each mounted reader was starting its own `AppState` subscription and its own `watchPositionAsync`. Home stays mounted under Search and Plan, so those screens held a second GPS watch. Date: 2026-11-28.
+- Decision: `usePublishedScene` writes markers, routes, and dimming, and its unmount is the only `resetScene`. The home camera ("Loop until the first fix, then once on the rider") is a separate effect with no cleanup. Rationale: the previous home effect reset the whole scene from a mount effect that read `position` while depending on `[]`, with an `eslint-disable`. Adding `position` to that array would have cleared markers on every move. FE-05 should publish through this hook. Date: 2026-11-28.
+- Decision: Plan a ride treats location as off only when the status is `Denied` or `Undetermined`. The card and the trip-mode footer both use that value. Rationale: while the status is still null the footer said trip mode cannot follow you and the card was absent. Date: 2026-11-28.
+- Decision: `PlaceResults` treats `isPlaceholderData` as still searching. Rationale: `keepPreviousData` leaves the previous places on `data` while the next query loads, so "Searching…" only appeared for the first query. Date: 2026-11-28.
+- Decision: `PlanPurpose` lives in `src/search/purpose.ts`. Home and Settings pass `PlanPurpose.Commute`. Rationale: the enum value is the route param, and importing it from `PlanScreen` pulled the API client into Settings. Date: 2026-11-28.
 
 ## Outcomes & Retrospective
 
-Not started.
+(2026-11-28) The home map, location, journey store, map primitives, welcome, search, Plan a ride / Add commute, and the Settings additions are built and covered by 99 new tests (app suite 41 suites / 273 tests); `scripts/ci/check.sh` and `ios:check` pass. A later pass the same day moved location side effects into one `LocationBinder`, split map publishing from the home camera, and fixed the pending-permission footer and placeholder search results (app suite 42 suites / 279 tests). On the simulator the first launch, home, stale, and unreachable states match their designs. What remains is part 2 of the walkthrough, which needs a person because this machine cannot tap or type in the simulator: the permission prompt, the Plan a ride and search screens, and the paths into the results placeholder. Lesson: plan device walkthroughs around the input tools that actually exist. Driving state through `simctl privacy`, `simctl location`, separate Metro instances per `API_BASE_URL`, and `exp+chidock://` URLs covered every state that needs no input.
 
 ## Context and Orientation
 
@@ -146,12 +178,63 @@ All steps repeat safely. `xcrun simctl privacy booted reset location com.jacobru
 | any, with stale snapshot | Counts shown in gray | Check the dock before you rely on them |
 | no position | (hidden) | |
 
-Record installed versions of `react-native-maps` and `expo-location` and the screenshot comparisons.
+Installed versions: `react-native-maps` 1.29.11, `expo-location` 58.0.23 (Expo SDK 58 matched by `expo install`).
+
+Red-green evidence (`pnpm --filter @chidock/mobile exec jest <path>`):
+
+| Tests | Red | Green |
+| --- | --- | --- |
+| `test/location/appConfig.test.ts` | 1 failed, 1 passed | 2 passed |
+| `test/location/{permission,position}.test.ts` | 8 failed, 1 passed | 9 passed |
+| `test/journey/journey.test.ts` | 2 failed, 2 passed | 4 passed |
+| `test/map/*` | 19 failed, 1 passed; label 1 failed | 21 passed |
+| `test/home/logic.test.tsx` | 10 failed, 3 passed | 13 passed |
+| `test/home/HomeScreen.test.tsx` | 10 failed | 10 passed |
+| `test/home/welcome.test.tsx` | 6 failed, 5 passed | 11 passed |
+| `test/search/{logic,SearchScreen}.test.tsx` | 14 failed, 1 passed | 15 passed |
+| `test/search/PlanScreen.test.tsx` | 10 failed | 10 passed |
+| `test/settings/SettingsAdditions.test.tsx` | 4 failed | 4 passed |
+
+Every red failure was an assertion or a missing element, not a setup error.
+
+Final checks: `pnpm lint` clean; `pnpm typecheck` passes (with and without `.expo/types`); `bash scripts/ci/check.sh` exit 0 (app 41 suites / 273 tests; shared 156, e2e 81, refresh job 64, API 275); `ios:check` ends `PASS ios build`.
+
+Review follow-up (2026-11-28), `pnpm --filter @chidock/mobile exec jest <path>` before the code change:
+
+| Tests | Red |
+| --- | --- |
+| `test/location/binder.test.tsx` | permission read called 2 times (wanted 1); a second reader started a second watch |
+| `test/search/PlanScreen.test.tsx` | trip-mode footer was on screen while permission was still pending |
+| `test/search/SearchScreen.test.tsx` | "Searching…" was missing; the previous "Union Station" row was still shown |
+| `test/home/HomeScreen.test.tsx` | the new unmount and later-fix scene cases passed before the scene split |
+
+Afterward: those suites pass, and `pnpm --filter @chidock/mobile exec jest --no-coverage` is 42 suites / 279 tests. `pnpm typecheck` and `pnpm lint` pass. `scripts/ci/check.sh` was not re-run.
+
+Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, `xcrun simctl location booted set 41.8781,-87.6298`; screenshots were kept locally under the git-ignored `apps/mobile/.expo/fe04/`):
+
+| State | How | Compared with | Result |
+| --- | --- | --- | --- |
+| First launch | Location reset, fresh install, dev API | `00-first-launch.png` | Matches: glass card over the live map, accent app tile, title, tagline, three feature rows with bold leads, "Use my location", text link, caption. The home controls show through above the card. |
+| Home with counts | Location granted, dev API | `01-search.png` | Matches: search bar and sliders, "+" (no commutes), glass count pills in `accentText`, a "1" in gray (below the default minimum of 2), the native user dot centered, "9 stations with bikes nearby" / "Within a 5-min walk · updated 40 s ago" with the clock, locate button. |
+| Stale | Local API on a snapshot with `fetchedAt` 14 minutes old (`SNAPSHOT_WRITER=file … pnpm job:run`, `APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file … pnpm dev:api`, Metro with `API_BASE_URL=http://localhost:8080`) | `edge-stale-data.png` | Matches: "Data may be outdated" warning banner with the clock tile and refresh action, every count gray, pill "Counts shown in gray" / "Check the dock before you rely on them" without the clock. The banner body wraps to two lines (see Surprises). |
+| Unreachable | Metro with `API_BASE_URL=http://localhost:9` | `edge-server-unreachable.png` | Matches: map dimmed, search bar only (no sliders, chips, pill, or markers), "Can't reach ChiDock" card with "Try again". |
+| Home without location | `xcrun simctl privacy booted revoke location com.jacobrubin.chidock` | (no design) | Map centered on the Loop with counts; no user dot, summary pill, or locate button. |
+
+Simulator walkthrough, part 2 (for a person; run `pnpm ios` with location reset as in Concrete Steps):
+
+1. Fresh install: tap "Use my location" and confirm the iOS prompt shows the When In Use text; allow it and confirm the map centers on the Loop.
+2. Settings app → ChiDock → Location → Never; return to ChiDock, tap "Where to?", and compare Plan a ride with `edge-location-off.png`; tap "Turn on in Settings" (opens iOS Settings).
+3. Allow location again; tap "Where to?", type "U" (no request; the API log shows none), then "Union", and compare with `01b-search-suggestions.png`.
+4. Choose a place, a saved place, a commute chip, and complete Plan a ride; each opens the results placeholder with the right origin → destination labels, and the search or plan modal is gone (one map underneath).
+5. Settings → Add commute → pick two places, name it, Save commute; a chip appears on home.
+6. Leave home open for a minute and confirm the "updated" age drops back after the refresh; pan the map to confirm gestures pass through the overlay.
 
 ## Interfaces and Dependencies
 
 - Routes: `/` (home in the `(map)` group), `/welcome`, `/search`, `/plan?purpose=ride|commute`; `/results` placeholder for FE-05.
-- `src/location/`: `LocationPermission`, `useLocationPermission`, `useCurrentPosition`.
+- `src/location/`: `LocationPermission`, `useLocationPermission`, `useCurrentPosition`, `LocationBinder` (mounted once from `app/_layout.tsx`; the hooks only read).
+- `src/map/usePublishedScene`: writes `{ markers, routes, dimmed }` for the focused screen and calls `resetScene` on unmount. The camera is not part of that write.
+- `src/search/purpose.ts`: `PlanPurpose` (`ride` | `commute`).
 - `src/journey/`: `OriginKind`, `JourneyEndpoint`, `JourneyRequest`, `useJourney`.
 - `src/map/`: `MapCanvas`, `useMapScene`, `MarkerKind`, `MarkerTone`, `RouteStyle`, `RouteState`, `CameraKind`, `StationCountMarker`, `StationPinMarker`, `DestinationMarker`, `RouteLine`, `LegTimeLabel`.
 - `src/home/logic.ts`: `markerTone`, `summaryFor`, `useNearbyStations`.

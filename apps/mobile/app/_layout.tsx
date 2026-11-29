@@ -5,21 +5,34 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiProvider } from '../src/api/ApiProvider';
 import { initAppCheck } from '../src/appcheck/appCheck';
 import { getAppConfig } from '../src/config/env';
+import { LocationBinder } from '../src/location/LocationBinder';
 import { colors } from '../src/theme/colors';
 
 // A failed setup surfaces through getAppCheckToken as the "Can't verify this app" card.
 initAppCheck(getAppConfig()).catch(() => undefined);
 
-const formSheet: ComponentProps<typeof Stack.Screen>['options'] = {
+type ScreenOptions = ComponentProps<typeof Stack.Screen>['options'];
+
+const formSheet: ScreenOptions = {
   presentation: 'formSheet',
   sheetGrabberVisible: true,
   sheetAllowedDetents: [1],
 };
 
+// The first-launch card floats over the live map.
+const overMap: ScreenOptions = {
+  presentation: 'transparentModal',
+  animation: 'fade',
+  contentStyle: { backgroundColor: 'transparent' },
+};
+
+const fullScreen: ScreenOptions = { presentation: 'fullScreenModal', animation: 'fade' };
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ApiProvider>
+        <LocationBinder />
         <StatusBar style="light" />
         <Stack
           screenOptions={{
@@ -27,6 +40,10 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.mapBase },
           }}
         >
+          <Stack.Screen name="(map)" />
+          <Stack.Screen name="welcome" options={overMap} />
+          <Stack.Screen name="search" options={fullScreen} />
+          <Stack.Screen name="plan" options={fullScreen} />
           <Stack.Screen name="settings" options={formSheet} />
           <Stack.Screen name="commute/[id]" options={formSheet} />
         </Stack>

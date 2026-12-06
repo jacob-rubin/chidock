@@ -33,6 +33,8 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-12](EP-12-e2e-tests.md) | Dev end-to-end test harness | EP-02, EP-03, EP-04 (start after EP-11's PR merges); EP-13 performs live acceptance | `e2e/**` | Y | in progress |
 | [EP-13](EP-13-cloud-build-deploy.md) | Cloud Build and Cloud Deploy | EP-05 through EP-08 and EP-12 merged implementations (owner-approved rollout exception) | `deploy/**`, deployment workflows/helpers, API smoke and dev e2e integration, Terraform roots and per-resource-type modules, deployment docs | Y | in progress |
 | [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | done |
+| [EP-15](EP-15-github-actions-delivery.md) | GitHub Actions delivery | EP-13 (merged implementation; its live cutover is superseded), EP-14 | `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (removed), API smoke scripts and `services/api/package.json`, `terraform/ops/**`, the artifact-registry, workload-identity, cloud-build, cloud-deploy, and storage modules, `terraform/dev/**`, `terraform/prod/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md` | Y | not started |
+| [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | not started |
 
 ## Dependencies
 
@@ -53,6 +55,8 @@ flowchart LR
     EP12["EP-12 E2E test harness"]
     EP13["EP-13 Cloud Build + Cloud Deploy"]
     EP14["EP-14 Review, cleanup, final acceptance"]
+    EP15["EP-15 GitHub Actions delivery"]
+    EP16["EP-16 Cloud SQL storage"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -81,6 +85,9 @@ flowchart LR
     EP11 --> EP14
     EP12 --> EP14
     EP13 --> EP14
+    EP13 --> EP15
+    EP14 --> EP15
+    EP15 --> EP16
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -90,7 +97,13 @@ flowchart LR
 
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
 
-EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`.
+EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`. EP-15 and then EP-16 run after EP-14, one at a time, because EP-16 owns several paths that EP-15 also edits.
+
+## Delivery and storage plans added — 2026-12-06
+
+The owner asked for two backend plans. EP-15 moves builds, dev deployment and verification, and prod promotion from Cloud Build and Cloud Deploy back to GitHub Actions with Workload Identity Federation, reusing EP-05's design from git history. Prod runs in a GitHub `production` environment limited to `v*` tags, the API deploys as a no-traffic `candidate` revision that is smoke-tested before traffic moves, and a 90-day dev manifest plus a registry digest check prove that a tag's images passed dev. Cloud Build, Cloud Deploy, and `deploy/` are removed only after prod deploys through the new path. EP-16 replaces Firestore with Cloud SQL for PostgreSQL 18 and PostGIS, following the owner's spec, added as `docs/specs/CLOUD_SQL_SPEC.md` and folded into the main documents by EP-16. It moves station selection into SQL, applies one hand-run `db/schema.sql` per environment with no migration tooling or Firestore backfill, runs integration tests against a PostGIS container, and removes Firestore and the Java CI setup. The owner confirmed GitHub Actions first. EP-16 owns the shared files both plans touch, and EP-15 lists them under **May also edit**. Both plans record their open questions in their Decision Logs.
+
+This revision adds the two plans, the spec, their index rows, and the diagram edges. It changes no other plan's status. Validation: all 17 backend plans keep the twelve required sections in order, every relative Markdown link in the changed files resolves, every shell block in the two new plans parses with `bash -n` after placeholder substitution, and `git diff --check` passes. No code, Terraform, workflow, or cloud command ran.
 
 ## Frontend plans added — 2026-11-26
 
@@ -149,7 +162,8 @@ This documentation-only revision reduces planned dev background usage; Terraform
 Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google Cloud CLI, Docker, and Java are not.
 
 - **Node.js 24+ and pnpm**: needed from EP-00 on. Node 26 works for local development; production images use Node 24.
-- **Java 21**: needed by the Firestore emulator for integration tests (EP-02, EP-03): `brew install openjdk@21`.
+- **Java 21**: needed by the Firestore emulator for integration tests (EP-02, EP-03) until EP-16 replaces it: `brew install openjdk@21`.
+- **Docker**: needed for the local PostGIS database and integration tests from EP-16 on: `brew install --cask docker`.
 - **Terraform >= 1.9**: needed for `terraform fmt` and `terraform validate` (EP-06, EP-07): `brew install hashicorp/tap/terraform`.
 - **Google Cloud CLI**: needed only for human steps (EP-06 to EP-09): `brew install --cask google-cloud-sdk`.
 - **GitHub CLI**: needed for human GitHub ID lookup, Actions variable configuration, and workflow inspection in EP-06 to EP-08: `brew install gh`.

@@ -4,7 +4,7 @@
 - **Branch:** `codex/ep-16-cloud-sql-storage`
 - **Owns:** `packages/shared/**`; `services/api/src/**`, `services/api/test/**` except `services/api/test/smoke/**`, `services/api/vitest.config.ts`, and `services/api/vitest.integration.config.ts`; `services/refresh-job/**`; `e2e/**`; `db/**` (new); `firebase.json` (deleted); `terraform/modules/cloud-sql/**` (new); `terraform/modules/firestore/**` (deleted); `terraform/modules/environment/**`, `terraform/modules/cloud-run/**`, `terraform/modules/apis/**`, `terraform/modules/monitoring/**`, and `terraform/modules/budget/**`; `terraform/scripts/**`; `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, and `docs/specs/**` (deleted)
 - **May also edit:** `.github/workflows/ci.yml` (the `node-checks` job only: drop Java, add the PostGIS service container and `TEST_DATABASE_URL`); root `package.json` (the `test:integration` and new `db:*` scripts, and removing `firebase-tools`); `services/api/package.json` (dependencies and the `dev` and `test:integration` scripts); `terraform/dev/**` and `terraform/prod/**` (environment inputs, outputs, and `removed` blocks); `terraform/tests/**`; `terraform/README.md` (Environments, Verify, Recovery, and a new Cloud SQL section); `docs/api/openapi.json` (regenerated only). EP-15 owns these. The shared `pnpm-lock.yaml` changes only through pnpm commands.
-- **Human steps:** Yes (Terraform applies, the `postgres` password, running `db/schema.sql` once per environment, installing Docker locally, release tags, and deleting both Firestore databases)
+- **Human steps:** Yes (Terraform applies, the `postgres` password, installing the schema-step tools and running `db/schema.sql` once per environment, release tags, and deleting both Firestore databases)
 
 ## Purpose / Big Picture
 
@@ -17,11 +17,12 @@ You can see it working when the dev API returns the same kinds of answers as bef
 ## Progress
 
 - [x] (2026-12-06 16:00Z) Authored this plan, added the owner's spec as `docs/specs/CLOUD_SQL_SPEC.md`, and registered the plan in the index. No code, infrastructure, or cloud operation was part of authoring.
+- [x] (2026-12-08 01:34Z) The owner installed Docker Desktop. Observed `docker --version`: `Docker version 29.10.1, build c48360f`; the daemon was not running at the time.
 - [ ] Confirm EP-15 is `done`; create `codex/ep-16-cloud-sql-storage` from an up-to-date `main`.
-- [ ] Record the local limits before implementation: Docker is not installed on the owner's machine (index prerequisites, 2026-10-13), and the agent sandbox blocks port binding, so local integration runs need Docker plus approved escalation; PR CI is the fallback evidence.
+- [ ] Record the local limits before implementation: Docker Desktop is installed on the owner's machine and must be running (`docker info` succeeds) before `pnpm db:up` or integration tests. The agent sandbox blocks port binding, so local integration runs need approved escalation; PR CI is the fallback evidence.
 - [ ] Verify the version facts in the Decision Log: Cloud SQL's PostGIS version on `POSTGRES_18`, the matching `postgis/postgis` tag, `db-f1-micro` on PostgreSQL 18, and the tier's connection limit.
 - [ ] Milestone 1 (infrastructure): `terraform/modules/cloud-sql`, environment wiring and IAM, additive Cloud Run environment variables, `db/schema.sql`, `db/local.sh`, the shared test database helper, schema and grant integration tests, and the PostGIS service in PR CI. Open the Milestone 1 pull request.
-- [ ] (Human) Milestone 1: install Docker, apply Terraform, set the `postgres` password, and run `db/schema.sql` in dev and prod.
+- [ ] (Human) Milestone 1: install `libpq` and `cloud-sql-proxy`, apply Terraform, set the `postgres` password, and run `db/schema.sql` in dev and prod.
 - [ ] Milestone 2 (code switch): characterization tests, the shared refactor, the refresh-job writer, the API repository, configuration, the end-to-end suite, `verify-env.sh`, removal of Firestore code, dependencies, emulator, and Java, and the documents. Open the Milestone 2 pull request.
 - [ ] (Human) Milestone 2: merge, verify dev, tag, verify prod, check row counts.
 - [ ] Milestone 3 (Firestore removal): `removed` blocks, Firestore module, Firestore IAM and API, leftover environment variables; final documents. Open the Milestone 3 pull request.
@@ -45,7 +46,7 @@ None yet.
 - Decision: SQL does all spatial filtering and ordering; `packages/shared` keeps the product rules. Keep the constants (`FRESHNESS_SECONDS`, `NEAR_RADIUS_METERS`, `SERVICE_AREA_RADIUS_METERS`, thresholds), the enums, `availableCount`, `isUsable` (for `meetsThreshold` on a returned station), and a new pure `chooseSelection` that applies today's warning order to the candidates SQL returns. Delete `selectStation`'s full-list scan, `nearbyStations`, `checkServiceArea`, and the snapshot document code (`SnapshotJsonSchema`, `serializeSnapshot`, `parseSnapshot`, `snapshotDocumentId`, `defaultSnapshotFilePath`). Keep `geo.ts` (`haversineMeters`), which the directions limit and the app still use. Rationale: the owner moved selection into SQL; the warning rules are product logic that are clearer and easier to test in TypeScript, and only small candidate sets cross the wire. Date: 2026-12-06.
 - Decision: `ST_Distance` on `geography` (WGS 84 spheroid) becomes the single source of distances, and `ST_DWithin` applies the 400 m and 1.5 km radii. Rationale: the spec requires `ST_Distance`. It differs from today's spherical haversine by under 0.5 percent, so `distanceMeters` values can move by a few meters and a station within a few meters of a radius can change sides. Characterization tests avoid those boundaries. Date: 2026-12-06.
 - Decision: each API request runs its queries in one `BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ` transaction. Rationale: `/v1/trip` runs several queries, and a refresh can commit between them; one transaction gives one consistent refresh, as one Firestore document did. Date: 2026-12-06.
-- Decision: remove the file snapshot writer and store and the `SNAPSHOT_STORE`, `SNAPSHOT_WRITER`, and `SNAPSHOT_FILE` settings. Local development runs against the PostGIS container. Rationale: a file store would need its own copy of the selection logic that just moved into SQL. Docker becomes a local prerequisite. Date: 2026-12-06.
+- Decision: remove the file snapshot writer and store and the `SNAPSHOT_STORE`, `SNAPSHOT_WRITER`, and `SNAPSHOT_FILE` settings. Local development runs against the PostGIS container. Rationale: a file store would need its own copy of the selection logic that just moved into SQL. Docker becomes a local prerequisite; the owner installed Docker Desktop on 2026-12-07. Date: 2026-12-06.
 - Decision: connection settings come from environment variables. On Cloud Run, `DATABASE_INSTANCE` (the instance connection name), `DATABASE_USER` (the IAM user), and `DATABASE_NAME` (default `chidock`) select the connector with IAM. Locally, `DATABASE_URL` selects a password connection. Configuration fails when neither or both are set, and refuses `DATABASE_URL` when `K_SERVICE` or `CLOUD_RUN_JOB` is set, the same way the API refuses to start with App Check off on Cloud Run. Pool size: API 3 connections per instance, refresh job 1. Rationale: the spec asks for the same code locally and in production; `db-f1-micro` allows about 25 connections, and prod runs up to 5 API instances. Confirm the tier's `max_connections` during implementation. Date: 2026-12-06.
 - Decision: put the pool factory and settings loader in a new `@chidock/shared/db` subpath export, not in the package index or `@chidock/shared/mobile`. Rationale: the API and job share it, and the app must never import `pg`. Date: 2026-12-06.
 - Decision: the write path follows the spec: a temporary `incoming` table (`ON COMMIT DROP`) filled with one `INSERT ... SELECT FROM unnest(...)`, the `history` insert, then the guarded upsert, in one transaction. The writer returns the number of `history` rows it appended, and the job logs it as `historyRows` in its existing `snapshot_written` event. Delete `MAX_SNAPSHOT_BYTES` and the `bytes` log field, which existed for Firestore's 1 MiB document limit. Rationale: one round trip for 1,900 rows; the log shows history growth without a database query. Date: 2026-12-06.
@@ -156,10 +157,9 @@ git diff --check
 
 ### Human steps: Milestone 1
 
-1. Install Docker for local development (Docker Desktop, then start it once) and the tools for the schema step.
+1. Install the tools for the schema step. Docker Desktop is already installed; start it before running `pnpm db:up` or the integration tests.
 
 ```sh
-brew install --cask docker
 brew install libpq cloud-sql-proxy
 ```
 

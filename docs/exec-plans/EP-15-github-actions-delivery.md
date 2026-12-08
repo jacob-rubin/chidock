@@ -24,7 +24,7 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 - [x] (2026-12-08 01:40Z) Milestone 1: added `deploy-dev.yml` and `promote-prod.yml` and `workflow_call` in `ci.yml`; `services/api/test/smoke/workflows.test.ts` went red against EP-05's restored workflows, then green; actionlint passes.
 - [x] (2026-12-08 01:55Z) Milestone 1: added the `workload-identity` module, deployers and pools in `terraform/ops/deployers.tf`, deployer grants in the environment module and both roots, and the new Artifact Registry cleanup policies, each red then green in `terraform test` and `terraform/tests/test_roots.py`.
 - [x] (2026-12-08 02:05Z) Milestone 1: added "GitHub Actions delivery" (cutover, rollback, troubleshooting) to `terraform/README.md` and ran every credential-free check (see Artifacts).
-- [ ] Milestone 1: open the Milestone 1 pull request.
+- [x] (2026-12-08 02:11Z) Milestone 1: opened the Milestone 1 pull request, https://github.com/jacob-rubin/chidock/pull/38.
 - [ ] (Human) Milestone 1 cutover: GitHub environments and variables, numeric IDs, disable the Cloud Build triggers, merge, apply, rerun `deploy-dev`, tag, and verify prod.
 - [ ] Milestone 2: remove Cloud Build, Cloud Deploy, `deploy/`, their scripts, tests, IAM, and the GitHub token secret, using `removed` blocks where Terraform must not destroy; update the documents; open the Milestone 2 pull request.
 - [ ] (Human) Milestone 2: apply, delete the retired pipeline, targets, buckets, GitHub token, and GitHub App installation; confirm no-change plans.

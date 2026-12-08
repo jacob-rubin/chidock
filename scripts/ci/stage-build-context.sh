@@ -7,9 +7,6 @@ set -euo pipefail
 readonly PACKAGES='packages/shared services/api services/refresh-job'
 readonly ROOT_FILES='pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json'
 readonly PACKAGE_FILES='package.json tsconfig.json tsconfig.build.json'
-# The API image is also the Cloud Deploy verify image, so it carries the adapter and EP-12's suite.
-readonly EXTRA_FILES='e2e/package.json e2e/tsconfig.json e2e/vitest.deployed.config.ts'
-readonly EXTRA_TREES='services/api/scripts e2e/src e2e/test/deployed'
 
 die() {
   printf 'stage-build-context: error: %s\n' "$1" >&2
@@ -32,7 +29,6 @@ fi
 
 trees=''
 for pkg in $PACKAGES; do trees="$trees $pkg/src"; done
-trees="$trees $EXTRA_TREES"
 for tree in $trees; do
   [ -z "$(find "$root/$tree" -type l -print -quit)" ] ||
     die "symlink found under $tree; refusing to stage it"
@@ -54,7 +50,7 @@ copy() {
   cp "$root/$1" "$dest/$1"
 }
 
-for file in $ROOT_FILES $EXTRA_FILES; do copy "$file"; done
+for file in $ROOT_FILES; do copy "$file"; done
 for pkg in $PACKAGES; do
   for file in $PACKAGE_FILES; do copy "$pkg/$file"; done
 done

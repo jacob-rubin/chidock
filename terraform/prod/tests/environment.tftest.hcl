@@ -13,6 +13,7 @@ override_data {
       artifact_registry_repository_id         = "chidock"
       artifact_registry_location              = "us-central1"
       cloud_deploy_execution_service_accounts = { dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
+      deployer_service_accounts               = { dev = "github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
       cloud_deploy_target_names               = { dev = "chidock-dev", prod = "chidock-prod" }
       cloud_deploy_artifact_storage           = "gs://chidock-deploy-artifacts-chidock-ops-ef32"
       cloud_deploy_parameter_rules = {
@@ -76,6 +77,7 @@ run "configured" {
         artifact_registry_repository_id         = "alternate-registry"
         artifact_registry_location              = "us-west1"
         cloud_deploy_execution_service_accounts = { dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
+        deployer_service_accounts               = { dev = "github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
         cloud_deploy_target_names               = { dev = "alternate-dev", prod = "alternate-prod" }
         cloud_deploy_artifact_storage           = "gs://alternate-artifacts"
         cloud_deploy_parameter_rules = {

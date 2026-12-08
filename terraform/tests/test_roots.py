@@ -68,6 +68,28 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(database["delete_protection_state"], "DELETE_PROTECTION_ENABLED" if env == "prod" else "DELETE_PROTECTION_DISABLED")
                 self.assertEqual(database["deletion_policy"], "ABANDON" if env == "prod" else "DELETE")
 
+    def test_github_deployer_wiring(self):
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                deployer = f"serviceAccount:github-deploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com"
+                prefix = "module.environment.module.iam"
+                deploy = state[f'{prefix}.google_project_iam_member.this["deployer_run"]']
+                self.assertEqual((deploy["project"], deploy["role"], deploy["member"]), (f"chidock-{env}-ef32", "roles/run.developer", deployer))
+                e2e_read = f'{prefix}.google_project_iam_member.this["deployer_e2e_read"]'
+                if env == "dev":
+                    self.assertEqual((state[e2e_read]["project"], state[e2e_read]["role"], state[e2e_read]["member"]),
+                                     ("chidock-dev-ef32", "roles/datastore.viewer", deployer))
+                else:
+                    self.assertNotIn(e2e_read, state, "Prod runs no e2e suite, so its deployer never reads Firestore")
+                for key, account in (("deployer_acts_as_api", "chidock-api"), ("deployer_acts_as_refresh", "chidock-refresh"),
+                                     ("appcheck_smoke_deployer", "appcheck-smoke")):
+                    grant = state[f'{prefix}.google_service_account_iam_member.this["{key}"]']
+                    role = "roles/iam.serviceAccountTokenCreator" if account == "appcheck-smoke" else "roles/iam.serviceAccountUser"
+                    self.assertEqual((grant["role"], grant["member"]), (role, deployer))
+                    self.assertIn(f"{account}@chidock-{env}-ef32.", grant["service_account_id"])
+                deployer_grants = sorted(address for address, values in state.items() if values.get("member") == deployer)
+                self.assertEqual(len(deployer_grants), 5 if env == "dev" else 4, deployer_grants)
+
     def test_cloud_deploy_and_registry_wiring(self):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
@@ -80,7 +102,6 @@ class EnvironmentRootsTest(unittest.TestCase):
                     self.assertEqual((state[e2e_read]["role"], state[e2e_read]["member"]), ("roles/datastore.viewer", executor))
                 else:
                     self.assertNotIn(e2e_read, state)
-                self.assertFalse([address for address in state if "deployer" in address])
                 mint = state['module.environment.module.iam.google_project_iam_member.this["appcheck_smoke_mint"]']
                 self.assertEqual((mint["project"], mint["role"], mint["member"]), (f"chidock-{env}-ef32", "roles/firebaseappcheck.admin", f"serviceAccount:{signer}"))
                 self.assertEqual(state['module.environment.module.service_accounts.google_service_account.this["appcheck_smoke"]']["project"], f"chidock-{env}-ef32")
@@ -301,6 +322,61 @@ class OpsDeliveryTest(unittest.TestCase):
             "ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID",
             "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT",
         })
+
+
+class OpsFederationTest(unittest.TestCase):
+    """Each environment's pool accepts only its own workflow, ref, event, and GitHub environment."""
+
+    COMMON = ("assertion.repository_id == '111111111' && assertion.repository_owner_id == '222222222'"
+              " && assertion.event_name == 'push'")
+    CONDITIONS = {
+        "dev": COMMON + " && assertion.ref == 'refs/heads/main'"
+                        " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
+                        " && assertion.environment == 'development'",
+        "prod": COMMON + " && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')"
+                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref"
+                         " && assertion.environment == 'production'",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        ops = ENVIRONMENTS / "ops"
+        result = subprocess.run(["terraform", f"-chdir={ops}", "test", "-json", "-verbose"],
+                                capture_output=True, text=True, check=False)
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        if result.returncode:
+            errors = [event.get("diagnostic", {}) for event in events if event["type"] == "diagnostic"]
+            raise AssertionError(f"Mocked ops tests failed: {errors}\n{result.stderr}")
+        address = 'module.workload_identity["dev"].google_iam_workload_identity_pool_provider.this'
+        states = [resources(event["test_state"]["root_module"]) for event in events if "test_state" in event]
+        states = [state for state in states if address in state]
+        if not states:
+            raise AssertionError("No mocked ops state contains the Workload Identity providers")
+        cls.state = states[0]
+
+    def test_each_pool_has_one_github_provider_with_its_own_condition(self):
+        for env, condition in self.CONDITIONS.items():
+            with self.subTest(env=env):
+                pool = self.state[f'module.workload_identity["{env}"].google_iam_workload_identity_pool.this']
+                provider = self.state[f'module.workload_identity["{env}"].google_iam_workload_identity_pool_provider.this']
+                self.assertEqual((pool["project"], pool["workload_identity_pool_id"]), ("chidock-ops-ef32", f"gh-deploy-{env}"))
+                self.assertEqual((provider["workload_identity_pool_id"], provider["workload_identity_pool_provider_id"]),
+                                 (f"gh-deploy-{env}", "github"))
+                self.assertEqual(provider["oidc"][0]["issuer_uri"], "https://token.actions.githubusercontent.com")
+                self.assertEqual(provider["attribute_condition"], condition)
+                self.assertEqual(provider["attribute_mapping"], {
+                    "google.subject": "assertion.sub",
+                    "attribute.repository_id": "assertion.repository_id",
+                    "attribute.repository_owner_id": "assertion.repository_owner_id",
+                })
+
+    def test_prod_accepts_only_release_tags(self):
+        pattern = re.search(r"matches\('([^']+)'\)", self.CONDITIONS["prod"]).group(1)
+        for ref in ("refs/tags/v1.2.3", "refs/tags/v0.0.1", "refs/tags/v10.20.30"):
+            self.assertRegex(ref, pattern)
+        for ref in ("refs/tags/v1.2", "refs/tags/v1.2.3-rc1", "refs/tags/1.2.3", "refs/heads/v1.2.3",
+                    "refs/tags/v1.2.3/x", "refs/heads/main"):
+            self.assertNotRegex(ref, pattern)
 
 
 class ProviderQuotaProjectsTest(unittest.TestCase):

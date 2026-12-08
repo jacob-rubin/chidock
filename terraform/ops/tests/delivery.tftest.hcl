@@ -49,10 +49,26 @@ override_resource {
     id = "projects/chidock-ops-ef32/locations/us-central1/connections/chidock-github/repositories/chidock"
   }
 }
+override_resource {
+  target = module.github_deployers.google_service_account.this["dev"]
+  values = {
+    email = "github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com"
+  }
+}
+override_resource {
+  target = module.github_deployers.google_service_account.this["prod"]
+  values = {
+    email = "github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-ops-ef32/serviceAccounts/github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com"
+  }
+}
 
 variables {
   github_app_installation_id = 12345678
   github_token_file          = "../tests/fixtures/github-token.txt"
+  github_repository_id       = 111111111
+  github_owner_id            = 222222222
 }
 
 run "pipeline_runs_dev_then_prod_with_hook_and_verify" {

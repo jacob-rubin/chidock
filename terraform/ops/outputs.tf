@@ -18,6 +18,16 @@ output "artifact_registry_location" {
   value       = module.artifact_registry.location
 }
 
+output "workload_identity_providers" {
+  description = "Workload Identity provider resource name by environment, for the WIF_PROVIDER GitHub variable."
+  value       = { for env, pool in module.workload_identity : env => pool.provider_name }
+}
+
+output "deployer_service_accounts" {
+  description = "GitHub Actions deployer service-account email by environment, for the DEPLOYER_SA GitHub variable."
+  value       = module.github_deployers.emails
+}
+
 output "cloud_build_repository_id" {
   description = "Cloud Build repository resource linked through the GitHub App connection."
   value       = module.github_connection.repository_id

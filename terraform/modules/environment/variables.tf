@@ -43,6 +43,11 @@ variable "cloud_deploy_execution_service_account_email" {
   type        = string
 }
 
+variable "deployer_service_account_email" {
+  description = "Matching environment GitHub Actions deployer service-account email from ops."
+  type        = string
+}
+
 variable "cloud_deploy_target_name" {
   description = "Cloud Deploy target name the ops pipeline stage for this environment refers to."
   type        = string

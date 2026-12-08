@@ -83,9 +83,6 @@ expected_files() {
     printf '%s\n' "$pkg/package.json" "$pkg/tsconfig.json" "$pkg/tsconfig.build.json" \
       "$pkg/src/index.ts" "$pkg/src/nested/deep/module.ts"
   done
-  printf '%s\n' services/api/scripts/verify.ts services/api/scripts/smoke/checks.ts \
-    e2e/package.json e2e/tsconfig.json e2e/vitest.deployed.config.ts e2e/src/reporter.ts \
-    e2e/test/deployed/api.test.ts
 }
 
 tree_hash() {
@@ -140,6 +137,9 @@ check 'no credential sentinel in context' no_sentinel_in "$DEST"
 check 'staged engines from packageManager' staged_engines "$DEST"
 check 'staged manifest keeps other fields' staged_keeps_fields "$DEST"
 check 'generated credential-free .npmrc' staged_npmrc "$DEST"
+# Verification runs on the GitHub runner, so the images carry no smoke or e2e code.
+check 'stages no API scripts' absent "$DEST/services/api/scripts"
+check 'stages no e2e package' absent "$DEST/e2e"
 
 echo '# destination rules'
 EMPTY="$OUT/empty"
@@ -164,8 +164,8 @@ run_stage "$WORK" "$OUT/not-root"
 check 'rejects running outside a repository root' rejects 'repository root'
 
 echo '# symlinks'
-for target in services/api/src/nested/escape.ts services/api/scripts/escape.ts \
-  e2e/src/escape.ts e2e/test/deployed/escape.ts; do
+for target in packages/shared/src/escape.ts services/api/src/nested/escape.ts \
+  services/refresh-job/src/escape.ts; do
   LINKED="$WORK/linked-${target//\//-}"
   make_fixture "$LINKED"
   ln -s "$LINKED/.env" "$LINKED/$target"

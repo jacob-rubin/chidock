@@ -17,12 +17,14 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 ## Progress
 
 - [x] (2026-12-06 16:00Z) Authored this plan and registered it in the plan index. Authoring created no cloud resource and ran no workflow.
-- [ ] Confirm EP-14 is `done` and EP-13's implementation is on `main`; create `codex/ep-15-github-actions-delivery` from an up-to-date `main`.
-- [ ] Record the local tool limits before implementation (no `pack` or Docker daemon; the sandbox blocks Terraform provider plugins and port binding).
-- [ ] Milestone 1: restore and adapt the build, promotion, and deploy helpers with red-green harnesses (`test-pack.sh`, `test-promotion.sh`, `test-deploy.sh`).
-- [ ] Milestone 1: add `deploy-dev.yml` and `promote-prod.yml`, re-add `workflow_call` to `ci.yml`, and pass actionlint.
-- [ ] Milestone 1: add the `workload-identity` module, deployer accounts and grants in ops, deployer grants in the environment module, and the new Artifact Registry cleanup policies, each red then green in `terraform test`.
-- [ ] Milestone 1: update `terraform/README.md` with the GitHub Actions cutover and rollback runbook; run all credential-free checks; open the Milestone 1 pull request.
+- [x] (2026-12-08 01:05Z) Confirmed EP-14 is `done` and EP-13's implementation is on `main` (`origin/main` at `4a499ec`, which also merged this plan); created `codex/ep-15-github-actions-delivery` from it.
+- [x] (2026-12-08 01:10Z) Recorded the local tool limits: `pack` is not installed, so no real image build ran locally; Docker Desktop is installed but unused. Terraform provider downloads, `pnpm install`, the Firestore emulator's ports, and read-only `gh` calls ran with approved sandbox escalation.
+- [x] (2026-12-08 01:20Z) Milestone 1: added `scripts/ci/pack.sh` and `test-pack.sh`, and removed the verification files from `stage-build-context.sh` (red then green; see Artifacts).
+- [x] (2026-12-08 01:30Z) Milestone 1: restored `promotion.sh`, `deploy.sh`, `require-vars.sh`, and their harnesses from `0304888^` (green baseline), then added the deploy-job check, the four `deploy.sh` subcommands, and `run-deployed-e2e.sh`, each red then green.
+- [x] (2026-12-08 01:40Z) Milestone 1: added `deploy-dev.yml` and `promote-prod.yml` and `workflow_call` in `ci.yml`; `services/api/test/smoke/workflows.test.ts` went red against EP-05's restored workflows, then green; actionlint passes.
+- [x] (2026-12-08 01:55Z) Milestone 1: added the `workload-identity` module, deployers and pools in `terraform/ops/deployers.tf`, deployer grants in the environment module and both roots, and the new Artifact Registry cleanup policies, each red then green in `terraform test` and `terraform/tests/test_roots.py`.
+- [x] (2026-12-08 02:05Z) Milestone 1: added "GitHub Actions delivery" (cutover, rollback, troubleshooting) to `terraform/README.md` and ran every credential-free check (see Artifacts).
+- [ ] Milestone 1: open the Milestone 1 pull request.
 - [ ] (Human) Milestone 1 cutover: GitHub environments and variables, numeric IDs, disable the Cloud Build triggers, merge, apply, rerun `deploy-dev`, tag, and verify prod.
 - [ ] Milestone 2: remove Cloud Build, Cloud Deploy, `deploy/`, their scripts, tests, IAM, and the GitHub token secret, using `removed` blocks where Terraform must not destroy; update the documents; open the Milestone 2 pull request.
 - [ ] (Human) Milestone 2: apply, delete the retired pipeline, targets, buckets, GitHub token, and GitHub App installation; confirm no-change plans.
@@ -30,7 +32,12 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 
 ## Surprises & Discoveries
 
-None yet.
+- `origin/main` already contained this plan when implementation started: PR #37 merged `codex/docs-ep-15-16-plans` while the local checkout was one commit behind. Evidence: `git log 1309fc4..origin/main` listed `4a499ec Merge pull request #37`.
+- The GitHub jobs API reports no environment for a job, so "the run used the `development` environment's deploy job" cannot be read directly. A skipped job still leaves a run `success`, so the check requires the run's latest-attempt job named `deploy-dev` to have concluded `success`; the WIF condition then guarantees that job authenticated in `development`.
+- The repository is private (`gh repo view` reports `PRIVATE`) and has no environments yet (`gh api .../environments` returns `[]`). The account plan could not be read with the local token (`gh api user --jq .plan.name` printed nothing), so human step 1 still has to confirm that environments with deployment-branch rules work here.
+- The EP-05 prefixed Actions variables (`GCP_DEV_*`, `GCP_PROD_*`, `FIREBASE_*_IOS_APP_ID`) and `GCP_REGION`/`AR_REPO` still exist; EP-13's cleanup step never ran. Human step 3 now sets the new names and deletes the prefixed ones.
+- `terraform/tests/test_state_moves.py` failed once the environment module gained a required `deployer_service_account_email` input (`No value for required variable`); its "current" run now sets it. The old `google_project_iam_member.environment["deployer_run"]` still plans as a retired delete, because `moved.tf` has no block for it.
+- The plan's human step 1 had `+` where its `gh api --method PUT` lines needed a `\` line continuation; fixed below and in `terraform/README.md`.
 
 ## Decision Log
 
@@ -49,10 +56,20 @@ None yet.
 - Decision: delete the old `chidock-deploy-config-chidock-ops-ef32` bucket as a Milestone 1 human step, and drop its `removed` block in Milestone 2. Rationale: owner request; the block must stay until an ops apply has run with it, in case state still lists the bucket. Date: 2026-12-06.
 - Decision: in Milestone 2, Terraform forgets (does not destroy) the Cloud Deploy pipeline, both targets, and the source and artifact buckets through `removed` blocks, and a person deletes them; Terraform destroys the triggers, connection, repository link, token secret, build and execution accounts, and their IAM. Rationale: the buckets hold objects and have `force_destroy` off, and deleting a pipeline that still has releases needs `--force`, which the provider does not offer. Date: 2026-12-06.
 - Decision: the merge that adds the workflows is expected to start a `deploy-dev` run before the deployer exists; it fails at the configuration or authentication step, before any change. After the human applies Terraform and sets variables, they rerun that run. Rationale: matches EP-08's documented cutover; every Terraform apply happens from `main`. Date: 2026-12-06.
+- Decision: in Milestone 1, add `scripts/ci/pack.sh` as a new script and leave `deploy/scripts/pack.sh` in place until Milestone 2 deletes `deploy/`. Rationale: Milestone 1 keeps Cloud Build and its harness (`test-cloud-release.sh`) intact for rollback, and both call the old script. Date: 2026-12-08.
+- Decision: `check.sh` runs `test-pack.sh`, `test-promotion.sh`, and `test-deploy.sh` from Milestone 1, beside `test-cloud-release.sh` until Milestone 2 removes it. Rationale: the new helpers need PR coverage before they deploy anything. Date: 2026-12-08.
+- Decision: `pack.sh` keeps its checksum pinned in the script with no override; `test-pack.sh` proves the success path against a copy of the script whose checksum line is rewritten to the fixture tarball's, and separately checks the pinned values in the real script. `pack.sh build` also requires the image to be `<registry>/<service>:<sha>` for the same service and SHA. Rationale: an override variable would weaken the pin, and the commit tag is the only name a pushed image gets. Date: 2026-12-08.
+- Decision: `latest-dev-run` requires the latest attempt of the run's `deploy-dev` job to have concluded `success` (jobs API, `filter=latest`), and fails closed on the newest successful run instead of searching older ones. Rationale: see Surprises; a dev deploy for the same commit that later succeeds is found by a rerun. Date: 2026-12-08.
+- Decision: `deploy.sh previous` prints the single revision serving 100%, or `revision=percent` pairs joined by commas when traffic is split. All `deploy.sh` stdout is only `name=value` lines; `gcloud` progress goes to stderr. Rationale: a manual split must not fail a deploy, and the workflow appends stdout to `$GITHUB_OUTPUT`. Date: 2026-12-08.
+- Decision: the workflows write the job summary before anything changes (commit, both digests, previous revision and refresh image) and add one line after traffic moves, so no step needs `if: always()`. Rationale: a failed run must still show what to restore, and the workflow test forbids `if` and `continue-on-error` in the deploy jobs. Date: 2026-12-08.
+- Decision: the workflow parse check is a Vitest test, `services/api/test/smoke/workflows.test.ts`, using `yaml@^2` (already in the lockfile transitively) as a new development dependency of `@chidock/api`. Rationale: no YAML parser is available to bash or Python here, this plan owns `services/api/package.json` and `services/api/test/smoke/**`, and `pnpm test` runs it in PR checks. Date: 2026-12-08.
+- Decision: all three workflows use the newest release in each pinned action major as of 2026-12-08: `actions/checkout@v7.0.1`, `pnpm/action-setup@v6.1.1`, `actions/setup-node@v7.2.0`, `actions/setup-java@v6.3.0` (`ci.yml` only), `hashicorp/setup-terraform@v4.0.1`, `google-github-actions/auth@v3.0.0`, `google-github-actions/setup-gcloud@v3.0.1`, `actions/upload-artifact@v7.0.2`, `actions/download-artifact@v8.0.2`. Rationale: plan requirement; one version list for all workflows. Date: 2026-12-08.
+- Decision: the GitHub Actions resources live in a new `terraform/ops/deployers.tf` with their own `module "deployer_iam"` instead of extending ops' `module "iam"`. Rationale: existing state addresses stay unchanged, and Milestone 2 deletes Cloud Build and Cloud Deploy without touching this file. Date: 2026-12-08.
+- Decision: `promote-prod.yml` reads the tagged commit with `git rev-parse 'HEAD^{commit}'`, and gives `validate-release` 15 minutes and `deploy-prod` 30. Rationale: an annotated tag resolves to its commit; the prod job builds nothing. Date: 2026-12-08.
 
 ## Outcomes & Retrospective
 
-Not started.
+Milestone 1 (agent part, 2026-12-08): the GitHub Actions path exists beside Cloud Build and Cloud Deploy and passes every credential-free check. A merge to `main` will run `deploy-dev` (checks, Buildpacks build before any credential, push of missing tags, candidate revision, refresh, smoke and e2e against the candidate, traffic move, 90-day manifest), and a `vX.Y.Z` tag will run `promote-prod` (dev-run and manifest lookup, digest check, candidate, refresh, smoke, traffic move). Ops defines the two pools and deployers, and each environment grants its deployer. Nothing has run live: no image was built with `pack` locally, and the federation, workflows, and IAM are proven only by stubs, mocked Terraform, and parse checks until the human cutover. Milestone 2 has not started.
 
 ## Context and Orientation
 
@@ -168,9 +185,11 @@ A person runs these with their own Google and GitHub credentials; agents never d
 
 ```sh
 gh api repos/jacob-rubin/chidock --jq '.id, .owner.id'
-gh api --method PUT repos/jacob-rubin/chidock/environments/development +  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api --method PUT repos/jacob-rubin/chidock/environments/development \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
 gh api --method POST repos/jacob-rubin/chidock/environments/development/deployment-branch-policies -f name=main -f type=branch
-gh api --method PUT repos/jacob-rubin/chidock/environments/production +  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api --method PUT repos/jacob-rubin/chidock/environments/production \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
 gh api --method POST repos/jacob-rubin/chidock/environments/production/deployment-branch-policies -f name='v*' -f type=tag
 gcloud storage rm --recursive --all-versions gs://chidock-deploy-config-chidock-ops-ef32
 ```
@@ -185,7 +204,7 @@ for ROLL_ENV in dev prod; do
 done
 ```
 
-3. Merge Milestone 1. The `deploy-dev` run it starts fails before changing anything. Apply Terraform, then disable both Cloud Build triggers again, because the ops apply re-enables them; merge nothing else until that is done. Set the variables.
+3. Merge Milestone 1. The `deploy-dev` run it starts fails before changing anything. Apply Terraform, then disable both Cloud Build triggers again, because the ops apply re-enables them; merge nothing else until that is done. Set the variables, and delete the EP-05 prefixed variables, which nothing reads.
 
 ```sh
 ./terraform-apply.sh
@@ -198,6 +217,10 @@ for ROLL_ENV in dev prod; do
   gh variable set APPCHECK_SIGNER_SA --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/$ROLL_ENV output -raw appcheck_smoke_service_account)"
   gh variable set WIF_PROVIDER --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json workload_identity_providers | jq -r --arg env "$ROLL_ENV" '.[$env]')"
   gh variable set DEPLOYER_SA --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json deployer_service_accounts | jq -r --arg env "$ROLL_ENV" '.[$env]')"
+done
+for NAME in GCP_DEV_PROJECT_ID GCP_PROD_PROJECT_ID GCP_DEV_WIF_PROVIDER GCP_PROD_WIF_PROVIDER GCP_DEV_DEPLOYER_SA \
+  GCP_PROD_DEPLOYER_SA FIREBASE_DEV_IOS_APP_ID FIREBASE_PROD_IOS_APP_ID GCP_DEV_APPCHECK_SIGNER_SA GCP_PROD_APPCHECK_SIGNER_SA; do
+  gh variable delete "$NAME" --repo jacob-rubin/chidock
 done
 ```
 
@@ -319,6 +342,28 @@ PASS refresh-and-snapshot
 References to check during implementation: [GitHub OIDC claims](https://docs.github.com/en/actions/reference/security/oidc), [GitHub deployment environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), [Google auth action](https://github.com/google-github-actions/auth), [Cloud Run traffic tags](https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration), [Artifact Registry cleanup policies](https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy).
 
 Authoring validation (2026-12-06) is recorded in the plan index revision note. During implementation, record red and green output, action and tool versions, and the human evidence: run IDs, commit SHAs, both digests, previous revisions, `PASS` lines, probe denials with tokens removed, and every no-change plan. Never record tokens, URLs with query strings, coordinates, or search text.
+
+### Milestone 1 evidence (2026-12-08)
+
+Tools: Terraform 1.17.1 (Google provider 7.46.2 from the committed locks), actionlint 1.7.12, shellcheck, Node 26.11.1, pnpm 11.25.0, `yaml` 2.9.1. `pack` was not installed, so no real image was built.
+
+Red, then green (every red was an assertion failure, not a missing file or syntax error):
+
+| Check                                                       | Red                                                                                                                                   | Green                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `bash scripts/ci/test-pack.sh`                              | 48 checks failed against a `pack.sh` that exited 0                                                                                    | `all pack checks passed`          |
+| `bash scripts/ci/test-build-context.sh`                     | 4 failed (`stages no API scripts`, `stages no e2e package`, allowlist)                                                                | `all build-context checks passed` |
+| `bash scripts/ci/test-promotion.sh`                         | restored baseline green; then 10 failed (`checks the deploy job of that run`, skipped, failed, cancelled, or missing job)             | `all promotion checks passed`     |
+| `bash scripts/ci/test-deploy.sh`                            | 31 failed against EP-05's `deploy.sh` and a placeholder `run-deployed-e2e.sh`                                                         | `all deploy checks passed`        |
+| `services/api/test/smoke/workflows.test.ts`                 | 7 of 11 failed against EP-05's restored workflows (no `workflow_call`, no environments, no candidate, no `pack.sh install`)           | `Tests 11 passed (11)`            |
+| `terraform -chdir=terraform/modules/artifact-registry test` | `delete-old deletes tagged versions older than 30 days` assertion failed                                                              | `1 passed, 0 failed`              |
+| `terraform -chdir=terraform/modules/workload-identity test` | 4 assertions failed against a stub; the empty-condition validation was written with the stub, so it had no separate red               | `2 passed, 0 failed`              |
+| `terraform -chdir=terraform/ops test`                       | 5 assertions and 2 missing expected failures (APIs, deployers, pools, registry roles, outputs, ID validation)                         | `16 passed, 0 failed`             |
+| `terraform -chdir=terraform/modules/environment test`       | composition assertions failed (missing deployer grants)                                                                               | `31 passed, 0 failed`             |
+| `OpsFederationTest` in `test_roots.py`                      | the conditions were written first; red shown by deleting the environment clauses (`!= ... && assertion.environment == 'development'`) | `OK` after restoring              |
+| `test_github_deployer_wiring` in `test_roots.py`            | red shown by wiring dev to `cloud_deploy_execution_service_accounts` (`clouddeploy-dev ... != github-deploy-dev`)                     | `Ran 23 tests ... OK`             |
+
+Final credential-free validation, all passing: `bash scripts/ci/check.sh` (exit 0; lint, typecheck, unit tests including `services/api` 286 tests, integration tests, and all shell harnesses), `pnpm build`, `sh scripts/ci/terraform-check.sh`, `python3 terraform/tests/test_roots.py` (23 tests), `python3 terraform/tests/test_state_moves.py`, `actionlint .github/workflows/*.yml`, `shellcheck` on the new and changed scripts, `bash -n scripts/ci/*.sh`, and `git diff --check`.
 
 ## Interfaces and Dependencies
 

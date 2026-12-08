@@ -6,15 +6,26 @@ resource "google_artifact_registry_repository" "this" {
   format        = "DOCKER"
   labels        = var.labels
 
-  # A release whose images were cleaned up cannot be promoted or redeployed; push a new commit.
+  # A commit whose images were cleaned up cannot be promoted or redeployed; tag a newer verified
+  # commit. Serving revisions keep running after their image is deleted.
   cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "delete-untagged"
+    action = "DELETE"
+
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "1209600s"
+    }
+  }
 
   cleanup_policies {
     id     = "keep-recent"
     action = "KEEP"
 
     most_recent_versions {
-      keep_count = 30
+      keep_count = 20
     }
   }
 
@@ -23,7 +34,7 @@ resource "google_artifact_registry_repository" "this" {
     action = "DELETE"
 
     condition {
-      tag_state  = "ANY"
+      tag_state  = "TAGGED"
       older_than = "2592000s"
     }
   }

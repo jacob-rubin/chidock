@@ -2,6 +2,7 @@ locals {
   labels              = { app = "chidock", env = var.env }
   accounts            = module.service_accounts.emails
   cloud_deploy_member = "serviceAccount:${var.cloud_deploy_execution_service_account_email}"
+  deployer_member     = "serviceAccount:${var.deployer_service_account_email}"
 
   # Cloud Deploy replaces the whole service on every rollout, so the release manifest reads these
   # same values through deploy parameters; any mismatch would show up as Terraform drift.
@@ -68,20 +69,22 @@ module "iam" {
       api_read            = { project = var.project_id, role = "roles/datastore.viewer", member = "serviceAccount:${local.accounts["api"]}" }
       refresh_write       = { project = var.project_id, role = "roles/datastore.user", member = "serviceAccount:${local.accounts["refresh"]}" }
       cloud_deploy_run    = { project = var.project_id, role = "roles/run.developer", member = local.cloud_deploy_member }
+      deployer_run        = { project = var.project_id, role = "roles/run.developer", member = local.deployer_member }
       appcheck_smoke_mint = { project = var.project_id, role = "roles/firebaseappcheck.admin", member = "serviceAccount:${local.accounts["appcheck_smoke"]}" }
     },
-    # EP-12's e2e suite reads snapshots during dev verification only.
+    # EP-12's e2e suite reads snapshots during dev verification only, until EP-16 removes the read.
     var.env == "dev" ? {
       cloud_deploy_e2e_read = { project = var.project_id, role = "roles/datastore.viewer", member = local.cloud_deploy_member }
+      deployer_e2e_read     = { project = var.project_id, role = "roles/datastore.viewer", member = local.deployer_member }
     } : {},
   )
 
   service_account_members = merge(
     {
-      for key in ["api", "refresh"] : "cloud_deploy_acts_as_${key}" => {
-        service_account_id = module.service_accounts.names[key]
+      for pair in setproduct(["cloud_deploy", "deployer"], ["api", "refresh"]) : "${pair[0]}_acts_as_${pair[1]}" => {
+        service_account_id = module.service_accounts.names[pair[1]]
         role               = "roles/iam.serviceAccountUser"
-        member             = local.cloud_deploy_member
+        member             = pair[0] == "deployer" ? local.deployer_member : local.cloud_deploy_member
       }
     },
     # Verification impersonates the signer, Firebase Admin signs through signBlob as the signer
@@ -89,6 +92,7 @@ module "iam" {
     {
       for key, member in {
         appcheck_smoke_cloud_deploy = local.cloud_deploy_member
+        appcheck_smoke_deployer     = local.deployer_member
         appcheck_smoke_self         = "serviceAccount:${local.accounts["appcheck_smoke"]}"
         appcheck_smoke_owner        = "user:${var.appcheck_smoke_owner_email}"
         } : key => {

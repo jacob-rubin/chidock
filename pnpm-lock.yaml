@@ -220,9 +220,6 @@ importers:
       newman:
         specifier: ^6.2.3
         version: 6.2.3(supports-color@7.2.0)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
 
   services/refresh-job:
     dependencies:

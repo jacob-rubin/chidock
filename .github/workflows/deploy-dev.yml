@@ -38,8 +38,6 @@ jobs:
       # Default project and region for every gcloud command below.
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
-      PACK_VERSION: 0.40.10
-      PACK_SHA256: 687c3616e21824a449b56d4f989613ca68c921c6cce670b4de4459b025233806
       BUILDER: gcr.io/buildpacks/builder:google-24@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d
     steps:
       - uses: actions/checkout@v7.0.1
@@ -58,14 +56,9 @@ jobs:
           echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
       - name: Stage the build context
         run: bash scripts/ci/stage-build-context.sh "$RUNNER_TEMP/staged"
-      - name: Install pack
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/pack.tgz" \
-            "https://github.com/buildpacks/pack/releases/download/v$PACK_VERSION/pack-v$PACK_VERSION-linux.tgz"
-          echo "$PACK_SHA256  $RUNNER_TEMP/pack.tgz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/pack"
-          tar -xzf "$RUNNER_TEMP/pack.tgz" -C "$RUNNER_TEMP/pack" pack
-          echo "$RUNNER_TEMP/pack" >>"$GITHUB_PATH"
+      - uses: buildpacks/github-actions/setup-pack@v6.2.5
+        with:
+          pack-version: 0.40.10
       # Builds run before authentication, so no Google credential exists on disk yet.
       - name: Build the images
         run: |

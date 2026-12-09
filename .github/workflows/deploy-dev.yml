@@ -59,15 +59,6 @@ jobs:
       - uses: buildpacks/github-actions/setup-pack@v6.2.5
         with:
           pack-version: 0.40.10
-      # Builds run before authentication, so no Google credential exists on disk yet.
-      - name: Build the images
-        run: |
-          flags=(--path "$RUNNER_TEMP/staged" --builder "$BUILDER" --platform linux/amd64
-            --env GOOGLE_NODEJS_VERSION=24.x.x --env GOOGLE_NODE_RUN_SCRIPTS=build --env CI=true)
-          pack build "$AR_REPO/api:$COMMIT_SHA" "${flags[@]}" \
-            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production APP_VERSION=$COMMIT_SHA node services/api/dist/server.js"
-          pack build "$AR_REPO/refresh-job:$COMMIT_SHA" "${flags[@]}" \
-            --env 'GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js'
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3.0.0
         with:
@@ -75,17 +66,23 @@ jobs:
           service_account: ${{ env.DEPLOYER_SA }}
           project_id: ${{ env.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      # Deployments use digests, so a rerun that replaces a commit tag cannot change what prod gets:
-      # prod deploys only images tagged verified-<sha> below.
-      - name: Push the images
+      # --publish pushes each image straight to Artifact Registry through gcloud's Docker credential
+      # helper. Deployments use digests, and prod deploys only images tagged verified-<sha> below, so a
+      # rerun that replaces a commit tag cannot change what prod gets.
+      - name: Build and push the images
         run: |
           gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
-          docker push "$AR_REPO/api:$COMMIT_SHA"
-          docker push "$AR_REPO/refresh-job:$COMMIT_SHA"
-          api_image="$(docker inspect --format '{{index .RepoDigests 0}}' "$AR_REPO/api:$COMMIT_SHA")"
-          refresh_image="$(docker inspect --format '{{index .RepoDigests 0}}' "$AR_REPO/refresh-job:$COMMIT_SHA")"
-          echo "api_image=$api_image" >>"$GITHUB_ENV"
-          echo "refresh_image=$refresh_image" >>"$GITHUB_ENV"
+          flags=(--path "$RUNNER_TEMP/staged" --builder "$BUILDER" --platform linux/amd64 --publish
+            --env GOOGLE_NODEJS_VERSION=24.x.x --env GOOGLE_NODE_RUN_SCRIPTS=build --env CI=true)
+          pack build "$AR_REPO/api:$COMMIT_SHA" "${flags[@]}" \
+            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production APP_VERSION=$COMMIT_SHA node services/api/dist/server.js"
+          pack build "$AR_REPO/refresh-job:$COMMIT_SHA" "${flags[@]}" \
+            --env 'GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js'
+          api_digest="$(gcloud artifacts docker images describe "$AR_REPO/api:$COMMIT_SHA" --format='value(image_summary.digest)')"
+          refresh_digest="$(gcloud artifacts docker images describe "$AR_REPO/refresh-job:$COMMIT_SHA" \
+            --format='value(image_summary.digest)')"
+          echo "api_image=$AR_REPO/api@$api_digest" >>"$GITHUB_ENV"
+          echo "refresh_image=$AR_REPO/refresh-job@$refresh_digest" >>"$GITHUB_ENV"
       # Written before anything changes, so a failed run still shows what to roll back to.
       - name: Record the current deployment
         run: |

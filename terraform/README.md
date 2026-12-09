@@ -481,7 +481,7 @@ gcloud run jobs update station-refresh --image=PREVIOUS_JOB_DIGEST_REF --region=
 
 Never paste or log access tokens, OAuth tokens, or credential files while debugging.
 
-- **`Set the GitHub Actions variable <name>`:** set that variable (cutover step 3). Environment variables apply only to jobs that name the environment.
+- **A step fails on an empty value (for example `google-github-actions/auth` reports a missing `workload_identity_provider`, or smoke reports invalid or missing configuration):** a GitHub variable is unset. Set it (cutover step 3) and rerun. Environment variables apply only to jobs that name the environment. A missing `APPCHECK_SIGNER_SA` or `FIREBASE_IOS_APP_ID` fails only at smoke, after the deploy; see Rollback.
 - **`google-github-actions/auth` fails with `unauthorized_client` or a rejected attribute condition:** the token did not match the pool's condition. Check that the job runs in the right GitHub environment, from `deploy-dev.yml` on `main` or `promote-prod.yml` on a `vX.Y.Z` tag, and that `github_repository_id` and `github_owner_id` in the ops tfvars are the numeric IDs.
 - **`No dev-verified images for <sha>`:** dev never passed for the tagged commit, or registry cleanup removed its `verified-<sha>` images. Rerun `deploy-dev` for it and let it succeed, then push a new tag, or tag a newer verified commit.
 - **`chidock-api has no candidate URL`:** prod's candidate deploy did not create the `candidate` tag; check the step's `gcloud run deploy` output and rerun.

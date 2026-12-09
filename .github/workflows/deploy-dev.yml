@@ -45,11 +45,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Check configuration
-        run: |
-          for name in GCP_REGION AR_REPO GCP_PROJECT_ID WIF_PROVIDER DEPLOYER_SA APPCHECK_SIGNER_SA FIREBASE_IOS_APP_ID; do
-            [ -n "${!name:-}" ] || { echo "::error::Set the GitHub Actions variable $name"; exit 1; }
-          done
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:

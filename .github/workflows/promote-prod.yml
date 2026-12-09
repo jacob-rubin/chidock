@@ -39,13 +39,10 @@ jobs:
         with:
           persist-credentials: false
       # Tag filters are globs, so the exact release format is checked here.
-      - name: Check the release tag and configuration
+      - name: Check the release tag and read its commit
         run: |
           [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
             { echo "::error::Release tags must look like v1.2.3, not $GITHUB_REF_NAME"; exit 1; }
-          for name in GCP_REGION AR_REPO GCP_PROJECT_ID WIF_PROVIDER DEPLOYER_SA APPCHECK_SIGNER_SA FIREBASE_IOS_APP_ID; do
-            [ -n "${!name:-}" ] || { echo "::error::Set the GitHub Actions variable $name"; exit 1; }
-          done
           commit_sha="$(git rev-parse 'HEAD^{commit}')"
           echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
       - uses: pnpm/action-setup@v6.1.1

@@ -27,7 +27,6 @@ jobs:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       API_IMAGE: ${{ vars.AR_REPO }}/api:verified-${{ github.sha }}
       REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:verified-${{ github.sha }}
-      CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
       SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
@@ -47,6 +46,8 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.DEPLOYER_SA }}
+          # Also the default project for every gcloud command below.
+          project_id: ${{ vars.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
       - name: Deploy the API candidate
         run: |

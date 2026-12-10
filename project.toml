@@ -1,0 +1,39 @@
+# Google Cloud Buildpacks settings for the API and refresh-job images that deploy-dev.yml builds
+# with `pack build` from the repository root. pack reads no .dockerignore, so this include list is
+# the only boundary on what enters an image: no node_modules, credentials, tests, or other packages.
+[_]
+schema-version = "0.2"
+
+[io.buildpacks]
+include = [
+  "/package.json",
+  "/pnpm-lock.yaml",
+  "/pnpm-workspace.yaml",
+  "/tsconfig.base.json",
+  "/packages/shared/package.json",
+  "/packages/shared/tsconfig.json",
+  "/packages/shared/tsconfig.build.json",
+  "/packages/shared/src/**",
+  "/services/api/package.json",
+  "/services/api/tsconfig.json",
+  "/services/api/tsconfig.build.json",
+  "/services/api/src/**",
+  "/services/refresh-job/package.json",
+  "/services/refresh-job/tsconfig.json",
+  "/services/refresh-job/tsconfig.build.json",
+  "/services/refresh-job/src/**",
+]
+
+# Production runs Node 24; the root package.json allows newer versions for local development.
+[[io.buildpacks.build.env]]
+name = "GOOGLE_NODEJS_VERSION"
+value = "24.x.x"
+
+# Compiles every package with its "build" script after pnpm install.
+[[io.buildpacks.build.env]]
+name = "GOOGLE_NODE_RUN_SCRIPTS"
+value = "build"
+
+[[io.buildpacks.build.env]]
+name = "CI"
+value = "true"

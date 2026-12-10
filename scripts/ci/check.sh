@@ -9,7 +9,6 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:integration
-bash scripts/ci/test-build-context.sh
 bash scripts/ci/test-deployed-e2e.sh
 bash scripts/ci/test-cloud-release.sh
 bash scripts/ci/test-terraform-apply.sh

@@ -231,8 +231,8 @@ EP-15 moves image builds, dev deployment, dev verification, and prod promotion t
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` (`deploy-dev`) | push to `main` | Reruns the `pr-checks` jobs from `ci.yml`, then the `deploy-dev` job in the `development` environment: stages the build context, installs `pack` 0.40.10 with the official `setup-pack` action, signs in as `github-deploy-dev`, builds both images with `pack build --publish` straight to their commit tags in Artifact Registry, records the serving revision and refresh image in the job summary, deploys `chidock-api` with all traffic (dev has no users to protect), updates and runs `station-refresh`, runs smoke and the dev-only e2e suite against the service URL, and only if they pass tags both digests `verified-<sha>` |
-| `promote-prod.yml` (`promote-prod`) | push of a `v*` tag | One `deploy-prod` job in the `production` environment: requires a `vX.Y.Z` tag, signs in as `github-deploy-prod`, resolves the tagged commit's `api:verified-<sha>` and `refresh-job:verified-<sha>` to digests (failing before any change if either is missing), then records, deploys the candidate, refreshes, smoke-tests, and moves traffic. It never builds, pushes, or runs the e2e suite |
+| `deploy-dev.yml` (`deploy-dev`) | push to `main` | Reruns the `pr-checks` jobs from `ci.yml`, then the `deploy-dev` job in the `development` environment: installs `pack` 0.40.10 with the official `setup-pack` action, signs in as `github-deploy-dev`, builds both images from the repository root with `pack build --publish` (the root `project.toml` limits what enters them) straight to their commit tags in Artifact Registry, deploys `chidock-api` with all traffic (dev has no users to protect), updates and runs `station-refresh`, runs smoke and the dev-only e2e suite against the service URL, and only if they pass tags both images `verified-<sha>` |
+| `promote-prod.yml` (`promote-prod`) | push of a `v*` tag | One `deploy-prod` job in the `production` environment: requires a `vX.Y.Z` tag, signs in as `github-deploy-prod`, deploys the tagged commit's `api:verified-<sha>` image as a no-traffic candidate (failing before any change if dev never verified it), updates and runs `station-refresh` with `refresh-job:verified-<sha>`, smoke-tests the candidate, and moves traffic. It never builds, pushes, or runs the e2e suite |
 
 GitHub configuration, all set by a person:
 
@@ -292,7 +292,7 @@ for NAME in GCP_DEV_PROJECT_ID GCP_PROD_PROJECT_ID GCP_DEV_WIF_PROVIDER GCP_PROD
 done
 ```
 
-**4. Deploy dev.** Rerun the failed run and watch it. Require the two builds and pushes, the smoke `PASS` lines, every e2e `PASS` line, and the final summary line showing both images tagged `verified-<sha>`. Then verify dev and require `No changes.` from its plan. If the plan shows a change only in the `chidock-api` `traffic` block, stop and send the diff; EP-15 then adds that field to the service's `ignore_changes`.
+**4. Deploy dev.** Rerun the failed run and watch it. Require the two builds and pushes, the smoke `PASS` lines, and every e2e `PASS` line, and confirm both images are tagged `verified-<sha>` with the last command below. Then verify dev and require `No changes.` from its plan. If the plan shows a change only in the `chidock-api` `traffic` block, stop and send the diff; EP-15 then adds that field to the service's `ignore_changes`.
 
 ```sh
 gh run list --repo jacob-rubin/chidock --workflow deploy-dev.yml --branch main --event push --limit 3
@@ -303,9 +303,9 @@ terraform -chdir=terraform/dev plan
 gcloud artifacts docker images list "$(terraform -chdir=terraform/ops output -raw artifact_registry_repo)" --include-tags --filter='tags:verified-<sha>'
 ```
 
-**5. Rerun dev once more.** The rerun pushes both commit tags again, which may replace their digests. It must pass every check, leave all traffic on its new revision, and move both `verified-<sha>` tags to the digests its summary lists.
+**5. Rerun dev once more.** The rerun pushes both commit tags again, which may replace their digests. It must pass every check, leave all traffic on its new revision, and move both `verified-<sha>` tags to the images it just pushed.
 
-**6. Promote to prod.** Tag the exact commit of the successful dev run with the next unused version. Never move, delete, or re-push a release tag. Require the prod summary's images to equal the `verified-<sha>` digests, refresh and smoke `PASS` lines, no e2e lines, and `No changes.` from every root.
+**6. Promote to prod.** Tag the exact commit of the successful dev run with the next unused version. Never move, delete, or re-push a release tag. Require prod's new revision and `station-refresh` to run the `verified-<sha>` images, refresh and smoke `PASS` lines, no e2e lines, and `No changes.` from every root.
 
 ```sh
 git tag <next-version> <dev-verified-sha>
@@ -318,7 +318,7 @@ for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; do
 
 **7. Prove the federation rejects other refs.** On a throwaway branch, add a temporary workflow with one job per environment (`environment: development` and `environment: production`, `permissions: id-token: write`) whose only step is `google-github-actions/auth@v3.0.0` with that environment's `WIF_PROVIDER`, `DEPLOYER_SA`, and `token_format: access_token`. Both jobs must fail to get a token. Delete the branch afterwards.
 
-**What to send back for EP-15:** run IDs, the commit SHA, both digests, the previous revision and refresh image from each summary, the `PASS` lines, the rerun result, the probe failures with tokens removed, `verify-env.sh` output, and every `No changes.` confirmation. Remove tokens and URLs with query strings first.
+**What to send back for EP-15:** run IDs, the commit SHA, both digests, the `PASS` lines, the rerun result, the probe failures with tokens removed, `verify-env.sh` output, and every `No changes.` confirmation. Remove tokens and URLs with query strings first.
 
 
 ## Cutover to Cloud Build and Cloud Deploy
@@ -432,15 +432,15 @@ done
 
 ### GitHub Actions path
 
-Each deploy run writes the serving revision ("Previous API revision", as `revision=percent`) and the refresh job's image ("Previous refresh job image") to its job summary before it changes anything.
+To roll prod back, rerun the `promote-prod` run of the previous release (`gh run rerun <run-id>`, possible for 30 days); it redeploys that release's `verified-<sha>` images through the same candidate and smoke checks.
 
-If prod's smoke check fails, prod's traffic stays on the previous revision, but `station-refresh` already runs the new image; restore it with the summary's previous refresh job image. Dev deploys with traffic, so a failed dev check leaves dev serving the new revision; no `verified-<sha>` tag is added, so it can never reach prod. Merge a fix, or roll dev back the same way as prod. To undo a deployment that already moved traffic:
+If prod's smoke check fails, prod's traffic stays on the previous revision, but `station-refresh` already runs the new image; restore it by rerunning the previous release's `promote-prod` run. Dev deploys with traffic, so a failed dev check leaves dev serving the new revision; no `verified-<sha>` tag is added, so it can never reach prod. Merge a fix, or roll dev back by hand. To undo a deployment by hand, find the previous revision and the previous commit's images:
 
 ```sh
 ROLL_PROJECT=$(terraform -chdir=terraform/prod output -raw project_id)   # or terraform/dev
 gcloud run revisions list --service=chidock-api --region=us-central1 --project="$ROLL_PROJECT" --limit=5
 gcloud run services update-traffic chidock-api --to-revisions=<previous-revision>=100 --region=us-central1 --project="$ROLL_PROJECT"
-gcloud run jobs update station-refresh --image=<previous-refresh-digest-ref> --region=us-central1 --project="$ROLL_PROJECT" --quiet
+gcloud run jobs update station-refresh --image=<AR_REPO>/refresh-job:verified-<previous-sha> --region=us-central1 --project="$ROLL_PROJECT" --quiet
 ```
 
 The next successful deployment's `--to-latest` releases the traffic pin. A previous refresh image can be restored only while the registry still holds it. Then run `terraform/scripts/verify-env.sh <env>`.
@@ -483,8 +483,8 @@ Never paste or log access tokens, OAuth tokens, or credential files while debugg
 
 - **A step fails on an empty value (for example `google-github-actions/auth` reports a missing `workload_identity_provider`, or smoke reports invalid or missing configuration):** a GitHub variable is unset. Set it (cutover step 3) and rerun. Environment variables apply only to jobs that name the environment. A missing `APPCHECK_SIGNER_SA` or `FIREBASE_IOS_APP_ID` fails only at smoke, after the deploy; see Rollback.
 - **`google-github-actions/auth` fails with `unauthorized_client` or a rejected attribute condition:** the token did not match the pool's condition. Check that the job runs in the right GitHub environment, from `deploy-dev.yml` on `main` or `promote-prod.yml` on a `vX.Y.Z` tag, and that `github_repository_id` and `github_owner_id` in the ops tfvars are the numeric IDs.
-- **`No dev-verified images for <sha>`:** dev never passed for the tagged commit, or registry cleanup removed its `verified-<sha>` images. Rerun `deploy-dev` for it and let it succeed, then push a new tag, or tag a newer verified commit.
-- **`chidock-api has no candidate URL`:** prod's candidate deploy did not create the `candidate` tag; check the step's `gcloud run deploy` output and rerun.
+- **`promote-prod`'s candidate deploy fails with an image not found error:** dev never passed for the tagged commit, or registry cleanup removed its `verified-<sha>` images. Rerun `deploy-dev` for it and let it succeed, then push a new tag, or tag a newer verified commit.
+- **Prod smoke reports invalid or missing `API_URL`:** the candidate deploy did not create the `candidate` tag; check the step's `gcloud run deploy` output and rerun.
 - **Trigger never starts:** confirm ops has been applied (it re-enables a trigger disabled in the console), the ref matches `^main$` or `^vX.Y.Z$` exactly, and the `chidock-github` connection is installed with access to `jacob-rubin/chidock`.
 - **Connection or build cannot read the repository:** confirm the Cloud Build GitHub App is installed with access to `jacob-rubin/chidock`, that `github_app_installation_id` matches that installation, and that the token file holds an unexpired classic token with `repo` and `read:user` scopes. Replace the file and apply ops again to rotate it.
 - **`could not read release` or image errors in `plan`:** the release build account lacks registry or pipeline access. Apply ops again; IAM changes can take several minutes to propagate.

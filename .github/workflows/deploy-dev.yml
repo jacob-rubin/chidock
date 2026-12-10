@@ -28,17 +28,16 @@ jobs:
       group: deploy-dev
       cancel-in-progress: false
     env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       GCP_REGION: ${{ vars.GCP_REGION }}
       AR_REPO: ${{ vars.AR_REPO }}
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
-      DEPLOYER_SA: ${{ vars.DEPLOYER_SA }}
-      APPCHECK_SIGNER_SA: ${{ vars.APPCHECK_SIGNER_SA }}
-      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
-      # Default project and region for every gcloud command below.
+      API_IMAGE: ${{ vars.AR_REPO }}/api:${{ github.sha }}
+      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
+      BUILDER: gcr.io/buildpacks/builder:google-24@main
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
-      BUILDER: gcr.io/buildpacks/builder:google-24@sha256:96afc55cce80e7cd6006d19cb7d1a69d9156faf74047a2cd863a992927fbb80d
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+      SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -48,96 +47,43 @@ jobs:
         with:
           node-version: 24.22.2
           package-manager-cache: false
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Read the commit
-        run: |
-          commit_sha="$(git rev-parse HEAD)"
-          echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
-      - name: Stage the build context
-        run: bash scripts/ci/stage-build-context.sh "$RUNNER_TEMP/staged"
+      - run: pnpm install --frozen-lockfile
       - uses: buildpacks/github-actions/setup-pack@v6.2.5
         with:
           pack-version: 0.40.10
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3.0.0
+      - uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.DEPLOYER_SA }}
-          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      # --publish pushes each image straight to Artifact Registry through gcloud's Docker credential
-      # helper. Deployments use digests, and prod deploys only images tagged verified-<sha> below, so a
-      # rerun that replaces a commit tag cannot change what prod gets.
       - name: Build and push the images
         run: |
           gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
-          flags=(--path "$RUNNER_TEMP/staged" --builder "$BUILDER" --platform linux/amd64 --publish
-            --env GOOGLE_NODEJS_VERSION=24.x.x --env GOOGLE_NODE_RUN_SCRIPTS=build --env CI=true)
-          pack build "$AR_REPO/api:$COMMIT_SHA" "${flags[@]}" \
-            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production APP_VERSION=$COMMIT_SHA node services/api/dist/server.js"
-          pack build "$AR_REPO/refresh-job:$COMMIT_SHA" "${flags[@]}" \
-            --env 'GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js'
-          api_digest="$(gcloud artifacts docker images describe "$AR_REPO/api:$COMMIT_SHA" --format='value(image_summary.digest)')"
-          refresh_digest="$(gcloud artifacts docker images describe "$AR_REPO/refresh-job:$COMMIT_SHA" \
-            --format='value(image_summary.digest)')"
-          echo "api_image=$AR_REPO/api@$api_digest" >>"$GITHUB_ENV"
-          echo "refresh_image=$AR_REPO/refresh-job@$refresh_digest" >>"$GITHUB_ENV"
-      # Written before anything changes, so a failed run still shows what to roll back to.
-      - name: Record the current deployment
-        run: |
-          # The revisions serving traffic before this run, as revision=percent pairs.
-          previous_revision="$(gcloud run services describe chidock-api --format=json |
-            jq -r '[.status.traffic[] | select(.percent > 0) | "\(.revisionName)=\(.percent)"] | join(",")')"
-          previous_refresh_image="$(gcloud run jobs describe station-refresh \
-            --format='value(spec.template.spec.template.spec.containers[0].image)')"
-          {
-            echo '### Deployment'
-            echo
-            echo "- Commit: $COMMIT_SHA"
-            echo "- API image: $api_image"
-            echo "- Refresh job image: $refresh_image"
-            echo "- Previous API revision: $previous_revision"
-            echo "- Previous refresh job image: $previous_refresh_image"
-          } >>"$GITHUB_STEP_SUMMARY"
-      # Dev has no users to protect, so the new revision takes all traffic before its checks run;
-      # a failed check leaves it serving until a fix merges. promote-prod tests a no-traffic candidate first.
+          pack build "$API_IMAGE" \
+            --builder "$BUILDER" \
+            --publish \
+            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production APP_VERSION=$GITHUB_SHA node services/api/dist/server.js"
+          pack build "$REFRESH_IMAGE" \
+            --builder "$BUILDER" \
+            --publish \
+            --env "GOOGLE_ENTRYPO INT=env NODE_ENV=production node services/refresh-job/dist/main.js"
       - name: Deploy the API
-        id: api
         run: |
-          gcloud run deploy chidock-api --image="$api_image" --quiet
-          # --to-latest also releases a revision pinned by an earlier rollback.
+          gcloud run deploy chidock-api --image="$API_IMAGE" --quiet
           gcloud run services update-traffic chidock-api --to-latest --quiet
-          url="$(gcloud run services describe chidock-api --format='value(status.url)')"
-          echo "url=$url" >>"$GITHUB_OUTPUT"
+          echo "API_URL=$(gcloud run services describe chidock-api --format='value(status.url)')" >>"$GITHUB_ENV"
       - name: Update and run the refresh job
         run: |
-          gcloud run jobs update station-refresh --image="$refresh_image" --quiet
+          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
           gcloud run jobs execute station-refresh --wait --quiet
-      # Fresh credentials so a long build or deployment cannot expire them before minting.
-      - name: Re-authenticate for verification
-        uses: google-github-actions/auth@v3.0.0
-        with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.DEPLOYER_SA }}
-          project_id: ${{ env.GCP_PROJECT_ID }}
-      - name: Smoke test dev
-        env:
-          API_URL: ${{ steps.api.outputs.url }}
-          # The deployer impersonates this environment-project account to mint App Check tokens.
-          SMOKE_SERVICE_ACCOUNT: ${{ env.APPCHECK_SIGNER_SA }}
+      - name: Smoke test
         run: pnpm --filter @chidock/api smoke
-      # Dev only: the suite reads dev Firestore. The runner forwards only safe reporter lines.
-      - name: Run the end-to-end suite
+      - name: End-to-end tests
         env:
-          API_URL: ${{ steps.api.outputs.url }}
-          SMOKE_SERVICE_ACCOUNT: ${{ env.APPCHECK_SIGNER_SA }}
-          CLOUD_RUN_LOCATION: us-central1
-          APP_VERSION: ${{ env.COMMIT_SHA }}
+          CLOUD_RUN_LOCATION: ${{ vars.GCP_REGION }}
+          APP_VERSION: ${{ github.sha }}
         run: bash scripts/ci/run-deployed-e2e.sh
-      # promote-prod deploys only images with these tags, so they are added after every check passes.
-      - name: Mark the images as verified in dev
+      - name: Mark the images as verified
         run: |
-          gcloud artifacts docker tags add "$api_image" "$AR_REPO/api:verified-$COMMIT_SHA" --quiet
-          gcloud artifacts docker tags add "$refresh_image" "$AR_REPO/refresh-job:verified-$COMMIT_SHA" --quiet
-          echo "- Passed smoke and end-to-end checks; tagged both images verified-$COMMIT_SHA" >>"$GITHUB_STEP_SUMMARY"
+          gcloud artifacts docker tags add "$API_IMAGE" "$AR_REPO/api:verified-$GITHUB_SHA" --quiet
+          gcloud artifacts docker tags add "$REFRESH_IMAGE" "$AR_REPO/refresh-job:verified-$GITHUB_SHA" --quiet

@@ -24,101 +24,47 @@ jobs:
       group: deploy-prod
       cancel-in-progress: false
     env:
-      GCP_REGION: ${{ vars.GCP_REGION }}
-      AR_REPO: ${{ vars.AR_REPO }}
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
-      DEPLOYER_SA: ${{ vars.DEPLOYER_SA }}
-      APPCHECK_SIGNER_SA: ${{ vars.APPCHECK_SIGNER_SA }}
-      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
-      # Default project and region for every gcloud command below.
+      API_IMAGE: ${{ vars.AR_REPO }}/api:verified-${{ github.sha }}
+      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:verified-${{ github.sha }}
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+      SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
     steps:
+      - name: Confirm the Release Tag
+        run: '[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # Tag filters are globs, so the exact release format is checked here.
-      - name: Check the release tag and read its commit
-        run: |
-          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-            { echo "::error::Release tags must look like v1.2.3, not $GITHUB_REF_NAME"; exit 1; }
-          commit_sha="$(git rev-parse 'HEAD^{commit}')"
-          echo "COMMIT_SHA=$commit_sha" >>"$GITHUB_ENV"
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.22.2
           package-manager-cache: false
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3.0.0
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.DEPLOYER_SA }}
-          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      # deploy-dev adds verified-<sha> only after the images pass every dev check, so prod runs
-      # exactly what dev tested and never builds.
-      - name: Find the images verified in dev
+      - name: Deploy the API candidate
         run: |
-          if ! api_digest="$(gcloud artifacts docker images describe "$AR_REPO/api:verified-$COMMIT_SHA" \
-            --format='value(image_summary.digest)')" ||
-            ! refresh_digest="$(gcloud artifacts docker images describe "$AR_REPO/refresh-job:verified-$COMMIT_SHA" \
-              --format='value(image_summary.digest)')"; then
-            echo "::error::No dev-verified images for $COMMIT_SHA; rerun deploy-dev for it or tag a newer verified commit"
-            exit 1
-          fi
-          echo "api_image=$AR_REPO/api@$api_digest" >>"$GITHUB_ENV"
-          echo "refresh_image=$AR_REPO/refresh-job@$refresh_digest" >>"$GITHUB_ENV"
-      # Written before anything changes, so a failed run still shows what to roll back to.
-      - name: Record the current deployment
-        run: |
-          # The serving revisions, not the newest one: a failed run leaves an unused candidate behind.
-          previous_revision="$(gcloud run services describe chidock-api --format=json |
-            jq -r '[.status.traffic[] | select(.percent > 0) | "\(.revisionName)=\(.percent)"] | join(",")')"
-          previous_refresh_image="$(gcloud run jobs describe station-refresh \
-            --format='value(spec.template.spec.template.spec.containers[0].image)')"
-          {
-            echo '### Deployment'
-            echo
-            echo "- Release: $GITHUB_REF_NAME"
-            echo "- Commit: $COMMIT_SHA"
-            echo "- API image: $api_image"
-            echo "- Refresh job image: $refresh_image"
-            echo "- Previous API revision: $previous_revision"
-            echo "- Previous refresh job image: $previous_refresh_image"
-          } >>"$GITHUB_STEP_SUMMARY"
-      # The new revision gets its own candidate URL and no user traffic until the checks pass.
-      - name: Deploy the API candidate without traffic
-        id: candidate
-        run: |
-          gcloud run deploy chidock-api --image="$api_image" --no-traffic --tag=candidate --quiet
-          url="$(gcloud run services describe chidock-api --format=json |
-            jq -r '.status.traffic[] | select(.tag == "candidate") | .url')"
-          [ -n "$url" ] || { echo '::error::chidock-api has no candidate URL'; exit 1; }
-          echo "url=$url" >>"$GITHUB_OUTPUT"
+          gcloud run deploy chidock-api \
+            --image="$API_IMAGE" \
+            --no-traffic \
+            --tag=candidate \
+            --quiet
+          echo "API_URL=$(gcloud run services describe chidock-api --format=json |
+            jq -r '.status.traffic[] | select(.tag == "candidate") | .url')" >>"$GITHUB_ENV"
       - name: Update and run the refresh job
         run: |
-          gcloud run jobs update station-refresh --image="$refresh_image" --quiet
+          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
           gcloud run jobs execute station-refresh --wait --quiet
-      # Fresh credentials so a long build or deployment cannot expire them before minting.
-      - name: Re-authenticate for verification
-        uses: google-github-actions/auth@v3.0.0
-        with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.DEPLOYER_SA }}
-          project_id: ${{ env.GCP_PROJECT_ID }}
       - name: Smoke test the candidate
-        env:
-          API_URL: ${{ steps.candidate.outputs.url }}
-          # The deployer impersonates this environment-project account to mint App Check tokens.
-          SMOKE_SERVICE_ACCOUNT: ${{ env.APPCHECK_SIGNER_SA }}
         run: pnpm --filter @chidock/api smoke
-      # --to-latest also releases a revision pinned by an earlier rollback.
       - name: Move traffic to the candidate
         run: |
+          # Releases a revision pinned by an earlier manual rollback.
           gcloud run services update-traffic chidock-api --to-latest --quiet
           gcloud run services update-traffic chidock-api --remove-tags=candidate --quiet
-          echo '- Candidate: passed smoke checks; traffic moved to it' >>"$GITHUB_STEP_SUMMARY"

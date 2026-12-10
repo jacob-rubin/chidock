@@ -30,7 +30,7 @@ terraform/              Terraform; a person applies ops, then dev, then prod wit
   modules/              One module per Google Cloud resource type, plus environment/, which composes them for one environment
   tests/  scripts/      Root-wiring and state-move checks; verify-env.sh and its test
 .github/workflows/      GitHub Actions: ci.yml (credential-free pull-request checks only)
-scripts/ci/             Shared checks, Terraform validation, and build-context staging
+scripts/ci/             Shared checks, Terraform validation, and the deployed e2e log filter
 deploy/cloudbuild/      Cloud Build files the release (main) and promotion (vX.Y.Z tag) triggers run
 deploy/release/         Skaffold config and Cloud Run service manifest each release uploads
 deploy/scripts/         Cloud Build release, promotion, and Buildpacks control flow (Cloud Deploy)

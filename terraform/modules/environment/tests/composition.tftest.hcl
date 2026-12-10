@@ -55,6 +55,7 @@ variables {
   artifact_registry_repository_id              = "chidock"
   artifact_registry_location                   = "us-central1"
   cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+  deployer_service_account_email               = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
   cloud_deploy_target_name                     = "chidock-dev"
   cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
   cloud_deploy_required_parameters             = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
@@ -90,19 +91,24 @@ run "grants_only_the_required_environment_roles" {
       refresh_write         = { project = "chidock-dev-abcd", role = "roles/datastore.user", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
       cloud_deploy_run      = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
       cloud_deploy_e2e_read = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_run          = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_e2e_read     = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
       appcheck_smoke_mint   = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
     })
-    error_message = "API reads Firestore, only refresh writes it, the execution account deploys Run and reads Firestore for e2e in dev, and only the signer mints App Check tokens."
+    error_message = "API reads Firestore, only refresh writes it, the execution account and the deployer deploy Run and read Firestore for e2e in dev, and only the signer mints App Check tokens."
   }
   assert {
     condition = module.iam.service_account_members == tomap({
       cloud_deploy_acts_as_api     = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
       cloud_deploy_acts_as_refresh = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_acts_as_api         = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_acts_as_refresh     = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
       appcheck_smoke_cloud_deploy  = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      appcheck_smoke_deployer      = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
       appcheck_smoke_self          = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
       appcheck_smoke_owner         = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "user:owner@example.com" }
     })
-    error_message = "The execution account acts only as API and refresh; only it, the signer, and the owner create tokens as the signer."
+    error_message = "The execution account and the deployer act only as API and refresh; only they, the signer, and the owner create tokens as the signer."
   }
   assert {
     condition     = length(module.iam.repository_members) == 0
@@ -159,11 +165,16 @@ run "prod_verification_gets_no_firestore_access" {
   variables {
     env                                          = "prod"
     cloud_deploy_execution_service_account_email = "clouddeploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    deployer_service_account_email               = "github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
     api_max_instances                            = 5
   }
   assert {
-    condition     = toset(keys(module.iam.project_members)) == toset(["api_read", "refresh_write", "cloud_deploy_run", "appcheck_smoke_mint"])
-    error_message = "Prod runs no e2e suite, so its execution account gets no Firestore grant."
+    condition     = toset(keys(module.iam.project_members)) == toset(["api_read", "refresh_write", "cloud_deploy_run", "deployer_run", "appcheck_smoke_mint"])
+    error_message = "Prod runs no e2e suite, so neither its execution account nor its deployer gets a Firestore grant."
+  }
+  assert {
+    condition     = module.iam.project_members["deployer_run"].member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    error_message = "Prod deploys as the prod deployer."
   }
   assert {
     condition     = module.cloud_run.api.max_instances == 5

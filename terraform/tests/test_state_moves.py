@@ -149,6 +149,7 @@ class StateMovesTest(unittest.TestCase):
               }}
               variables {{
                 cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+                deployer_service_account_email               = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
                 cloud_deploy_target_name                     = "chidock-dev"
                 cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
                 cloud_deploy_required_parameters             = ["ENV", "GCP_PROJECT_ID"]

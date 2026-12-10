@@ -46,7 +46,8 @@ locals {
   }
 }
 
-# Bootstrap already enables iam and iamcredentials here; ops manages only the APIs it adds.
+# Bootstrap already enables iam and iamcredentials here; ops manages only the APIs it adds. STS
+# exchanges GitHub OIDC tokens for the deployer accounts.
 module "apis" {
   source = "../modules/apis"
 
@@ -56,6 +57,7 @@ module "apis" {
     "cloudbuild.googleapis.com",
     "clouddeploy.googleapis.com",
     "secretmanager.googleapis.com",
+    "sts.googleapis.com",
   ]
 }
 

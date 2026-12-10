@@ -26,6 +26,26 @@ variable "github_repo" {
   }
 }
 
+variable "github_repository_id" {
+  description = "Numeric GitHub repository ID (gh api repos/<owner>/<repo> --jq .id). Federation matches IDs because a deleted repository's name can be reused."
+  type        = number
+
+  validation {
+    condition     = var.github_repository_id > 0 && floor(var.github_repository_id) == var.github_repository_id
+    error_message = "github_repository_id must be the positive numeric repository ID."
+  }
+}
+
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID (gh api repos/<owner>/<repo> --jq .owner.id)."
+  type        = number
+
+  validation {
+    condition     = var.github_owner_id > 0 && floor(var.github_owner_id) == var.github_owner_id
+    error_message = "github_owner_id must be the positive numeric owner ID."
+  }
+}
+
 variable "github_app_installation_id" {
   description = "Cloud Build GitHub App installation ID for this repository; the number at the end of github.com/settings/installations/<id>."
   type        = number

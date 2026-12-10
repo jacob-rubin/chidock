@@ -1,0 +1,70 @@
+name: promote-prod
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  deploy:
+    name: deploy-prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      API_IMAGE: ${{ vars.AR_REPO }}/api:verified-${{ github.sha }}
+      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:verified-${{ github.sha }}
+      CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+      SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
+    steps:
+      - name: Confirm the Release Tag
+        run: '[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3.0.1
+      - name: Deploy the API candidate
+        run: |
+          gcloud run deploy chidock-api \
+            --image="$API_IMAGE" \
+            --no-traffic \
+            --tag=candidate \
+            --quiet
+          echo "API_URL=$(gcloud run services describe chidock-api --format=json |
+            jq -r '.status.traffic[] | select(.tag == "candidate") | .url')" >>"$GITHUB_ENV"
+      - name: Update and run the refresh job
+        run: |
+          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
+          gcloud run jobs execute station-refresh --wait --quiet
+      - name: Smoke test the candidate
+        run: pnpm --filter @chidock/api smoke
+      - name: Move traffic to the candidate
+        run: |
+          # Releases a revision pinned by an earlier manual rollback.
+          gcloud run services update-traffic chidock-api --to-latest --quiet
+          gcloud run services update-traffic chidock-api --remove-tags=candidate --quiet

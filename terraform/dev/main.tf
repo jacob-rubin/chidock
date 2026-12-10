@@ -57,6 +57,7 @@ module "environment" {
   artifact_registry_repository_id              = data.terraform_remote_state.ops.outputs.artifact_registry_repository_id
   artifact_registry_location                   = data.terraform_remote_state.ops.outputs.artifact_registry_location
   cloud_deploy_execution_service_account_email = data.terraform_remote_state.ops.outputs.cloud_deploy_execution_service_accounts[local.env]
+  deployer_service_account_email               = data.terraform_remote_state.ops.outputs.deployer_service_accounts[local.env]
   cloud_deploy_target_name                     = data.terraform_remote_state.ops.outputs.cloud_deploy_target_names[local.env]
   cloud_deploy_artifact_storage                = data.terraform_remote_state.ops.outputs.cloud_deploy_artifact_storage
   cloud_deploy_required_parameters             = data.terraform_remote_state.ops.outputs.cloud_deploy_parameter_rules.required

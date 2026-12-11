@@ -6,8 +6,6 @@ resource "google_artifact_registry_repository" "this" {
   format        = "DOCKER"
   labels        = var.labels
 
-  # A commit whose images were cleaned up cannot be promoted or redeployed; tag a newer verified
-  # commit. Serving revisions keep running after their image is deleted.
   cleanup_policy_dry_run = false
 
   cleanup_policies {

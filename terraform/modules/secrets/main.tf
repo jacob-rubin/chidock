@@ -8,7 +8,6 @@ resource "google_secret_manager_secret" "this" {
   }
 }
 
-# A content fingerprint replaces the version only when the file's bytes change, not its path.
 resource "terraform_data" "payload" {
   triggers_replace = filesha256(var.payload_file)
 }

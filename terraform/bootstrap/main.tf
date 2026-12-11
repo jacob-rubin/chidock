@@ -7,31 +7,31 @@ provider "google-beta" {
 }
 
 locals {
-  base_apis = [
-    "serviceusage.googleapis.com",
-    "cloudresourcemanager.googleapis.com",
-    "cloudbilling.googleapis.com",
-    "iam.googleapis.com",
-    "iamcredentials.googleapis.com",
-  ]
-
-  # The state bucket and billing budgets are managed from the ops project only.
-  ops_only_apis = [
-    "storage.googleapis.com",
-    "billingbudgets.googleapis.com",
-  ]
-
-  project_apis = merge(
-    { for pair in setproduct(var.environments, local.base_apis) : "${pair[0]}/${pair[1]}" => { env = pair[0], api = pair[1] } },
-    { for api in local.ops_only_apis : "ops/${api}" => { env = "ops", api = api } },
-  )
+  project_apis = {
+    "dev/serviceusage.googleapis.com"          = { env = "dev", api = "serviceusage.googleapis.com" }
+    "dev/cloudresourcemanager.googleapis.com"  = { env = "dev", api = "cloudresourcemanager.googleapis.com" }
+    "dev/cloudbilling.googleapis.com"          = { env = "dev", api = "cloudbilling.googleapis.com" }
+    "dev/iam.googleapis.com"                   = { env = "dev", api = "iam.googleapis.com" }
+    "dev/iamcredentials.googleapis.com"        = { env = "dev", api = "iamcredentials.googleapis.com" }
+    "ops/serviceusage.googleapis.com"          = { env = "ops", api = "serviceusage.googleapis.com" }
+    "ops/cloudresourcemanager.googleapis.com"  = { env = "ops", api = "cloudresourcemanager.googleapis.com" }
+    "ops/cloudbilling.googleapis.com"          = { env = "ops", api = "cloudbilling.googleapis.com" }
+    "ops/iam.googleapis.com"                   = { env = "ops", api = "iam.googleapis.com" }
+    "ops/iamcredentials.googleapis.com"        = { env = "ops", api = "iamcredentials.googleapis.com" }
+    "ops/storage.googleapis.com"               = { env = "ops", api = "storage.googleapis.com" }
+    "ops/billingbudgets.googleapis.com"        = { env = "ops", api = "billingbudgets.googleapis.com" }
+    "prod/serviceusage.googleapis.com"         = { env = "prod", api = "serviceusage.googleapis.com" }
+    "prod/cloudresourcemanager.googleapis.com" = { env = "prod", api = "cloudresourcemanager.googleapis.com" }
+    "prod/cloudbilling.googleapis.com"         = { env = "prod", api = "cloudbilling.googleapis.com" }
+    "prod/iam.googleapis.com"                  = { env = "prod", api = "iam.googleapis.com" }
+    "prod/iamcredentials.googleapis.com"       = { env = "prod", api = "iamcredentials.googleapis.com" }
+  }
 }
 
 resource "random_id" "suffix" {
   byte_length = 2
 }
 
-# The owner's personal account has no organization, so projects have no parent.
 resource "google_project" "this" {
   for_each = toset(var.environments)
 

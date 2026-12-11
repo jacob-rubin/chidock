@@ -1,5 +1,3 @@
-# Grants on projects, service accounts, and repositories owned elsewhere. Resources that a module
-# creates itself, such as a secret or a bucket, carry their own IAM in that module.
 resource "google_project_iam_member" "this" {
   for_each = var.project_members
 

@@ -16,7 +16,6 @@ resource "google_logging_metric" "snapshot_written" {
   }
 }
 
-# Platform request logs carry full request URLs, which include coordinates and search text.
 resource "google_logging_project_exclusion" "api_requests" {
   project     = var.project_id
   name        = "chidock-api-platform-requests"

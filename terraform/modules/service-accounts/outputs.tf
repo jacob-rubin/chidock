@@ -9,7 +9,7 @@ output "names" {
 }
 
 output "ids" {
-  description = "Service-account resource ID by key, for Cloud Build triggers."
+  description = "Service-account resource ID by key."
   value       = tomap({ for key, account in google_service_account.this : key => account.id })
 }
 

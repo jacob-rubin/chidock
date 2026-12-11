@@ -20,12 +20,17 @@ fi
 # Check every root's inputs before changing anything.
 terraform_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 for root in "${roots[@]}"; do
-  if [ "$root" = github ]; then
-    if [ -z "${GITHUB_TOKEN:-}" ]; then
-      printf 'Set GITHUB_TOKEN for the GitHub provider first, for example from gh auth token.\n' >&2
+  if [ "$root" = github ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+    if ! GITHUB_TOKEN="$(gh auth token)"; then
+      printf 'Could not read a GitHub token with gh auth token. Run gh auth login first.\n' >&2
       exit 1
     fi
-  elif [ ! -f "$terraform_dir/$root/terraform.tfvars" ]; then
+    if [ -z "$GITHUB_TOKEN" ]; then
+      printf 'gh auth token returned an empty token. Run gh auth login first.\n' >&2
+      exit 1
+    fi
+    export GITHUB_TOKEN
+  elif [ "$root" != github ] && [ ! -f "$terraform_dir/$root/terraform.tfvars" ]; then
     printf 'Missing %s/%s/terraform.tfvars; copy and edit terraform.tfvars.example first.\n' "$terraform_dir" "$root" >&2
     exit 1
   fi

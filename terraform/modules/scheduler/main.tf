@@ -1,4 +1,3 @@
-# The name predates configurable cadence; the cron expression sets the real interval.
 resource "google_cloud_scheduler_job" "refresh" {
   project          = var.project_id
   name             = "station-refresh-every-minute"

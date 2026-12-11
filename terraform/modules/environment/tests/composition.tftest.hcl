@@ -48,24 +48,19 @@ override_resource {
 }
 
 variables {
-  env                                          = "dev"
-  project_id                                   = "chidock-dev-abcd"
-  project_number                               = "111111111111"
-  ops_project_id                               = "chidock-ops-abcd"
-  artifact_registry_repository_id              = "chidock"
-  artifact_registry_location                   = "us-central1"
-  cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-  deployer_service_account_email               = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-  cloud_deploy_target_name                     = "chidock-dev"
-  cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
-  cloud_deploy_required_parameters             = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
-  cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
-  billing_account_id                           = "000000-000000-000000"
-  alert_email                                  = "alerts@example.com"
-  appcheck_smoke_owner_email                   = "owner@example.com"
-  api_max_instances                            = 2
-  firestore_delete_protection                  = false
-  apple_maps_private_key_file                  = "../../tests/fixtures/apple-maps-key.txt"
+  env                             = "dev"
+  project_id                      = "chidock-dev-abcd"
+  project_number                  = "111111111111"
+  ops_project_id                  = "chidock-ops-abcd"
+  artifact_registry_repository_id = "chidock"
+  artifact_registry_location      = "us-central1"
+  deployer_service_account_email  = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+  billing_account_id              = "000000-000000-000000"
+  alert_email                     = "alerts@example.com"
+  appcheck_smoke_owner_email      = "owner@example.com"
+  api_max_instances               = 2
+  firestore_delete_protection     = false
+  apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"
 }
 
 run "creates_environment_identities_and_apis" {
@@ -86,50 +81,89 @@ run "creates_environment_identities_and_apis" {
 
 run "grants_only_the_required_environment_roles" {
   assert {
-    condition = module.iam.project_members == tomap({
-      api_read              = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_write         = { project = "chidock-dev-abcd", role = "roles/datastore.user", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      cloud_deploy_run      = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      cloud_deploy_e2e_read = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_run          = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_e2e_read     = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      appcheck_smoke_mint   = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
-    })
-    error_message = "API reads Firestore, only refresh writes it, the execution account and the deployer deploy Run and read Firestore for e2e in dev, and only the signer mints App Check tokens."
+    condition = {
+      api_datastore_viewer = {
+        project = google_project_iam_member.api_datastore_viewer.project
+        role    = google_project_iam_member.api_datastore_viewer.role
+        member  = google_project_iam_member.api_datastore_viewer.member
+      }
+      refresh_datastore_user = {
+        project = google_project_iam_member.refresh_datastore_user.project
+        role    = google_project_iam_member.refresh_datastore_user.role
+        member  = google_project_iam_member.refresh_datastore_user.member
+      }
+      deployer_run_developer = {
+        project = google_project_iam_member.deployer_run_developer.project
+        role    = google_project_iam_member.deployer_run_developer.role
+        member  = google_project_iam_member.deployer_run_developer.member
+      }
+      deployer_e2e_firestore_viewer = {
+        project = google_project_iam_member.deployer_e2e_firestore_viewer[0].project
+        role    = google_project_iam_member.deployer_e2e_firestore_viewer[0].role
+        member  = google_project_iam_member.deployer_e2e_firestore_viewer[0].member
+      }
+      appcheck_signer_admin = {
+        project = google_project_iam_member.appcheck_signer_admin.project
+        role    = google_project_iam_member.appcheck_signer_admin.role
+        member  = google_project_iam_member.appcheck_signer_admin.member
+      }
+      } == {
+      api_datastore_viewer          = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
+      refresh_datastore_user        = { project = "chidock-dev-abcd", role = "roles/datastore.user", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
+      deployer_run_developer        = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_e2e_firestore_viewer = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      appcheck_signer_admin         = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
+    }
+    error_message = "API reads Firestore, only refresh writes it, the deployer deploys Run and reads Firestore for e2e in dev, and only the signer mints App Check tokens."
   }
   assert {
-    condition = module.iam.service_account_members == tomap({
-      cloud_deploy_acts_as_api     = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      cloud_deploy_acts_as_refresh = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_acts_as_api         = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_acts_as_refresh     = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      appcheck_smoke_cloud_deploy  = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      appcheck_smoke_deployer      = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      appcheck_smoke_self          = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
-      appcheck_smoke_owner         = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "user:owner@example.com" }
-    })
-    error_message = "The execution account and the deployer act only as API and refresh; only they, the signer, and the owner create tokens as the signer."
-  }
-  assert {
-    condition     = length(module.iam.repository_members) == 0
-    error_message = "Environment-project IAM grants nothing on repositories."
+    condition = {
+      deployer_acts_as_api = {
+        service_account_id = google_service_account_iam_member.deployer_acts_as_api.service_account_id
+        role               = google_service_account_iam_member.deployer_acts_as_api.role
+        member             = google_service_account_iam_member.deployer_acts_as_api.member
+      }
+      deployer_acts_as_refresh = {
+        service_account_id = google_service_account_iam_member.deployer_acts_as_refresh.service_account_id
+        role               = google_service_account_iam_member.deployer_acts_as_refresh.role
+        member             = google_service_account_iam_member.deployer_acts_as_refresh.member
+      }
+      deployer_creates_signer_tokens = {
+        service_account_id = google_service_account_iam_member.deployer_creates_signer_tokens.service_account_id
+        role               = google_service_account_iam_member.deployer_creates_signer_tokens.role
+        member             = google_service_account_iam_member.deployer_creates_signer_tokens.member
+      }
+      signer_creates_own_tokens = {
+        service_account_id = google_service_account_iam_member.signer_creates_own_tokens.service_account_id
+        role               = google_service_account_iam_member.signer_creates_own_tokens.role
+        member             = google_service_account_iam_member.signer_creates_own_tokens.member
+      }
+      owner_creates_signer_tokens = {
+        service_account_id = google_service_account_iam_member.owner_creates_signer_tokens.service_account_id
+        role               = google_service_account_iam_member.owner_creates_signer_tokens.role
+        member             = google_service_account_iam_member.owner_creates_signer_tokens.member
+      }
+      } == {
+      deployer_acts_as_api           = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_acts_as_refresh       = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      deployer_creates_signer_tokens = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
+      signer_creates_own_tokens      = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
+      owner_creates_signer_tokens    = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "user:owner@example.com" }
+    }
+    error_message = "The deployer acts only as API and refresh; only it, the signer, and the owner create tokens as the signer."
   }
 }
 
 run "grants_only_the_required_ops_roles" {
   assert {
-    condition = module.ops_iam.project_members == tomap({
-      "roles/clouddeploy.jobRunner" = { project = "chidock-ops-abcd", role = "roles/clouddeploy.jobRunner", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      "roles/logging.logWriter"     = { project = "chidock-ops-abcd", role = "roles/logging.logWriter", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-    })
-    error_message = "The execution account runs Cloud Deploy jobs and writes their logs in ops, and nothing more there."
-  }
-  assert {
-    condition = module.ops_iam.repository_members == tomap({
-      cloud_run_agent = { project = "chidock-ops-abcd", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.reader", member = "serviceAccount:service-111111111111@serverless-robot-prod.iam.gserviceaccount.com" }
-      cloud_deploy    = { project = "chidock-ops-abcd", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.reader", member = "serviceAccount:clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-    })
-    error_message = "Only the Cloud Run service agent and the execution account read the ops image repository."
+    condition = (
+      google_artifact_registry_repository_iam_member.cloud_run_service_agent.project == "chidock-ops-abcd" &&
+      google_artifact_registry_repository_iam_member.cloud_run_service_agent.location == "us-central1" &&
+      google_artifact_registry_repository_iam_member.cloud_run_service_agent.repository == "chidock" &&
+      google_artifact_registry_repository_iam_member.cloud_run_service_agent.role == "roles/artifactregistry.reader" &&
+      google_artifact_registry_repository_iam_member.cloud_run_service_agent.member == "serviceAccount:service-111111111111@serverless-robot-prod.iam.gserviceaccount.com"
+    )
+    error_message = "Only the Cloud Run service agent reads the ops image repository from an environment."
   }
 }
 
@@ -163,18 +197,20 @@ run "forwards_outputs" {
 
 run "prod_verification_gets_no_firestore_access" {
   variables {
-    env                                          = "prod"
-    cloud_deploy_execution_service_account_email = "clouddeploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
-    deployer_service_account_email               = "github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
-    api_max_instances                            = 5
+    env                            = "prod"
+    deployer_service_account_email = "github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    api_max_instances              = 5
   }
   assert {
-    condition     = toset(keys(module.iam.project_members)) == toset(["api_read", "refresh_write", "cloud_deploy_run", "deployer_run", "appcheck_smoke_mint"])
-    error_message = "Prod runs no e2e suite, so neither its execution account nor its deployer gets a Firestore grant."
-  }
-  assert {
-    condition     = module.iam.project_members["deployer_run"].member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
-    error_message = "Prod deploys as the prod deployer."
+    condition = (
+      length(google_project_iam_member.deployer_e2e_firestore_viewer) == 0 &&
+      google_project_iam_member.api_datastore_viewer.role == "roles/datastore.viewer" &&
+      google_project_iam_member.refresh_datastore_user.role == "roles/datastore.user" &&
+      google_project_iam_member.appcheck_signer_admin.role == "roles/firebaseappcheck.admin" &&
+      google_project_iam_member.deployer_run_developer.role == "roles/run.developer" &&
+      google_project_iam_member.deployer_run_developer.member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    )
+    error_message = "Prod runs no e2e suite, so its deployer gets no Firestore grant, and it still deploys as the prod deployer."
   }
   assert {
     condition     = module.cloud_run.api.max_instances == 5

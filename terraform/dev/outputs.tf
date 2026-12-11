@@ -52,13 +52,3 @@ output "region" {
   description = "Region of the Cloud Run service and job."
   value       = module.environment.region
 }
-
-output "cloud_deploy_parameters" {
-  description = "Cloud Deploy parameters this environment sets on its target."
-  value       = module.environment.cloud_deploy_parameters
-}
-
-output "cloud_deploy_target_name" {
-  description = "Cloud Deploy target this environment owns in the ops pipeline."
-  value       = module.environment.cloud_deploy_target.name
-}

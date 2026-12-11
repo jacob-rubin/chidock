@@ -3,12 +3,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/testing.sh"
+# shellcheck source=scripts/ci/lib/testing.sh
+source "$SCRIPT_DIR/../../scripts/ci/lib/testing.sh"
 init_work terraform-apply
 
 FIXTURE="$WORK/repo with spaces"
-mkdir -p "$FIXTURE/terraform/ops" "$FIXTURE/terraform/dev" "$FIXTURE/terraform/prod" "$WORK/bin"
-cp "$SCRIPT_DIR/../../terraform-apply.sh" "$FIXTURE/terraform-apply.sh"
+# The GitHub root has no tfvars file; its values are locals.
+mkdir -p "$FIXTURE/terraform/scripts" "$FIXTURE/terraform/ops" "$FIXTURE/terraform/dev" "$FIXTURE/terraform/prod" "$FIXTURE/terraform/github" "$WORK/bin"
+cp "$SCRIPT_DIR/apply.sh" "$FIXTURE/terraform/scripts/apply.sh"
 touch "$FIXTURE/terraform/ops/terraform.tfvars" "$FIXTURE/terraform/dev/terraform.tfvars" "$FIXTURE/terraform/prod/terraform.tfvars"
 
 cat >"$WORK/bin/terraform" <<'STUB'
@@ -18,6 +20,7 @@ case "$1" in
   "-chdir=$EXPECTED_REPO/terraform/ops") target_env=ops ;;
   "-chdir=$EXPECTED_REPO/terraform/dev") target_env=dev ;;
   "-chdir=$EXPECTED_REPO/terraform/prod") target_env=prod ;;
+  "-chdir=$EXPECTED_REPO/terraform/github") target_env=github ;;
   *) printf 'unexpected Terraform root\n' >&2; exit 91 ;;
 esac
 printf '%s %s\n' "$target_env" "${*:2}" >>"$STUB_DIR/calls"
@@ -41,18 +44,18 @@ run_apply() {
   : >"$WORK/calls"
   run_capture "$WORK" env PATH="$WORK/bin:$PATH" STUB_DIR="$WORK" \
     EXPECTED_REPO="$FIXTURE" FAIL_INIT="${FAIL_INIT:-0}" FAIL_APPLY="${FAIL_APPLY:-0}" FAIL_ROOT="${FAIL_ROOT:-}" \
-    bash "$FIXTURE/terraform-apply.sh" "$@"
+    GITHUB_TOKEN="${GITHUB_TOKEN-test-token}" bash "$FIXTURE/terraform/scripts/apply.sh" "$@"
 }
 
 calls_are() { [ "$(cat "$WORK/calls")" = "$1" ]; }
 
 cd "$WORK"
 run_apply
-check 'no arguments applies ops and both environments without a local bootstrap root' succeeded
-check 'default initializes and auto-approves ops, then dev, then prod' \
-  calls_are $'ops init\nops apply -auto-approve\ndev init\ndev apply -auto-approve\nprod init\nprod apply -auto-approve'
+check 'no arguments applies ops, both environments, and GitHub without a local bootstrap root' succeeded
+check 'default initializes and auto-approves ops, then dev, then prod, then github' \
+  calls_are $'ops init\nops apply -auto-approve\ndev init\ndev apply -auto-approve\nprod init\nprod apply -auto-approve\ngithub init\ngithub apply -auto-approve'
 
-for target_env in ops dev prod; do
+for target_env in ops dev prod github; do
   run_apply "$target_env"
   check "$target_env can be selected without a bucket argument" succeeded
   check "$target_env uses plain init and auto-approved apply" calls_are "$(printf '%s init\n%s apply -auto-approve' "$target_env" "$target_env")"
@@ -85,6 +88,12 @@ check 'missing dev inputs explain which file to prepare' rejects 'dev/terraform.
 check 'missing dev inputs call no Terraform' calls_are ''
 touch "$FIXTURE/terraform/dev/terraform.tfvars"
 
+GITHUB_TOKEN='' run_apply
+check 'a missing GITHUB_TOKEN is explained before any change' rejects 'GITHUB_TOKEN'
+check 'a missing GITHUB_TOKEN calls no Terraform' calls_are ''
+GITHUB_TOKEN='' run_apply prod
+check 'Google roots do not need GITHUB_TOKEN' succeeded
+
 FAIL_ROOT=ops FAIL_INIT=23 run_apply
 check 'ops init failure propagates its exit code' test "$RUN_STATUS" -eq 23
 check 'ops init failure prevents every apply' calls_are 'ops init'
@@ -97,5 +106,8 @@ check 'dev init failure prevents dev apply and prod changes' calls_are $'ops ini
 FAIL_ROOT=dev FAIL_APPLY=17 run_apply
 check 'dev apply failure propagates its exit code' test "$RUN_STATUS" -eq 17
 check 'dev apply failure prevents prod changes' calls_are $'ops init\nops apply -auto-approve\ndev init\ndev apply -auto-approve'
+FAIL_ROOT=prod FAIL_APPLY=17 run_apply
+check 'prod apply failure propagates its exit code' test "$RUN_STATUS" -eq 17
+check 'prod apply failure prevents GitHub changes' calls_are $'ops init\nops apply -auto-approve\ndev init\ndev apply -auto-approve\nprod init\nprod apply -auto-approve'
 
 finish terraform-apply

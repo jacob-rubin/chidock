@@ -167,7 +167,7 @@ brew install libpq cloud-sql-proxy
 
 ```sh
 for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; done
-./terraform-apply.sh
+terraform/scripts/apply.sh
 ```
 
 3. For each environment, dev first, set the `postgres` password (prompted, never stored in the repository) and run the schema through the Auth Proxy. `psql` prompts for the password.
@@ -206,7 +206,7 @@ Through the Auth Proxy as in Milestone 1, run `SELECT count(*) FROM snapshots;` 
 After Milestone 3 merges, apply, confirm Terraform forgot both Firestore databases without destroying them, then delete them. Prod's database has delete protection, which must be turned off first.
 
 ```sh
-./terraform-apply.sh
+terraform/scripts/apply.sh
 for ROLL_ENV in dev prod; do
   ROLL_PROJECT=$(terraform -chdir=terraform/$ROLL_ENV output -raw project_id)
   gcloud firestore databases update --database='(default)' --no-delete-protection --project="$ROLL_PROJECT"

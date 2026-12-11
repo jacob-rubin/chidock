@@ -1,4 +1,4 @@
-name: deploy-dev
+name: Deploy to development
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       contents: read
       id-token: write
     concurrency:
-      group: deploy-dev
+      group: deploy
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -86,5 +86,6 @@ jobs:
         run: bash scripts/ci/run-deployed-e2e.sh
       - name: Mark the images as verified
         run: |
-          gcloud artifacts docker tags add "$API_IMAGE" "$AR_REPO/api:verified-$GITHUB_SHA" --quiet
-          gcloud artifacts docker tags add "$REFRESH_IMAGE" "$AR_REPO/refresh-job:verified-$GITHUB_SHA" --quiet
+          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/api:verified" "$API_IMAGE"
+          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/refresh-job:verified" "$REFRESH_IMAGE"
+          echo "[Deploy to production]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/promote-prod.yml)" >>"$GITHUB_STEP_SUMMARY"

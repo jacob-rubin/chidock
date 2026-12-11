@@ -19,7 +19,7 @@ variable "deletion_protection" {
 }
 
 variable "api" {
-  description = "API service settings; Cloud Deploy changes only the image afterwards."
+  description = "API service settings; GitHub Actions changes only the image afterwards."
   type = object({
     service_account = string
     max_instances   = number
@@ -29,7 +29,7 @@ variable "api" {
 }
 
 variable "refresh_job" {
-  description = "Refresh job settings; Cloud Deploy changes only the image afterwards."
+  description = "Refresh job settings; GitHub Actions changes only the image afterwards."
   type = object({
     service_account = string
     image           = string

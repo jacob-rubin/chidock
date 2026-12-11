@@ -48,24 +48,19 @@ override_resource {
 }
 
 variables {
-  env                                          = "dev"
-  project_id                                   = "chidock-dev-abcd"
-  project_number                               = "111111111111"
-  ops_project_id                               = "chidock-ops-abcd"
-  artifact_registry_repository_id              = "chidock"
-  artifact_registry_location                   = "us-central1"
-  cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-  deployer_service_account_email               = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-  cloud_deploy_target_name                     = "chidock-dev"
-  cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
-  cloud_deploy_required_parameters             = ["ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID", "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT"]
-  cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
-  billing_account_id                           = "000000-000000-000000"
-  alert_email                                  = "alerts@example.com"
-  appcheck_smoke_owner_email                   = "owner@example.com"
-  api_max_instances                            = 2
-  firestore_delete_protection                  = false
-  apple_maps_private_key_file                  = "../../tests/fixtures/apple-maps-key.txt"
+  env                             = "dev"
+  project_id                      = "chidock-dev-abcd"
+  project_number                  = "111111111111"
+  ops_project_id                  = "chidock-ops-abcd"
+  artifact_registry_repository_id = "chidock"
+  artifact_registry_location      = "us-central1"
+  deployer_service_account_email  = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+  billing_account_id              = "000000-000000-000000"
+  alert_email                     = "alerts@example.com"
+  appcheck_smoke_owner_email      = "owner@example.com"
+  api_max_instances               = 2
+  firestore_delete_protection     = false
+  apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"
 }
 
 run "rejects_blank_key_path" {
@@ -85,11 +80,8 @@ run "uploads_and_pins_matching_key_version" {
     apple_maps_private_key_file = "../../tests/fixtures/apple-maps-key.txt"
   }
   assert {
-    condition = (
-      module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"] == "projects/chidock-dev-abcd/secrets/apple-maps-private-key/versions/1" &&
-      output.cloud_deploy_parameters["APPLE_MAPS_KEY_SECRET"] == module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"]
-    )
-    error_message = "The API and its deploy parameter pin the matching immutable secret version."
+    condition     = module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"] == "projects/chidock-dev-abcd/secrets/apple-maps-private-key/versions/1"
+    error_message = "The API pins the matching immutable secret version."
   }
 }
 
@@ -119,10 +111,7 @@ run "rotates_and_repoints_the_api" {
     }
   }
   assert {
-    condition = (
-      module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"] == "projects/chidock-dev-abcd/secrets/apple-maps-private-key/versions/2" &&
-      output.cloud_deploy_parameters["APPLE_MAPS_KEY_SECRET"] == module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"]
-    )
+    condition     = module.cloud_run.api.env["APPLE_MAPS_KEY_SECRET"] == "projects/chidock-dev-abcd/secrets/apple-maps-private-key/versions/2"
     error_message = "A changed key creates and pins the replacement version."
   }
 }

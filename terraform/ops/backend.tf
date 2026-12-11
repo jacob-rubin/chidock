@@ -18,7 +18,6 @@ terraform {
   }
 }
 
-# Every ops resource bills its API quota to ops itself.
 provider "google" {
   project               = local.ops_project_id
   region                = var.region

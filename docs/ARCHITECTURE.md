@@ -198,18 +198,17 @@ stateDiagram-v2
 
 ### Delivery
 
-Delivery runs entirely in the ops project. GitHub Actions only checks pull requests. A push to `main` starts the Cloud Build trigger `chidock-main`, which builds any missing API and refresh-job images with Google Cloud Buildpacks and creates the Cloud Deploy release `chidock-<commit>`. The `chidock` pipeline deploys each release to `chidock-dev` and then, on a `vX.Y.Z` tag, to `chidock-prod`:
+A push to main runs deploy-dev.yml. That workflow builds the API and refresh-job images with Google's buildpacks, pushes them to Artifact Registry in the ops project, deploys them to dev, runs the refresh job, smoke-tests the API, and runs the dev-only end-to-end suite. Only then does it move the verified tags. Deploy to production (promote-prod.yml) is a manual run on main. It deploys those verified images to prod with no rebuild: a no-traffic candidate must pass refresh and smoke before traffic moves.
 
 ```mermaid
 flowchart LR
-    Push["push to main"] --> CB["Cloud Build: build missing images,<br/>create release"]
-    CB --> Dev["chidock-dev rollout"]
-    Tag["vX.Y.Z tag"] --> Promote["Cloud Build: promote if dev succeeded"]
-    Dev --> Promote
-    Promote --> Prod["chidock-prod rollout"]
+    Push["push to main"] --> Dev["deploy-dev: build, deploy, verify"]
+    Dev --> Tags["move verified tags"]
+    Manual["Run workflow on main"] --> Prod["promote-prod: deploy verified images"]
+    Tags --> Prod
 ```
 
-Each rollout first points the refresh job at the release's refresh image (predeploy hook), then deploys the API service, then verifies: it executes the refresh job, runs the authenticated smoke checks, and in dev only runs the end-to-end suite read-only against dev Firestore. A failed dev verification blocks promotion. Terraform remains authoritative for every service setting except images and supplies them to Cloud Deploy as target parameters. Deployment identities never write Firestore and never call Divvy.
+GitHub signs each deploy job in with Workload Identity Federation. Terraform stays authoritative for every Cloud Run setting except images and traffic. The deployers never write Firestore and never call Divvy. Only the dev deployer reads Firestore, for the end-to-end suite.
 
 ## 9. Out of scope / future
 

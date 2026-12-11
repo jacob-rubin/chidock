@@ -7,7 +7,6 @@ resource "google_firestore_database" "default" {
   deletion_policy         = var.delete_protection ? "ABANDON" : "DELETE"
 }
 
-# Snapshot history expires after a day.
 resource "google_firestore_field" "snapshot_expiry" {
   project    = var.project_id
   database   = google_firestore_database.default.name
@@ -17,7 +16,6 @@ resource "google_firestore_field" "snapshot_expiry" {
   ttl_config {}
 }
 
-# Station arrays are large and never queried, so indexing them only costs writes.
 resource "google_firestore_field" "station_arrays" {
   for_each = toset(["stations", "snapshots"])
 

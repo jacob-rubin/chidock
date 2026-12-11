@@ -1,5 +1,3 @@
-# One GitHub Actions pool per environment, so a token issued for one environment can never match
-# another environment's deployer binding.
 resource "google_iam_workload_identity_pool" "this" {
   project                   = var.project_id
   workload_identity_pool_id = var.pool_id

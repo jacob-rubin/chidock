@@ -4,7 +4,7 @@ output "api_url" {
 }
 
 output "api" {
-  description = "Deployed API settings that Cloud Deploy parameters must match."
+  description = "Deployed API settings."
   value = {
     name            = google_cloud_run_v2_service.api.name
     service_account = one(google_cloud_run_v2_service.api.template).service_account

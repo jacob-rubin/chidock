@@ -1,4 +1,3 @@
-# Budgets alert; they never stop spending.
 resource "google_billing_budget" "this" {
   billing_account = var.billing_account_id
   display_name    = var.display_name

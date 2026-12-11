@@ -1,9 +1,8 @@
-"""Prove the module split moves applied environment resources instead of replacing them.
+"""Prove that applying the current configuration over applied state changes only what it should.
 
-The scenario applies the last applied configuration with mocked providers, then plans the current
-configuration against the same state. Ops has already been applied after the split, so only the
-environments still depend on moved blocks. Every resource that still exists must be a no-op move; only
-the listed resources may be deleted.
+Each scenario applies an earlier configuration with mocked providers, then plans the current
+configuration against the same state. Nothing is moved in place. Removing Cloud Build and Cloud
+Deploy may destroy only their resources, and replacing the pre-split environment addresses is allowed.
 """
 
 import json
@@ -19,6 +18,8 @@ TERRAFORM = Path(__file__).resolve().parents[1]
 REPO = TERRAFORM.parent
 # Last main commit whose environment configuration was applied before the module split.
 BASELINE = "077a799"
+# Last main commit applied with Cloud Build and Cloud Deploy (EP-15 Milestone 2 removes them).
+DELIVERY_BASELINE = "ab8b615"
 
 PROVIDERS = """
 terraform {
@@ -29,13 +30,104 @@ terraform {
 }
 """
 
-ENVIRONMENT_RETIRED = {
-    # The GitHub Actions deployer grants that Cloud Deploy execution-account grants replace.
-    'google_project_iam_member.environment["deployer_run"]',
-    'google_service_account_iam_member.deployer_runtime["api"]',
-    'google_service_account_iam_member.deployer_runtime["refresh"]',
-    'google_service_account_iam_member.appcheck_smoke_token_creator["deployer"]',
+# Terraform destroys the retired delivery resources. The APIs stay enabled (disable_on_destroy = false).
+OPS_DESTROYED_MODULES = ("triggers", "github_connection", "github_token", "cloud_build_accounts", "cloud_deploy_accounts", "iam", "cloud_deploy_pipeline", "source_bucket", "artifact_bucket")
+OPS_RETIRED_APIS = {f'module.apis.google_project_service.this["{api}.googleapis.com"]' for api in ("cloudbuild", "clouddeploy", "secretmanager")}
+
+# The provider validates IAM members' account names even when mocked.
+MOCK_ACCOUNT = """
+  mock_resource "google_service_account" {
+    defaults = {
+      name  = "projects/chidock-mock/serviceAccounts/mock-account@chidock-mock.iam.gserviceaccount.com"
+      email = "mock-account@chidock-mock.iam.gserviceaccount.com"
+    }
+  }
+"""
+
+
+def environment_delivery_retired(env):
+    iam = "module.environment.module.iam"
+    ops_iam = "module.environment.module.ops_iam"
+    retired = {
+        f'{iam}.google_project_iam_member.this["cloud_deploy_run"]',
+        f'{iam}.google_service_account_iam_member.this["cloud_deploy_acts_as_api"]',
+        f'{iam}.google_service_account_iam_member.this["cloud_deploy_acts_as_refresh"]',
+        f'{iam}.google_service_account_iam_member.this["appcheck_smoke_cloud_deploy"]',
+        f'{ops_iam}.google_project_iam_member.this["roles/clouddeploy.jobRunner"]',
+        f'{ops_iam}.google_project_iam_member.this["roles/logging.logWriter"]',
+        f'{ops_iam}.google_artifact_registry_repository_iam_member.this["cloud_deploy"]',
+    }
+    if env == "dev":
+        retired.add(f'{iam}.google_project_iam_member.this["cloud_deploy_e2e_read"]')
+    return retired
+
+
+REPLACED_ENVIRONMENT_IAM = {
+    'module.environment.module.iam.google_project_iam_member.this["api_read"]',
+    'module.environment.module.iam.google_project_iam_member.this["refresh_write"]',
+    'module.environment.module.iam.google_project_iam_member.this["deployer_run"]',
+    'module.environment.module.iam.google_project_iam_member.this["appcheck_smoke_mint"]',
+    'module.environment.module.iam.google_service_account_iam_member.this["deployer_acts_as_api"]',
+    'module.environment.module.iam.google_service_account_iam_member.this["deployer_acts_as_refresh"]',
+    'module.environment.module.iam.google_service_account_iam_member.this["appcheck_smoke_deployer"]',
+    'module.environment.module.iam.google_service_account_iam_member.this["appcheck_smoke_self"]',
+    'module.environment.module.iam.google_service_account_iam_member.this["appcheck_smoke_owner"]',
+    'module.environment.module.ops_iam.google_artifact_registry_repository_iam_member.this["cloud_run_agent"]',
 }
+REPLACED_ENVIRONMENT_IAM_DEV = REPLACED_ENVIRONMENT_IAM | {
+    'module.environment.module.iam.google_project_iam_member.this["deployer_e2e_read"]',
+}
+CREATED_ENVIRONMENT_IAM = {
+    "module.environment.google_project_iam_member.api_datastore_viewer",
+    "module.environment.google_project_iam_member.refresh_datastore_user",
+    "module.environment.google_project_iam_member.deployer_run_developer",
+    "module.environment.google_project_iam_member.appcheck_signer_admin",
+    "module.environment.google_service_account_iam_member.deployer_acts_as_api",
+    "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
+    "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
+    "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
+    "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
+    "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
+}
+CREATED_ENVIRONMENT_IAM_DEV = CREATED_ENVIRONMENT_IAM | {
+    "module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]",
+}
+
+
+def run_harness(harness, test_file):
+    """Run a baseline apply and a current plan; return the baseline state addresses and the plan changes."""
+    (harness / "tests").mkdir(parents=True)
+    (harness / "main.tf").write_text(PROVIDERS)
+    (harness / "tests" / "moves.tftest.hcl").write_text(textwrap.dedent(test_file))
+    init = subprocess.run(["terraform", f"-chdir={harness}", "init", "-input=false", "-no-color"],
+                          capture_output=True, text=True, check=False)
+    if init.returncode:
+        raise AssertionError(init.stdout + init.stderr)
+    result = subprocess.run(["terraform", f"-chdir={harness}", "test", "-json", "-verbose", "-no-color"],
+                            capture_output=True, text=True, check=False)
+    events = [json.loads(line) for line in result.stdout.splitlines()]
+    if result.returncode:
+        raise AssertionError([e["diagnostic"]["summary"] for e in events if e["type"] == "diagnostic"][:5])
+    states = [e["test_state"] for e in events if "test_state" in e and e.get("@testrun") == "baseline"]
+    plans = [e["test_plan"] for e in events if e["type"] == "test_plan" and e.get("@testrun") == "current"]
+    if len(states) != 1 or len(plans) != 1:
+        raise AssertionError("expected one baseline state and one current plan")
+
+    def addresses(module):
+        found = {item["address"] for item in module.get("resources", [])}
+        for child in module.get("child_modules", []):
+            found |= addresses(child)
+        return found
+
+    return addresses(states[0]["root_module"]), plans[0]["resource_changes"]
+
+
+def changes_by_action(changes):
+    result = {}
+    for change in changes:
+        result.setdefault(tuple(change["change"]["actions"]), set()).add(change["address"])
+    return result
+
 
 class StateMovesTest(unittest.TestCase):
     @classmethod
@@ -71,17 +163,7 @@ class StateMovesTest(unittest.TestCase):
         self.assertEqual(len(plans), 1, "expected one plan for the current configuration")
         return plans[0]["resource_changes"]
 
-    def assert_moves_in_place(self, changes, retired):
-        deleted = {c["address"] for c in changes if "delete" in c["change"]["actions"]}
-        self.assertEqual(deleted, retired, "only retired resources may be deleted or replaced")
-        moved = [c for c in changes if "previous_address" in c]
-        self.assertTrue(moved, "expected moved resources")
-        for change in moved:
-            with self.subTest(address=change["address"]):
-                self.assertEqual(change["change"]["actions"], ["no-op"], change["previous_address"])
-        return {c["previous_address"]: c["address"] for c in moved}
-
-    def test_environment_resources_move_in_place(self):
+    def test_environment_resources_are_not_moved(self):
         key = self.root / "new/terraform/tests/fixtures/apple-maps-key.txt"
         changes = self.plan_after_baseline("environment", f"""
             mock_provider "google" {{}}
@@ -148,25 +230,171 @@ class StateMovesTest(unittest.TestCase):
                 google-beta = google-beta
               }}
               variables {{
-                cloud_deploy_execution_service_account_email = "clouddeploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-                deployer_service_account_email               = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
-                cloud_deploy_target_name                     = "chidock-dev"
-                cloud_deploy_artifact_storage                = "gs://chidock-deploy-artifacts-chidock-ops-abcd"
-                cloud_deploy_required_parameters             = ["ENV", "GCP_PROJECT_ID"]
-                cloud_deploy_release_only_parameters         = ["REFRESH_JOB_IMAGE"]
+                deployer_service_account_email = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
               }}
             }}
         """)
-        moves = self.assert_moves_in_place(changes, ENVIRONMENT_RETIRED)
-        for previous, current in {
-            "google_firestore_database.default": "module.firestore.google_firestore_database.default",
-            "google_cloud_run_v2_service.api": "module.cloud_run.google_cloud_run_v2_service.api",
-            "google_secret_manager_secret_version.apple_maps_private_key": "module.apple_maps_key.google_secret_manager_secret_version.this",
-            'google_service_account.runtime["api"]': 'module.service_accounts.google_service_account.this["api"]',
-            "google_billing_budget.env": "module.budget.google_billing_budget.this",
-        }.items():
-            self.assertEqual(moves.get(previous), current)
-        self.assertEqual(len(moves), 39)
+        moved = [change["address"] for change in changes if "previous_address" in change]
+        self.assertEqual(moved, [])
+
+
+class TerraformStyleTest(unittest.TestCase):
+    def test_no_removed_moved_or_import_blocks(self):
+        offenders = []
+        for path in TERRAFORM.rglob("*.tf"):
+            if any(part == ".terraform" for part in path.parts):
+                continue
+            for number, line in enumerate(path.read_text().splitlines(), start=1):
+                stripped = line.strip()
+                if stripped.startswith(("removed {", "moved {", "import {")):
+                    offenders.append(f"{path.relative_to(TERRAFORM)}:{number}")
+        self.assertEqual(offenders, [])
+
+    def test_no_comments_and_one_locals_block(self):
+        comments = []
+        extra_locals = []
+        paths = list(TERRAFORM.rglob("*.tf")) + list(TERRAFORM.rglob("*.tftest.hcl"))
+        for path in paths:
+            if any(part == ".terraform" for part in path.parts) or path.name.endswith(".lock.hcl"):
+                continue
+            lines = path.read_text().splitlines()
+            locals_blocks = 0
+            for number, line in enumerate(lines, start=1):
+                stripped = line.strip()
+                if stripped.startswith("#") or stripped.startswith("//"):
+                    comments.append(f"{path.relative_to(TERRAFORM)}:{number}")
+                if stripped == "locals {":
+                    locals_blocks += 1
+            if locals_blocks > 1:
+                extra_locals.append(f"{path.relative_to(TERRAFORM)}:{locals_blocks}")
+        self.assertEqual(comments, [])
+        self.assertEqual(extra_locals, [])
+
+
+class DeliveryRemovalTest(unittest.TestCase):
+    """Applying Milestone 2 over the Cloud Build and Cloud Deploy state touches only the retired resources."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.work.name).resolve()
+        (cls.root / "old").mkdir()
+        # The baseline ops root reads its build and release files from deploy/.
+        archive = subprocess.run(["git", "-C", str(REPO), "archive", DELIVERY_BASELINE, "terraform", "deploy"],
+                                 capture_output=True, check=True)
+        subprocess.run(["tar", "-x", "-C", str(cls.root / "old")], input=archive.stdout, check=True)
+        (cls.root / "new").symlink_to(REPO)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.work.cleanup()
+
+    def assert_only(self, changes, destroyed):
+        actions = changes_by_action(changes)
+        self.assertEqual(actions.pop(("delete",), set()), destroyed)
+        self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
+
+    def test_ops_destroys_only_delivery(self):
+        token = self.root / "old/terraform/tests/fixtures/github-token.txt"
+        baseline, changes = run_harness(self.root / "ops", f"""
+            mock_provider "google" {{{MOCK_ACCOUNT}}}
+            mock_provider "google-beta" {{}}
+
+            variables {{
+              github_repository_id = 111111111
+              github_owner_id      = 222222222
+            }}
+
+            run "baseline" {{
+              state_key = "ops"
+              module {{
+                source = "../old/terraform/ops"
+              }}
+              variables {{
+                github_app_installation_id = 12345678
+                github_token_file          = "{token}"
+              }}
+            }}
+
+            run "current" {{
+              state_key = "ops"
+              command   = plan
+              module {{
+                source = "../new/terraform/ops"
+              }}
+            }}
+        """)
+
+        def under(modules):
+            return {address for address in baseline if address.split(".")[1].split("[")[0] in modules}
+
+        destroyed = under(OPS_DESTROYED_MODULES) | OPS_RETIRED_APIS
+        for address in ('module.triggers.google_cloudbuild_trigger.this["main"]', "module.github_connection.google_cloudbuildv2_connection.this",
+                        "module.github_token.google_secret_manager_secret.this", 'module.cloud_deploy_accounts.google_service_account.this["prod"]'):
+            self.assertIn(address, destroyed)
+        for address in ("module.cloud_deploy_pipeline.google_clouddeploy_delivery_pipeline.this",
+                        "module.source_bucket.google_storage_bucket.this", "module.artifact_bucket.google_storage_bucket.this"):
+            self.assertIn(address, destroyed)
+        self.assert_only(changes, destroyed)
+
+    def test_environments_destroy_grants_and_the_target(self):
+        for env in ("dev", "prod"):
+            with self.subTest(env=env):
+                key = self.root / "old/terraform/tests/fixtures/apple-maps-key.txt"
+                deployers = f'{{ dev = "github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }}'
+                _, changes = run_harness(self.root / env, f"""
+                    mock_provider "google" {{{MOCK_ACCOUNT}}}
+                    mock_provider "google" {{
+                      alias = "ops"
+                    }}
+                    mock_provider "google-beta" {{}}
+
+                    variables {{
+                      billing_account_id          = "000000-000000-000000"
+                      alert_email                 = "alerts@example.com"
+                      appcheck_smoke_owner_email  = "owner@example.com"
+                      apple_maps_private_key_file = "{key}"
+                    }}
+
+                    run "baseline" {{
+                      state_key = "{env}"
+                      module {{
+                        source = "../old/terraform/{env}"
+                      }}
+                      override_data {{
+                        target = data.terraform_remote_state.ops
+                        values = {{
+                          outputs = {{
+                            artifact_registry_repository_id         = "chidock"
+                            artifact_registry_location              = "us-central1"
+                            deployer_service_accounts               = {deployers}
+                            cloud_deploy_execution_service_accounts = {{ dev = "clouddeploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "clouddeploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }}
+                            cloud_deploy_target_names               = {{ dev = "chidock-dev", prod = "chidock-prod" }}
+                            cloud_deploy_artifact_storage           = "gs://chidock-deploy-artifacts-chidock-ops-ef32"
+                            cloud_deploy_parameter_rules            = {{ required = ["ENV"], release_only = ["REFRESH_JOB_IMAGE"] }}
+                          }}
+                        }}
+                      }}
+                    }}
+
+                    run "current" {{
+                      state_key = "{env}"
+                      command   = plan
+                      module {{
+                        source = "../new/terraform/{env}"
+                      }}
+                    }}
+                """)
+                actions = changes_by_action(changes)
+                deleted = actions.pop(("delete",), set())
+                created = actions.pop(("create",), set())
+                self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
+                replaced = REPLACED_ENVIRONMENT_IAM_DEV if env == "dev" else REPLACED_ENVIRONMENT_IAM
+                created_iam = CREATED_ENVIRONMENT_IAM_DEV if env == "dev" else CREATED_ENVIRONMENT_IAM
+                self.assertEqual(deleted, environment_delivery_retired(env) | replaced | {
+                    "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this",
+                })
+                self.assertEqual(created, created_iam)
 
 
 if __name__ == "__main__":

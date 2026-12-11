@@ -17,8 +17,8 @@ Use red-green-refactor for every feature, bug fix, and behavior change. Work in 
 | --- | --- | --- | --- |
 | Unit | `*/test/**/*.test.ts`, `e2e/test/unit/` | `pnpm test`, locally and in PR checks | Pure logic with fakes, including exact rate limits, malformed feeds, and failure paths |
 | Integration | `*/test/integration/` | `pnpm test:integration` against the Firestore emulator | One service against real Firestore behavior |
-| End-to-end | `e2e/test/deployed/` | Only Cloud Deploy dev verification, after refresh and smoke | Deployed refresh job, dev Firestore, and API together, read-only |
+| End-to-end | `e2e/test/deployed/` | Only deploy-dev.yml, after refresh and smoke | Deployed refresh job, dev Firestore, and API together, read-only |
 | Smoke | `services/api/scripts/smoke/` | Deployment verification in dev and prod | Health, App Check, and one request per endpoint |
 | Manual | `services/api/postman/` | `pnpm postman` or the Postman app, by a person | Hand checks against local or dev |
 
-The end-to-end suite (`test:deployed` in `@chidock/e2e`) runs only from Cloud Deploy's dev verification. Never run it from a developer shell, and never add it to `scripts/ci/check.sh`, a root script, a PR workflow, or prod verification. Its helper unit tests run with the normal `pnpm test`.
+The end-to-end suite (`test:deployed` in `@chidock/e2e`) runs only from deploy-dev.yml. Never run it from a developer shell, and never add it to `scripts/ci/check.sh`, a root script, a PR workflow, or prod verification. Its helper unit tests run with the normal `pnpm test`.

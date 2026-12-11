@@ -1,4 +1,4 @@
-# Google Cloud Buildpacks settings for the API and refresh-job images that deploy-dev.yml builds
+# Google's buildpacks settings for the API and refresh-job images that deploy-dev.yml builds
 # with `pack build` from the repository root. pack reads no .dockerignore, so this exclude list is
 # the only boundary on what enters an image: no node_modules, credentials, tests, or other packages.
 # An include list would leave out the parent folders' entries, and pack then creates them owned by

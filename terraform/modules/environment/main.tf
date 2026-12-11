@@ -1,11 +1,8 @@
 locals {
-  labels              = { app = "chidock", env = var.env }
-  accounts            = module.service_accounts.emails
-  cloud_deploy_member = "serviceAccount:${var.cloud_deploy_execution_service_account_email}"
-  deployer_member     = "serviceAccount:${var.deployer_service_account_email}"
+  labels          = { app = "chidock", env = var.env }
+  accounts        = module.service_accounts.emails
+  deployer_member = "serviceAccount:${var.deployer_service_account_email}"
 
-  # Cloud Deploy replaces the whole service on every rollout, so the release manifest reads these
-  # same values through deploy parameters; any mismatch would show up as Terraform drift.
   api_env = {
     GCP_PROJECT_ID        = var.project_id
     APP_CHECK_ENFORCED    = "true"
@@ -14,21 +11,6 @@ locals {
     APPLE_MAPS_TEAM_ID    = var.apple_maps_team_id
     APPLE_MAPS_KEY_ID     = var.apple_maps_key_id
     APPLE_MAPS_KEY_SECRET = module.apple_maps_key.version_name
-  }
-
-  # APP_CHECK_ENFORCED and SNAPSHOT_STORE are fixed in the manifest. REFRESH_JOB_IMAGE never
-  # appears here: it travels with each release.
-  cloud_deploy_parameters = {
-    ENV                   = var.env
-    GCP_PROJECT_ID        = local.api_env.GCP_PROJECT_ID
-    API_SERVICE_ACCOUNT   = local.accounts["api"]
-    API_MAX_INSTANCES     = tostring(var.api_max_instances)
-    MAPS_PROVIDER         = local.api_env.MAPS_PROVIDER
-    APPLE_MAPS_TEAM_ID    = local.api_env.APPLE_MAPS_TEAM_ID
-    APPLE_MAPS_KEY_ID     = local.api_env.APPLE_MAPS_KEY_ID
-    APPLE_MAPS_KEY_SECRET = local.api_env.APPLE_MAPS_KEY_SECRET
-    FIREBASE_IOS_APP_ID   = module.firebase.ios_app_id
-    SMOKE_SERVICE_ACCOUNT = local.accounts["appcheck_smoke"]
   }
 }
 
@@ -53,106 +35,11 @@ module "service_accounts" {
 
   project_id = var.project_id
   accounts = {
-    api       = { account_id = "chidock-api", display_name = "ChiDock api (${var.env})" }
-    refresh   = { account_id = "chidock-refresh", display_name = "ChiDock refresh (${var.env})" }
-    scheduler = { account_id = "chidock-scheduler", display_name = "ChiDock scheduler (${var.env})" }
-    # App Check exchanges custom tokens only from an account in the app's project.
+    api            = { account_id = "chidock-api", display_name = "ChiDock api (${var.env})" }
+    refresh        = { account_id = "chidock-refresh", display_name = "ChiDock refresh (${var.env})" }
+    scheduler      = { account_id = "chidock-scheduler", display_name = "ChiDock scheduler (${var.env})" }
     appcheck_smoke = { account_id = "appcheck-smoke", display_name = "App Check smoke-test signer" }
   }
-}
-
-module "iam" {
-  source = "../iam"
-
-  project_members = merge(
-    {
-      api_read            = { project = var.project_id, role = "roles/datastore.viewer", member = "serviceAccount:${local.accounts["api"]}" }
-      refresh_write       = { project = var.project_id, role = "roles/datastore.user", member = "serviceAccount:${local.accounts["refresh"]}" }
-      cloud_deploy_run    = { project = var.project_id, role = "roles/run.developer", member = local.cloud_deploy_member }
-      deployer_run        = { project = var.project_id, role = "roles/run.developer", member = local.deployer_member }
-      appcheck_smoke_mint = { project = var.project_id, role = "roles/firebaseappcheck.admin", member = "serviceAccount:${local.accounts["appcheck_smoke"]}" }
-    },
-    # EP-12's e2e suite reads snapshots during dev verification only, until EP-16 removes the read.
-    var.env == "dev" ? {
-      cloud_deploy_e2e_read = { project = var.project_id, role = "roles/datastore.viewer", member = local.cloud_deploy_member }
-      deployer_e2e_read     = { project = var.project_id, role = "roles/datastore.viewer", member = local.deployer_member }
-    } : {},
-  )
-
-  service_account_members = merge(
-    {
-      for pair in setproduct(["cloud_deploy", "deployer"], ["api", "refresh"]) : "${pair[0]}_acts_as_${pair[1]}" => {
-        service_account_id = module.service_accounts.names[pair[1]]
-        role               = "roles/iam.serviceAccountUser"
-        member             = pair[0] == "deployer" ? local.deployer_member : local.cloud_deploy_member
-      }
-    },
-    # Verification impersonates the signer, Firebase Admin signs through signBlob as the signer
-    # itself, and the owner mints tokens locally for Postman and verify-env.sh.
-    {
-      for key, member in {
-        appcheck_smoke_cloud_deploy = local.cloud_deploy_member
-        appcheck_smoke_deployer     = local.deployer_member
-        appcheck_smoke_self         = "serviceAccount:${local.accounts["appcheck_smoke"]}"
-        appcheck_smoke_owner        = "user:${var.appcheck_smoke_owner_email}"
-        } : key => {
-        service_account_id = module.service_accounts.names["appcheck_smoke"]
-        role               = "roles/iam.serviceAccountTokenCreator"
-        member             = member
-      }
-    },
-  )
-
-  depends_on = [module.apis]
-}
-
-# Grants in ops: Cloud Run pulls images, and Cloud Deploy runs hook and verify containers.
-module "ops_iam" {
-  source = "../iam"
-  providers = {
-    google = google.ops
-  }
-
-  project_members = {
-    for role in ["roles/clouddeploy.jobRunner", "roles/logging.logWriter"] : role => {
-      project = var.ops_project_id
-      role    = role
-      member  = local.cloud_deploy_member
-    }
-  }
-
-  repository_members = {
-    for key, member in {
-      cloud_run_agent = "serviceAccount:service-${var.project_number}@serverless-robot-prod.iam.gserviceaccount.com"
-      cloud_deploy    = local.cloud_deploy_member
-      } : key => {
-      project    = var.ops_project_id
-      location   = var.artifact_registry_location
-      repository = var.artifact_registry_repository_id
-      role       = "roles/artifactregistry.reader"
-      member     = member
-    }
-  }
-
-  depends_on = [module.apis]
-}
-
-# The target lives in ops beside the pipeline, but its parameters come from this environment, so the
-# environment root creates it and ops never reads environment state.
-module "cloud_deploy_target" {
-  source = "../cloud-deploy/target"
-  providers = {
-    google = google.ops
-  }
-
-  project_id        = var.ops_project_id
-  region            = var.region
-  name              = var.cloud_deploy_target_name
-  description       = "ChiDock ${var.env} Cloud Run service"
-  run_location      = "projects/${var.project_id}/locations/${var.region}"
-  parameters        = local.cloud_deploy_parameters
-  execution_account = var.cloud_deploy_execution_service_account_email
-  artifact_storage  = var.cloud_deploy_artifact_storage
 }
 
 module "apple_maps_key" {
@@ -210,7 +97,23 @@ module "cloud_run" {
 
   refresh_job_invoker = "serviceAccount:${local.accounts["scheduler"]}"
 
-  depends_on = [module.apis, module.iam, module.ops_iam, module.apple_maps_key, module.firebase, module.firestore]
+  depends_on = [
+    module.apis,
+    google_project_iam_member.api_datastore_viewer,
+    google_project_iam_member.refresh_datastore_user,
+    google_project_iam_member.deployer_run_developer,
+    google_project_iam_member.deployer_e2e_firestore_viewer,
+    google_project_iam_member.appcheck_signer_admin,
+    google_service_account_iam_member.deployer_acts_as_api,
+    google_service_account_iam_member.deployer_acts_as_refresh,
+    google_service_account_iam_member.deployer_creates_signer_tokens,
+    google_service_account_iam_member.signer_creates_own_tokens,
+    google_service_account_iam_member.owner_creates_signer_tokens,
+    google_artifact_registry_repository_iam_member.cloud_run_service_agent,
+    module.apple_maps_key,
+    module.firebase,
+    module.firestore,
+  ]
 }
 
 module "scheduler" {
@@ -237,7 +140,6 @@ module "monitoring" {
   depends_on = [module.apis]
 }
 
-# Billing Budgets is enabled in ops, so the budget uses the ops quota project.
 module "budget" {
   source = "../budget"
   providers = {

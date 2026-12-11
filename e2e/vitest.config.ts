@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 // maps it to an ESM build with extensionless imports that Node cannot load.
 const nodeConditions = (conditions: readonly string[]) => conditions.filter((c) => c !== 'module');
 
-// Pure helper tests only; the deployed suite runs solely from Cloud Deploy dev verification.
+// Pure helper tests only; the deployed suite runs solely from deploy-dev.yml.
 export default defineConfig({
   resolve: { conditions: nodeConditions(defaultClientConditions) },
   ssr: { resolve: { conditions: nodeConditions(defaultServerConditions) } },

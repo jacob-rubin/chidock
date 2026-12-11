@@ -38,34 +38,9 @@ variable "artifact_registry_location" {
   type        = string
 }
 
-variable "cloud_deploy_execution_service_account_email" {
-  description = "Matching environment Cloud Deploy execution service-account email from ops."
-  type        = string
-}
-
 variable "deployer_service_account_email" {
   description = "Matching environment GitHub Actions deployer service-account email from ops."
   type        = string
-}
-
-variable "cloud_deploy_target_name" {
-  description = "Cloud Deploy target name the ops pipeline stage for this environment refers to."
-  type        = string
-}
-
-variable "cloud_deploy_artifact_storage" {
-  description = "gs:// URI of the ops bucket for Cloud Deploy job artifacts."
-  type        = string
-}
-
-variable "cloud_deploy_required_parameters" {
-  description = "Parameter keys the target must set, from the ops release configuration."
-  type        = set(string)
-}
-
-variable "cloud_deploy_release_only_parameters" {
-  description = "Parameter keys that only releases may set, from the ops release configuration."
-  type        = set(string)
 }
 
 variable "appcheck_smoke_owner_email" {
@@ -98,7 +73,6 @@ variable "firestore_delete_protection" {
   description = "Protect the database and abandon it on removal from state."
   type        = bool
 }
-
 
 variable "maps_provider" {
   description = "Maps implementation: fake initially, apple after EP-09 setup."

@@ -42,15 +42,11 @@ class EnvironmentRootsTest(unittest.TestCase):
         if set(cls.scenarios) != {(env, run) for env in ("dev", "prod") for run in ("defaults", "configured")}:
             raise AssertionError("Expected default and configured mocked state for each root")
 
-    def test_remote_state_prefixes(self):
+    def test_roots_do_not_read_remote_state(self):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
-                for prefix in ("ops",):
-                    self.assertEqual(state[f"data.terraform_remote_state.{prefix}"]["backend"], "gcs")
-                    self.assertEqual(state[f"data.terraform_remote_state.{prefix}"]["config"], {
-                        "bucket": "chidock-tfstate-ef32", "prefix": prefix,
-                    })
-                self.assertNotIn("data.terraform_remote_state.bootstrap", state)
+                remote = [address for address in state if address.startswith("data.terraform_remote_state.")]
+                self.assertEqual(remote, [], "Environment roots hardcode ops values instead of reading ops state")
 
     def test_project_region_and_protections(self):
         for (env, run), (state, _) in self.scenarios.items():
@@ -72,54 +68,58 @@ class EnvironmentRootsTest(unittest.TestCase):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
                 deployer = f"serviceAccount:github-deploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com"
-                prefix = "module.environment.module.iam"
-                deploy = state[f'{prefix}.google_project_iam_member.this["deployer_run"]']
+                deploy = state["module.environment.google_project_iam_member.deployer_run_developer"]
                 self.assertEqual((deploy["project"], deploy["role"], deploy["member"]), (f"chidock-{env}-ef32", "roles/run.developer", deployer))
-                e2e_read = f'{prefix}.google_project_iam_member.this["deployer_e2e_read"]'
+                e2e_read = "module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]"
                 if env == "dev":
                     self.assertEqual((state[e2e_read]["project"], state[e2e_read]["role"], state[e2e_read]["member"]),
                                      ("chidock-dev-ef32", "roles/datastore.viewer", deployer))
                 else:
                     self.assertNotIn(e2e_read, state, "Prod runs no e2e suite, so its deployer never reads Firestore")
-                for key, account in (("deployer_acts_as_api", "chidock-api"), ("deployer_acts_as_refresh", "chidock-refresh"),
-                                     ("appcheck_smoke_deployer", "appcheck-smoke")):
-                    grant = state[f'{prefix}.google_service_account_iam_member.this["{key}"]']
-                    role = "roles/iam.serviceAccountTokenCreator" if account == "appcheck-smoke" else "roles/iam.serviceAccountUser"
+                for name, account, role in (
+                    ("deployer_acts_as_api", "chidock-api", "roles/iam.serviceAccountUser"),
+                    ("deployer_acts_as_refresh", "chidock-refresh", "roles/iam.serviceAccountUser"),
+                    ("deployer_creates_signer_tokens", "appcheck-smoke", "roles/iam.serviceAccountTokenCreator"),
+                ):
+                    grant = state[f"module.environment.google_service_account_iam_member.{name}"]
                     self.assertEqual((grant["role"], grant["member"]), (role, deployer))
                     self.assertIn(f"{account}@chidock-{env}-ef32.", grant["service_account_id"])
                 deployer_grants = sorted(address for address, values in state.items() if values.get("member") == deployer)
                 self.assertEqual(len(deployer_grants), 5 if env == "dev" else 4, deployer_grants)
 
-    def test_cloud_deploy_and_registry_wiring(self):
+    def test_signer_and_registry_wiring(self):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
-                executor = f"serviceAccount:clouddeploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com"
                 signer = f"appcheck-smoke@chidock-{env}-ef32.iam.gserviceaccount.com"
-                grant = state['module.environment.module.iam.google_project_iam_member.this["cloud_deploy_run"]']
-                self.assertEqual((grant["project"], grant["role"], grant["member"]), (f"chidock-{env}-ef32", "roles/run.developer", executor))
-                e2e_read = 'module.environment.module.iam.google_project_iam_member.this["cloud_deploy_e2e_read"]'
-                if env == "dev":
-                    self.assertEqual((state[e2e_read]["role"], state[e2e_read]["member"]), ("roles/datastore.viewer", executor))
-                else:
-                    self.assertNotIn(e2e_read, state)
-                mint = state['module.environment.module.iam.google_project_iam_member.this["appcheck_smoke_mint"]']
+                mint = state["module.environment.google_project_iam_member.appcheck_signer_admin"]
                 self.assertEqual((mint["project"], mint["role"], mint["member"]), (f"chidock-{env}-ef32", "roles/firebaseappcheck.admin", f"serviceAccount:{signer}"))
                 self.assertEqual(state['module.environment.module.service_accounts.google_service_account.this["appcheck_smoke"]']["project"], f"chidock-{env}-ef32")
-                for key, member in (("cloud_deploy", executor), ("self", f"serviceAccount:{signer}")):
-                    creator = state[f'module.environment.module.iam.google_service_account_iam_member.this["appcheck_smoke_{key}"]']
-                    self.assertEqual((creator["role"], creator["member"]), ("roles/iam.serviceAccountTokenCreator", member))
-                    self.assertIn(signer, creator["service_account_id"])
-                for key in ("api", "refresh"):
-                    grant = state[f'module.environment.module.iam.google_service_account_iam_member.this["cloud_deploy_acts_as_{key}"]']
-                    self.assertEqual(grant["member"], executor)
-                    self.assertIn(f"@chidock-{env}-ef32.", grant["service_account_id"])
-                for role in ("roles/clouddeploy.jobRunner", "roles/logging.logWriter"):
-                    ops_grant = state[f'module.environment.module.ops_iam.google_project_iam_member.this["{role}"]']
-                    self.assertEqual((ops_grant["project"], ops_grant["member"]), ("chidock-ops-ef32", executor))
-                reader = state['module.environment.module.ops_iam.google_artifact_registry_repository_iam_member.this["cloud_deploy"]']
-                self.assertEqual((reader["role"], reader["member"]), ("roles/artifactregistry.reader", executor))
-                registry = state['module.environment.module.ops_iam.google_artifact_registry_repository_iam_member.this["cloud_run_agent"]']
-                self.assertEqual((registry["project"], registry["location"], registry["repository"]), ("chidock-ops-ef32", "us-west1", "alternate-registry") if run == "configured" else ("chidock-ops-ef32", "us-central1", "chidock"))
+                creator = state["module.environment.google_service_account_iam_member.signer_creates_own_tokens"]
+                self.assertEqual((creator["role"], creator["member"]), ("roles/iam.serviceAccountTokenCreator", f"serviceAccount:{signer}"))
+                self.assertIn(signer, creator["service_account_id"])
+                iam_addresses = sorted(
+                    address for address in state
+                    if address.startswith("module.environment.google_project_iam_member.")
+                    or address.startswith("module.environment.google_service_account_iam_member.")
+                    or address.startswith("module.environment.google_artifact_registry_repository_iam_member.")
+                )
+                expected_iam = [
+                    "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
+                    "module.environment.google_project_iam_member.api_datastore_viewer",
+                    "module.environment.google_project_iam_member.appcheck_signer_admin",
+                    "module.environment.google_project_iam_member.deployer_run_developer",
+                    "module.environment.google_project_iam_member.refresh_datastore_user",
+                    "module.environment.google_service_account_iam_member.deployer_acts_as_api",
+                    "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
+                    "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
+                    "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
+                    "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
+                ]
+                if env == "dev":
+                    expected_iam.append("module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]")
+                self.assertEqual(iam_addresses, sorted(expected_iam))
+                registry = state["module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent"]
+                self.assertEqual((registry["project"], registry["location"], registry["repository"]), ("chidock-ops-ef32", "us-central1", "chidock"))
                 number = "1003446721573" if env == "dev" else "651685054198"
                 self.assertEqual(registry["member"], f"serviceAccount:service-{number}@serverless-robot-prod.iam.gserviceaccount.com")
                 budget = state["module.environment.module.budget.google_billing_budget.this"]
@@ -129,24 +129,12 @@ class EnvironmentRootsTest(unittest.TestCase):
                 channel = state["module.environment.module.monitoring.google_monitoring_notification_channel.email"]
                 self.assertEqual(channel["labels"], {"email_address": "alerts@example.com"})
 
-    def test_environment_owns_its_cloud_deploy_target(self):
-        address = "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this"
-        for (env, run), (state, outputs) in self.scenarios.items():
+    def test_no_cloud_deploy_target_or_execution_account(self):
+        for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
-                self.assertTrue(address in state, "Each environment creates its own Cloud Deploy target in ops")
-                target = state[address]
-                configured = run == "configured"
-                self.assertEqual((target["project"], target["location"]), ("chidock-ops-ef32", "us-central1"))
-                self.assertEqual(target["name"], f"alternate-{env}" if configured else f"chidock-{env}")
-                self.assertFalse(target["require_approval"])
-                self.assertEqual(target["run"][0]["location"], f"projects/chidock-{env}-ef32/locations/us-central1")
-                execution = target["execution_configs"][0]
-                self.assertEqual(set(execution["usages"]), {"RENDER", "PREDEPLOY", "DEPLOY", "VERIFY"})
-                self.assertEqual(execution["service_account"], f"clouddeploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com")
-                self.assertEqual(execution["artifact_storage"],
-                                 "gs://alternate-artifacts" if configured else "gs://chidock-deploy-artifacts-chidock-ops-ef32")
-                self.assertEqual(target["deploy_parameters"], outputs["cloud_deploy_parameters"]["value"])
-                self.assertNotIn("REFRESH_JOB_IMAGE", target["deploy_parameters"])
+                self.assertEqual([address for address in state if "clouddeploy" in address or "cloud_deploy" in address], [])
+                self.assertEqual([address for address, values in state.items() if "clouddeploy-" in str(values.get("member", ""))], [],
+                                 "No grant names a Cloud Deploy execution account")
 
     def test_configuration_reaches_runtime(self):
         for (env, run), (state, _) in self.scenarios.items():
@@ -209,19 +197,6 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "scheduler_job_name": "station-refresh-every-minute",
                     "apple_maps_secret_id": state["module.environment.module.apple_maps_key.google_secret_manager_secret.this"]["id"],
                     "region": "us-central1",
-                    "cloud_deploy_target_name": f"alternate-{env}" if run == "configured" else f"chidock-{env}",
-                    "cloud_deploy_parameters": {
-                        "ENV": env,
-                        "GCP_PROJECT_ID": f"chidock-{env}-ef32",
-                        "API_SERVICE_ACCOUNT": f"chidock-api@chidock-{env}-ef32.iam.gserviceaccount.com",
-                        "API_MAX_INSTANCES": "2" if env == "dev" else "5",
-                        "MAPS_PROVIDER": "apple" if run == "configured" else "fake",
-                        "APPLE_MAPS_TEAM_ID": "TEAM123456" if run == "configured" else "",
-                        "APPLE_MAPS_KEY_ID": "KEY1234567" if run == "configured" else "",
-                        "APPLE_MAPS_KEY_SECRET": state["module.environment.module.apple_maps_key.google_secret_manager_secret_version.this"]["name"],
-                        "FIREBASE_IOS_APP_ID": state["module.environment.module.firebase.google_firebase_apple_app.ios"]["app_id"],
-                        "SMOKE_SERVICE_ACCOUNT": f"appcheck-smoke@chidock-{env}-ef32.iam.gserviceaccount.com",
-                    },
                 }
                 self.assertEqual({name: output["value"] for name, output in outputs.items()}, expected)
 
@@ -265,20 +240,12 @@ class BootstrapIndependenceTest(unittest.TestCase):
                     self.assertNotRegex(source, r'prefix\s*=\s*"bootstrap"', path)
 
 
-class GitHubTokenTest(unittest.TestCase):
-    def test_token_never_reaches_plan_or_state(self):
-        ops = ENVIRONMENTS / "ops"
-        result = subprocess.run(["terraform", f"-chdir={ops}", "test", "-json", "-verbose"],
-                                capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stdout[-2000:])
-        self.assertIn("cloud_build", result.stdout)
-        self.assertNotIn("EP13_SYNTHETIC_GITHUB_TOKEN", result.stdout + result.stderr)
+class OpsRootTest(unittest.TestCase):
+    """Ops holds the registry and the GitHub Actions deployers, and never reads environment state."""
 
-
-class OpsDeliveryTest(unittest.TestCase):
-    """Ops owns the delivery control plane and never reads environment state, so it can apply first."""
-
-    PIPELINE = "module.cloud_deploy_pipeline.google_clouddeploy_delivery_pipeline.this"
+    RETIRED = re.compile(r"google_(cloudbuild|cloudbuildv2|clouddeploy|storage_bucket|secret_manager)_")
+    OUTPUTS = {"ops_project_id", "artifact_registry_repo", "artifact_registry_repository_id", "artifact_registry_location",
+               "workload_identity_providers", "deployer_service_accounts"}
 
     @classmethod
     def setUpClass(cls):
@@ -291,37 +258,27 @@ class OpsDeliveryTest(unittest.TestCase):
             raise AssertionError(f"Mocked ops tests failed: {errors}\n{result.stderr}")
         cls.states = [(resources(event["test_state"]["root_module"]), event["test_state"]["outputs"])
                       for event in events if "test_state" in event]
-
-    def delivery_state(self):
-        states = [state for state in self.states if self.PIPELINE in state[0]]
-        self.assertTrue(states, "No mocked ops state contains the Cloud Deploy pipeline")
-        return states[0]
+        cls.states = [(state, outputs) for state, outputs in cls.states if "module.artifact_registry.google_artifact_registry_repository.this" in state]
+        if not cls.states:
+            raise AssertionError("No mocked ops state contains the registry")
 
     def test_ops_reads_no_remote_state(self):
         for path in sorted((ENVIRONMENTS / "ops").glob("*.tf")):
             with self.subTest(path=path.name):
                 self.assertNotIn("terraform_remote_state", path.read_text())
 
-    def test_pipeline_triggers_and_buckets_live_in_ops(self):
-        state, outputs = self.delivery_state()
-        pipeline = state[self.PIPELINE]
-        self.assertEqual((pipeline["project"], pipeline["location"], pipeline["name"]), ("chidock-ops-ef32", "us-central1", "chidock"))
-        stages = [stage["target_id"] for stage in pipeline["serial_pipeline"][0]["stages"]]
-        self.assertEqual(stages, ["chidock-dev", "chidock-prod"])
-        self.assertEqual(sorted(trigger["name"] for address, trigger in state.items()
-                                if address.endswith("google_cloudbuild_trigger.this") or ".google_cloudbuild_trigger.this[" in address),
-                         ["chidock-main", "chidock-prod-tag"])
-        self.assertFalse([address for address in state if "google_clouddeploy_target" in address],
-                         "Targets belong to the environment roots")
-        values = {name: output["value"] for name, output in outputs.items()}
-        self.assertEqual(values["cloud_deploy_target_names"], {"dev": "chidock-dev", "prod": "chidock-prod"})
-        self.assertEqual(values["cloud_deploy_artifact_storage"], "gs://chidock-deploy-artifacts-chidock-ops-ef32")
-        self.assertEqual(values["artifact_bucket"], "chidock-deploy-artifacts-chidock-ops-ef32")
-        self.assertEqual(set(values["cloud_deploy_parameter_rules"]["release_only"]), {"REFRESH_JOB_IMAGE"})
-        self.assertEqual(set(values["cloud_deploy_parameter_rules"]["required"]), {
-            "ENV", "API_MAX_INSTANCES", "API_SERVICE_ACCOUNT", "GCP_PROJECT_ID", "MAPS_PROVIDER", "APPLE_MAPS_TEAM_ID",
-            "APPLE_MAPS_KEY_ID", "APPLE_MAPS_KEY_SECRET", "FIREBASE_IOS_APP_ID", "SMOKE_SERVICE_ACCOUNT",
-        })
+    def test_no_cloud_build_cloud_deploy_bucket_or_secret(self):
+        for state, _ in self.states:
+            self.assertEqual(sorted(address for address in state if self.RETIRED.search(address)), [])
+
+    def test_only_the_deployers_have_ops_accounts(self):
+        for state, _ in self.states:
+            accounts = sorted(values["account_id"] for address, values in state.items() if ".google_service_account.this[" in address)
+            self.assertEqual(accounts, ["github-deploy-dev", "github-deploy-prod"])
+
+    def test_outputs_are_the_registry_and_deployers(self):
+        for _, outputs in self.states:
+            self.assertEqual(set(outputs), self.OUTPUTS)
 
 
 class OpsFederationTest(unittest.TestCase):
@@ -402,11 +359,15 @@ class ProviderQuotaProjectsTest(unittest.TestCase):
                 self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.ops_project_id\s*$")
                 source = (ENVIRONMENTS / env / "main.tf").read_text()
                 self.assertRegex(source, r"(?m)^\s*google\.ops\s*=\s*google\.ops\s*$")
-        source = (ENVIRONMENTS / "modules/environment/main.tf").read_text()
-        for module in ("ops_iam", "budget"):
-            block = re.search(rf'(?ms)^module "{module}" \{{\n(.*?)^\}}', source)
-            self.assertIsNotNone(block, f"Missing module {module}")
-            self.assertRegex(block.group(1), r"(?m)^\s*google\s*=\s*google\.ops\s*$")
+        budget = re.search(r'(?ms)^module "budget" \{\n(.*?)^\}', (ENVIRONMENTS / "modules/environment/main.tf").read_text())
+        self.assertIsNotNone(budget, "Missing module budget")
+        self.assertRegex(budget.group(1), r"(?m)^\s*google\s*=\s*google\.ops\s*$")
+        agent = re.search(
+            r'(?ms)^resource "google_artifact_registry_repository_iam_member" "cloud_run_service_agent" \{\n(.*?)^\}',
+            (ENVIRONMENTS / "modules/environment/iam.tf").read_text(),
+        )
+        self.assertIsNotNone(agent, "Missing the Cloud Run service agent registry grant")
+        self.assertRegex(agent.group(1), r"(?m)^\s*provider\s*=\s*google\.ops\s*$")
 
 
 class LoggingPrivacyTest(unittest.TestCase):

@@ -13,7 +13,6 @@ variable "interval_minutes" {
   type        = number
 }
 
-
 variable "job_name" {
   description = "Cloud Run job to execute."
   type        = string

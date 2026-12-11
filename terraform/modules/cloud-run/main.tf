@@ -51,7 +51,6 @@ resource "google_cloud_run_v2_service" "api" {
   }
 }
 
-# App Check, not IAM, gates the API; a mobile app cannot hold Google credentials.
 resource "google_cloud_run_v2_service_iam_member" "public" {
   project  = var.project_id
   location = var.region

@@ -1,11 +1,11 @@
 variable "region" {
-  description = "Region for Artifact Registry, the Cloud Build connection, and Cloud Deploy."
+  description = "Region for Artifact Registry."
   type        = string
   default     = "us-central1"
 }
 
 variable "github_owner" {
-  description = "GitHub owner of the repository linked to Cloud Build."
+  description = "GitHub owner of the repository the deployers federate to."
   type        = string
   default     = "jacob-rubin"
 
@@ -16,7 +16,7 @@ variable "github_owner" {
 }
 
 variable "github_repo" {
-  description = "GitHub repository name linked to Cloud Build."
+  description = "GitHub repository name the deployers federate to."
   type        = string
   default     = "chidock"
 
@@ -43,26 +43,5 @@ variable "github_owner_id" {
   validation {
     condition     = var.github_owner_id > 0 && floor(var.github_owner_id) == var.github_owner_id
     error_message = "github_owner_id must be the positive numeric owner ID."
-  }
-}
-
-variable "github_app_installation_id" {
-  description = "Cloud Build GitHub App installation ID for this repository; the number at the end of github.com/settings/installations/<id>."
-  type        = number
-
-  validation {
-    condition     = var.github_app_installation_id > 0 && floor(var.github_app_installation_id) == var.github_app_installation_id
-    error_message = "github_app_installation_id must be the positive numeric installation ID."
-  }
-}
-
-variable "github_token_file" {
-  description = "Local file holding a classic GitHub personal access token with repo and read:user scopes; uploaded through a write-only argument."
-  type        = string
-  nullable    = false
-
-  validation {
-    condition     = try(length(trimspace(sensitive(file(pathexpand(var.github_token_file))))) > 0, false)
-    error_message = "github_token_file must identify a readable, nonempty file."
   }
 }

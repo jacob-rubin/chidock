@@ -3,7 +3,6 @@ name: pr-checks
 on:
   pull_request:
     branches: [main]
-  # deploy-dev.yml runs these same checks before every dev deployment.
   workflow_call:
 
 permissions:
@@ -22,13 +21,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # Installs the pnpm version from the root packageManager field.
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.22.2
           cache: pnpm
-      # The Firestore emulator used by the integration tests needs Java 21 or newer.
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin

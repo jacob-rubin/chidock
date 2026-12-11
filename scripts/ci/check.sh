@@ -11,5 +11,5 @@ pnpm test
 pnpm test:integration
 bash scripts/ci/test-deployed-e2e.sh
 bash scripts/ci/test-cloud-release.sh
-bash scripts/ci/test-terraform-apply.sh
+bash terraform/scripts/test-apply.sh
 bash terraform/scripts/test-verify-env.sh

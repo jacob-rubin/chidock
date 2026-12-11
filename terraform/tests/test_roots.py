@@ -328,13 +328,13 @@ class OpsFederationTest(unittest.TestCase):
     """Each environment's pool accepts only its own workflow, ref, event, and GitHub environment."""
 
     COMMON = ("assertion.repository_id == '111111111' && assertion.repository_owner_id == '222222222'"
-              " && assertion.event_name == 'push'")
+              " && assertion.ref == 'refs/heads/main'")
     CONDITIONS = {
-        "dev": COMMON + " && assertion.ref == 'refs/heads/main'"
+        "dev": COMMON + " && assertion.event_name == 'push'"
                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
                         " && assertion.environment == 'development'",
-        "prod": COMMON + " && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')"
-                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref"
+        "prod": COMMON + " && assertion.event_name == 'workflow_dispatch'"
+                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@refs/heads/main'"
                          " && assertion.environment == 'production'",
     }
 
@@ -369,15 +369,6 @@ class OpsFederationTest(unittest.TestCase):
                     "attribute.repository_id": "assertion.repository_id",
                     "attribute.repository_owner_id": "assertion.repository_owner_id",
                 })
-
-    def test_prod_accepts_only_release_tags(self):
-        pattern = re.search(r"matches\('([^']+)'\)", self.CONDITIONS["prod"]).group(1)
-        for ref in ("refs/tags/v1.2.3", "refs/tags/v0.0.1", "refs/tags/v10.20.30"):
-            self.assertRegex(ref, pattern)
-        for ref in ("refs/tags/v1.2", "refs/tags/v1.2.3-rc1", "refs/tags/1.2.3", "refs/heads/v1.2.3",
-                    "refs/tags/v1.2.3/x", "refs/heads/main"):
-            self.assertNotRegex(ref, pattern)
-
 
 class ProviderQuotaProjectsTest(unittest.TestCase):
     # Mocked providers do not enforce API enablement in the quota project.

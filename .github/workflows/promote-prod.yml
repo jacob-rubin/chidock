@@ -1,8 +1,7 @@
-name: promote-prod
+name: Deploy to production
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +12,7 @@ defaults:
 
 jobs:
   deploy:
-    name: deploy-prod
+    name: Deploy to production
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
@@ -21,7 +20,7 @@ jobs:
       contents: read
       id-token: write
     concurrency:
-      group: deploy-prod
+      group: deploy
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -31,8 +30,6 @@ jobs:
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
       SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
     steps:
-      - name: Confirm the Release Tag
-        run: '[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -56,8 +53,9 @@ jobs:
             --no-traffic \
             --tag=candidate \
             --quiet
-          echo "API_URL=$(gcloud run services describe chidock-api --format=json |
-            jq -r '.status.traffic[] | select(.tag == "candidate") | .url')" >>"$GITHUB_ENV"
+          candidate_url=$(gcloud run services describe chidock-api --format=json |
+            jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
+          echo "API_URL=$candidate_url" >>"$GITHUB_ENV"
       - name: Update and run the refresh job
         run: |
           gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet

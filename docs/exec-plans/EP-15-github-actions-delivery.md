@@ -2,17 +2,17 @@
 
 - **Depends on:** EP-13's merged implementation and EP-14 (done). EP-13 is still `in progress` because its live cutover never finished; this plan supersedes that remaining work (see Decision Log).
 - **Branch:** `codex/ep-15-github-actions-delivery`
-- **Owns:** `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (deleted), `services/api/scripts/**`, `services/api/test/smoke/**`, `services/api/package.json`, `terraform/ops/**`, `terraform/modules/artifact-registry/**`, `terraform/modules/workload-identity/**` (new), `terraform/modules/cloud-build/**`, `terraform/modules/cloud-deploy/**`, and `terraform/modules/storage/**` (all three deleted), `terraform/dev/**`, `terraform/prod/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md`, and the Outcomes and status of the EP-05, EP-08, and EP-13 plan files
+- **Owns:** `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (deleted), `services/api/scripts/**`, `services/api/test/smoke/**`, `services/api/package.json`, `terraform/ops/**`, `terraform/modules/artifact-registry/**`, `terraform/modules/workload-identity/**` (new), `terraform/modules/cloud-build/**`, `terraform/modules/cloud-deploy/**`, and `terraform/modules/storage/**` (all three deleted), `terraform/dev/**`, `terraform/prod/**`, `terraform/github/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md`, and the Outcomes and status of the EP-05, EP-08, and EP-13 plan files
 - **May also edit:** `terraform/modules/environment/**` (replace the Cloud Deploy target, execution-account grants, and deploy parameters with deployer grants); `terraform/modules/cloud-run/**` (the `lifecycle.ignore_changes` lists only, and only for a field proven to drift); `e2e/**` (comments and configuration that name Cloud Deploy as the runner); the delivery sections of `AGENTS.md`, `docs/agents/GUARDRAILS.md`, `docs/agents/TESTING.md`, `docs/ARCHITECTURE.md`, and `docs/TECHNICAL_DECISIONS.md`. EP-16 owns these paths afterwards. The shared `pnpm-lock.yaml` changes only through pnpm commands.
-- **Human steps:** Yes (GitHub numeric IDs, environments, and variables; Terraform applies; disabling the Cloud Build triggers; the first dev and prod runs; release tags; deleting retired buckets, the Cloud Deploy pipeline and targets, and the Cloud Build GitHub token and app)
+- **Human steps:** Yes (GitHub numeric IDs; Terraform imports and applies; disabling the Cloud Build triggers; the first dev and manual prod runs; deleting retired buckets, the Cloud Deploy pipeline and targets, and the Cloud Build GitHub token and app)
 
 ## Purpose / Big Picture
 
-Move image builds, dev deployment, dev verification, and prod promotion from Cloud Build and Cloud Deploy to GitHub Actions. After this plan, a merge to `main` runs one GitHub Actions workflow that builds the API and refresh-job images with Google Cloud Buildpacks, pushes them to Artifact Registry in the ops project, deploys them to dev by digest, runs the refresh job, smoke-tests the new API revision, runs the dev-only end-to-end suite, and only then marks the images verified. Pushing a `vX.Y.Z` tag runs a second workflow that promotes the exact digests that passed dev to prod, with no rebuild, deploying a no-traffic candidate revision that must pass refresh and smoke before traffic moves.
+Move image builds, dev deployment, dev verification, and prod promotion from Cloud Build and Cloud Deploy to GitHub Actions. After this plan, a merge to `main` runs one GitHub Actions workflow that builds the API and refresh-job images with Google Cloud Buildpacks, pushes them to Artifact Registry in the ops project, deploys them to dev by digest, runs the refresh job, smoke-tests the new API revision, runs the dev-only end-to-end suite, and only then marks the images verified. Selecting **Run workflow** in **Deploy to production** runs a second workflow that promotes the latest images that passed dev to prod, with no rebuild, deploying a no-traffic candidate revision that must pass refresh and smoke before traffic moves.
 
 GitHub Actions signs in to Google Cloud with Workload Identity Federation (WIF): GitHub issues each job a short-lived OpenID Connect (OIDC) token, and Google exchanges it for credentials of a deployer service account only when the token comes from this repository, the right workflow, and the right ref. No service-account key exists anywhere. Terraform stays manually applied and authoritative for every Cloud Run setting except images.
 
-You can see it working when a merge produces a green `deploy-dev` run whose log shows the build, `PASS` lines for smoke and every end-to-end scenario, and the `verified-<sha>` tags; when a tag produces a green `promote-prod` run whose prod digests equal the `verified-<sha>` digests that dev tagged; and when `terraform plan` reports no changes in every root afterwards. Once prod has deployed through the new path, the Cloud Build triggers, GitHub connection, Cloud Deploy pipeline and targets, release buckets, their service accounts and IAM, and the `deploy/` folder are gone.
+You can see it working when a merge produces a green `deploy-dev` run whose log shows the build, `PASS` lines for smoke and every end-to-end scenario, and the moved `verified` tags; when a manual dispatch produces a green `promote-prod` run whose prod digests equal the `verified` digests; and when `terraform plan` reports no changes in every root afterwards. Once prod has deployed through the new path, the Cloud Build triggers, GitHub connection, Cloud Deploy pipeline and targets, release buckets, their service accounts and IAM, and the `deploy/` folder are gone.
 
 ## Progress
 
@@ -33,7 +33,10 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 - [x] (2026-12-09 03:38Z) At the owner's request, simplified `deploy-dev.yml` to 99 lines (see Decision Log).
 - [x] (2026-12-09 03:40Z) At the owner's request, replaced the build-context staging script with a root `project.toml` and `engines.pnpm`.
 - [x] (2026-12-09 03:48Z) At the owner's request, simplified `promote-prod.yml` to 80 lines (see Decision Log).
-- [ ] (Human) Milestone 1 cutover: GitHub environments and variables, numeric IDs, disable the Cloud Build triggers, merge, apply, rerun `deploy-dev`, tag, and verify prod.
+- [x] (2026-12-11 00:20Z) Added manual production promotion, Terraform ownership of GitHub deployment settings, and tag updates with the existing registry Writer grant.
+- [x] (2026-12-11 15:00Z) At the owner's request, production deploys the latest `verified` images with no input; dev moves one `verified` tag per image with `docker buildx imagetools create`; both deploy jobs share the `deploy` concurrency group. Simplified `terraform/ops/deployers.tf` to one `deployers` map and `terraform/github` to hardcoded repository settings with literal per-environment variables.
+- [x] (2026-12-11 16:00Z) At the owner's request, moved the apply wrapper to `terraform/scripts/apply.sh` and added the GitHub root as its last step; the test failed on the 5 new GitHub checks, then passed. Moved the test to `terraform/scripts/test-apply.sh`; it failed 24 checks until the script resolved roots from its parent folder.
+- [ ] (Human) Adopt the existing GitHub settings into Terraform state. Apply the new prod federation condition and branch policy, exercise a fresh dev run and rerun, and record the manual prod deployment.
 - [ ] Milestone 2: remove Cloud Build, Cloud Deploy, `deploy/`, their scripts, tests, IAM, and the GitHub token secret, using `removed` blocks where Terraform must not destroy; update the documents; open the Milestone 2 pull request.
 - [ ] (Human) Milestone 2: apply, delete the retired pipeline, targets, buckets, GitHub token, and GitHub App installation; confirm no-change plans.
 - [ ] Record live evidence, mark EP-13 superseded in its Outcomes, and set this plan's status.
@@ -49,6 +52,7 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 - First cutover run (2026-12-10, run 48668981288): the run the merge started failed at `google-github-actions/auth` because the variables were not set yet, as expected. After the rerun, sign-in through `gh-deploy-dev` succeeded, but the build failed with `ERROR: could not parse reference: gcr.io/buildpacks/builder:google-24@main`: the merged `deploy-dev.yml` had `BUILDER` ending in `@main` instead of the pinned digest. The same log showed `CLOUDSDK_CORE_PROJECT: chidock-ops-ef32`: without `project_id`, the auth action sets the default project from the service account's (ops) project and overrides the job's env, so every `gcloud run` command would have targeted ops. Fixed in both workflows by restoring the digest and passing `project_id` to the auth action. Nothing was built or deployed by either failed run.
 - Second cutover run (2026-12-10, run 48670568489): with the builder and project fixed, the build reached `pnpm install` inside the builder and failed with `EACCES` while creating `/workspace/packages/shared/node_modules`. pack's `include` list adds only the matching files to the app tar, not their parent folders, so the folders are created owned by root and the build user cannot write into them. `project.toml` now uses an `exclude` list, which keeps every folder entry. Nothing was published or deployed.
 - Third cutover run (2026-12-10, run 48672089102): the build, push, and API deploy succeeded, but `station-refresh` failed with `[ERR_PNPM_NO_SCRIPT_OR_SERVER] Missing script start or file server.js`. The refresh-job build passed `GOOGLE_ENTRYPO INT=...` (a stray space), so the buildpack ignored it and fell back to `pnpm start`. The dev job was rolled back by hand to its previous image (`refresh-job@sha256:04436e04...`), and the typo was fixed. Dev kept serving the new API revision, and no `verified-<sha>` tag was added.
+- Rerun of the passing dev run (2026-12-10, run 48674437941 attempt 2): the rebuild produced new digests, deploy, refresh, smoke, and e2e passed, but `tags add` failed with `PERMISSION_DENIED: Permission 'artifactregistry.tags.delete'`. That CLI command deletes and recreates an existing tag. Pushing the tag through the Docker registry moves it with the Writer role. The `verified-<sha>` tags stayed on attempt 1's images, which prod then promoted as `v0.1.0`.
 
 ## Decision Log
 
@@ -57,7 +61,7 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 - Decision: deliver in two milestones, each its own pull request from this plan's branch restarted from `main`. Milestone 1 adds the GitHub Actions path and keeps Cloud Build and Cloud Deploy in place; Milestone 2 removes them after a prod deployment succeeds through GitHub Actions. Rationale: owner requirement that removal waits for one successful prod deployment, and the old path stays available for rollback until then. Date: 2026-12-06.
 - (Superseded on 2026-12-08 by the owner's simplification below.) Decision: reuse EP-05's design and code from `0304888^` where it still fits: the workflow shapes, `promotion.sh` (tag validation, dev-run lookup, manifest, digest checks), `require-vars.sh`, the WIF attribute conditions on numeric repository and owner IDs, and separate dev and prod pools. Replace EP-05's `build-image.sh` with the existing `stage-build-context.sh` plus a `scripts/ci/pack.sh` moved from `deploy/scripts/pack.sh`. Rationale: the code was reviewed and tested; staging already moved into its own script in EP-13. Date: 2026-12-06.
 - Decision: new identity names: pools `gh-deploy-dev` and `gh-deploy-prod`, each with provider `github`, and deployer accounts `github-deploy-dev` and `github-deploy-prod` in ops. Rationale: deleted pool IDs stay reserved for 30 days, and new account names avoid stale bindings that still name the deleted `gha-deploy-*` accounts. Separate pools keep a dev token from ever matching the prod account's binding. Date: 2026-12-06.
-- Decision: the dev job runs in a GitHub environment `development` limited to `main`, and the prod job in `production` limited to tags matching `v*`. The WIF conditions require the matching `assertion.environment` as well as the ref, event, workflow path, and numeric IDs. Environment-scoped variables replace the prefixed `GCP_DEV_*`/`GCP_PROD_*` repository variables. Rationale: owner requirement for prod; the same structure for dev keeps the workflows symmetric. If the GitHub plan cannot use environments on this private repository (see Interfaces), drop the environment clause and use repository variables, keeping the ref and workflow conditions. Date: 2026-12-06.
+- (Superseded on 2026-12-10 for the production ref and event.) Decision: the dev job runs in a GitHub environment `development` limited to `main`, and the prod job in `production` limited to tags matching `v*`. The WIF conditions require the matching `assertion.environment` as well as the ref, event, workflow path, and numeric IDs. Environment-scoped variables replace the prefixed `GCP_DEV_*`/`GCP_PROD_*` repository variables. Rationale: owner requirement for prod; the same structure for dev keeps the workflows symmetric. If the GitHub plan cannot use environments on this private repository (see Interfaces), drop the environment clause and use repository variables, keeping the ref and workflow conditions. Date: 2026-12-06.
 - (Superseded on 2026-12-08 by the owner's simplification below.) Decision: prove that a tag's digests passed dev the way EP-05 did. A successful `deploy-dev` run uploads `dev-images-<sha>` (`dev-images.json` with `commitSha`, `apiImage`, `refreshImage`) only after refresh, smoke, and end-to-end checks pass. The prod workflow finds the newest successful `deploy-dev.yml` push run on `main` for the tag's commit through the GitHub API with the built-in token, downloads that artifact, and then requires both commit-tagged images in the registry to still resolve to those exact digests before anything changes. Artifacts are kept 90 days, GitHub's maximum. Rationale: Cloud Deploy releases no longer record the tested pair; the artifact is written only by a verified run, and the registry check catches a rebuild after cleanup. An expired artifact or a cleaned-up image fails closed with instructions to rerun dev or tag a newer verified commit. Date: 2026-12-06.
 - Decision: deploy the API with `gcloud run deploy chidock-api --image=<digest> --no-traffic --tag=candidate`, run refresh, smoke (and in dev the end-to-end suite) against the candidate tag URL, then `gcloud run services update-traffic chidock-api --to-latest` and remove the `candidate` tag. Update the refresh job directly with `gcloud run jobs update station-refresh --image=<digest>` and execute it with `--wait`. Rationale: owner requirement. `--to-latest` also releases any traffic pin left by a rollback (the EP-08 surprise about pinned traffic). The job update cannot be staged like a revision, so a failed smoke leaves the new job image in place; the runbook covers it. Date: 2026-12-06.
 - Decision: workflows change only images, traffic, and the `candidate` tag. If a no-change Terraform plan after the first run shows drift in the API service's `traffic` block, add exactly that field to the `ignore_changes` list in `terraform/modules/cloud-run/main.tf` with a comment, and record the observed diff here. Rationale: TD-04 keeps Terraform authoritative for runtime values; the provider's handling of an unset traffic block must be observed, not assumed. Date: 2026-12-06.
@@ -85,14 +89,18 @@ You can see it working when a merge produces a green `deploy-dev` run whose log 
 - Decision: the workflows do not check their GitHub variables up front. Rationale: owner request; the variables are set once during the cutover and rarely change, and an unset one fails the first step that uses it. Most fail before any deployment change; `APPCHECK_SIGNER_SA` and `FIREBASE_IOS_APP_ID` are first read by smoke, so a missing one fails after the deploy (dev keeps the new revision and gets no `verified-<sha>` tag; prod's traffic does not move, but `station-refresh` already runs the new image). Date: 2026-12-08.
 - Decision: install `pack` with the official `buildpacks/github-actions/setup-pack@v6.2.5` (`pack-version: 0.40.10`) instead of an inline download. Rationale: owner request after research; no official action builds the image in one step (the community `dfreilich/pack-action` only wraps `pack` arguments), so the build stays two `pack build` commands. Tradeoff: the action checks the download against the `.sha256` file published with the same `pack` release, which catches corruption but not a tampered release, where the removed `PACK_SHA256` pin would have. Date: 2026-12-08.
 - Decision: `deploy-dev` signs in to Google before the build, and `pack build --publish` pushes each image straight to Artifact Registry through gcloud's Docker credential helper; the digests come from `gcloud artifacts docker images describe`. This drops EP-05's rule that builds run before any credential exists, along with the separate `docker push` and `docker inspect` lines. Rationale: owner request; fewer steps. Tradeoff: the deployer's short-lived credentials exist on the runner while the pinned Google builder and its buildpacks run. Date: 2026-12-08.
-- Decision: simplify `deploy-dev.yml` for readability at the owner's request. It deploys and tags `<AR_REPO>/<image>:<github.sha>` directly instead of resolving digests; the `deploy-dev` concurrency group keeps another run from moving those tags in between, and Cloud Run pins the digest in each revision. The job drops the commit-reading step, the `--platform` flag (GitHub's Ubuntu runners are amd64), `GOOGLE_NODEJS_VERSION` (the staged `package.json` sets `engines.node: 24.x`), the dev job summary (dev fixes forward; `gcloud run revisions list` has the history), and the second `google-github-actions/auth` step (the action's credentials file fetches fresh tokens for the whole job). Smoke and e2e settings move to job env. `promote-prod.yml` is unchanged and still deploys by digest and writes a summary. Tradeoff: the re-authentication and Node-version removals are unverified until the first live run. Date: 2026-12-08.
+- (Superseded on 2026-12-10 for image resolution and summaries.) Decision: simplify `deploy-dev.yml` for readability at the owner's request. It deploys and tags `<AR_REPO>/<image>:<github.sha>` directly instead of resolving digests; the `deploy-dev` concurrency group keeps another run from moving those tags in between, and Cloud Run pins the digest in each revision. The job drops the commit-reading step, the `--platform` flag (GitHub's Ubuntu runners are amd64), `GOOGLE_NODEJS_VERSION` (the staged `package.json` sets `engines.node: 24.x`), the dev job summary (dev fixes forward; `gcloud run revisions list` has the history), and the second `google-github-actions/auth` step (the action's credentials file fetches fresh tokens for the whole job). Smoke and e2e settings move to job env. `promote-prod.yml` is unchanged and still deploys by digest and writes a summary. Tradeoff: the re-authentication and Node-version removals are unverified until the first live run. Date: 2026-12-08.
 - Decision: replace `stage-build-context.sh`, `stage-manifest.mjs`, and `test-build-context.sh` with a root `project.toml` include list and build env, plus `engines.pnpm` in the root `package.json` (an EP-00 file, edited at the owner's request). `pack build` runs from the repository root. Rationale: owner request to simplify; pack honors the project descriptor, and on the runner the checkout holds only tracked files plus `node_modules` and the auth action's `gha-creds-*.json`, which the include list leaves out. Tradeoffs: the include list cannot also exclude `.env*` files inside `src/` or reject symlinks as the script did (neither is tracked); whether the Google builder and pack 0.40.10 apply the include list as expected is unverified until the first live build; and `deploy/cloudbuild/release.yaml` can no longer stage its context, which only matters if someone re-enables the retired Cloud Build triggers before Milestone 2 deletes `deploy/`. Date: 2026-12-08.
-- Decision: simplify `promote-prod.yml` for readability at the owner's request. It deploys `<AR_REPO>/<image>:verified-<github.sha>` directly instead of resolving digests first (a missing tag fails the candidate deploy before any change), drops the job summary (rollback is rerunning the previous release's `promote-prod` run, or the manual commands in `terraform/README.md`), the second `google-github-actions/auth` step, and the `git rev-parse` step, and moves the smoke settings into job env. Rationale: same as the `deploy-dev.yml` simplification. Tradeoffs: `github.sha` must be the tagged commit, which holds for the lightweight tags the runbook creates; if it ever were not, the deploy fails safely on a missing image. GitHub allows reruns for 30 days, after which rollback uses the manual commands. Date: 2026-12-08.
+- (Superseded on 2026-12-10 for image resolution and summaries.) Decision: simplify `promote-prod.yml` for readability at the owner's request. It deploys `<AR_REPO>/<image>:verified-<github.sha>` directly instead of resolving digests first (a missing tag fails the candidate deploy before any change), drops the job summary (rollback is rerunning the previous release's `promote-prod` run, or the manual commands in `terraform/README.md`), the second `google-github-actions/auth` step, and the `git rev-parse` step, and moves the smoke settings into job env. Rationale: same as the `deploy-dev.yml` simplification. Tradeoffs: `github.sha` must be the tagged commit, which holds for the lightweight tags the runbook creates; if it ever were not, the deploy fails safely on a missing image. GitHub allows reruns for 30 days, after which rollback uses the manual commands. Date: 2026-12-08.
 - Decision: `project.toml` uses an `exclude` list instead of an `include` list (see Surprises). Rationale: pack's include filtering leaves parent folders root-owned in the build container. Tradeoff: it is a deny list, so a new top-level folder enters the images until it is added; on the runner the checkout holds only tracked files plus `node_modules` and `gha-creds-*.json`, both excluded. Date: 2026-12-10.
+- Decision: make `promote-prod.yml` a manual workflow on `main` with no input; it deploys `api:verified` and `refresh-job:verified`, which `deploy-dev` moves after every check passes. Google federation accepts `workflow_dispatch` for that exact workflow, and dev stays limited to pushes on `main`. Both deploy jobs share the `deploy` concurrency group so prod never reads the two tags mid-move. Rationale: the owner wants a one-click promotion of the latest dev images. Tradeoff: rollback to an older version uses the manual commands in `terraform/README.md`. Date: 2026-12-11.
+- Decision: move the `verified` tags with `docker buildx imagetools create --prefer-index=false`. Rationale: `gcloud artifacts docker tags add` deletes an existing tag first, which the Writer role cannot do; a registry push moves the tag with Writer and keeps the tested digest. The per-commit `verified-<sha>` tags are no longer written. Date: 2026-12-11.
+- Decision: at the owner's request, move `terraform-apply.sh` to `terraform/scripts/apply.sh`, beside `verify-env.sh`, and add `github` as its last root. With no argument it applies ops, dev, prod, then github, checks the three tfvars files and `GITHUB_TOKEN` before any change, and stops at the first failure. Its test moves to `terraform/scripts/test-apply.sh`, which `scripts/ci/check.sh` runs. This edits paths outside EP-15's list (`terraform-apply.sh`, `AGENTS.md`'s layout line, and the command in the EP-16 and FE-07 plans), as GIT.md allows for owner-requested changes. Earlier plans keep the old command as history. Date: 2026-12-11.
+- Decision: add a `terraform/github` root with its own GCS state prefix. It hardcodes `jacob-rubin/chidock` and every Actions variable as locals, matching how the other roots hardcode project IDs; the values are public configuration, so there is no tfvars file and no remote state. It adopts the existing GitHub variables, environments, and deployment policies. Both environments allow `main`. Rationale: reviewable GitHub settings with the existing dependency order. Date: 2026-12-11.
 
 ## Outcomes & Retrospective
 
-Milestone 1 (agent part, 2026-12-08): the GitHub Actions path exists beside Cloud Build and Cloud Deploy and passes every credential-free check. A merge to `main` will run `deploy-dev`: checks, sign-in, a Buildpacks build that publishes straight to Artifact Registry, a deploy with traffic, refresh, smoke and e2e against the service, and finally `verified-<sha>` tags. A `vX.Y.Z` tag will run `promote-prod`: it resolves those tags to digests, then deploys the candidate, refreshes, smoke-tests, and moves traffic. Ops defines the two pools and deployers, and each environment grants its deployer. After review, the owner asked for a simpler design; the two workflows now read top to bottom as plain commands, with one helper script left for the e2e privacy filter. Nothing has run live: no image was built with `pack` locally, and the federation, workflows, and IAM are proven only by actionlint, stubs, and mocked Terraform until the human cutover. Milestone 2 has not started.
+Milestone 1 established GitHub Actions delivery. The successful dev run and subsequent verified-tag failure are recorded under Surprises & Discoveries. The follow-up adds manual promotion and Terraform ownership of GitHub settings. Live adoption, a successful retry with the updated workflow, and manual promotion remain to be recorded before Milestone 2.
 
 ## Context and Orientation
 
@@ -127,9 +135,9 @@ Terms used below:
 
 1. **Build context.** `pack build` runs from the repository root, and the root `project.toml` (project descriptor schema 0.2) excludes everything the images do not need: `.git`, `.github`, `apps`, `deploy`, `docs`, `e2e`, `scripts`, `terraform`, tests and Vitest configs, the API's `postman` and `scripts`, `node_modules`, build output, `.env*`, and the auth action's `gha-creds-*.json`. It also sets the build env `GOOGLE_NODEJS_VERSION=24.x.x`, `GOOGLE_NODE_RUN_SCRIPTS=build`, and `CI=true`. The root `package.json` declares `engines.pnpm: 11.25.0`, matching `packageManager`, because the Google Node.js buildpack picks pnpm from `engines.pnpm`. `scripts/ci/stage-build-context.sh`, `stage-manifest.mjs`, and `test-build-context.sh` are deleted; `deploy/` stays until Milestone 2 deletes it.
 
-2. **Dev-verified tags.** `deploy-dev` tags both pushed images `api:verified-<sha>` and `refresh-job:verified-<sha>` as its last step, after smoke and the end-to-end suite pass. `promote-prod` deploys those two tags directly; Cloud Run pins each tag's digest in the revision it creates. If dev never verified the commit, the first deploy fails with an image not found error before any change. No manifest artifact or GitHub API lookup exists.
+2. **Dev-verified tags.** After smoke and end-to-end checks pass, dev moves `api:verified` and `refresh-job:verified` to the images it tested and links the production workflow in its summary. Production deploys those two tags; Cloud Run pins their digests in the revision and job.
 
-3. **Cloud Run commands.** Both deploy jobs set `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_RUN_REGION` from the environment's variables and run these inline steps; dev differs only in the API deploy (see `deploy-dev.yml` below):
+3. **Cloud Run commands.** Both deploy jobs pass `GCP_PROJECT_ID` to the auth action and set `CLOUDSDK_RUN_REGION` and run these inline steps; dev differs only in the API deploy (see `deploy-dev.yml` below):
    - `gcloud run deploy chidock-api --image=$API_IMAGE --no-traffic --tag=candidate --quiet`, then write the `candidate` URL from `services describe --format=json` (read with `jq`) to `API_URL`;
    - `gcloud run jobs update station-refresh --image=$REFRESH_IMAGE --quiet`, then `gcloud run jobs execute station-refresh --wait --quiet`;
    - after the checks, `gcloud run services update-traffic chidock-api --to-latest --quiet`, then `--remove-tags=candidate`.
@@ -139,7 +147,7 @@ Terms used below:
 5. **Workflows.** Exact release-tag action versions, `persist-credentials: false`, default `permissions: contents: read`, `id-token: write` only on the two deploy jobs, `shell: bash --noprofile --norc -euo pipefail {0}`, untrusted values passed only through `env`, and concurrency groups `deploy-dev` and `deploy-prod` with `cancel-in-progress: false`.
    - `ci.yml`: add `workflow_call` beside `pull_request` so `deploy-dev` reuses the checks.
    - `deploy-dev.yml` (`on: push: branches: [main]`): job `checks` calls `ci.yml`; job `deploy` (`name: deploy-dev`, `environment: development`, 45 minutes) sets `API_IMAGE` and `REFRESH_IMAGE` to `<AR_REPO>/<image>:<github.sha>`, the digest-pinned `BUILDER`, and the smoke settings in job env. It installs dependencies and `pack` 0.40.10 (`buildpacks/github-actions/setup-pack@v6.2.5`), authenticates, then in one step runs `gcloud auth configure-docker` and `pack build --publish` from the repository root for both images, passing only the entrypoints `env NODE_ENV=production APP_VERSION=<sha> node services/api/dist/server.js` and `env NODE_ENV=production node services/refresh-job/dist/main.js`; step 1's `project.toml` supplies everything else. It deploys the API with traffic (`gcloud run deploy chidock-api --image=$API_IMAGE --quiet`, then `update-traffic --to-latest` to release any rollback pin) and writes `status.url` to `API_URL`, updates and runs the refresh job, runs smoke and `run-deployed-e2e.sh` (`CLOUD_RUN_LOCATION` from `GCP_REGION`, `APP_VERSION=<sha>`), and finishes with step 2's tags.
-   - `promote-prod.yml` (`on: push: tags: ['v*']`): one job `deploy` (`name: deploy-prod`, `environment: production`, 30 minutes) sets `API_IMAGE` and `REFRESH_IMAGE` to `<AR_REPO>/<image>:verified-<github.sha>` and the smoke settings in job env, checks the tag against `^v[0-9]+\.[0-9]+\.[0-9]+$`, installs dependencies for smoke, authenticates, and runs step 3 with smoke only. It never installs `pack`, builds, pushes, or runs the end-to-end suite.
+   - `promote-prod.yml` (**Deploy to production**) uses `workflow_dispatch` on `main` with no input. The job installs the smoke tooling, authenticates, and runs step 3 with the `verified` images and smoke only.
 
 6. **Ops Terraform.** Add `terraform/modules/workload-identity` (one `google_iam_workload_identity_pool` and its `google_iam_workload_identity_pool_provider`; inputs `project_id`, `pool_id`, `display_name`, `attribute_condition`, `attribute_mapping`; output `provider_name` and `pool_name`) with its own mocked test. In `terraform/ops`, enable `sts.googleapis.com`, add variables `github_repository_id` and `github_owner_id` (numbers, validated positive), create `github-deploy-dev` and `github-deploy-prod` through `modules/service-accounts`, one pool per environment with the conditions in Artifacts, `roles/iam.workloadIdentityUser` for each pool's `principalSet` (filtered on `attribute.repository_id`) on only its matching account, Artifact Registry writer for dev and reader for prod, and outputs `workload_identity_providers` and `deployer_service_accounts` (maps keyed `dev` and `prod`). Leave every Cloud Build and Cloud Deploy resource unchanged in this milestone.
 
@@ -147,7 +155,7 @@ Terms used below:
 
 8. **Environment grants.** In `terraform/modules/environment`, add input `deployer_service_account_email` and grant that account `roles/run.developer` in the environment project, Service Account User on the API and refresh accounts, Token Creator on `appcheck-smoke`, and, in dev only, `roles/datastore.viewer` for the end-to-end suite until EP-16 removes its Firestore read. Keep the Cloud Deploy grants and target in this milestone. The dev and prod roots pass `data.terraform_remote_state.ops.outputs.deployer_service_accounts[local.env]`. Extend `terraform/tests/test_roots.py` to assert the wiring.
 
-9. **Runbook.** In `terraform/README.md`, add "GitHub Actions delivery" with the human steps below, an updated Ops section (numeric IDs instead of the GitHub App), Verify's isolation review for the deployer accounts, and Rollback for the new path. Keep the Cloud Deploy sections until Milestone 2.
+9. **GitHub Terraform and runbook.** Add `terraform/github` to own both environments, their `main` branch policies, and the Actions variables populated from Google Terraform outputs. Document imports, rollout, and rollback in `terraform/README.md`. Keep the Cloud Deploy sections until Milestone 2.
 
 ### Milestone 2: remove Cloud Build and Cloud Deploy
 
@@ -173,6 +181,7 @@ terraform -chdir=terraform/modules/artifact-registry test
 terraform -chdir=terraform/modules/environment test
 terraform -chdir=terraform/ops test
 python3 terraform/tests/test_roots.py
+terraform -chdir=terraform/github test
 
 # Final credential-free validation for each milestone.
 bash scripts/ci/check.sh
@@ -188,82 +197,18 @@ Terraform tests need provider plugins and the integration tests need a local por
 
 ### Human steps: Milestone 1
 
-A person runs these with their own Google and GitHub credentials; agents never do. Run from the repository root.
+Follow [GitHub Actions delivery in the Terraform runbook](../../terraform/README.md#github-actions-delivery) with your own Google and GitHub credentials. Review the ops plan and apply the production federation change. Disable the legacy Cloud Build triggers again if the ops apply re-enables them. Import and apply the `terraform/github` configuration, then require a no-change plan.
 
-1. Before merging Milestone 1, record the numeric IDs, prepare GitHub, and delete the old config bucket. Set `github_repository_id` and `github_owner_id` in the ignored `terraform/ops/terraform.tfvars`. If `gh api` reports that environments are unavailable for this repository, stop and tell the agent (see the environment decision).
+Watch a dev run from the updated workflow and rerun it. Confirm each successful attempt moves both `verified` tags. From the summary, open **Deploy to production** and choose **Run workflow** on `main`. Confirm the Cloud Run revision and refresh job run the `verified` digests and smoke passes before traffic moves. Run `terraform/scripts/verify-env.sh` for each environment and record the run IDs, digests, and no-change plans.
 
-```sh
-gh api repos/jacob-rubin/chidock --jq '.id, .owner.id'
-gh api --method PUT repos/jacob-rubin/chidock/environments/development \
-  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api --method POST repos/jacob-rubin/chidock/environments/development/deployment-branch-policies -f name=main -f type=branch
-gh api --method PUT repos/jacob-rubin/chidock/environments/production \
-  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api --method POST repos/jacob-rubin/chidock/environments/production/deployment-branch-policies -f name='v*' -f type=tag
-gcloud storage rm --recursive --all-versions gs://chidock-deploy-config-chidock-ops-ef32
-```
-
-2. Record the current images in both environments for rollback, then disable `chidock-main` and `chidock-prod-tag` on the Cloud Build triggers page so the merge does not also start a Cloud Deploy release.
-
-```sh
-for ROLL_ENV in dev prod; do
-  ROLL_PROJECT=$(terraform -chdir=terraform/$ROLL_ENV output -raw project_id)
-  gcloud run services describe chidock-api --region=us-central1 --project="$ROLL_PROJECT" --format='value(spec.template.spec.containers[0].image)'
-  gcloud run jobs describe station-refresh --region=us-central1 --project="$ROLL_PROJECT" --format='value(spec.template.spec.template.spec.containers[0].image)'
-done
-```
-
-3. Merge Milestone 1. The `deploy-dev` run it starts fails before changing anything. Apply Terraform, then disable both Cloud Build triggers again, because the ops apply re-enables them; merge nothing else until that is done. Set the variables, and delete the EP-05 prefixed variables, which nothing reads.
-
-```sh
-./terraform-apply.sh
-gh variable set GCP_REGION --repo jacob-rubin/chidock --body us-central1
-gh variable set AR_REPO --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -raw artifact_registry_repo)"
-for ROLL_ENV in dev prod; do
-  case "$ROLL_ENV" in dev) ROLL_GH_ENV=development ;; prod) ROLL_GH_ENV=production ;; esac
-  gh variable set GCP_PROJECT_ID --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/$ROLL_ENV output -raw project_id)"
-  gh variable set FIREBASE_IOS_APP_ID --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/$ROLL_ENV output -raw firebase_ios_app_id)"
-  gh variable set APPCHECK_SIGNER_SA --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/$ROLL_ENV output -raw appcheck_smoke_service_account)"
-  gh variable set WIF_PROVIDER --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json workload_identity_providers | jq -r --arg env "$ROLL_ENV" '.[$env]')"
-  gh variable set DEPLOYER_SA --env "$ROLL_GH_ENV" --repo jacob-rubin/chidock --body "$(terraform -chdir=terraform/ops output -json deployer_service_accounts | jq -r --arg env "$ROLL_ENV" '.[$env]')"
-done
-for NAME in GCP_DEV_PROJECT_ID GCP_PROD_PROJECT_ID GCP_DEV_WIF_PROVIDER GCP_PROD_WIF_PROVIDER GCP_DEV_DEPLOYER_SA \
-  GCP_PROD_DEPLOYER_SA FIREBASE_DEV_IOS_APP_ID FIREBASE_PROD_IOS_APP_ID GCP_DEV_APPCHECK_SIGNER_SA GCP_PROD_APPCHECK_SIGNER_SA; do
-  gh variable delete "$NAME" --repo jacob-rubin/chidock
-done
-```
-
-4. Rerun the failed `deploy-dev` run and watch it. Require the build, `PASS` smoke lines, every end-to-end `PASS` line, and both images tagged `verified-<sha>`. Then verify dev and require no Terraform changes.
-
-```sh
-gh run list --repo jacob-rubin/chidock --workflow deploy-dev.yml --branch main --event push --limit 3
-gh run rerun <dev-run-id> --repo jacob-rubin/chidock
-gh run watch <dev-run-id> --repo jacob-rubin/chidock --exit-status
-terraform/scripts/verify-env.sh dev
-terraform -chdir=terraform/dev plan
-```
-
-5. Rerun the same run once more. It pushes both commit tags again (their digests may change), must pass, leave traffic on its new revision, and move both `verified-<sha>` tags to the images it just pushed.
-
-6. Tag the exact commit of the successful dev run with the next unused version and watch `promote-prod`. Require prod's new revision and `station-refresh` to run the `verified-<sha>` images, refresh and smoke `PASS` lines, no end-to-end lines, and no changes in every root.
-
-```sh
-git tag <next-version> <dev-verified-sha>
-git push origin <next-version>
-gh run list --repo jacob-rubin/chidock --workflow promote-prod.yml --limit 3
-gh run watch <prod-run-id> --repo jacob-rubin/chidock --exit-status
-terraform/scripts/verify-env.sh prod
-for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; done
-```
-
-7. Prove the federation rejects other refs with EP-08's disposable-branch probe: a temporary workflow on a throwaway branch that requests a token from each provider with `token_format: access_token` and no other step. Both must fail; delete the branch afterwards.
+For the federation check, dispatch the prod workflow from a disposable branch and require the job to be rejected by the `production` environment's branch rule. To test the provider directly, use a disposable workflow that requests an access token with the wrong ref or workflow identity. The request must fail. Remove the disposable branch afterwards.
 
 ### Human steps: Milestone 2
 
 1. After Milestone 2 merges, apply, then delete what Terraform forgot. The pipeline delete with `--force` also deletes its releases and rollouts.
 
 ```sh
-./terraform-apply.sh
+terraform/scripts/apply.sh
 ROLL_OPS=chidock-ops-ef32
 gcloud deploy delivery-pipelines delete chidock --force --region=us-central1 --project="$ROLL_OPS" --quiet
 gcloud deploy targets delete chidock-dev --region=us-central1 --project="$ROLL_OPS" --quiet
@@ -279,16 +224,16 @@ for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; do
 Every behavior change starts with a focused check that fails on an assertion, as in `docs/agents/TESTING.md`; an import, syntax, or missing-file error does not count.
 
 1. **Helpers.** `test-deployed-e2e.sh` proves the end-to-end filter forwards only safe reporter lines, keeps the suite's exit code, fails on a `FAIL` line, and reports an unreported failure as `FAIL e2e: suite failed`.
-2. **Terraform.** Module and root tests first fail against placeholder values, then pass: each pool's condition contains its numeric IDs, `push`, its exact ref rule, workflow path, and environment; each deployer is bound only to its own pool; registry roles are writer for dev and reader for prod; the three cleanup policies match step 7; the environment grants exist only for the matching deployer and the dev-only Firestore read exists only in dev. In Milestone 2, tests prove no Cloud Build, Cloud Deploy, or storage resource remains and the `removed` blocks name the right addresses; the state-move test shows no unexpected destroy.
-3. **Workflows.** actionlint passes, including shellcheck on every `run` block. By the owner's choice (2026-12-08) there is no local parse test of the workflows; the step order (`verified-<sha>` is added only after smoke and the end-to-end suite, prod moves traffic only after smoke, prod never builds or pushes) is checked by review and by the live cutover.
+2. **Terraform.** Module and root tests first fail against placeholder values, then pass: each pool's condition checks the numeric IDs, exact workflow on `main`, and environment. Dev accepts `push` and prod accepts `workflow_dispatch`. The GitHub root test checks the branch rules and that each environment sets all five variables; each deployer is bound only to its own pool; registry roles are writer for dev and reader for prod; the three cleanup policies match step 7; the environment grants exist only for the matching deployer and the dev-only Firestore read exists only in dev. In Milestone 2, tests prove no Cloud Build, Cloud Deploy, or storage resource remains and the `removed` blocks name the right addresses; the state-move test shows no unexpected destroy.
+3. **Workflows.** actionlint passes, including shellcheck on every `run` block. By the owner's choice (2026-12-08) there is no local parse test of the workflows; the step order (`verified` moves only after smoke and the end-to-end suite, prod moves traffic only after smoke, prod never builds or pushes) is checked by review and by the live cutover.
 4. **Repository checks.** `bash scripts/ci/check.sh`, `pnpm build`, `sh scripts/ci/terraform-check.sh`, `bash -n` on every script, and `git diff --check` pass. After Milestone 2, `rg -n 'Cloud Deploy|clouddeploy|Cloud Build|cloudbuild' --glob '!docs/exec-plans/**'` finds nothing outside historical notes.
-5. **Live (human evidence).** A dev run and its rerun pass and each ends by tagging both images `verified-<sha>`; a prod run deploys exactly the `verified-<sha>` digests; a tag whose commit has no verified images fails before any change; the unauthorized-branch probes fail; every `terraform plan` reports `No changes.` after each milestone. Static review never substitutes for this.
+5. **Live (human evidence).** A dev run and its rerun pass and each ends by moving both `verified` tags; a prod run deploys exactly the `verified` digests; the unauthorized-branch probes fail; every `terraform plan` reports `No changes.` after each milestone. Static review never substitutes for this.
 
 ## Idempotence and Recovery
 
-Every helper and harness is repeatable. A rerun of `deploy-dev` builds and pushes both commit tags again (a rebuild may change their digests), deploys a new revision with traffic, and moves `verified-<sha>` only after every check passes. A rerun of `promote-prod` deploys whatever `verified-<sha>` points to. Never move, delete, or re-push a release tag; tag a newer verified commit instead.
+Every helper and harness is repeatable. A rerun of `deploy-dev` builds and pushes both commit tags again (a rebuild may change their digests), deploys a new revision with traffic, and moves `verified` only after every check passes. Each production run deploys the current `verified` images; the shared concurrency group keeps a dev run from moving them mid-promotion.
 
-If prod's smoke check fails, prod's traffic stays on the previous revision, but `station-refresh` already runs the new image; restore it by rerunning the previous release's `promote-prod` run, which redeploys that release's `verified-<sha>` images. If a dev check fails, dev keeps serving the new revision and no `verified-<sha>` tag is added; merge a fix or roll dev back the same way. If a deployment that already moved traffic must be undone:
+If prod's smoke check fails, prod's traffic stays on the previous revision, but `station-refresh` already runs the new image; restore it with the commands below. If a dev check fails, dev keeps serving the new revision and the `verified` tags do not move; merge a fix or roll dev back the same way. If a deployment that already moved traffic must be undone:
 
 ```sh
 ROLL_PROJECT=$(terraform -chdir=terraform/prod output -raw project_id)
@@ -308,12 +253,12 @@ WIF attribute conditions (ops `locals`; the common part joins the environment pa
 ```text
 common = assertion.repository_id == '<github_repository_id>'
       && assertion.repository_owner_id == '<github_owner_id>'
-      && assertion.event_name == 'push'
-dev    = assertion.ref == 'refs/heads/main'
+      && assertion.ref == 'refs/heads/main'
+dev    = assertion.event_name == 'push'
       && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'
       && assertion.environment == 'development'
-prod   = assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')
-      && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@' + assertion.ref
+prod   = assertion.event_name == 'workflow_dispatch'
+      && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@refs/heads/main'
       && assertion.environment == 'production'
 mapping: google.subject = assertion.sub, attribute.repository_id = assertion.repository_id,
          attribute.repository_owner_id = assertion.repository_owner_id
@@ -322,8 +267,8 @@ mapping: google.subject = assertion.sub, attribute.repository_id = assertion.rep
 Dev-verified tags, added by `deploy-dev` after every check passes and read by `promote-prod`:
 
 ```text
-us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/api:verified-<40-hex>          -> api@sha256:<64-hex>
-us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/refresh-job:verified-<40-hex>  -> refresh-job@sha256:<64-hex>
+us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/api:verified          -> api@sha256:<64-hex>
+us-central1-docker.pkg.dev/chidock-ops-ef32/chidock/refresh-job:verified  -> refresh-job@sha256:<64-hex>
 ```
 
 Expected dev verification output (the end-to-end order may vary):
@@ -373,12 +318,23 @@ Final credential-free validation, all passing: `bash scripts/ci/check.sh` (exit 
 
 Simplification (2026-12-08, owner request; see Decision Log). The `test-pack.sh`, `test-promotion.sh`, `test-deploy.sh`, and `workflows.test.ts` rows above describe checks that were later deleted with the code they tested. `test-deploy.sh`'s 12 end-to-end filter checks moved unchanged into `test-deployed-e2e.sh`: green before the move (in `test-deploy.sh`) and after (`all deployed-e2e checks passed`); the filter itself did not change, so there was no red. The new inline workflow steps have no local automated test by the owner's choice; actionlint (with shellcheck on every `run` block) passes, and the live cutover is their first real check. Validation after the simplification, all passing: `bash scripts/ci/check.sh` (exit 0; `services/api` now 275 tests), `pnpm build`, `sh scripts/ci/terraform-check.sh`, `actionlint .github/workflows/*.yml`, `shellcheck scripts/ci/run-deployed-e2e.sh`, `bash -n scripts/ci/*.sh`, and `git diff --check`. Terraform is unchanged, so its tests were not rerun. `services/api/package.json` and `pnpm-lock.yaml` again match `main` after `pnpm --filter @chidock/api remove yaml`.
 
+### Manual production promotion and GitHub Terraform evidence (2026-12-10)
+
+| Check | Result |
+| --- | --- |
+| Focused workflow and root checks | Red on the tag trigger, missing pre-deploy digest validation, missing tag update path, and missing GitHub root. Green after adding those pieces. |
+| `OpsFederationTest` | Red on the old prod tag condition. Green on the exact manual workflow, event, ref, and environment. |
+| `terraform -chdir=terraform/github test` | 1 mocked plan passed, covering both GitHub branch policies and all 12 Actions variables. |
+| Repository and Terraform checks | `actionlint`, `bash scripts/ci/check.sh`, `pnpm build`, `sh scripts/ci/terraform-check.sh`, Terraform root and state-move tests, shell syntax checks, and `git diff --check` passed. |
+
+The GitHub provider is locked to 6.13.0. The live GitHub import and the Artifact Registry update remain human verification steps.
+
 ## Interfaces and Dependencies
 
 - **Earlier plans:** EP-05 (design and history at `0304888^`), EP-08 (`verify-env.sh` and the probe procedure), EP-12 (`@chidock/e2e` and `SAFE_REPORTER_LINE`), and EP-13 (current Terraform layout, `stage-build-context.sh`, pins).
-- **Workflows:** `.github/workflows/ci.yml` (`pull_request` and `workflow_call`), `deploy-dev.yml`, `promote-prod.yml`. Image tags `api:verified-<sha>` and `refresh-job:verified-<sha>`, added only by `deploy-dev`.
-- **GitHub configuration:** environments `development` (branch `main`) and `production` (tags `v*`); repository variables `GCP_REGION` and `AR_REPO`; environment variables `GCP_PROJECT_ID`, `WIF_PROVIDER`, `DEPLOYER_SA`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`. Environments on a private repository need a paid GitHub plan; confirm this in human step 1 before relying on the environment conditions.
+- **Workflows:** `.github/workflows/ci.yml` (`pull_request` and `workflow_call`), `deploy-dev.yml`, `promote-prod.yml`. Image tags `api:verified` and `refresh-job:verified`, moved only by `deploy-dev`; both deploy jobs use concurrency group `deploy`.
+- **GitHub configuration:** environments `development` and `production` (both restricted to branch `main`); repository variables `GCP_REGION` and `AR_REPO`; environment variables `GCP_PROJECT_ID`, `WIF_PROVIDER`, `DEPLOYER_SA`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`. Environments on a private repository need a paid GitHub plan; apply the GitHub root before dispatching production.
 - **Scripts:** `scripts/ci/run-deployed-e2e.sh` (`PNPM_BIN` overrides `pnpm` in its harness); harness `test-deployed-e2e.sh`. `deploy-dev.yml` pins the build with `setup-pack`'s `pack-version: 0.40.10` and job env `BUILDER`; the root `project.toml` holds the exclude list and build env.
-- **Terraform:** module `terraform/modules/workload-identity`; ops variables `github_repository_id` and `github_owner_id`; ops outputs `workload_identity_providers` and `deployer_service_accounts` (keys `dev`, `prod`), plus the existing registry outputs; environment input `deployer_service_account_email`. Pools `gh-deploy-dev` and `gh-deploy-prod` (provider `github`); accounts `github-deploy-dev` and `github-deploy-prod`.
+- **Terraform:** `terraform/github` root (provider `integrations/github` 6.13.0, state prefix `github`); module `terraform/modules/workload-identity`; ops variables `github_repository_id` and `github_owner_id`; ops outputs `workload_identity_providers` and `deployer_service_accounts` (keys `dev`, `prod`), plus the existing registry outputs; environment input `deployer_service_account_email`. Pools `gh-deploy-dev` and `gh-deploy-prod` (provider `github`); accounts `github-deploy-dev` and `github-deploy-prod`.
 - **Removed at the end:** `deploy/**`, Cloud Build triggers `chidock-main` and `chidock-prod-tag`, connection `chidock-github`, secret `cloud-build-github-token`, pipeline `chidock`, targets `chidock-dev` and `chidock-prod`, both delivery buckets, the four Cloud Build and Cloud Deploy accounts, their IAM, `cloudDeployVerify.ts`, `verify.ts`, `test-cloud-release.sh`, and the `cloud_deploy_*` Terraform interfaces.
 - **Unchanged:** HTTP routes, runtime settings, App Check enforcement, the refresh schedule, Firestore (until EP-16), the smoke script's interface, and Node 24 with the pinned builder and `pack`.

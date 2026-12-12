@@ -12,6 +12,9 @@ export interface TestDatabase {
 
 const API_ROLE = 'chidock_api';
 const REFRESH_ROLE = 'chidock_refresh';
+const OBJECT_IN_USE = '55006';
+const DROP_WAIT_MS = 5_000;
+const DROP_RETRY_MS = 50;
 
 function databaseUrl(base: URL, database: string, user?: string): string {
   const url = new URL(base);
@@ -29,6 +32,24 @@ async function createRole(pool: pg.Pool, role: string): Promise<void> {
   } catch (error) {
     if ((error as { code?: string }).code !== '42710') throw error;
   }
+}
+
+/**
+ * pg's Pool.end() resolves before its sockets close, so a forced drop can kill a connection that
+ * is still closing and surface an unhandled error. Wait for connections to leave first.
+ */
+async function dropDatabase(server: pg.Pool, database: string): Promise<void> {
+  const deadline = Date.now() + DROP_WAIT_MS;
+  while (Date.now() < deadline) {
+    try {
+      await server.query(`DROP DATABASE IF EXISTS ${database}`);
+      return;
+    } catch (error) {
+      if ((error as { code?: string }).code !== OBJECT_IN_USE) throw error;
+      await new Promise((resolve) => setTimeout(resolve, DROP_RETRY_MS));
+    }
+  }
+  await server.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
 }
 
 export async function createTestDatabase(): Promise<TestDatabase> {
@@ -56,7 +77,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       refreshUrl: databaseUrl(serverUrl, database, REFRESH_ROLE),
       async drop() {
         await admin?.end();
-        await server.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+        await dropDatabase(server, database);
         await server.end();
       },
     };

@@ -29,7 +29,7 @@ You can see it working when the dev API returns the same kinds of answers as bef
 - [x] (2026-12-12 20:49Z) Moved the writer's and repository's transaction handling into `withTransaction` in `@chidock/shared/db`. New `withTransaction` unit tests failed before the helper existed, and the repository error characterization tests and both PostGIS integration suites passed before and after.
 - [x] (2026-12-12 21:25Z) Correction: the 14:33Z entry above was wrong; the root `.env.example` was not in the tree. Added it with the API and refresh roles, `TEST_DATABASE_URL`, and the Cloud Run settings.
 - [x] (2026-12-12 21:25Z) Applied review fixes: the integration test checks against values recorded from the old selection functions; the nearby query sorts by spheroid distance directly; `selectTrip` returns a plain `TripPlan` and `routeTrip` makes the directions calls; `SelectionCandidates` carries one `lowAvailability` station; the in-memory test repository is `InMemoryStationRepository`; bad database settings fail as `config_invalid` through `loadDatabaseConfig`.
-- [ ] Commit and open a single pull request when the owner asks.
+- [x] (2026-12-12 21:52Z) Committed the change and opened draft pull request #46 at the owner's request.
 - [ ] (Human) Apply dev Terraform from the cutover configuration and initialize the schema, then deploy and verify dev.
 - [ ] (Human) Apply prod Terraform, initialize the schema, promote the verified images, verify prod, and confirm retirement of the old databases and no-change plans.
 

@@ -44,7 +44,7 @@ test(Scenario.AppCheck, async () => {
   expectStatus(await api.get(ApiPath.Nearby, { query: NEARBY_QUERY }), 200);
 });
 
-// D4
+// D4: the deployed API must serve a usable snapshot from the scheduled refresh.
 test(Scenario.NearbyStations, async () => {
   const response = await api.get(ApiPath.Nearby, { query: NEARBY_QUERY });
   expectStatus(response, 200);

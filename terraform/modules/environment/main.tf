@@ -6,11 +6,19 @@ locals {
   api_env = {
     GCP_PROJECT_ID        = var.project_id
     APP_CHECK_ENFORCED    = "true"
-    SNAPSHOT_STORE        = "firestore"
+    DATABASE_INSTANCE     = module.cloud_sql.connection_name
+    DATABASE_NAME         = module.cloud_sql.database_name
+    DATABASE_USER         = module.cloud_sql.iam_user_names["api"]
     MAPS_PROVIDER         = var.maps_provider
     APPLE_MAPS_TEAM_ID    = var.apple_maps_team_id
     APPLE_MAPS_KEY_ID     = var.apple_maps_key_id
     APPLE_MAPS_KEY_SECRET = module.apple_maps_key.version_name
+  }
+
+  refresh_env = {
+    DATABASE_INSTANCE = module.cloud_sql.connection_name
+    DATABASE_NAME     = module.cloud_sql.database_name
+    DATABASE_USER     = module.cloud_sql.iam_user_names["refresh"]
   }
 }
 
@@ -20,7 +28,7 @@ module "apis" {
   project_id = var.project_id
   services = [
     "run.googleapis.com",
-    "firestore.googleapis.com",
+    "sqladmin.googleapis.com",
     "cloudscheduler.googleapis.com",
     "secretmanager.googleapis.com",
     "monitoring.googleapis.com",
@@ -64,12 +72,18 @@ module "firebase" {
   depends_on = [module.apis]
 }
 
-module "firestore" {
-  source = "../firestore"
+module "cloud_sql" {
+  source = "../cloud-sql"
 
-  project_id        = var.project_id
-  region            = var.region
-  delete_protection = var.firestore_delete_protection
+  project_id          = var.project_id
+  region              = var.region
+  instance_name       = "chidock-${var.env}"
+  deletion_protection = var.database_deletion_protection
+  labels              = local.labels
+  iam_service_accounts = {
+    api     = local.accounts["api"]
+    refresh = local.accounts["refresh"]
+  }
 
   depends_on = [module.apis]
 }
@@ -92,17 +106,18 @@ module "cloud_run" {
   refresh_job = {
     service_account = local.accounts["refresh"]
     image           = var.job_placeholder_image
-    env             = { GCP_PROJECT_ID = var.project_id, SNAPSHOT_WRITER = "firestore" }
+    env             = local.refresh_env
   }
 
   refresh_job_invoker = "serviceAccount:${local.accounts["scheduler"]}"
 
   depends_on = [
     module.apis,
-    google_project_iam_member.api_datastore_viewer,
-    google_project_iam_member.refresh_datastore_user,
+    google_project_iam_member.api_cloudsql_client,
+    google_project_iam_member.api_cloudsql_instance_user,
+    google_project_iam_member.refresh_cloudsql_client,
+    google_project_iam_member.refresh_cloudsql_instance_user,
     google_project_iam_member.deployer_run_developer,
-    google_project_iam_member.deployer_e2e_firestore_viewer,
     google_project_iam_member.appcheck_signer_admin,
     google_service_account_iam_member.deployer_acts_as_api,
     google_service_account_iam_member.deployer_acts_as_refresh,
@@ -112,7 +127,7 @@ module "cloud_run" {
     google_artifact_registry_repository_iam_member.cloud_run_service_agent,
     module.apple_maps_key,
     module.firebase,
-    module.firestore,
+    module.cloud_sql,
   ]
 }
 

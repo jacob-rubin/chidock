@@ -59,7 +59,7 @@ variables {
   alert_email                     = "alerts@example.com"
   appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
-  firestore_delete_protection     = false
+  database_deletion_protection    = false
   apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"
 }
 

@@ -6,7 +6,6 @@ export enum RefreshReason {
   InvalidShape = 'INVALID_SHAPE',
   EmptySnapshot = 'EMPTY_SNAPSHOT',
   TooFewMatched = 'TOO_FEW_MATCHED',
-  SnapshotTooLarge = 'SNAPSHOT_TOO_LARGE',
   WriteFailed = 'WRITE_FAILED',
 }
 

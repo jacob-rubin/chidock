@@ -3,11 +3,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { SnapshotMetaSchema, StationDtoSchema, errorResponses } from '../../schemas.js';
-import type { SnapshotStore } from '../../snapshot/store.js';
+import type { StationRepository } from '../../stations/repository.js';
 import { createStationService } from '../../services/stationService.js';
 
 export interface StationRoutesOptions {
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   now: () => Date;
 }
 

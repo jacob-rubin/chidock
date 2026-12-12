@@ -38,3 +38,25 @@ export interface TripResult {
   totals: TripTotals;
   warnings: SelectionWarning[];
 }
+
+export enum TripPlanKind {
+  Outside = 'outside',
+  Walk = 'walk',
+  Ride = 'ride',
+}
+
+/** The stations chosen for a trip, before any directions are requested. */
+export type TripPlan =
+  | {
+      kind: TripPlanKind.Outside;
+      outcome: TripOutcome.DestinationOutsideServiceArea | TripOutcome.OriginOutsideServiceArea;
+    }
+  | { kind: TripPlanKind.Walk; from: LatLng; to: LatLng }
+  | {
+      kind: TripPlanKind.Ride;
+      from: LatLng;
+      to: LatLng;
+      pickup: StationDto;
+      dropoff: StationDto;
+      warnings: SelectionWarning[];
+    };

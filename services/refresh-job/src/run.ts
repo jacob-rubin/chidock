@@ -1,20 +1,17 @@
 import { performance } from 'node:perf_hooks';
 
-import { mergeFeeds, serializeSnapshot, type MergeStats } from '@chidock/shared';
+import { mergeFeeds, type MergeStats } from '@chidock/shared';
 
 import type { JobConfig } from './config.js';
 import { RefreshError, RefreshReason } from './errors.js';
 import { fetchFeeds, type FetchImpl } from './fetchFeeds.js';
 import type { SnapshotWriter } from './writers/types.js';
 
-/** Firestore's document limit is 1 MiB; fail well before it. */
-export const MAX_SNAPSHOT_BYTES = 900 * 1024;
 /** A run fails when fewer than this share of station_information stations have a status. */
 export const MIN_MATCHED_RATIO = 0.5;
 
 export interface RefreshResult {
   stationCount: number;
-  bytes: number;
   fetchedAt: Date;
   stats: MergeStats;
   durationMs: number;
@@ -40,36 +37,26 @@ export async function runRefresh({
   const fetchedAt = now();
   const { snapshot, stats } = mergeFeeds(info, status, fetchedAt);
 
-  if (snapshot.stationCount === 0) {
+  if (snapshot.stations.length === 0) {
     throw new RefreshError(RefreshReason.EmptySnapshot, 'merged snapshot has no stations');
   }
-  if (snapshot.stationCount < MIN_MATCHED_RATIO * stats.infoCount) {
+  if (snapshot.stations.length < MIN_MATCHED_RATIO * stats.infoCount) {
     throw new RefreshError(
       RefreshReason.TooFewMatched,
-      `only ${snapshot.stationCount} of ${stats.infoCount} stations have a status`,
-    );
-  }
-
-  const bytes = Buffer.byteLength(serializeSnapshot(snapshot));
-  if (bytes > MAX_SNAPSHOT_BYTES) {
-    throw new RefreshError(
-      RefreshReason.SnapshotTooLarge,
-      `snapshot is ${bytes} bytes; limit is ${MAX_SNAPSHOT_BYTES}`,
+      `only ${snapshot.stations.length} of ${stats.infoCount} stations have a status`,
     );
   }
 
   try {
     await writer.write(snapshot);
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new RefreshError(RefreshReason.WriteFailed, `snapshot write failed: ${detail}`, {
+    throw new RefreshError(RefreshReason.WriteFailed, 'snapshot write failed', {
       cause: error,
     });
   }
 
   return {
-    stationCount: snapshot.stationCount,
-    bytes,
+    stationCount: snapshot.stations.length,
     fetchedAt,
     stats,
     durationMs: Math.round(performance.now() - started),

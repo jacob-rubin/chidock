@@ -20,7 +20,10 @@
     "postman": "pnpm --filter @chidock/api run postman",
     "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token",
     "mobile": "pnpm --filter @chidock/mobile run start",
-    "ios": "pnpm --filter @chidock/mobile run ios"
+    "ios": "pnpm --filter @chidock/mobile run ios",
+    "db:up": "sh db/local.sh up",
+    "db:down": "sh db/local.sh down",
+    "db:psql": "sh db/local.sh psql"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -28,7 +31,6 @@
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "firebase-tools": "^15.34.0",
     "prettier": "^3.9.10",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",

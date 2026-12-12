@@ -1,7 +1,9 @@
 import type { Snapshot } from '@chidock/shared';
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/shared/testing';
 
-import { SnapshotWriterKind, type JobConfig } from '../src/config.js';
+import { DatabaseAuth } from '@chidock/shared/db';
+
+import type { JobConfig } from '../src/config.js';
 import type { FetchImpl } from '../src/fetchFeeds.js';
 import type { SnapshotWriter } from '../src/writers/types.js';
 
@@ -9,9 +11,7 @@ export const INFO_URL = 'https://feeds.test/station_information.json';
 export const STATUS_URL = 'https://feeds.test/station_status.json';
 
 export const TEST_CONFIG: JobConfig = {
-  snapshotWriter: SnapshotWriterKind.File,
-  gcpProjectId: undefined,
-  snapshotFile: '/nonexistent/chidock-snapshot.json',
+  database: { auth: DatabaseAuth.Password, connectionString: 'postgres://localhost/chidock' },
   stationInformationUrl: INFO_URL,
   stationStatusUrl: STATUS_URL,
   fetchTimeoutMs: 1000,

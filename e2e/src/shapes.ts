@@ -5,10 +5,6 @@ import { NEARBY_MIN_BIKES } from './requests.js';
 
 /** Matches the API's stale threshold and the smoke check's snapshot age limit. */
 export const MAX_SNAPSHOT_AGE_SECONDS = 600;
-/** Divvy publishes about 2,074 stations; far fewer means a truncated or wrong feed. */
-export const MIN_STATION_COUNT = 1500;
-const SNAPSHOT_SCHEMA_VERSION = 1;
-
 export enum TripOutcome {
   Ok = 'ok',
   WalkInstead = 'walk_instead',
@@ -73,11 +69,6 @@ export interface Place {
 export interface HealthResponse {
   ok: true;
   version: string;
-}
-
-export interface LatestSummary {
-  fetchedAt: Date;
-  stationCount: number;
 }
 
 type Json = Record<string, unknown>;
@@ -219,46 +210,4 @@ export function validatePlaces(body: unknown): Place[] {
     );
     return place as unknown as Place;
   });
-}
-
-function validateCompactStation(value: unknown): void {
-  const s = record(value);
-  shape(
-    isNonEmptyString(s.id) &&
-      isString(s.name) &&
-      isLat(s.lat) &&
-      isLng(s.lng) &&
-      isCount(s.capacity) &&
-      isCount(s.bikes) &&
-      isCount(s.ebikes) &&
-      isCount(s.docks) &&
-      isBoolean(s.renting) &&
-      isBoolean(s.returning) &&
-      isCount(s.lastReported),
-  );
-}
-
-function timestampDate(value: unknown): Date | undefined {
-  if (!isRecord(value) || typeof value.toDate !== 'function') return undefined;
-  const date: unknown = value.toDate();
-  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : undefined;
-}
-
-/** `stations/latest` as the refresh job writes it: a Firestore Timestamp and compact stations. */
-export function validateLatestDocument(data: unknown, now: Date): LatestSummary {
-  const latest = record(data);
-  const fetchedAt = timestampDate(latest.fetchedAt);
-  shape(latest.schemaVersion === SNAPSHOT_SCHEMA_VERSION && fetchedAt !== undefined);
-  shape(Array.isArray(latest.stations) && isCount(latest.feedLastUpdated));
-  shape(latest.stationCount === latest.stations.length);
-  shape(latest.stations.length >= MIN_STATION_COUNT);
-  latest.stations.forEach(validateCompactStation);
-  const ageSeconds = (now.getTime() - fetchedAt.getTime()) / 1000;
-  ensure(ageSeconds <= MAX_SNAPSHOT_AGE_SECONDS, FailureCode.SnapshotStale);
-  return { fetchedAt, stationCount: latest.stations.length };
-}
-
-/** The job writes latest and its history copy in one batch, so the copy must match. */
-export function validateHistoryMeta(data: unknown, latest: LatestSummary): void {
-  ensure(isRecord(data) && data.stationCount === latest.stationCount, FailureCode.HistoryMissing);
 }

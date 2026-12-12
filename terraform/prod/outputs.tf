@@ -52,3 +52,18 @@ output "region" {
   description = "Region of the Cloud Run service and job."
   value       = module.environment.region
 }
+
+output "database_connection_name" {
+  description = "Cloud SQL instance connection name."
+  value       = module.environment.database_connection_name
+}
+
+output "database_name" {
+  description = "Application database name."
+  value       = module.environment.database_name
+}
+
+output "database_users" {
+  description = "IAM database users for API and refresh."
+  value       = module.environment.database_users
+}

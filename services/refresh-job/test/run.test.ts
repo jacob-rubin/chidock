@@ -1,4 +1,3 @@
-import { serializeSnapshot } from '@chidock/shared';
 import {
   FIXTURE_NOW,
   sampleStationInformationFeed,
@@ -7,7 +6,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { RefreshError, RefreshReason } from '../src/errors.js';
-import { MAX_SNAPSHOT_BYTES, runRefresh } from '../src/run.js';
+import { runRefresh } from '../src/run.js';
 import {
   TEST_CONFIG,
   captureRejection,
@@ -81,14 +80,11 @@ describe('runRefresh', () => {
 
     expect(writer.written).toHaveLength(1);
     const snapshot = writer.written[0]!;
-    expect(snapshot.stationCount).toBe(6);
     expect(snapshot.stations).toHaveLength(6);
     expect(snapshot.fetchedAt).toEqual(FIXTURE_NOW);
-    expect(snapshot.feedLastUpdated).toBe(sampleStationStatusFeed.last_updated);
 
     expect(result.stationCount).toBe(6);
     expect(result.fetchedAt).toEqual(FIXTURE_NOW);
-    expect(result.bytes).toBe(Buffer.byteLength(serializeSnapshot(snapshot)));
     expect(result.stats).toEqual(SAMPLE_STATS);
     expect(result.durationMs).toBeGreaterThanOrEqual(0);
     expect(writer.closed).toBe(0);
@@ -150,11 +146,6 @@ describe('runRefresh', () => {
     expect(writer.written).toHaveLength(1);
   });
 
-  it('fails with SNAPSHOT_TOO_LARGE above 900 KiB and never calls the writer', async () => {
-    const error = await expectFailure(syntheticFeeds(2_000, 500), RefreshReason.SnapshotTooLarge);
-    expect(error.message).toMatch(/^snapshot is \d+ bytes; limit is 921600$/);
-  });
-
   it('accepts a realistic 2,100-station snapshot', async () => {
     const result = await runRefresh({
       config: TEST_CONFIG,
@@ -163,7 +154,6 @@ describe('runRefresh', () => {
       now: () => FIXTURE_NOW,
     });
     expect(result.stationCount).toBe(2_100);
-    expect(result.bytes).toBeLessThan(MAX_SNAPSHOT_BYTES);
   });
 
   it('wraps a writer failure as WRITE_FAILED', async () => {
@@ -179,8 +169,6 @@ describe('runRefresh', () => {
     expect(error).toBeInstanceOf(RefreshError);
     expect((error as RefreshError).reason).toBe('WRITE_FAILED');
     expect((error as RefreshError).cause).toBe(cause);
-    expect((error as RefreshError).message).toBe(
-      'snapshot write failed: 7 PERMISSION_DENIED: Missing or insufficient permissions.',
-    );
+    expect((error as RefreshError).message).toBe('snapshot write failed');
   });
 });

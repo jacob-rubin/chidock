@@ -1,17 +1,17 @@
-import { defaultSnapshotFilePath } from '@chidock/shared';
 import { describe, expect, it } from 'vitest';
+
+import { DatabaseAuth } from '@chidock/shared/db';
 
 import {
   ConfigError,
   LogLevel,
   MapsProviderKind,
-  SnapshotStoreKind,
   loadConfig,
+  loadDatabaseConfig,
 } from '../src/config.js';
 
 describe('loadConfig', () => {
-  it('accepts the SNAPSHOT_STORE, MAPS_PROVIDER, and LOG_LEVEL values', () => {
-    expect(SnapshotStoreKind).toEqual({ Firestore: 'firestore', File: 'file' });
+  it('accepts the MAPS_PROVIDER and LOG_LEVEL values', () => {
     expect(MapsProviderKind).toEqual({ Fake: 'fake', Apple: 'apple' });
     expect(LogLevel).toEqual({
       Fatal: 'fatal',
@@ -31,8 +31,6 @@ describe('loadConfig', () => {
       GCP_PROJECT_ID: 'demo-chidock',
       APP_CHECK_ENFORCED: true,
       MAPS_PROVIDER: 'fake',
-      SNAPSHOT_STORE: 'firestore',
-      SNAPSHOT_FILE: defaultSnapshotFilePath(),
       APP_VERSION: 'dev',
       LOG_LEVEL: 'info',
     });
@@ -42,16 +40,12 @@ describe('loadConfig', () => {
     const config = loadConfig({
       PORT: '9090',
       APP_CHECK_ENFORCED: 'false',
-      SNAPSHOT_STORE: 'file',
-      SNAPSHOT_FILE: '/tmp/snap.json',
       APP_VERSION: '1.2.3',
       LOG_LEVEL: 'debug',
     });
     expect(config).toMatchObject({
       PORT: 9090,
       APP_CHECK_ENFORCED: false,
-      SNAPSHOT_STORE: 'file',
-      SNAPSHOT_FILE: '/tmp/snap.json',
       APP_VERSION: '1.2.3',
       LOG_LEVEL: 'debug',
     });
@@ -87,10 +81,9 @@ describe('loadConfig', () => {
     expect(config.K_SERVICE).toBe('chidock-api');
   });
 
-  it('requires GCP_PROJECT_ID for the Firestore store or enforced App Check', () => {
-    expect(() => loadConfig({ APP_CHECK_ENFORCED: 'false' })).toThrow(/GCP_PROJECT_ID/);
-    expect(() => loadConfig({ SNAPSHOT_STORE: 'file' })).toThrow(/GCP_PROJECT_ID/);
-    expect(() => loadConfig({ SNAPSHOT_STORE: 'file', APP_CHECK_ENFORCED: 'false' })).not.toThrow();
+  it('requires GCP_PROJECT_ID only for enforced App Check', () => {
+    expect(() => loadConfig({})).toThrow(/GCP_PROJECT_ID/);
+    expect(() => loadConfig({ APP_CHECK_ENFORCED: 'false' })).not.toThrow();
   });
 
   it('requires all three Apple variables when MAPS_PROVIDER=apple', () => {
@@ -118,6 +111,23 @@ describe('loadConfig', () => {
     expect(message).toContain('APP_CHECK_ENFORCED');
     expect(message).not.toContain('not-a-port');
     expect(message).not.toContain('maybe');
+  });
+});
+
+describe('loadDatabaseConfig', () => {
+  it('returns the database settings', () => {
+    expect(loadDatabaseConfig({ DATABASE_URL: 'postgres://localhost/chidock' })).toEqual({
+      auth: DatabaseAuth.Password,
+      connectionString: 'postgres://localhost/chidock',
+    });
+  });
+
+  it('reports invalid database settings as a ConfigError without their values', () => {
+    const message = captureMessage(() =>
+      loadDatabaseConfig({ DATABASE_URL: 'postgres://secret-host/chidock', K_SERVICE: 'api' }),
+    );
+    expect(message).toContain('DATABASE_URL');
+    expect(message).not.toContain('secret-host');
   });
 });
 

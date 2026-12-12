@@ -6,14 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { FIXTURE_NOW } from '@chidock/shared/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SnapshotWriterKind, type JobConfig } from '../src/config.js';
-import { createWriter, isEntryPoint, main, type MainDeps } from '../src/main.js';
-import { FileSnapshotWriter } from '../src/writers/file.js';
-import { FirestoreSnapshotWriter } from '../src/writers/firestore.js';
+import { isEntryPoint, main, type MainDeps } from '../src/main.js';
 import {
   INFO_URL,
   STATUS_URL,
-  TEST_CONFIG,
   fakeFetch,
   recordingWriter,
   type FeedReply,
@@ -21,7 +17,7 @@ import {
 } from './helpers.js';
 
 const ENV = {
-  SNAPSHOT_WRITER: 'file',
+  DATABASE_URL: 'postgres://chidock_refresh:dev@localhost:5432/chidock',
   GBFS_STATION_INFORMATION_URL: INFO_URL,
   GBFS_STATION_STATUS_URL: STATUS_URL,
 };
@@ -69,7 +65,6 @@ describe('main', () => {
       message: 'snapshot written',
       event: 'snapshot_written',
       stationCount: 6,
-      bytes: expect.any(Number),
       fetchedAt: FIXTURE_NOW.toISOString(),
       durationMs: expect.any(Number),
       stats: {
@@ -109,7 +104,7 @@ describe('main', () => {
     expect(lines).toEqual([
       {
         severity: 'ERROR',
-        message: 'snapshot write failed: DEADLINE_EXCEEDED',
+        message: 'snapshot write failed',
         event: 'refresh_failed',
         reason: 'WRITE_FAILED',
       },
@@ -149,7 +144,7 @@ describe('main', () => {
   it('reports INVALID_CONFIG without creating a writer', async () => {
     let created = 0;
     const { code, lines } = await runMain({
-      env: { SNAPSHOT_WRITER: 'firestore' },
+      env: {},
       createWriter: () => {
         created += 1;
         return recordingWriter();
@@ -163,7 +158,7 @@ describe('main', () => {
       event: 'refresh_failed',
       reason: 'INVALID_CONFIG',
     });
-    expect(lines[0]!.message).toContain('GCP_PROJECT_ID');
+    expect(lines[0]!.message).toContain('DATABASE_URL');
   });
 
   it('keeps exit code 0 and logs a WARNING when close fails after a successful write', async () => {
@@ -192,25 +187,6 @@ describe('main', () => {
     expect(raw).toContain('refresh_failed');
     expect(raw).not.toContain('feeds.test');
     expect(raw).not.toContain('secret');
-  });
-});
-
-describe('createWriter', () => {
-  it('builds a FileSnapshotWriter for the file writer', () => {
-    const writer = createWriter({ ...TEST_CONFIG, snapshotFile: '/tmp/x.json' });
-    expect(writer).toBeInstanceOf(FileSnapshotWriter);
-    expect((writer as FileSnapshotWriter).path).toBe('/tmp/x.json');
-  });
-
-  it('builds a FirestoreSnapshotWriter for the firestore writer', async () => {
-    const config: JobConfig = {
-      ...TEST_CONFIG,
-      snapshotWriter: SnapshotWriterKind.Firestore,
-      gcpProjectId: 'demo-chidock',
-    };
-    const writer = createWriter(config);
-    expect(writer).toBeInstanceOf(FirestoreSnapshotWriter);
-    await writer.close();
   });
 });
 

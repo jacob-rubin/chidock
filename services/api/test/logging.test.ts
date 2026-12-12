@@ -3,7 +3,7 @@ import { makeSnapshot, makeStation } from '@chidock/shared/testing';
 
 import { loadConfig } from '../src/config.js';
 import { Severity, loggerOptions } from '../src/logging.js';
-import type { SnapshotStore } from '../src/snapshot/store.js';
+import { StationRepositoryError } from '../src/stations/repository.js';
 import { AUTH, VALID_TOKEN, buildTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
@@ -87,8 +87,8 @@ describe('request logging', () => {
   });
 
   it('keeps coordinates, tokens, and IPs out of logs on every station path', async () => {
-    const failing: SnapshotStore = {
-      getLatest: () => Promise.reject(new Error('read failed near 41.8781,-87.6298')),
+    const failing = {
+      read: () => Promise.reject(new StationRepositoryError('read failed near 41.8781,-87.6298')),
     };
     const requests: [string, Record<string, string>, string, number][] = [
       [
@@ -118,7 +118,7 @@ describe('request logging', () => {
       requests.map(([, , route, status]) => [route, status]),
     );
 
-    const broken = await buildTestApp({ snapshotStore: failing });
+    const broken = await buildTestApp({ stationRepository: failing });
     await broken.app.inject({
       method: 'GET',
       url: '/v1/stations/nearby?lat=41.8781&lng=-87.6298&mode=pickup',

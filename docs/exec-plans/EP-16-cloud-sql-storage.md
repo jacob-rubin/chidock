@@ -1,44 +1,52 @@
 # EP-16: Cloud SQL storage
 
-- **Depends on:** EP-15 (done), so the deploy workflows and their dev verification run in GitHub Actions
+- **Depends on:** EP-15 (implementation merged; live adoption still listed as pending), for GitHub Actions deploy and verification
 - **Branch:** `codex/ep-16-cloud-sql-storage`
 - **Owns:** `packages/shared/**`; `services/api/src/**`, `services/api/test/**` except `services/api/test/smoke/**`, `services/api/vitest.config.ts`, and `services/api/vitest.integration.config.ts`; `services/refresh-job/**`; `e2e/**`; `db/**` (new); `firebase.json` (deleted); `terraform/modules/cloud-sql/**` (new); `terraform/modules/firestore/**` (deleted); `terraform/modules/environment/**`, `terraform/modules/cloud-run/**`, `terraform/modules/apis/**`, `terraform/modules/monitoring/**`, and `terraform/modules/budget/**`; `terraform/scripts/**`; `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, and `docs/specs/**` (deleted)
-- **May also edit:** `.github/workflows/ci.yml` (the `node-checks` job only: drop Java, add the PostGIS service container and `TEST_DATABASE_URL`); root `package.json` (the `test:integration` and new `db:*` scripts, and removing `firebase-tools`); `services/api/package.json` (dependencies and the `dev` and `test:integration` scripts); `terraform/dev/**` and `terraform/prod/**` (environment inputs, outputs, and `removed` blocks); `terraform/tests/**`; `terraform/README.md` (Environments, Verify, Recovery, and a new Cloud SQL section); `docs/api/openapi.json` (regenerated only). EP-15 owns these. The shared `pnpm-lock.yaml` changes only through pnpm commands.
-- **Human steps:** Yes (Terraform applies, the `postgres` password, installing the schema-step tools and running `db/schema.sql` once per environment, release tags, and deleting both Firestore databases)
+- **May also edit:** `.github/workflows/ci.yml` (the `node-checks` job only: drop Java, add the PostGIS service container and `TEST_DATABASE_URL`); `.github/workflows/deploy-dev.yml` and `.github/workflows/promote-prod.yml` (update the refresh job image without executing it); root `package.json` (the `test:integration` and new `db:*` scripts, and removing `firebase-tools`); `services/api/package.json` (dependencies and the `dev` and `test:integration` scripts); `services/api/postman/README.md` (local startup instructions); `terraform/dev/**` and `terraform/prod/**` (environment inputs and outputs); `terraform/tests/**`; `terraform/README.md` (Environments, GitHub Actions delivery, Verify, Recovery, and a new Cloud SQL section); `docs/api/openapi.json` (regenerated only). EP-15 owns these. The shared `pnpm-lock.yaml` changes only through pnpm commands.
+- **Human steps:** Yes (Terraform applies, the `postgres` password, installing the schema-step tools and running `db/schema.sql` once per environment, manual production promotion, and verifying retirement of both Firestore databases)
 
 ## Purpose / Big Picture
 
-Move ChiDock's station data from Firestore to Cloud SQL for PostgreSQL with PostGIS, as described in the owner's spec `docs/specs/CLOUD_SQL_SPEC.md`, and remove Firestore completely. After this plan, each environment has one small Cloud SQL instance with two tables. `snapshots` holds exactly one row per station with its latest state and a GiST-indexed `geography` point. `history` gains a row only when a station's counts or flags change, and is kept permanently. The refresh job writes both tables in one transaction. The API answers `/v1/trip` and `/v1/stations/nearby` with nearest-station SQL queries that read a few rows instead of a whole snapshot document, and `/v1/stations/{id}` with a primary-key lookup. Each Cloud Run workload signs in to the database as its own IAM database user: the API's user can only read `snapshots`, and only the refresh job's user can write.
+Move ChiDock's station data from Firestore to Cloud SQL for PostgreSQL with PostGIS, as described in [the architecture](../ARCHITECTURE.md), and remove Firestore completely. After this plan, each environment has one small Cloud SQL instance with two tables. `snapshots` holds exactly one row per station with its latest state and a GiST-indexed `geography` point. `history` gains a row only when a station's counts or flags change, and is kept permanently. The refresh job writes both tables in one transaction. The API answers `/v1/trip` and `/v1/stations/nearby` with nearest-station SQL queries that read a few rows instead of a whole snapshot document, and `/v1/stations/{id}` with a primary-key lookup. Each Cloud Run workload signs in to the database as its own IAM database user: the API's user can only read `snapshots`, and only the refresh job's user can write.
 
-PostGIS is PostgreSQL's geography extension; a GiST index lets `ORDER BY location <-> point` walk stations nearest-first without scanning the table. IAM database authentication means a service account signs in with a short-lived Google token instead of a password.
+PostGIS is PostgreSQL's geography extension; a GiST index lets `ST_DWithin` radius checks find nearby stations without scanning the table. IAM database authentication means a service account signs in with a short-lived Google token instead of a password.
 
-You can see it working when the dev API returns the same kinds of answers as before with a fresh `snapshot.ageSeconds`, when `SELECT count(*) FROM snapshots` in dev returns about 1,900 and `history` grows only by changed stations, when PR checks run integration tests against a PostGIS container with no Java, and when no Firestore code, dependency, emulator configuration, Terraform resource, or IAM grant remains. Firebase App Check stays.
+You can see it working when the dev API returns the same kinds of answers as before with a fresh `snapshot.ageSeconds`, when the count of current `snapshots` rows in dev matches the merged feed (about 2,000) and `history` grows only by changed stations, when PR checks run integration tests against a PostGIS container with no Java, and when no first-party Firestore code, direct dependency, emulator configuration, Terraform resource, or IAM grant remains. Firebase App Check stays.
 
 ## Progress
 
 - [x] (2026-12-06 16:00Z) Authored this plan, added the owner's spec as `docs/specs/CLOUD_SQL_SPEC.md`, and registered the plan in the index. No code, infrastructure, or cloud operation was part of authoring.
 - [x] (2026-12-08 01:34Z) The owner installed Docker Desktop. Observed `docker --version`: `Docker version 29.10.1, build c48360f`; the daemon was not running at the time.
-- [ ] Confirm EP-15 is `done`; create `codex/ep-16-cloud-sql-storage` from an up-to-date `main`.
-- [ ] Record the local limits before implementation: Docker Desktop is installed on the owner's machine and must be running (`docker info` succeeds) before `pnpm db:up` or integration tests. The agent sandbox blocks port binding, so local integration runs need approved escalation; PR CI is the fallback evidence.
-- [ ] Verify the version facts in the Decision Log: Cloud SQL's PostGIS version on `POSTGRES_18`, the matching `postgis/postgis` tag, `db-f1-micro` on PostgreSQL 18, and the tier's connection limit.
-- [ ] Milestone 1 (infrastructure): `terraform/modules/cloud-sql`, environment wiring and IAM, additive Cloud Run environment variables, `db/schema.sql`, `db/local.sh`, the shared test database helper, schema and grant integration tests, and the PostGIS service in PR CI. Open the Milestone 1 pull request.
-- [ ] (Human) Milestone 1: install `libpq` and `cloud-sql-proxy`, apply Terraform, set the `postgres` password, and run `db/schema.sql` in dev and prod.
-- [ ] Milestone 2 (code switch): characterization tests, the shared refactor, the refresh-job writer, the API repository, configuration, the end-to-end suite, `verify-env.sh`, removal of Firestore code, dependencies, emulator, and Java, and the documents. Open the Milestone 2 pull request.
-- [ ] (Human) Milestone 2: merge, verify dev, tag, verify prod, check row counts.
-- [ ] Milestone 3 (Firestore removal): `removed` blocks, Firestore module, Firestore IAM and API, leftover environment variables; final documents. Open the Milestone 3 pull request.
-- [ ] (Human) Milestone 3: apply, delete both Firestore databases, confirm no-change plans.
-- [ ] Record evidence and set the index status.
+- [x] (2026-12-11 21:44Z) Confirmed the EP-15 implementation is on `main` (including the delivery removal in #44) and started the EP-16 branch from the local `main`, which matched the local `origin/main` ref at `e257ac5`.
+- [x] (2026-12-11 21:44Z) Confirmed Docker requires loopback and daemon access outside the agent sandbox. Ran the PostGIS integration suites against the local container.
+- [x] (2026-12-11 21:44Z) Verified Cloud SQL PostgreSQL 18, PostGIS 3.6.0, the `18-3.6` Docker tag, and the documented shared-core connection default.
+- [x] (2026-12-11 21:44Z) Implemented Cloud SQL, IAM, schema, local tooling, the application switch, CI and e2e verification, and retirement of the old resources in one branch.
+- [x] (2026-12-11 21:49Z) Passed the local CI script, build, Terraform validation and mocked environment checks, and the local live-feed API smoke. Regenerated OpenAPI with no diff.
+- [x] (2026-12-12 04:51Z) Removed deployment-triggered runs in both environments. Verified that smoke and dev e2e can use the latest scheduled snapshot.
+- [x] (2026-12-12 06:20Z) Removed the per-run history count from the writer result and log. Kept the `snapshot_written` event for the stale-data alert.
+- [x] (2026-12-12 14:33Z) Added a root `.env.example` with the backend database settings.
+- [x] (2026-12-12 20:49Z) Moved the writer's and repository's transaction handling into `withTransaction` in `@chidock/shared/db`. New `withTransaction` unit tests failed before the helper existed, and the repository error characterization tests and both PostGIS integration suites passed before and after.
+- [x] (2026-12-12 21:25Z) Correction: the 14:33Z entry above was wrong; the root `.env.example` was not in the tree. Added it with the API and refresh roles, `TEST_DATABASE_URL`, and the Cloud Run settings.
+- [x] (2026-12-12 21:25Z) Applied review fixes: the integration test checks against values recorded from the old selection functions; the nearby query sorts by spheroid distance directly; `selectTrip` returns a plain `TripPlan` and `routeTrip` makes the directions calls; `SelectionCandidates` carries one `lowAvailability` station; the in-memory test repository is `InMemoryStationRepository`; bad database settings fail as `config_invalid` through `loadDatabaseConfig`.
+- [ ] Commit and open a single pull request when the owner asks.
+- [ ] (Human) Apply dev Terraform from the cutover configuration and initialize the schema, then deploy and verify dev.
+- [ ] (Human) Apply prod Terraform, initialize the schema, promote the verified images, verify prod, and confirm retirement of the old databases and no-change plans.
 
 ## Surprises & Discoveries
 
-None yet.
+- The repo index still lists EP-15 live adoption as pending. Main contains the merged delivery implementation and the branch has everything needed for local development. Check the live delivery prerequisites as part of the human cutover.
+- PostgreSQL orders geography `<->` results on a sphere. On two almost-equidistant stations, that put the farther WGS 84 spheroid result first. A PostGIS integration test reproduced this and now verifies distance order and the one-result limit. The nearby query now sorts by `ST_Distance` directly (see the Decision Log).
+- The 2026-12-11 characterization test compared the SQL with an in-memory reader written in the same change, which hardcoded the radii and broke ties with `localeCompare` instead of `compareIds`. With the old functions deleted, it could not catch a mistake both shared. The test now uses values recorded from the `HEAD` versions of `selectStation`, `nearbyStations`, and `checkServiceArea`.
+- Removing first-party storage dependencies leaves Firestore entries in the lockfile through the Firebase SDKs used for App Check. No application code imports those packages.
+- The old dev database used a Terraform deletion policy of `DELETE`. The old prod database used `ABANDON` with Google Cloud deletion protection, so an apply can remove it from Terraform state while leaving the protected database in Google Cloud.
 
 ## Decision Log
 
 - Decision: run this plan after EP-15. Rationale: the owner recommended GitHub Actions first so the database plan wires into the new pipeline once. The owner then chose to apply the schema by hand, so there is no migration step to wire; the order still holds because this plan removes the end-to-end suite's Firestore read and the deployer's dev Firestore grant, which EP-15 moves from Cloud Deploy to GitHub Actions. Doing it after EP-15 changes them once. Confirmed. Date: 2026-12-06.
 - Decision: connect with Google's Node.js Cloud SQL connector (`@google-cloud/cloud-sql-connector`, major 1) and node-postgres (`pg`, major 8), using automatic IAM database authentication over the instance's public IP, which has no authorized networks. Do not use Cloud Run's built-in Cloud SQL connection. Rationale: the built-in Unix-socket connection does not support automatic IAM authentication, and the owner said it is not required; the connector adds encryption and IAM sign-in in-process with no sidecar or password. Check the connector's `getOptions` arguments (`instanceConnectionName`, `ipType`, `authType`) against its documentation before use. Date: 2026-12-06.
 - Decision: PostgreSQL 18 (`POSTGRES_18`), the newest major version and Cloud SQL's default, per the owner. Locally, use the `postgis/postgis` tag whose PostGIS version matches Cloud SQL's (expected `18-3.6`; Docker Hub marks 3.6 tags as no longer updated and recommends `18-3.7`, so matching Cloud SQL wins). Confirm the tag and that `db-f1-micro` is offered on PostgreSQL 18 before the first apply; if not, use the smallest shared-core tier that is and record it. Date: 2026-12-06.
-- Decision: no migration runner or migration job. One idempotent file, `db/schema.sql`, creates the extension, tables, index, and grants. A person runs it once per environment as the built-in `postgres` user; local development and integration tests load it automatically. A later schema change edits `db/schema.sql` (or adds a numbered follow-up file) and lists running it as a human step in the plan that makes the change. Rationale: owner choice for simplicity. The cost is that dev and prod can drift if someone skips a step; `db/schema.sql` uses `IF NOT EXISTS` so rerunning it is safe. Date: 2026-12-06.
+- Decision: no migration runner or migration job. One idempotent file, `db/schema.sql`, creates the extension, tables, index, and grants. A person runs it once per environment as the built-in `postgres` user. Local development and integration tests load it automatically. A later schema change edits `db/schema.sql` (or adds a numbered follow-up file) and lists running it as a human step in the plan that makes the change. Rationale: owner choice for simplicity. Dev and prod can drift if someone skips a step. `db/schema.sql` uses `IF NOT EXISTS` so rerunning it is safe. Date: 2026-12-06.
 - Decision: start with a blank database; no Firestore backfill. Rationale: the refresh job rewrites every station on every run (every five minutes in dev, every minute in prod), so `snapshots` is complete after the first run. Firestore's history is one day of debugging data and is not carried over; the first run writes the full `history` baseline, as the spec describes. Owner confirmed. Date: 2026-12-06.
 - Decision: add `capacity integer NOT NULL` to `snapshots`. It does not count as a change and is not copied to `history`. Rationale: the public `Station` contract (`services/api/src/schemas.ts`, `docs/api/openapi.json`, and the iOS app) returns `capacity`, and the spec's table omits it. Dropping it would break the API contract. The folded documentation records this deviation from the spec. Date: 2026-12-06.
 - Decision: reads consider only "current" rows, whose `fetched_at` equals the newest `fetched_at` in `snapshots`. Rationale: the spec gives the refresh job no `DELETE`, so a station that leaves the feed keeps its last row forever. Today such a station disappears from `stations/latest`: `/v1/stations/{id}` returns 404 and selection never sees it. Filtering on the newest fetch keeps that behavior without a delete grant. Every station in a run gets that run's `fetched_at`, and the upsert's guard keeps the newest fetch. Date: 2026-12-06.
@@ -49,11 +57,24 @@ None yet.
 - Decision: remove the file snapshot writer and store and the `SNAPSHOT_STORE`, `SNAPSHOT_WRITER`, and `SNAPSHOT_FILE` settings. Local development runs against the PostGIS container. Rationale: a file store would need its own copy of the selection logic that just moved into SQL. Docker becomes a local prerequisite; the owner installed Docker Desktop on 2026-12-07. Date: 2026-12-06.
 - Decision: connection settings come from environment variables. On Cloud Run, `DATABASE_INSTANCE` (the instance connection name), `DATABASE_USER` (the IAM user), and `DATABASE_NAME` (default `chidock`) select the connector with IAM. Locally, `DATABASE_URL` selects a password connection. Configuration fails when neither or both are set, and refuses `DATABASE_URL` when `K_SERVICE` or `CLOUD_RUN_JOB` is set, the same way the API refuses to start with App Check off on Cloud Run. Pool size: API 3 connections per instance, refresh job 1. Rationale: the spec asks for the same code locally and in production; `db-f1-micro` allows about 25 connections, and prod runs up to 5 API instances. Confirm the tier's `max_connections` during implementation. Date: 2026-12-06.
 - Decision: put the pool factory and settings loader in a new `@chidock/shared/db` subpath export, not in the package index or `@chidock/shared/mobile`. Rationale: the API and job share it, and the app must never import `pg`. Date: 2026-12-06.
-- Decision: the write path follows the spec: a temporary `incoming` table (`ON COMMIT DROP`) filled with one `INSERT ... SELECT FROM unnest(...)`, the `history` insert, then the guarded upsert, in one transaction. The writer returns the number of `history` rows it appended, and the job logs it as `historyRows` in its existing `snapshot_written` event. Delete `MAX_SNAPSHOT_BYTES` and the `bytes` log field, which existed for Firestore's 1 MiB document limit. Rationale: one round trip for 1,900 rows; the log shows history growth without a database query. Date: 2026-12-06.
-- Decision: the admin is the built-in `postgres` user, which owns the tables. A person sets its password with `gcloud sql users set-password --prompt-for-password`; it never enters Terraform state or the repository. They run `db/schema.sql` through the Cloud SQL Auth Proxy and `psql`, which pass the two IAM user names as `psql` variables. Rationale: the spec names `postgres` for schema work, and a write-only password argument would tie this plan to a provider feature not yet checked. Date: 2026-12-06.
+- Decision: load a temporary `incoming` table (`ON COMMIT DROP`) with one `INSERT ... SELECT FROM unnest(...)`, append `history` rows, and run the guarded upsert in one transaction. Delete `MAX_SNAPSHOT_BYTES` and the `bytes` log field. Rationale: bulk loading sends the whole snapshot in one statement, and the byte limit came from Firestore's 1 MiB document limit. Date: 2026-12-06.
+- Decision: the built-in `postgres` user owns the tables and applies the schema. A person sets its password interactively with `gcloud sql users set-password --prompt-for-password` and keeps it outside Terraform and the repository. They run `db/schema.sql` through the Cloud SQL Auth Proxy and pass the two workload IAM user names as `psql` variables. Rationale: the spec names `postgres` for schema work. Setting the password interactively lets Terraform manage the instance without handling the password. Date: 2026-12-06.
 - Decision: one instance per environment, `chidock-dev` and `chidock-prod`, in `us-central1`; Enterprise edition, `db-f1-micro`, 10 GB SSD with automatic storage increase, daily automated backups, point-in-time recovery off, deletion protection off in dev and on in prod, IAM authentication flag on, public IP with no authorized networks, and encrypted connections only. Rationale: the spec's choices. Point-in-time recovery was an open question in the spec; daily backups cost less and the data can be rebuilt from the feed, so recovery is off. Deletion protection picks a value per environment, so it is a setting, not a toggle (`docs/agents/GUARDRAILS.md`). Date: 2026-12-06.
-- Decision: deliver in three milestones, each its own pull request from this branch restarted from `main`. Milestone 1 adds the instance, IAM, schema, and test harness without changing application code. Milestone 2 switches the code and is deployed to dev and then prod. Milestone 3 removes Firestore. Rationale: the code switch needs the schema in place before its first deploy, and Firestore must stay until prod runs the new code, so an image rollback still works. Each Terraform apply then happens from `main`. Date: 2026-12-06.
-- Decision: the end-to-end suite reads station data only through the API. D1 becomes "a refresh just happened": after the workflow's refresh, the nearby response has at least one station and `snapshot.ageSeconds` of at most 180. Delete `e2e/src/firestore.ts` and its test, the `FIRESTORE_READ_FAILED` code, and the Firestore document validators, and move `vitest`, `vite`, and the rest of the package's runtime dependencies to development dependencies, since EP-15 runs the suite on the runner. Rationale: the owner wants this simple; the deployer then needs no database access. Date: 2026-12-06.
+- Decision: deliver the storage switch and legacy resource removal in a single change. Prepare each database and apply the workload settings before deploying its new images. Use ordinary Terraform resource removal under the existing deletion policies and manually retire a protected database if it remains. Rationale: the owner confirmed production has no users and waived the staged rollout and waiting period. The repository prohibits state-preservation blocks. The owner asked to keep the branch uncommitted and defer the PR. Date: 2026-12-11.
+- Decision: use the indexed spherical nearest search as an upper bound, then recheck candidates within that bound with spheroid geography and sort by the distance reported to clients. Rationale: a near tie can have different rankings under the two metrics. Date: 2026-12-11. Superseded on 2026-12-12 by the next decision.
+- Decision: the nearby and nearest-candidate query filters the current usable rows and sorts them by `ST_Distance` and `station_id COLLATE "C"`, with no index ordering or upper-bound search. The GiST index still serves the `ST_DWithin` fallback and service-area checks. Rationale: `snapshots` holds about 2,000 current rows, so sorting them costs a few milliseconds, and ranking by the same spheroid distance clients see needs no workaround. Date: 2026-12-12.
+- Decision: `selectTrip(endpoints, reader)` returns a plain `TripPlan` (`outside`, `walk`, or `ride` with the presented stations and warnings) inside the read transaction, and `routeTrip(plan, maps)` is the only function that requests directions. Rationale: the transaction boundary becomes data crossing a function boundary, so callers do not handle a deferred function. Date: 2026-12-12.
+- Decision: `SelectionCandidates` is `{ nearest: NearbyStation | null; lowAvailability: NearbyStation | null }`, and `selectionCandidates` takes a `SelectionQuery` without `limit`. Rationale: the fallback is always one station, and `chooseSelection` reads only that one. Date: 2026-12-12.
+- Decision: the PostGIS characterization test asserts station IDs, warnings, service-area results, and distances (within 0.5 percent) recorded from the old haversine functions at four points in both modes, including one 3 km north that covers far warnings and a point outside the service area. `readerForSnapshot` remains only as a unit-test fixture and uses `compareIds` and the radius constants. Rationale: the plan required recorded expectations, and two implementations written together cannot check each other. Date: 2026-12-12.
+- Decision: the API reads database settings through `loadDatabaseConfig` in `src/config.ts`, which wraps `loadDatabaseSettings` and throws `ConfigError`, and `server.ts` calls it next to `loadConfig`. `loadConfig` stays free of database settings. Rationale: a bad `DATABASE_*` setting now logs `config_invalid` like other configuration errors, as the refresh job reports it as invalid configuration, without placeholder database URLs in every `loadConfig` caller and the OpenAPI generator. Date: 2026-12-12.
+- Decision: serialize the writer with a transaction-scoped advisory lock and ignore entire stale or repeated fetches. Rationale: comparing and appending history before the upsert would otherwise race between jobs. Date: 2026-12-11.
+- Decision: drop `historyRows` from the log and make `SnapshotWriter.write` return `Promise<void>`. Rationale: the per-run insert count was diagnostic. The stale-data alert depends on the `snapshot_written` event. Date: 2026-12-12.
+- Decision: add the root `.env.example` and allow it through `.gitignore`. Rationale: the owner requested database login examples. The root example documents the separate API and refresh roles, the integration test URL, and the IAM settings Terraform supplies on Cloud Run. Date: 2026-12-12.
+- Decision: run every transaction through `withTransaction(pool, mode, work)` in `@chidock/shared/db`, with a `TransactionMode` enum for the two `BEGIN` statements. It commits on success, rolls back on failure, and closes a connection whose rollback fails. Connect, `BEGIN`, and `COMMIT` failures throw `TransactionError`, which the API maps to `StationRepositoryError` so it still returns 503. Rationale: the owner asked to replace the duplicated `discard` flag logic in the writer and the repository with something more readable. Date: 2026-12-12.
+- Decision: close the read transaction before requesting directions. Rationale: the database snapshot only needs to cover station queries, and holding a client through maps requests could exhaust the three-connection API pool. Date: 2026-12-11.
+- Decision: update the Postman README setup commands along with the local development scripts. Rationale: the previous commands referenced environment variables removed by this plan. Date: 2026-12-11.
+- Decision: the end-to-end suite reads station data only through the API. Delete `e2e/src/firestore.ts` and its test, the `FIRESTORE_READ_FAILED` code, and the Firestore document validators, and move `vitest` and `vite` to development dependencies. Rationale: GitHub runs the suite on the runner, and it needs no database access. Date: 2026-12-06.
+- Decision: dev deployment and prod promotion update the refresh job image and leave job execution to Cloud Scheduler. Remove D1 and its three-minute threshold. The nearby check already requires a nonempty response and a snapshot no more than ten minutes old. Rationale: the owner requested scheduled refreshes only, and healthy dev data can be nearly five minutes old. Deployment verifies current data and scheduled-run monitoring covers writer failures. An empty database needs its first scheduled refresh before checks can pass. Date: 2026-12-11.
 - Decision: `terraform/scripts/verify-env.sh` replaces its Firestore `snapshot` and `history` checks with one `database` check: `gcloud sql instances describe` reports `RUNNABLE`. Snapshot freshness stays covered by the `execution` check and by smoke's 600-second limit. Rationale: a person's credentials can describe the instance read-only; querying the database would need a proxy and a database login. Date: 2026-12-06.
 - Decision: no change to the budget or monitoring modules. The budget stays $25 a month per environment (TD-17); the spec estimates the database at about $10 a month per environment, which still leaves room, and the 50 percent alert may fire sooner in dev. Snapshot age is still measured from the `snapshot_written` log event, which the job writes after the transaction commits, so the stale-data alert keeps its meaning. Rationale: neither assumption changed enough to need new resources. Date: 2026-12-06.
 - Decision: integration tests run against PostGIS. Each test file creates its own database from `TEST_DATABASE_URL` (default `postgres://postgres:dev@localhost:5432/postgres`, the local container), applies `db/schema.sql` with two local login roles that mirror the IAM users, and drops the database afterwards. PR CI runs the same image as a service container in `ci.yml`'s `node-checks` job, without Java. Rationale: owner requirement; per-file databases keep the two packages' suites independent. Date: 2026-12-06.
@@ -61,7 +82,7 @@ None yet.
 
 ## Outcomes & Retrospective
 
-Not started.
+The full storage cutover is implemented locally in one change. The first local refresh with live Divvy data wrote 2,088 current station rows and the same number of baseline history rows. The cloud apply, schema setup, deployment and live acceptance remain human steps.
 
 ## Context and Orientation
 
@@ -83,7 +104,7 @@ Selection rules the SQL must reproduce (`packages/shared/src/selection.ts`): a s
 
 ## Plan of Work
 
-### Milestone 1: add the database (no application change)
+### Database infrastructure and test setup
 
 1. **`terraform/modules/cloud-sql`.** One module for the Cloud SQL resource type: `google_sql_database_instance`, its `google_sql_database`, and one `google_sql_user` per IAM service account (type `CLOUD_IAM_SERVICE_ACCOUNT`, name = the email without `.gserviceaccount.com`). Inputs: `project_id`, `region`, `instance_name`, `database_version` (`POSTGRES_18`), `tier` (`db-f1-micro`), `disk_size_gb` (10), `deletion_protection`, `database_name` (`chidock`), `iam_service_accounts` (map of key to email), `labels`. Fixed settings: Enterprise edition, `PD_SSD`, `disk_autoresize = true`, backups enabled at `08:00` UTC with point-in-time recovery off, `ipv4_enabled = true` with no authorized networks, `ssl_mode = "ENCRYPTED_ONLY"`, flag `cloudsql.iam_authentication = on`. Outputs: `connection_name`, `instance_name`, `database_name`, `iam_user_names` (map). A mocked `terraform test` asserts each setting, red first against placeholder values.
 2. **Environment wiring.** In `terraform/modules/environment`, add `sqladmin.googleapis.com` to the APIs; call the module with instance name `chidock-dev` or `chidock-prod` (built from `var.env`) and the API and refresh accounts; add the variable `database_deletion_protection` (dev `false`, prod `true`); grant both runtime accounts `roles/cloudsql.client` and `roles/cloudsql.instanceUser`; add `DATABASE_INSTANCE`, `DATABASE_NAME`, and `DATABASE_USER` to the API and job environment maps (each workload gets its own user); and output `database_connection_name`, `database_name`, and `database_users` (keys `api`, `refresh`). The running images ignore the new variables. Re-export the outputs from both roots; extend `test_roots.py`.
@@ -91,146 +112,107 @@ Selection rules the SQL must reproduce (`packages/shared/src/selection.ts`): a s
 4. **Local database.** Add `db/local.sh` with `up` (start `chidock-db` from the pinned `postgis/postgis` image on port 5432 with password `dev`, wait for `pg_isready`, create database `chidock`, create login roles `chidock_api` and `chidock_refresh` with password `dev` if missing, and apply `db/schema.sql` through `docker exec ... psql` with those role names), `down`, and `psql`. Add root scripts `db:up`, `db:down`, and `db:psql`. The local password is for a throwaway container and is not a secret.
 5. **Test database helper.** Add `packages/shared/src/testing/database.ts`, exported from `@chidock/shared/testing`: `createTestDatabase()` creates `chidock_test_<random>` from `TEST_DATABASE_URL`, creates the two roles if missing, applies `db/schema.sql` (substituting the two `psql` variables with quoted role names), and returns `{ adminUrl, apiUrl, refreshUrl, drop() }`. It throws a clear error if the server is unreachable; tests never skip silently.
 6. **Schema tests.** Add `packages/shared/test/integration/schema.int.test.ts` and a `test:integration` script and config for `@chidock/shared`: as the API role, `INSERT` into `snapshots` and any access to `history` fail; as the refresh role, `DELETE` and `UPDATE` on `history` and `DELETE` on `snapshots` fail; the GiST index exists; rerunning the schema changes nothing. Red: run against a schema file without the grants and see the permission assertions fail.
-7. **PR CI.** In `ci.yml`'s `node-checks` job add a `postgis` service with the pinned image, `POSTGRES_PASSWORD`, port `5432:5432`, and a `pg_isready` health check, and set `TEST_DATABASE_URL`. Keep Java until Milestone 2 removes the emulator tests.
+7. **PR CI.** In `ci.yml`'s `node-checks` job add a `postgis` service with the pinned image, `POSTGRES_PASSWORD`, port `5432:5432`, and a `pg_isready` health check, and set `TEST_DATABASE_URL`.
 
-### Milestone 2: switch the code
+### Application switch
 
 Work in red-green-refactor order. Characterize first, so the switch keeps behavior.
 
 1. **Characterize selection.** Add an integration test that loads a fixture of stations (from `@chidock/shared/testing`'s station builders, placed well away from the 400 m and 1.5 km boundaries) into a test database and, for a grid of points and both modes, compares today's `selectStation`, `nearbyStations`, and `checkServiceArea` with the new repository plus `chooseSelection`: same station IDs and warnings, distances within 0.5 percent. It fails until the repository exists. Delete the old scanning functions only after it passes, and keep the test against expected values recorded from them.
 2. **Shared package.** Add `chooseSelection(mode, candidates)` with unit tests moved from `selectStation`'s cases. Reduce `Snapshot` to `{ fetchedAt: Date; stations: CompactStation[] }` (`mergeFeeds` returns it; `schemaVersion`, `feedLastUpdated`, and `stationCount` go), change `snapshotAgeSeconds` and `isSnapshotStale` to take `fetchedAt`, delete the JSON and document helpers, and add the `./db` export (`loadDatabaseSettings`, `createPool`) with `pg` and the connector as dependencies of `@chidock/shared`. Unit-test `loadDatabaseSettings` for each rule in the Decision Log.
-3. **Refresh job.** Add `src/writers/postgres.ts` (`PostgresSnapshotWriter`) implementing the spec's transaction. `SnapshotWriter.write` returns `{ historyRows: number }`. Integration tests (`test/integration/postgresWriter.int.test.ts`) prove: the first run inserts every station into both tables; a second identical run appends no history; a changed count appends exactly one row; a change only to `last_reported`, `name`, `location`, or `capacity` appends none but updates `snapshots`; an older `fetched_at` never overwrites a newer one; a failure mid-transaction leaves both tables unchanged; a station that leaves the feed keeps its row with the older `fetched_at`. `main.ts` creates a pool of 1 from `loadDatabaseSettings`, closes it, and logs `historyRows` instead of `bytes`. Delete the Firestore and file writers, `MAX_SNAPSHOT_BYTES`, `SnapshotWriterKind`, and the Firestore dependency. The `start:local` script sets `DATABASE_URL=postgres://chidock_refresh:dev@localhost:5432/chidock` when it is unset.
+3. **Refresh job.** Add `src/writers/postgres.ts` (`PostgresSnapshotWriter`) implementing the spec's transaction. `SnapshotWriter.write` returns `Promise<void>`. Integration tests (`test/integration/postgresWriter.int.test.ts`) check the stored rows. The first run inserts every station into both tables. A second identical run appends no history, and a changed count appends exactly one row. A metadata-only change updates `snapshots` without appending history. An older `fetched_at` never overwrites a newer one, a failed transaction preserves both tables, and a station that leaves the feed keeps its row with the older `fetched_at`. `main.ts` creates a pool of 1 from `loadDatabaseSettings`, logs `snapshot_written` on success, and closes the pool. Delete the Firestore and file writers, `MAX_SNAPSHOT_BYTES`, `SnapshotWriterKind`, and the Firestore dependency. The `start:local` script sets `DATABASE_URL=postgres://chidock_refresh:dev@localhost:5432/chidock` when it is unset.
 4. **API.** Add `src/stations/repository.ts` with the `StationRepository` interface and `PostgresStationRepository` (queries in Artifacts), and replace `SnapshotStore` and `requireSnapshot` in the services, routes, `app.ts`, `openapi.ts`, and `server.ts`. An empty table or any database error becomes 503 `SNAPSHOT_UNAVAILABLE` with a `snapshot_read_failed` log that carries only the error class and SQLSTATE code; never log SQL parameters, which hold coordinates. `planTrip` takes the repository's reader instead of a snapshot. Replace the store fakes in tests with an in-memory `StationRepository` in `test/helpers.ts`. Integration tests (`test/integration/stationRepository.int.test.ts`) cover each query, the current-rows rule, the 60-minute cutoff, ties ordered by station ID, and that the API role cannot write. Delete `src/snapshot/`, `SnapshotStoreKind`, `SNAPSHOT_STORE`, `SNAPSHOT_FILE`, and the Firestore dependency; `GCP_PROJECT_ID` stays required when App Check is enforced. The `dev` script sets `DATABASE_URL=postgres://chidock_api:dev@localhost:5432/chidock` when it is unset. Regenerate `docs/api/openapi.json`; it must not change except descriptions that mention storage.
 5. **Integration tooling.** Each package's `test:integration` becomes `vitest run --config vitest.integration.config.ts`; delete `firebase.json`, `firebase-tools`, the emulator scripts, the `@opentelemetry/api` workarounds that existed only for the Firestore SDK (keep any still needed by `firebase-admin`, verified by tests), and the Java step in `ci.yml`.
-6. **End-to-end suite.** Rewrite D1 as in the Decision Log, delete the Firestore helper, test, codes, and validators, and move runtime dependencies to development dependencies. The helper unit tests still run in `pnpm test`.
+6. **Delivery and end-to-end suite.** Update the job image in both workflows and let Cloud Scheduler run it. Remove D1, the Firestore helper, its test, codes, and validators. The nearby scenario checks freshness through the API. Move runtime dependencies to development dependencies. The helper unit tests still run in `pnpm test`.
 7. **Verification script.** Change `verify-env.sh` and `test-verify-env.sh` as in the Decision Log: stub `gcloud sql instances describe` and require `RUNNABLE`; remove the Firestore token and `curl` calls.
 8. **Documents.** `docs/ARCHITECTURE.md`: replace Firestore in the context diagram, component table, request and refresh sequences, data model (both tables, the change-detection table, and the point-in-time query), security, monitoring, and the "possible optimization" note; add Cloud SQL access, cost, and local development from the spec, and the spec's remaining open questions. `docs/TECHNICAL_DECISIONS.md`: add TD-31 (Cloud SQL for PostgreSQL 18 with PostGIS, two tables, SQL selection, IAM database users through the connector; replaces the Firestore storage design), and update TD-06 (region list), TD-16 (`chidock-api` reads `snapshots`, `chidock-refresh` writes both tables), and TD-17 (note the database cost). `docs/PRODUCT_SPEC.md`: the storage, security, region, refresh, and station-read paragraphs. `AGENTS.md`: the layout (`db/`, integration tests against PostGIS), the commands table (`pnpm db:up`, `pnpm test:integration` needs Docker, not Java), and the boundary rule reworded as "The API service only reads the database and never calls Divvy; only the refresh job writes station data or calls Divvy." `docs/agents/GUARDRAILS.md` (same rule; deployment identities have no database access), `docs/agents/TESTING.md` (integration layer), `docs/agents/STYLE.md` ("the database" in place of "Firestore"), `docs/DIVVY_API.md` (drop the document-limit note), `docs/README.md` (drop the spec link), and `terraform/README.md` (Cloud SQL setup, schema step, Verify table). Delete `docs/specs/CLOUD_SQL_SPEC.md`. Note in this plan's index row that Docker replaces Java as a local prerequisite.
 
-### Milestone 3: remove Firestore
+### Legacy storage removal
 
-Start only after prod has run Milestone 2's images for at least one day without a rollback.
-
-1. In `terraform/dev/main.tf` and `terraform/prod/main.tf` add `removed { from = module.environment.module.firestore lifecycle { destroy = false } }`. Delete `terraform/modules/firestore`, the `firestore` module call, `firestore_delete_protection`, the `api_datastore_viewer`, `refresh_datastore_user`, and dev-only `deployer_e2e_firestore_viewer` grants in `iam.tf`, `firestore.googleapis.com` from the API list (the module never disables APIs), `SNAPSHOT_STORE` and `SNAPSHOT_WRITER` from the Cloud Run environment, and `GCP_PROJECT_ID` from the job's environment. Delete the obsolete `moved` entries for Firestore addresses. Update every Terraform test, `test_roots.py`, and `test_state_moves.py`; the state-move test must show the Firestore addresses forgotten, never destroyed.
-2. Finish the documents: no `rg -i firestore` match outside `docs/exec-plans/`, and `terraform/README.md` records the deletion steps below.
+Delete the obsolete module, IAM grants, managed API entry, and environment variables in the same change. The Terraform checks verify the resource transition without any state-preservation blocks. See the human steps for the existing production deletion policy.
 
 ## Concrete Steps
 
-Agent commands run from the repository root without cloud credentials. Integration tests need a running PostGIS container (`pnpm db:up`) and approved escalation for the local port.
+Run these commands from the repository root. Integration and local API checks require Docker Desktop and loopback access. The Terraform checks below use local mocked providers.
 
 ```sh
-git switch main && git pull --ff-only
-git switch -c codex/ep-16-cloud-sql-storage
-
-# Milestone 1
-terraform -chdir=terraform/modules/cloud-sql test        # red against placeholders, then green
-terraform -chdir=terraform/modules/environment test
-python3 terraform/tests/test_roots.py
 pnpm db:up
-pnpm --filter @chidock/shared run test:integration       # schema and grant tests
-bash scripts/ci/check.sh
-sh scripts/ci/terraform-check.sh
-
-# Milestone 2
-pnpm --filter @chidock/shared add pg@^8 @google-cloud/cloud-sql-connector@^1
-pnpm --filter @chidock/shared add -D @types/pg@^8
-pnpm --filter @chidock/api remove @google-cloud/firestore
-pnpm --filter @chidock/refresh-job remove @google-cloud/firestore
-pnpm --filter @chidock/e2e remove @google-cloud/firestore
-pnpm remove -w firebase-tools
-pnpm test
-pnpm test:integration
-pnpm job:run
-bash terraform/scripts/test-verify-env.sh
-pnpm openapi && git diff --exit-code docs/api/openapi.json
-
-# Milestone 3
-terraform -chdir=terraform/modules/environment test
-python3 terraform/tests/test_state_moves.py
-rg -n -i firestore --glob '!docs/exec-plans/**' --glob '!pnpm-lock.yaml'
-
-# Every milestone
 bash scripts/ci/check.sh
 pnpm build
+pnpm openapi
+git diff --exit-code -- docs/api/openapi.json
+pnpm job:run
+APP_CHECK_ENFORCED=false pnpm dev:api
+```
+
+```sh
 sh scripts/ci/terraform-check.sh
+terraform -chdir=terraform/modules/cloud-sql init -backend=false -input=false
+terraform -chdir=terraform/modules/cloud-sql test
+terraform -chdir=terraform/modules/environment init -backend=false -input=false
+terraform -chdir=terraform/modules/environment test
+python3 terraform/tests/test_roots.py
+python3 terraform/tests/test_state_moves.py
 git diff --check
 ```
 
-### Human steps: Milestone 1
+### Human steps: apply and deploy
 
-1. Install the tools for the schema step. Docker Desktop is already installed; start it before running `pnpm db:up` or the integration tests.
-
-```sh
-brew install libpq cloud-sql-proxy
-```
-
-2. After Milestone 1 merges, apply Terraform. Review the plans first: each environment adds one instance, one database, two users, four project grants, and new Cloud Run environment variables, and destroys nothing.
-
-```sh
-for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; done
-terraform/scripts/apply.sh
-```
-
-3. For each environment, dev first, set the `postgres` password (prompted, never stored in the repository) and run the schema through the Auth Proxy. `psql` prompts for the password.
+1. Install `libpq` and `cloud-sql-proxy` (`brew install libpq cloud-sql-proxy`). Verify the EP-15 delivery configuration is live before merging. Review the dev Terraform plan from the EP-16 checkout and apply it there before merging, since a push to main automatically deploys dev. The plan should add Cloud SQL, its two users and four workload grants, update the Cloud Run environment, and retire legacy storage resources and grants. Station requests may fail until the new images and schema are in place. Use the same steps for prod before manual promotion. There is no required wait between the environments.
 
 ```sh
 ROLL_ENV=dev
-ROLL_PROJECT=$(terraform -chdir=terraform/$ROLL_ENV output -raw project_id)
-ROLL_CONNECTION=$(terraform -chdir=terraform/$ROLL_ENV output -raw database_connection_name)
+terraform -chdir="terraform/$ROLL_ENV" init
+terraform -chdir="terraform/$ROLL_ENV" plan
+terraform -chdir="terraform/$ROLL_ENV" apply
+```
+
+2. Set the built-in `postgres` password interactively, then apply the schema. Start the proxy in a separate terminal and stop it after `psql` completes. The password stays outside the repo and Terraform.
+
+```sh
+ROLL_PROJECT=$(terraform -chdir="terraform/$ROLL_ENV" output -raw project_id)
+ROLL_CONNECTION=$(terraform -chdir="terraform/$ROLL_ENV" output -raw database_connection_name)
 gcloud sql users set-password postgres --instance="chidock-$ROLL_ENV" --project="$ROLL_PROJECT" --prompt-for-password
-cloud-sql-proxy --port 6543 "$ROLL_CONNECTION" &
-"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 \
-  -v api_user="$(terraform -chdir=terraform/$ROLL_ENV output -json database_users | jq -r .api)" \
-  -v refresh_user="$(terraform -chdir=terraform/$ROLL_ENV output -json database_users | jq -r .refresh)" \
-  -f db/schema.sql
-kill %1
 gcloud sql instances describe "chidock-$ROLL_ENV" --project="$ROLL_PROJECT" --format='value(state,databaseVersion,settings.tier)'
+cloud-sql-proxy --port 6543 "$ROLL_CONNECTION"
 ```
 
-Repeat with `ROLL_ENV=prod`. Require `RUNNABLE POSTGRES_18 db-f1-micro` (or the tier recorded in the Decision Log).
-
-### Human steps: Milestone 2
-
-1. Merge Milestone 2. The `deploy-dev` run must pass refresh, smoke, and every end-to-end scenario. Then check the data and run the usual verification:
+With the same `ROLL_ENV` set in the schema terminal:
 
 ```sh
-terraform/scripts/verify-env.sh dev
-terraform -chdir=terraform/dev plan
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 \
+  -v api_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .api)" \
+  -v refresh_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .refresh)" \
+  -f db/schema.sql
 ```
 
-Through the Auth Proxy as in Milestone 1, run `SELECT count(*) FROM snapshots;` (about 1,900), `SELECT count(*) FROM history;` (the baseline plus changes), and `SELECT pg_size_pretty(pg_total_relation_size('history'));`, and record the numbers.
-
-2. Tag the verified commit and watch `promote-prod`; then `terraform/scripts/verify-env.sh prod`, the same row counts in prod, and no-change plans for every root. Wait at least one day before Milestone 3.
-
-### Human steps: Milestone 3
-
-After Milestone 3 merges, apply, confirm Terraform forgot both Firestore databases without destroying them, then delete them. Prod's database has delete protection, which must be turned off first.
+3. After dev's schema is installed, merge the release and watch `deploy-dev`. Review and apply the prod configuration and schema with `ROLL_ENV=prod`, then launch `promote-prod.yml` on main with the verified images. If either workflow reaches smoke before the first scheduled refresh has filled the database, wait for a successful scheduled refresh and rerun that workflow. Run `terraform/scripts/verify-env.sh <dev|prod>` after each successful deployment.
+4. Through the proxy, record `SHOW max_connections;`, the current count from `SELECT count(*) FROM snapshots WHERE fetched_at = (SELECT max(fetched_at) FROM snapshots);`, and `SELECT count(*), pg_size_pretty(pg_total_relation_size('history')) FROM history;`. Confirm the instance reports `RUNNABLE POSTGRES_18 db-f1-micro`.
+5. Confirm the legacy Firestore database is gone in dev. The old prod policy leaves a protected database behind. After prod smoke succeeds, check whether the database still exists, and if so, disable protection and delete it. Then confirm no-change Terraform plans for the environment roots.
 
 ```sh
-terraform/scripts/apply.sh
-for ROLL_ENV in dev prod; do
-  ROLL_PROJECT=$(terraform -chdir=terraform/$ROLL_ENV output -raw project_id)
-  gcloud firestore databases update --database='(default)' --no-delete-protection --project="$ROLL_PROJECT"
-  gcloud firestore databases delete --database='(default)' --project="$ROLL_PROJECT" --quiet
-done
-for ROLL_ROOT in ops dev prod; do terraform -chdir=terraform/$ROLL_ROOT plan; done
+ROLL_PROJECT=$(terraform -chdir=terraform/prod output -raw project_id)
+gcloud firestore databases describe --database='(default)' --project="$ROLL_PROJECT"
+gcloud firestore databases update --database='(default)' --no-delete-protection --project="$ROLL_PROJECT"
+gcloud firestore databases delete --database='(default)' --project="$ROLL_PROJECT"
 ```
 
 ## Validation and Acceptance
 
 Every behavior change starts with a focused test that fails on an assertion; an import, connection, or setup error does not count (`docs/agents/TESTING.md`). Integration tests that cannot reach a database fail, they never skip.
 
-1. **Terraform.** The cloud-sql module test fails on placeholder values, then passes for every fixed setting and both IAM users with the right names. Environment and root tests show the instance per environment, the two Cloud SQL roles on exactly the two runtime accounts, the database variables on each workload with its own user, and, after Milestone 3, no Firestore resource, grant, API, or variable, with the `removed` blocks forgetting rather than destroying.
+1. **Terraform.** The cloud-sql module test fails on placeholder values, then passes for every fixed setting and both IAM users with the right names. Environment and root tests show the instance per environment, the two Cloud SQL roles on exactly the two runtime accounts, the database variables on each workload with its own user, and the planned retirement of the old storage resources, grants, and variables.
 2. **Schema and grants.** The shared schema tests prove every grant in the spec and that rerunning the schema is harmless.
-3. **Writer.** The refresh-job integration tests in Plan of Work step 3 pass; the unit tests prove `historyRows` reaches the `snapshot_written` log and no `bytes` field remains.
+3. **Writer.** The refresh-job integration tests in Plan of Work step 3 pass. The unit test checks the exact `snapshot_written` payload.
 4. **Reads.** The characterization test matches the old selection for the fixture grid; repository integration tests pass; API unit tests pass with the in-memory repository; `docs/api/openapi.json` is unchanged apart from storage wording. A trip, nearby, and station request against a local API with data from `pnpm job:run` returns 200.
 5. **Tooling.** `bash scripts/ci/check.sh` passes locally with the container and in PR CI with the service container; `ci.yml` has no Java step; `rg -n 'firebase-tools|emulators|setup-java'` finds nothing outside plans.
-6. **Live (human evidence).** Dev and prod deploy Milestone 2 with passing verification; row counts and history size are recorded; prod keeps serving through Milestone 3; both Firestore databases are deleted; every `terraform plan` reports `No changes.`.
+6. **Live (human evidence).** Dev and prod deploy with passing verification. Record row counts and history size, confirm both Firestore databases are gone, and verify no-change Terraform plans.
 
 ## Idempotence and Recovery
 
 `db/schema.sql` can be rerun at any time. Terraform applies are repeatable; the instance has deletion protection in prod. Each refresh rewrites every station, so a lost or emptied `snapshots` table heals on the next run; `history` restarts its baseline the same way, and daily backups cover accidental loss.
 
-Before Milestone 3, rolling back to the previous images (`docs/exec-plans/EP-15-github-actions-delivery.md`, Idempotence and Recovery) returns that environment to Firestore, which still exists with its grants and environment defaults; the old refresh image refills it within one interval. After Milestone 3, images older than Milestone 2 cannot run, so roll forward instead. If a Milestone 2 deployment fails in dev, the API's traffic stays on the previous revision; fix forward or restore the job image from the run summary.
+The single cutover retires the old database wiring. An image-only rollback across the storage boundary will not work. Roll forward if the first deployment fails after the cutover. Use the existing image rollback process only for revisions that already use Cloud SQL.
 
 If the schema step fails partway, rerun it. If the `postgres` password is lost, set a new one with the same command. If Terraform shows drift on the instance after Google changes a default, record it and set the value explicitly rather than ignoring the field.
 
@@ -261,7 +243,7 @@ GRANT SELECT, INSERT, UPDATE ON snapshots TO :"refresh_user";
 GRANT INSERT ON history TO :"refresh_user";
 ```
 
-Read queries (`$1` longitude, `$2` latitude; points are always built longitude first; `current` is the newest `fetched_at`, read first in the same transaction):
+Read queries (`$1` longitude, `$2` latitude; `current` is the newest `fetched_at`, read first in the same transaction). The nearest query sorts the current usable rows by spheroid distance and station ID:
 
 ```sql
 SELECT max(fetched_at) AS current FROM snapshots;
@@ -273,12 +255,13 @@ SELECT station_id, name, ST_Y(location::geometry) AS lat, ST_X(location::geometr
        ST_Distance(location, ST_MakePoint($1, $2)::geography) AS meters
 FROM snapshots
 WHERE fetched_at = $3 AND is_renting AND bikes >= $4 AND last_reported >= $5
-ORDER BY location <-> ST_MakePoint($1, $2)::geography, station_id
+ORDER BY meters, station_id COLLATE "C"
 LIMIT $6;
 
--- low-availability fallbacks: usable within 400 m with at least one bike or dock
+-- low-availability fallback: the usable station within 400 m with the most bikes or docks
 ... WHERE fetched_at = $3 AND is_renting AND bikes >= 1 AND last_reported >= $4
       AND ST_DWithin(location, ST_MakePoint($1, $2)::geography, 400)
+    ORDER BY bikes DESC, meters, station_id COLLATE "C" LIMIT 1
 
 -- service area: any current station within 1.5 km
 SELECT EXISTS (SELECT 1 FROM snapshots
@@ -288,7 +271,7 @@ SELECT EXISTS (SELECT 1 FROM snapshots
 SELECT ... FROM snapshots WHERE station_id = $1 AND fetched_at = $2;
 ```
 
-Cloud Run environment after Milestone 3 (values from Terraform):
+Cloud Run environment after the cutover (values from Terraform):
 
 | Variable | API | Refresh job |
 | --- | --- | --- |
@@ -297,20 +280,37 @@ Cloud Run environment after Milestone 3 (values from Terraform):
 | `DATABASE_USER` | `chidock-api@chidock-<env>-ef32.iam` | `chidock-refresh@chidock-<env>-ef32.iam` |
 | `GCP_PROJECT_ID` | the environment project (App Check) | removed |
 
-Expected `snapshot_written` log fields: `event`, `stationCount`, `historyRows`, `fetchedAt`, `durationMs`, `stats`. Coordinates, SQL text, and parameters never appear in logs.
+The `snapshot_written` log includes `event`, `stationCount`, `fetchedAt`, `durationMs`, and `stats`. Coordinates, SQL text, and parameters never appear in logs.
 
 Cost (spec, per environment per month): instance about $7.67, 10 GB SSD about $1.70, backups under $0.50, same-region traffic free; each extra GB of history about $0.17. `db-f1-micro` has no SLA; `db-g1-small` is about $26.
 
-References to check during implementation: [Cloud SQL IAM authentication](https://docs.cloud.google.com/sql/docs/postgres/iam-authentication), [Node.js connector](https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector), [Cloud SQL database versions](https://docs.cloud.google.com/sql/docs/postgres/db-versions), [PostGIS image tags](https://hub.docker.com/r/postgis/postgis/), [GitHub Actions service containers](https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers).
+Google documents PostgreSQL 18 with PostGIS 3.6.0 and a default of 25 connections for the smallest memory class. The local `postgis/postgis:18-3.6` image reported PostgreSQL 18.6 and PostGIS 3.6.4. Installed `pg` and `@types/pg` are 8.23.1, and the Node.js Cloud SQL connector is 1.12.1. [Extensions](https://docs.cloud.google.com/sql/docs/postgres/extensions), [instance settings](https://docs.cloud.google.com/sql/docs/postgres/instance-settings), [connection limit defaults](https://docs.cloud.google.com/sql/docs/postgres/flags), [Node.js connector](https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector).
 
-Authoring validation (2026-12-06) is recorded in the plan index revision note. During implementation, record red and green output, installed versions (`pg`, the connector, the PostGIS image tag, Cloud SQL's PostGIS version), and the human evidence: plan summaries, instance state, row counts, history size, run IDs, and no-change plans. Never record passwords, tokens, coordinates, or search text.
+Local validation on 2026-12-11:
+
+- The Cloud SQL Terraform tests failed on the placeholder version, tier, and IAM users, then passed both scenarios. All 25 environment module checks, 23 root checks, and 5 state-transition and style checks passed. All five Terraform roots validated without a backend.
+- The API distance-order test failed with the two nearly tied station IDs reversed, then passed after using the reported distance for ranking. The idle connection error test failed with an uncaught pool event, then passed after registering an error handler. The schema grants, writer, and original selection cases have passing integration evidence. A pre-implementation assertion failure was not observed for every case.
+- `bash scripts/ci/check.sh` passed lint, typecheck, 753 unit tests, 15 PostGIS integration tests, and the shell fixture checks. The final API integration rerun passed with assertion coverage for the 60-minute boundary and 0.5 percent distance tolerance. `pnpm build` passed, and regenerating OpenAPI produced no change.
+- The first local `pnpm job:run` wrote 2,088 station rows and 2,088 baseline history rows. A second live-feed run wrote 2,088 current rows and 123 history rows. Local nearby, station lookup, and trip calls each returned 200 with a snapshot age of 1 second.
+- For scheduled refresh delivery, a credential-free workflow check first failed because dev still executed the job. It then passed for both workflows and confirmed the job update and smoke gates remain in place. Both workflows passed `actionlint`. The 70 e2e unit tests cover acceptance at 300 and 600 seconds and rejection at 601 seconds. The safe e2e wrapper checks passed.
+
+On 2026-12-12, the focused log test failed because the event still included `historyRows`, and the focused writer test failed because `write()` still returned an object. After the change, all 47 refresh-job unit tests, all five local PostGIS writer tests, and the package type check passed.
+
+On 2026-12-12 the root `.env.example` was added; it matches the local script and test defaults. `git check-ignore -v .env.example` matches only the `!/.env.example` exception, and `.env` is still ignored.
+
+Review fixes on 2026-12-12:
+
+- The recorded integration grid (8 cases) passed against the old upper-bound SQL, then again with the 5 other repository tests after the query changed to sort by `ST_Distance` (13 passed both times).
+- Red: three new `selectTrip` tests failed with `expected [AsyncFunction] to deeply equal { kind: 'outside', … }` (and the walk and ride equivalents); `loadDatabaseConfig` failed with `expected Error: DATABASE_URL is not allowed on Clo… to be an instance of ConfigError`; the server test failed because the log event was `startup_failed`, not `config_invalid`; the shared entry-point test failed with `expected undefined to be defined` for `compareIds`. All passed after the change.
+
+Record the deployed evidence here after the human rollout: plan summaries, instance state, row counts, history size, workflow run IDs, and no-change plans.
 
 ## Interfaces and Dependencies
 
 - **Earlier plans:** EP-15 (`deploy-dev.yml`, `promote-prod.yml`, deployer grants, `run-deployed-e2e.sh`), EP-12 (`@chidock/e2e`), EP-08 (`verify-env.sh`), EP-07 and EP-13 (environment module and roots), EP-01 to EP-04 (shared domain, job, API).
-- **Shared (`@chidock/shared`):** `interface Snapshot { fetchedAt: Date; stations: CompactStation[] }`; `snapshotAgeSeconds(fetchedAt: Date, now: Date): number`; `isSnapshotStale(fetchedAt: Date, now: Date): boolean`; `interface SelectionCandidates { nearest: NearbyStation | null; nearby: NearbyStation[] }`; `chooseSelection(mode: StationMode, candidates: SelectionCandidates): Selection | null`; `availableCount` and `isUsable` unchanged. `@chidock/shared/db`: `enum DatabaseAuth { Iam = 'iam', Password = 'password' }`; `loadDatabaseSettings(env): DatabaseSettings`; `createPool(settings: DatabaseSettings, options: { max: number }): Promise<DatabasePool>` with `interface DatabasePool { pool: pg.Pool; close(): Promise<void> }`. `@chidock/shared/testing`: `createTestDatabase(): Promise<TestDatabase>`. `@chidock/shared/mobile` unchanged.
-- **API:** `interface StationReader { nearby(query): Promise<NearbyStation[]>; selectionCandidates(query): Promise<SelectionCandidates>; inServiceArea(point: LatLng): Promise<boolean>; byId(id: string): Promise<CompactStation | null> }`; `interface StationRepository { read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T> }`; `PostgresStationRepository`. Error code `SNAPSHOT_UNAVAILABLE` and response shapes unchanged.
-- **Refresh job:** `interface SnapshotWriter { write(snapshot: Snapshot): Promise<{ historyRows: number }>; close(): Promise<void> }`; `PostgresSnapshotWriter`.
+- **Shared (`@chidock/shared`):** `interface Snapshot { fetchedAt: Date; stations: CompactStation[] }`; `snapshotAgeSeconds(fetchedAt: Date, now: Date): number`; `isSnapshotStale(fetchedAt: Date, now: Date): boolean`; `interface SelectionCandidates { nearest: NearbyStation | null; lowAvailability: NearbyStation | null }`; `chooseSelection(mode: StationMode, candidates: SelectionCandidates): Selection | null`; `compareIds` exported; `availableCount` and `isUsable` unchanged. `@chidock/shared/db`: `enum DatabaseAuth { Iam = 'iam', Password = 'password' }`; `loadDatabaseSettings(env): DatabaseSettings`; `createPool(settings: DatabaseSettings, options: { max: number }): Promise<DatabasePool>` with `interface DatabasePool { pool: pg.Pool; close(): Promise<void> }`. `@chidock/shared/testing`: `createTestDatabase(): Promise<TestDatabase>`. `@chidock/shared/mobile` unchanged.
+- **API:** `interface SelectionQuery { point: LatLng; mode: StationMode; min: number; now: Date }` and `interface NearbyQuery extends SelectionQuery { limit: number }`; `interface StationReader { nearby(query: NearbyQuery): Promise<NearbyStation[]>; selectionCandidates(query: SelectionQuery): Promise<SelectionCandidates>; inServiceArea(point: LatLng): Promise<boolean>; byId(id: string): Promise<CompactStation | null> }`; `interface StationRepository { read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T> }`; `PostgresStationRepository`; `enum TripPlanKind { Outside = 'outside', Walk = 'walk', Ride = 'ride' }`, `type TripPlan`, `selectTrip(endpoints, reader): Promise<TripPlan>`, and `routeTrip(plan, maps): Promise<TripResult>`; `loadDatabaseConfig(env): DatabaseSettings` in `src/config.ts`. Test helpers export `InMemoryStationRepository`, and `buildTestApp` takes `stationRepository`. Error code `SNAPSHOT_UNAVAILABLE` and response shapes unchanged.
+- **Refresh job:** `interface SnapshotWriter { write(snapshot: Snapshot): Promise<void>; close(): Promise<void> }` and its implementation, `PostgresSnapshotWriter`.
 - **Environment variables:** `DATABASE_INSTANCE`, `DATABASE_USER`, `DATABASE_NAME`, or locally `DATABASE_URL`; `TEST_DATABASE_URL` for integration tests. Removed: `SNAPSHOT_STORE`, `SNAPSHOT_WRITER`, `SNAPSHOT_FILE`, and the job's `GCP_PROJECT_ID`.
 - **Database:** instance `chidock-<env>` (`POSTGRES_18`, `db-f1-micro`, `us-central1`), database `chidock`, tables `snapshots` and `history`, index `snapshots_location_idx`, IAM users `chidock-api@<project>.iam` and `chidock-refresh@<project>.iam`, admin `postgres`. File `db/schema.sql`; script `db/local.sh up|down|psql`; root scripts `db:up`, `db:down`, `db:psql`.
 - **Terraform:** module `terraform/modules/cloud-sql` (outputs `connection_name`, `instance_name`, `database_name`, `iam_user_names`); environment variable `database_deletion_protection`; environment and root outputs `database_connection_name`, `database_name`, `database_users`. Runtime roles `roles/cloudsql.client` and `roles/cloudsql.instanceUser`. Removed: `terraform/modules/firestore`, `firestore_delete_protection`, the `datastore` grants, and `firestore.googleapis.com` from the managed list.

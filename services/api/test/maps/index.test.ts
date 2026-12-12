@@ -6,7 +6,7 @@ import { createMapsProvider } from '../../src/maps/index.js';
 import { TransportType } from '../../src/maps/types.js';
 import { captureLogger } from '../helpers.js';
 
-const BASE_ENV = { SNAPSHOT_STORE: 'file', APP_CHECK_ENFORCED: 'false' };
+const BASE_ENV = { APP_CHECK_ENFORCED: 'false' };
 
 describe('createMapsProvider', () => {
   it('builds the cached fake provider by default', async () => {

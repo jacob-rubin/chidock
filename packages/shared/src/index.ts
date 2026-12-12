@@ -1,3 +1,4 @@
+export { compareIds } from './compare.js';
 export {
   GbfsEnvelopeSchema,
   GbfsParseError,
@@ -22,25 +23,19 @@ export {
   SelectionWarning,
   StationMode,
   availableCount,
-  checkServiceArea,
+  chooseSelection,
   isUsable,
-  nearbyStations,
-  selectStation,
   type NearbyStation,
   type Selection,
+  type SelectionCandidates,
 } from './selection.js';
 export {
   STALE_SNAPSHOT_SECONDS,
-  SnapshotJsonSchema,
-  defaultSnapshotFilePath,
   isSnapshotStale,
-  parseSnapshot,
-  serializeSnapshot,
   snapshotAgeSeconds,
-  snapshotDocumentId,
+  CompactStationSchema,
   type CompactStation,
   type Snapshot,
-  type SnapshotJson,
 } from './snapshot.js';
 
 /** @deprecated placeholder from EP-00; EP-02 and EP-03 delete the service tests that import it. */

@@ -7,13 +7,16 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:integration": "firebase --config ../../firebase.json emulators:exec --only firestore --project demo-chidock \"vitest run --config vitest.integration.config.ts\"",
-    "start:local": "node --conditions=@chidock/source --import tsx src/main.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "start:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/main.ts'",
     "start": "node dist/main.js"
   },
   "dependencies": {
     "@chidock/shared": "workspace:*",
-    "@google-cloud/firestore": "^9.3.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
   }
 }

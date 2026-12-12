@@ -16,11 +16,11 @@ import { createMapsProvider } from './maps/index.js';
 import type { MapsProvider } from './maps/types.js';
 import { healthRoutes } from './routes/health.js';
 import { v1Routes } from './routes/v1/index.js';
-import type { SnapshotStore } from './snapshot/store.js';
+import type { StationRepository } from './stations/repository.js';
 
 export interface AppDeps {
   config: ApiConfig;
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   appCheck: AppCheckVerifier;
   /** Defaults to the provider MAPS_PROVIDER selects, logging through the app's logger. */
   maps?: MapsProvider;
@@ -64,7 +64,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(v1Routes, {
     prefix: '/v1',
     config,
-    snapshotStore: deps.snapshotStore,
+    stationRepository: deps.stationRepository,
     maps: deps.maps ?? createMapsProvider(config, app.log),
     appCheck: deps.appCheck,
     now: deps.now ?? (() => new Date()),

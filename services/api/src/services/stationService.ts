@@ -1,13 +1,13 @@
-import { nearbyStations, type StationMode } from '@chidock/shared';
+import type { StationMode } from '@chidock/shared';
 import type { FastifyBaseLogger } from 'fastify';
 
 import { ApiError, ErrorCode } from '../errors.js';
 import { toSnapshotMeta, toStationDto } from '../presenters.js';
 import type { SnapshotMeta, StationDto } from '../schemas.js';
-import { requireSnapshot, type SnapshotStore } from '../snapshot/store.js';
+import { readStationData, type StationRepository } from '../stations/repository.js';
 
 export interface StationServiceDeps {
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   now: () => Date;
 }
 
@@ -43,37 +43,34 @@ export interface StationService {
   ): Promise<StationLookupResult>;
 }
 
-export function createStationService({ snapshotStore, now }: StationServiceDeps): StationService {
+export function createStationService({
+  stationRepository,
+  now,
+}: StationServiceDeps): StationService {
   return {
     async findNearby({ lat, lng, mode, min, limit }, log) {
-      const snapshot = await requireSnapshot(snapshotStore, log);
       const at = now();
-      const nowSeconds = Math.floor(at.getTime() / 1000);
-      const stations = nearbyStations(
-        mode,
-        { lat, lng },
-        min,
-        snapshot.stations,
-        nowSeconds,
-        limit,
-      );
-      return {
-        stations: stations.map(({ station, distanceMeters }) =>
-          toStationDto(station, { distanceMeters, mode, min, now: at }),
-        ),
-        snapshot: toSnapshotMeta(snapshot, at),
-      };
+      return readStationData(stationRepository, log, async (reader, fetchedAt) => {
+        const stations = await reader.nearby({ point: { lat, lng }, mode, min, limit, now: at });
+        return {
+          stations: stations.map(({ station, distanceMeters }) =>
+            toStationDto(station, { distanceMeters, mode, min, now: at }),
+          ),
+          snapshot: toSnapshotMeta(fetchedAt, at),
+        };
+      });
     },
 
     async getStation(id, { mode, min }, log) {
-      const snapshot = await requireSnapshot(snapshotStore, log);
-      const station = snapshot.stations.find((s) => s.id === id);
-      if (!station) throw new ApiError(404, ErrorCode.StationNotFound, 'Station not found');
       const at = now();
-      return {
-        station: mode ? toStationDto(station, { mode, min, now: at }) : toStationDto(station),
-        snapshot: toSnapshotMeta(snapshot, at),
-      };
+      return readStationData(stationRepository, log, async (reader, fetchedAt) => {
+        const station = await reader.byId(id);
+        if (!station) throw new ApiError(404, ErrorCode.StationNotFound, 'Station not found');
+        return {
+          station: mode ? toStationDto(station, { mode, min, now: at }) : toStationDto(station),
+          snapshot: toSnapshotMeta(fetchedAt, at),
+        };
+      });
     },
   };
 }

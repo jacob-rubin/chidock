@@ -59,7 +59,7 @@ variables {
   alert_email                     = "alerts@example.com"
   appcheck_smoke_owner_email      = "owner@example.com"
   api_max_instances               = 2
-  firestore_delete_protection     = false
+  database_deletion_protection    = false
   apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"
 }
 
@@ -74,7 +74,7 @@ run "creates_environment_identities_and_apis" {
     error_message = "Create the three runtime accounts and the App Check signer in the environment project."
   }
   assert {
-    condition     = toset(keys(module.apis.services)) == toset(["run.googleapis.com", "firestore.googleapis.com", "cloudscheduler.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com", "firebase.googleapis.com", "firebaseappcheck.googleapis.com"])
+    condition     = toset(keys(module.apis.services)) == toset(["run.googleapis.com", "sqladmin.googleapis.com", "cloudscheduler.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com", "firebase.googleapis.com", "firebaseappcheck.googleapis.com"])
     error_message = "Enable the eight environment APIs without taking ownership of bootstrap APIs."
   }
 }
@@ -82,25 +82,25 @@ run "creates_environment_identities_and_apis" {
 run "grants_only_the_required_environment_roles" {
   assert {
     condition = {
-      api_datastore_viewer = {
-        project = google_project_iam_member.api_datastore_viewer.project
-        role    = google_project_iam_member.api_datastore_viewer.role
-        member  = google_project_iam_member.api_datastore_viewer.member
+      api_cloudsql_client = {
+        project = google_project_iam_member.api_cloudsql_client.project
+        role    = google_project_iam_member.api_cloudsql_client.role
+        member  = google_project_iam_member.api_cloudsql_client.member
       }
-      refresh_datastore_user = {
-        project = google_project_iam_member.refresh_datastore_user.project
-        role    = google_project_iam_member.refresh_datastore_user.role
-        member  = google_project_iam_member.refresh_datastore_user.member
+      api_cloudsql_instance_user = {
+        project = google_project_iam_member.api_cloudsql_instance_user.project
+        role    = google_project_iam_member.api_cloudsql_instance_user.role
+        member  = google_project_iam_member.api_cloudsql_instance_user.member
       }
-      deployer_run_developer = {
-        project = google_project_iam_member.deployer_run_developer.project
-        role    = google_project_iam_member.deployer_run_developer.role
-        member  = google_project_iam_member.deployer_run_developer.member
+      refresh_cloudsql_client = {
+        project = google_project_iam_member.refresh_cloudsql_client.project
+        role    = google_project_iam_member.refresh_cloudsql_client.role
+        member  = google_project_iam_member.refresh_cloudsql_client.member
       }
-      deployer_e2e_firestore_viewer = {
-        project = google_project_iam_member.deployer_e2e_firestore_viewer[0].project
-        role    = google_project_iam_member.deployer_e2e_firestore_viewer[0].role
-        member  = google_project_iam_member.deployer_e2e_firestore_viewer[0].member
+      refresh_cloudsql_instance_user = {
+        project = google_project_iam_member.refresh_cloudsql_instance_user.project
+        role    = google_project_iam_member.refresh_cloudsql_instance_user.role
+        member  = google_project_iam_member.refresh_cloudsql_instance_user.member
       }
       appcheck_signer_admin = {
         project = google_project_iam_member.appcheck_signer_admin.project
@@ -108,13 +108,13 @@ run "grants_only_the_required_environment_roles" {
         member  = google_project_iam_member.appcheck_signer_admin.member
       }
       } == {
-      api_datastore_viewer          = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_datastore_user        = { project = "chidock-dev-abcd", role = "roles/datastore.user", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      deployer_run_developer        = { project = "chidock-dev-abcd", role = "roles/run.developer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_e2e_firestore_viewer = { project = "chidock-dev-abcd", role = "roles/datastore.viewer", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      appcheck_signer_admin         = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
+      api_cloudsql_client            = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
+      api_cloudsql_instance_user     = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
+      refresh_cloudsql_client        = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
+      refresh_cloudsql_instance_user = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
+      appcheck_signer_admin          = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
     }
-    error_message = "API reads Firestore, only refresh writes it, the deployer deploys Run and reads Firestore for e2e in dev, and only the signer mints App Check tokens."
+    error_message = "Both runtime accounts and only those accounts can connect as their own IAM database users."
   }
   assert {
     condition = {
@@ -189,28 +189,30 @@ run "forwards_outputs" {
       output.appcheck_smoke_service_account == "appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" &&
       output.scheduler_job_name == "station-refresh-every-minute" &&
       output.apple_maps_secret_id == module.apple_maps_key.secret_id &&
-      output.region == "us-central1"
+      output.region == "us-central1" &&
+      output.database_connection_name == module.cloud_sql.connection_name &&
+      output.database_name == "chidock" &&
+      output.database_users == { api = "chidock-api@chidock-dev-abcd.iam", refresh = "chidock-refresh@chidock-dev-abcd.iam" }
     )
     error_message = "Expose the environment outputs that delivery, verification, and runbooks read."
   }
 }
 
-run "prod_verification_gets_no_firestore_access" {
+run "prod_database_is_protected" {
   variables {
     env                            = "prod"
     deployer_service_account_email = "github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
     api_max_instances              = 5
+    database_deletion_protection   = true
   }
   assert {
     condition = (
-      length(google_project_iam_member.deployer_e2e_firestore_viewer) == 0 &&
-      google_project_iam_member.api_datastore_viewer.role == "roles/datastore.viewer" &&
-      google_project_iam_member.refresh_datastore_user.role == "roles/datastore.user" &&
+      module.cloud_sql.instance_name == "chidock-prod" &&
       google_project_iam_member.appcheck_signer_admin.role == "roles/firebaseappcheck.admin" &&
       google_project_iam_member.deployer_run_developer.role == "roles/run.developer" &&
       google_project_iam_member.deployer_run_developer.member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
     )
-    error_message = "Prod runs no e2e suite, so its deployer gets no Firestore grant, and it still deploys as the prod deployer."
+    error_message = "Prod retains separate database access and deploys as the prod deployer."
   }
   assert {
     condition     = module.cloud_run.api.max_instances == 5

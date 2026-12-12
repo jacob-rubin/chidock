@@ -1,6 +1,16 @@
 import { Writable } from 'node:stream';
 
-import type { CompactStation, Snapshot } from '@chidock/shared';
+import {
+  availableCount,
+  compareIds,
+  haversineMeters,
+  isUsable,
+  NEAR_RADIUS_METERS,
+  SERVICE_AREA_RADIUS_METERS,
+  type CompactStation,
+  type NearbyStation,
+  type Snapshot,
+} from '@chidock/shared';
 import {
   FIXTURE_NOW,
   FIXTURE_NOW_SECONDS,
@@ -16,16 +26,64 @@ import { buildApp } from '../src/app.js';
 import { loadConfig, type ApiConfig } from '../src/config.js';
 import { loggerOptions } from '../src/logging.js';
 import type { MapsProvider } from '../src/maps/types.js';
-import type { SnapshotStore } from '../src/snapshot/store.js';
+import {
+  StationRepositoryError,
+  type SelectionQuery,
+  type StationReader,
+  type StationRepository,
+} from '../src/stations/repository.js';
 
 export const VALID_TOKEN = 'valid-app-check-token-7f3a';
 export const AUTH = { 'x-firebase-appcheck': VALID_TOKEN };
 
-export class InMemorySnapshotStore implements SnapshotStore {
+const byDistanceThenId = (a: NearbyStation, b: NearbyStation): number =>
+  a.distanceMeters - b.distanceMeters || compareIds(a.station.id, b.station.id);
+
+/** A unit-test fixture; the PostGIS integration tests check the SQL against recorded values. */
+export function readerForSnapshot(snapshot: Snapshot): StationReader {
+  const nearby = (query: SelectionQuery, min: number): NearbyStation[] => {
+    const nowSeconds = Math.floor(query.now.getTime() / 1000);
+    return snapshot.stations
+      .filter((station) => isUsable(station, query.mode, nowSeconds))
+      .filter((station) => availableCount(station, query.mode) >= min)
+      .map((station) => ({ station, distanceMeters: haversineMeters(query.point, station) }))
+      .sort(byDistanceThenId);
+  };
+  return {
+    async nearby(query) {
+      return nearby(query, query.min).slice(0, query.limit);
+    },
+    async selectionCandidates(query) {
+      const nearest = nearby(query, query.min)[0] ?? null;
+      if (nearest && nearest.distanceMeters <= NEAR_RADIUS_METERS) {
+        return { nearest, lowAvailability: null };
+      }
+      const lowAvailability = nearby(query, 1)
+        .filter((candidate) => candidate.distanceMeters <= NEAR_RADIUS_METERS)
+        .sort(
+          (a, b) =>
+            availableCount(b.station, query.mode) - availableCount(a.station, query.mode) ||
+            byDistanceThenId(a, b),
+        )[0];
+      return { nearest, lowAvailability: lowAvailability ?? null };
+    },
+    async inServiceArea(point) {
+      return snapshot.stations.some(
+        (station) => haversineMeters(point, station) <= SERVICE_AREA_RADIUS_METERS,
+      );
+    },
+    async byId(id) {
+      return snapshot.stations.find((station) => station.id === id) ?? null;
+    },
+  };
+}
+
+export class InMemoryStationRepository implements StationRepository {
   constructor(public snapshot: Snapshot | null = null) {}
 
-  getLatest(): Promise<Snapshot | null> {
-    return Promise.resolve(this.snapshot);
+  async read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T> {
+    if (!this.snapshot) throw new StationRepositoryError('No current station snapshot');
+    return work(readerForSnapshot(this.snapshot), this.snapshot.fetchedAt);
   }
 }
 
@@ -100,14 +158,14 @@ export class LogCapture extends Writable {
 /** A logger configured like the app's, writing to memory. */
 export function captureLogger(): { log: FastifyBaseLogger; logs: LogCapture } {
   const logs = new LogCapture();
-  const config = loadConfig({ SNAPSHOT_STORE: 'file', APP_CHECK_ENFORCED: 'false' });
+  const config = loadConfig({ APP_CHECK_ENFORCED: 'false' });
   return { log: Fastify({ logger: loggerOptions(config, logs) }).log, logs };
 }
 
 export interface TestAppOptions {
   env?: Record<string, string>;
   snapshot?: Snapshot | null;
-  snapshotStore?: SnapshotStore;
+  stationRepository?: StationRepository;
   /** Defaults to the app's cached fake provider. */
   maps?: MapsProvider;
   appCheck?: AppCheckVerifier;
@@ -125,18 +183,19 @@ export async function buildTestApp(options: TestAppOptions = {}): Promise<TestAp
   const config = loadConfig({
     GCP_PROJECT_ID: 'demo-chidock',
     APP_CHECK_ENFORCED: 'true',
-    SNAPSHOT_STORE: 'file',
     APP_VERSION: 'test-version',
     ...options.env,
   });
   const logs = new LogCapture();
   const appCheck = options.appCheck ?? new StaticAppCheckVerifier([VALID_TOKEN]);
-  const snapshotStore =
-    options.snapshotStore ??
-    new InMemorySnapshotStore(options.snapshot === undefined ? testSnapshot() : options.snapshot);
+  const stationRepository =
+    options.stationRepository ??
+    new InMemoryStationRepository(
+      options.snapshot === undefined ? testSnapshot() : options.snapshot,
+    );
   const app = await buildApp({
     config,
-    snapshotStore,
+    stationRepository,
     maps: options.maps,
     appCheck,
     now: options.now ?? (() => FIXTURE_NOW),

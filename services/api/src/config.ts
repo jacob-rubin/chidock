@@ -1,13 +1,8 @@
-import { defaultSnapshotFilePath } from '@chidock/shared';
+import { loadDatabaseSettings, type DatabaseSettings } from '@chidock/shared/db';
 import { z } from 'zod';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
-}
-
-export enum SnapshotStoreKind {
-  Firestore = 'firestore',
-  File = 'file',
 }
 
 export enum MapsProviderKind {
@@ -37,8 +32,6 @@ const EnvSchema = z
       .default('true')
       .transform((v) => v === 'true'),
     MAPS_PROVIDER: z.enum(MapsProviderKind).default(MapsProviderKind.Fake),
-    SNAPSHOT_STORE: z.enum(SnapshotStoreKind).default(SnapshotStoreKind.Firestore),
-    SNAPSHOT_FILE: z.string().default(() => defaultSnapshotFilePath()),
     APPLE_MAPS_TEAM_ID: optionalString,
     APPLE_MAPS_KEY_ID: optionalString,
     APPLE_MAPS_KEY_SECRET: optionalString,
@@ -51,7 +44,7 @@ const EnvSchema = z
       if (env[name] === undefined)
         ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
     };
-    if (env.SNAPSHOT_STORE === SnapshotStoreKind.Firestore || env.APP_CHECK_ENFORCED) {
+    if (env.APP_CHECK_ENFORCED) {
       requireVar('GCP_PROJECT_ID');
     }
     if (env.MAPS_PROVIDER === MapsProviderKind.Apple) {
@@ -76,4 +69,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError(`Invalid or missing configuration: ${names.join(', ')}`);
   }
   return result.data;
+}
+
+export function loadDatabaseConfig(
+  env: Record<string, string | undefined> = process.env,
+): DatabaseSettings {
+  try {
+    return loadDatabaseSettings(env);
+  } catch (error) {
+    throw new ConfigError(error instanceof Error ? error.message : 'Invalid database settings', {
+      cause: error,
+    });
+  }
 }

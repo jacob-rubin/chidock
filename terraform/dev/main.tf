@@ -49,7 +49,7 @@ module "environment" {
   alert_email                     = var.alert_email
   appcheck_smoke_owner_email      = var.appcheck_smoke_owner_email
   api_max_instances               = 2
-  firestore_delete_protection     = false
+  database_deletion_protection    = false
   refresh_interval_minutes        = 5
   snapshot_stale_after_seconds    = 900
   refresh_failure_window_seconds  = 1200

@@ -71,13 +71,13 @@ describe('toSnapshotMeta', () => {
   const at = (seconds: number) => new Date(snapshot.fetchedAt.getTime() + seconds * 1000);
 
   it('reports fetch time and age', () => {
-    const meta = toSnapshotMeta(snapshot, at(41.9));
+    const meta = toSnapshotMeta(snapshot.fetchedAt, at(41.9));
     expect(meta).toEqual({ fetchedAt: '2026-10-14T15:02:07.311Z', ageSeconds: 41, stale: false });
     expect(SnapshotMetaSchema.parse(meta)).toEqual(meta);
   });
 
   it('is stale only above 600 seconds', () => {
-    expect(toSnapshotMeta(snapshot, at(600)).stale).toBe(false);
-    expect(toSnapshotMeta(snapshot, at(601)).stale).toBe(true);
+    expect(toSnapshotMeta(snapshot.fetchedAt, at(600)).stale).toBe(false);
+    expect(toSnapshotMeta(snapshot.fetchedAt, at(601)).stale).toBe(true);
   });
 });

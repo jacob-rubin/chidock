@@ -4,16 +4,12 @@ import { FailureCode } from '../../src/failure.js';
 import {
   errorCode,
   validateHealth,
-  validateHistoryMeta,
-  validateLatestDocument,
   validateNearby,
   validatePlaces,
   validateStationResponse,
   validateTrip,
 } from '../../src/shapes.js';
 import { caughtSync, nearbyBody, snapshotMeta, station, stationBody } from './helpers.js';
-
-const NOW = new Date('2026-11-07T18:01:00.000Z');
 
 function code(run: () => unknown): string {
   return caughtSync(run).message;
@@ -54,35 +50,6 @@ function tripWalk(overrides: Record<string, unknown> = {}): Record<string, unkno
   });
 }
 
-function compactStation(index: number, overrides: Record<string, unknown> = {}) {
-  return {
-    id: `s${index}`,
-    name: `Station ${index}`,
-    lat: 41.88,
-    lng: -87.63,
-    capacity: 15,
-    bikes: 5,
-    ebikes: 1,
-    docks: 10,
-    renting: true,
-    returning: true,
-    lastReported: 1_794_000_000,
-    ...overrides,
-  };
-}
-
-function latestDocument(overrides: Record<string, unknown> = {}, count = 1500) {
-  const stations = Array.from({ length: count }, (_, i) => compactStation(i));
-  return {
-    schemaVersion: 1,
-    fetchedAt: { toDate: () => new Date('2026-11-07T18:00:00.000Z') },
-    feedLastUpdated: 1_794_000_000,
-    stationCount: stations.length,
-    stations,
-    ...overrides,
-  };
-}
-
 describe('validateHealth', () => {
   it('accepts ok with a version and rejects anything else', () => {
     expect(validateHealth({ ok: true, version: 'abc' })).toEqual({ ok: true, version: 'abc' });
@@ -94,6 +61,12 @@ describe('validateHealth', () => {
 describe('validateNearby', () => {
   it('accepts fresh, sorted stations that meet the threshold', () => {
     expect(validateNearby(nearbyBody()).stations.map((s) => s.id)).toEqual(['s1', 's2']);
+  });
+
+  it.each([300, 600])('accepts scheduled station data that is %i seconds old', (ageSeconds) => {
+    expect(validateNearby(nearbyBody(undefined, { ageSeconds })).snapshot.ageSeconds).toBe(
+      ageSeconds,
+    );
   });
 
   it.each([
@@ -176,43 +149,6 @@ describe('validatePlaces', () => {
     ['a missing address field', { places: [{ name: 'x', lat: 1, lng: 1 }] }],
   ])('rejects %s', (_name, body) => {
     expect(code(() => validatePlaces(body))).toBe(FailureCode.InvalidBody);
-  });
-});
-
-describe('validateLatestDocument', () => {
-  it('returns the snapshot time and count', () => {
-    expect(validateLatestDocument(latestDocument(), NOW)).toEqual({
-      fetchedAt: new Date('2026-11-07T18:00:00.000Z'),
-      stationCount: 1500,
-    });
-  });
-
-  it.each([
-    ['a different schema version', latestDocument({ schemaVersion: 2 })],
-    ['a string fetchedAt', latestDocument({ fetchedAt: '2026-11-07T18:00:00.000Z' })],
-    ['a count that differs from the stations', latestDocument({ stationCount: 1501 })],
-    ['too few stations', latestDocument({}, 1499)],
-    ['a malformed station', latestDocument({ stations: [compactStation(0, { lat: 95 })] }, 1)],
-  ])('rejects %s', (_name, data) => {
-    expect(code(() => validateLatestDocument(data, NOW))).toBe(FailureCode.InvalidBody);
-  });
-
-  it('rejects a snapshot older than 600 seconds', () => {
-    expect(
-      code(() => validateLatestDocument(latestDocument(), new Date('2026-11-07T18:10:01.000Z'))),
-    ).toBe(FailureCode.SnapshotStale);
-  });
-});
-
-describe('validateHistoryMeta', () => {
-  const latest = { fetchedAt: new Date('2026-11-07T18:00:00.000Z'), stationCount: 1500 };
-
-  it('requires a history copy with the same count', () => {
-    expect(() => validateHistoryMeta({ stationCount: 1500 }, latest)).not.toThrow();
-    expect(code(() => validateHistoryMeta(null, latest))).toBe(FailureCode.HistoryMissing);
-    expect(code(() => validateHistoryMeta({ stationCount: 1499 }, latest))).toBe(
-      FailureCode.HistoryMissing,
-    );
   });
 });
 

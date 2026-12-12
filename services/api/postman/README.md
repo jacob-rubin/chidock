@@ -2,10 +2,10 @@
 
 `chidock-api.postman_collection.json` exercises `GET /health` and the four `/v1` endpoints, including their main error cases, with a test on every request. Two environments point it at an API:
 
-| Environment | File | API | App Check |
-| --- | --- | --- | --- |
-| ChiDock local | `local.postman_environment.json` | `http://localhost:8080` | off |
-| ChiDock dev | `dev.postman_environment.json` | the deployed dev API | required |
+| Environment   | File                             | API                     | App Check |
+| ------------- | -------------------------------- | ----------------------- | --------- |
+| ChiDock local | `local.postman_environment.json` | `http://localhost:8080` | off       |
+| ChiDock dev   | `dev.postman_environment.json`   | the deployed dev API    | required  |
 
 Requests use fixed public landmarks: the Loop as the center, Navy Pier as the trip destination, and the place search `Union Station`.
 
@@ -14,8 +14,9 @@ Requests use fixed public landmarks: the Loop as the center, Navy Pier as the tr
 Start a local API from a fresh station snapshot, then run the collection (three terminals, from the repo root):
 
 ```sh
-SNAPSHOT_WRITER=file pnpm job:run
-APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api
+pnpm db:up
+pnpm job:run
+APP_CHECK_ENFORCED=false pnpm dev:api
 pnpm postman
 ```
 

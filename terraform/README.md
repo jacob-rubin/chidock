@@ -123,7 +123,7 @@ Artifact Registry keeps mutable tags with three cleanup policies: untagged versi
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for PostgreSQL instance and database, two IAM database users, the API service, refresh job, scheduler, runtime identities, App Check signer, Apple Maps secret, Firebase registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for PostgreSQL instance and database, IAM database users for the two workloads and for the owner's Google account, the API service, refresh job, scheduler, runtime identities, App Check signer, Apple Maps secret, Firebase registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -196,6 +196,34 @@ Run the schema from another terminal with the same `ROLL_ENV`. Stop the proxy af
 ```
 
 Use `ROLL_ENV=prod` for production. Install the schema before deploying the images that use Cloud SQL. For the first cutover, follow the [EP-16 human steps](../docs/exec-plans/EP-16-cloud-sql-storage.md#human-steps-apply-and-deploy) for rollout order, row counts, and legacy database retirement.
+
+### Signing in to Cloud SQL as yourself
+
+Each environment root passes the owner's Google account, `jacob.rubin18@gmail.com`, as `database_user_email`. Terraform creates a `CLOUD_IAM_USER` database user with that name, makes it a member of `cloudsqlsuperuser`, and grants the account `roles/cloudsql.client` and `roles/cloudsql.instanceUser` in the environment project. To change the account, edit `database_user_email` in `terraform/dev/main.tf` and `terraform/prod/main.tf`.
+
+`cloudsqlsuperuser` is not a PostgreSQL superuser, and the built-in `postgres` user owns the tables, so give the admin role table access once per environment. Run this as `postgres` through the proxy from the schema step. The default-privileges line covers tables that `postgres` creates later.
+
+```sh
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 <<'SQL'
+GRANT ALL ON ALL TABLES IN SCHEMA public TO cloudsqlsuperuser;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO cloudsqlsuperuser;
+SQL
+```
+
+To sign in, have Application Default Credentials use your account and start the proxy with automatic IAM authentication. Your database user name is your full email address, and no password is needed.
+
+```sh
+gcloud auth application-default login
+ROLL_ENV=dev
+ROLL_CONNECTION=$(terraform -chdir="terraform/$ROLL_ENV" output -raw database_connection_name)
+cloud-sql-proxy --auto-iam-authn --port 6543 "$ROLL_CONNECTION"
+```
+
+From another terminal:
+
+```sh
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=jacob.rubin18@gmail.com"
+```
 
 ### Credential-free validation
 

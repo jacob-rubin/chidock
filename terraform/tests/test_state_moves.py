@@ -84,6 +84,8 @@ CREATED_ENVIRONMENT_IAM = {
     "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
     "module.environment.google_project_iam_member.deployer_run_developer",
     "module.environment.google_project_iam_member.appcheck_signer_admin",
+    "module.environment.google_project_iam_member.database_user_cloudsql_client",
+    "module.environment.google_project_iam_member.database_user_cloudsql_instance_user",
     "module.environment.google_service_account_iam_member.deployer_acts_as_api",
     "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
     "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
@@ -97,6 +99,7 @@ CREATED_DATABASE = {
     "module.environment.module.cloud_sql.google_sql_database.this",
     'module.environment.module.cloud_sql.google_sql_user.iam["api"]',
     'module.environment.module.cloud_sql.google_sql_user.iam["refresh"]',
+    "module.environment.module.cloud_sql.google_sql_user.person",
 }
 
 
@@ -238,6 +241,7 @@ class StateMovesTest(unittest.TestCase):
               variables {{
                 deployer_service_account_email = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
                 database_deletion_protection   = false
+                database_user_email            = "database-user@example.com"
               }}
             }}
         """)

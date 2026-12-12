@@ -55,7 +55,7 @@ flowchart LR
 | **Cloud Scheduler** | Triggers the refresh job | Schedule | — |
 | **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
 
-Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access.
+Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access. The project owner signs in through the Cloud SQL Auth Proxy as an IAM user in `cloudsqlsuperuser` (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
 
 ## 3. Request flow: `GET /v1/trip?from=&to=`
 

@@ -10,6 +10,7 @@ variables {
     api     = "chidock-api@chidock-dev-abcd.iam.gserviceaccount.com"
     refresh = "chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com"
   }
+  iam_user_email = "database-user@example.com"
 }
 
 run "instance_contract" {
@@ -49,6 +50,16 @@ run "database_and_iam_users" {
       google_sql_user.iam["refresh"].type == "CLOUD_IAM_SERVICE_ACCOUNT"
     )
     error_message = "Create chidock and IAM users whose names omit the service-account domain suffix."
+  }
+  assert {
+    condition = (
+      google_sql_user.person.project == "chidock-dev-abcd" &&
+      google_sql_user.person.instance == "chidock-dev" &&
+      google_sql_user.person.name == "database-user@example.com" &&
+      google_sql_user.person.type == "CLOUD_IAM_USER" &&
+      toset(google_sql_user.person.database_roles) == toset(["cloudsqlsuperuser"])
+    )
+    error_message = "Create an admin IAM database user for the person's Google account, named by its full email."
   }
   assert {
     condition = (

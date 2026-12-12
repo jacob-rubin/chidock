@@ -31,6 +31,7 @@ You can see it working when the dev API returns the same kinds of answers as bef
 - [x] (2026-12-12 21:25Z) Applied review fixes: the integration test checks against values recorded from the old selection functions; the nearby query sorts by spheroid distance directly; `selectTrip` returns a plain `TripPlan` and `routeTrip` makes the directions calls; `SelectionCandidates` carries one `lowAvailability` station; the in-memory test repository is `InMemoryStationRepository`; bad database settings fail as `config_invalid` through `loadDatabaseConfig`.
 - [x] (2026-12-12 21:52Z) Committed the change and opened draft pull request #46 at the owner's request.
 - [x] (2026-12-12 21:57Z) Fixed the PR #46 `node-checks` failure: the shared schema integration suite hit an unhandled `57P01` error when the test database was force-dropped. `createTestDatabase().drop()` now retries a plain drop while connections close and forces it only after five seconds.
+- [x] (2026-12-12 22:38Z) Added an IAM database user for the owner's Google account in both environments, in `cloudsqlsuperuser`, with `roles/cloudsql.client` and `roles/cloudsql.instanceUser`. The dev and prod roots hardcode the email as the environment module's `database_user_email` input.
 - [ ] (Human) Apply dev Terraform from the cutover configuration and initialize the schema, then deploy and verify dev.
 - [ ] (Human) Apply prod Terraform, initialize the schema, promote the verified images, verify prod, and confirm retirement of the old databases and no-change plans.
 
@@ -81,6 +82,7 @@ You can see it working when the dev API returns the same kinds of answers as bef
 - Decision: no change to the budget or monitoring modules. The budget stays $25 a month per environment (TD-17); the spec estimates the database at about $10 a month per environment, which still leaves room, and the 50 percent alert may fire sooner in dev. Snapshot age is still measured from the `snapshot_written` log event, which the job writes after the transaction commits, so the stale-data alert keeps its meaning. Rationale: neither assumption changed enough to need new resources. Date: 2026-12-06.
 - Decision: integration tests run against PostGIS. Each test file creates its own database from `TEST_DATABASE_URL` (default `postgres://postgres:dev@localhost:5432/postgres`, the local container), applies `db/schema.sql` with two local login roles that mirror the IAM users, and drops the database afterwards. PR CI runs the same image as a service container in `ci.yml`'s `node-checks` job, without Java. Rationale: owner requirement; per-file databases keep the two packages' suites independent. Date: 2026-12-06.
 - Decision: fold `docs/specs/CLOUD_SQL_SPEC.md` into `docs/ARCHITECTURE.md` (data model, flows, access, cost, local development), `docs/TECHNICAL_DECISIONS.md` (TD-31), and `docs/PRODUCT_SPEC.md`, then delete it and the empty `docs/specs/` folder. Its remaining open questions (history retention after the first week, logging renames or moves) become Open Questions in `docs/ARCHITECTURE.md`. Rationale: owner request. Date: 2026-12-06.
+- Decision: the owner signs in to Cloud SQL in dev and prod as a `CLOUD_IAM_USER` named by the environment module's `database_user_email` input, which the dev and prod roots hardcode to `jacob.rubin18@gmail.com`, with `database_roles = ["cloudsqlsuperuser"]` on the `google_sql_user` and the two Cloud SQL project roles in `modules/environment/iam.tf`. Because `cloudsqlsuperuser` does not bypass table privileges and `postgres` owns the tables, a one-time human step run as `postgres` grants that role all table privileges and default privileges on later tables. `db/schema.sql` stays unchanged because the local container has no `cloudsqlsuperuser` role. The owner approved committing the email, so it is a root literal like the deployer emails instead of a tfvars value. Rationale: the owner asked to authenticate through IAM as their Google account and chose admin access in both environments. This changes the owned cloud-sql and environment modules plus the dev and prod roots, which the owner requested. Date: 2026-12-12.
 
 ## Outcomes & Retrospective
 
@@ -160,7 +162,7 @@ git diff --check
 
 ### Human steps: apply and deploy
 
-1. Install `libpq` and `cloud-sql-proxy` (`brew install libpq cloud-sql-proxy`). Verify the EP-15 delivery configuration is live before merging. Review the dev Terraform plan from the EP-16 checkout and apply it there before merging, since a push to main automatically deploys dev. The plan should add Cloud SQL, its two users and four workload grants, update the Cloud Run environment, and retire legacy storage resources and grants. Station requests may fail until the new images and schema are in place. Use the same steps for prod before manual promotion. There is no required wait between the environments.
+1. Install `libpq` and `cloud-sql-proxy` (`brew install libpq cloud-sql-proxy`). Verify the EP-15 delivery configuration is live before merging. Review the dev Terraform plan from the EP-16 checkout and apply it there before merging, since a push to main automatically deploys dev. The plan should add Cloud SQL, its two workload users and the owner's IAM user, the four workload grants and two owner grants, update the Cloud Run environment, and retire legacy storage resources and grants. Station requests may fail until the new images and schema are in place. Use the same steps for prod before manual promotion. There is no required wait between the environments.
 
 ```sh
 ROLL_ENV=dev
@@ -186,6 +188,15 @@ With the same `ROLL_ENV` set in the schema terminal:
   -v api_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .api)" \
   -v refresh_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .refresh)" \
   -f db/schema.sql
+```
+
+Then, still as `postgres`, give `cloudsqlsuperuser` table access once so the owner's IAM login can read and change the tables. Sign-in steps are in [terraform/README.md](../../terraform/README.md#signing-in-to-cloud-sql-as-yourself).
+
+```sh
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 <<'SQL'
+GRANT ALL ON ALL TABLES IN SCHEMA public TO cloudsqlsuperuser;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO cloudsqlsuperuser;
+SQL
 ```
 
 3. After dev's schema is installed, merge the release and watch `deploy-dev`. Review and apply the prod configuration and schema with `ROLL_ENV=prod`, then launch `promote-prod.yml` on main with the verified images. If either workflow reaches smoke before the first scheduled refresh has filled the database, wait for a successful scheduled refresh and rerun that workflow. Run `terraform/scripts/verify-env.sh <dev|prod>` after each successful deployment.
@@ -297,6 +308,8 @@ Local validation on 2026-12-11:
 - For scheduled refresh delivery, a credential-free workflow check first failed because dev still executed the job. It then passed for both workflows and confirmed the job update and smoke gates remain in place. Both workflows passed `actionlint`. The 70 e2e unit tests cover acceptance at 300 and 600 seconds and rejection at 601 seconds. The safe e2e wrapper checks passed.
 
 On 2026-12-12, the focused log test failed because the event still included `historyRows`, and the focused writer test failed because `write()` still returned an object. After the change, all 47 refresh-job unit tests, all five local PostGIS writer tests, and the package type check passed.
+
+On 2026-12-12, for the owner's IAM database user, the cloud-sql module test failed first on the missing `google_sql_user.person` and then on its null `database_roles`, and the environment composition test failed on the two missing owner grants. After the email moved into the roots, the root wiring test failed on the placeholder member before the change. Afterwards, both cloud-sql runs, all 25 environment module checks, the dev and prod root tests, and the 28 root-wiring and state-transition Python tests passed.
 
 On 2026-12-12 the root `.env.example` was added; it matches the local script and test defaults. `git check-ignore -v .env.example` matches only the `!/.env.example` exception, and `.env` is still ignored.
 

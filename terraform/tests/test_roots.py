@@ -104,6 +104,8 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "module.environment.google_project_iam_member.api_cloudsql_client",
                     "module.environment.google_project_iam_member.api_cloudsql_instance_user",
                     "module.environment.google_project_iam_member.appcheck_signer_admin",
+                    "module.environment.google_project_iam_member.database_user_cloudsql_client",
+                    "module.environment.google_project_iam_member.database_user_cloudsql_instance_user",
                     "module.environment.google_project_iam_member.deployer_run_developer",
                     "module.environment.google_project_iam_member.refresh_cloudsql_client",
                     "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
@@ -114,6 +116,16 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
                 ]
                 self.assertEqual(iam_addresses, sorted(expected_iam))
+                for name, role in (
+                    ("database_user_cloudsql_client", "roles/cloudsql.client"),
+                    ("database_user_cloudsql_instance_user", "roles/cloudsql.instanceUser"),
+                ):
+                    grant = state[f"module.environment.google_project_iam_member.{name}"]
+                    self.assertEqual((grant["project"], grant["role"], grant["member"]),
+                                     (f"chidock-{env}-ef32", role, "user:jacob.rubin18@gmail.com"))
+                person = state["module.environment.module.cloud_sql.google_sql_user.person"]
+                self.assertEqual((person["name"], person["type"], person["database_roles"]),
+                                 ("jacob.rubin18@gmail.com", "CLOUD_IAM_USER", ["cloudsqlsuperuser"]))
                 registry = state["module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent"]
                 self.assertEqual((registry["project"], registry["location"], registry["repository"]), ("chidock-ops-ef32", "us-central1", "chidock"))
                 number = "1003446721573" if env == "dev" else "651685054198"

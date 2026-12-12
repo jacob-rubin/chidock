@@ -84,6 +84,7 @@ module "cloud_sql" {
     api     = local.accounts["api"]
     refresh = local.accounts["refresh"]
   }
+  iam_user_email = var.database_user_email
 
   depends_on = [module.apis]
 }

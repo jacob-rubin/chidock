@@ -47,3 +47,11 @@ resource "google_sql_user" "iam" {
   name     = trimsuffix(each.value, ".gserviceaccount.com")
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
 }
+
+resource "google_sql_user" "person" {
+  project        = var.project_id
+  instance       = google_sql_database_instance.this.name
+  name           = var.iam_user_email
+  type           = "CLOUD_IAM_USER"
+  database_roles = ["cloudsqlsuperuser"]
+}

@@ -46,6 +46,22 @@ resource "google_project_iam_member" "appcheck_signer_admin" {
   depends_on = [module.apis]
 }
 
+resource "google_project_iam_member" "database_user_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = "user:${var.database_user_email}"
+
+  depends_on = [module.apis]
+}
+
+resource "google_project_iam_member" "database_user_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "user:${var.database_user_email}"
+
+  depends_on = [module.apis]
+}
+
 resource "google_service_account_iam_member" "deployer_acts_as_api" {
   service_account_id = module.service_accounts.names["api"]
   role               = "roles/iam.serviceAccountUser"

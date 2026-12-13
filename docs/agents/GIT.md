@@ -4,7 +4,6 @@ Read this before creating a branch or opening a pull request.
 
 ## Branches
 
-- Never create a branch unless the user asks for one or you are starting a new ExecPlan.
 - Work through ExecPlans: one plan per branch (`codex/ep-NN-<slug>`) and pull request. Start the branch from an up-to-date `main`.
 
 ## Edits outside a plan's owned paths

@@ -58,7 +58,6 @@ export class PostgresSnapshotWriter implements SnapshotWriter {
           fetched_at timestamptz NOT NULL
         ) ON COMMIT DROP
       `);
-      // Rows are matched by field name, so a missing field fails NOT NULL instead of shifting.
       await client.query(
         `INSERT INTO incoming (
           station_id, name, lon, lat, capacity, bikes, ebikes, docks,

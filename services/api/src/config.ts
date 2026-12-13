@@ -51,15 +51,13 @@ const MapsEnv = z.discriminatedUnion('MAPS_PROVIDER', [
   }),
 ]);
 
-// Defaults for the two switches are filled in first so each union can pick its variant.
-const EnvSchema = z.preprocess(
-  (env) => ({
-    APP_CHECK_ENFORCED: 'true',
-    MAPS_PROVIDER: MapsProviderKind.Fake,
-    ...(env as Record<string, string>),
-  }),
-  BaseEnv.and(AppCheckEnv).and(MapsEnv),
-);
+const withSwitchDefaults = (env: unknown) => ({
+  APP_CHECK_ENFORCED: 'true',
+  MAPS_PROVIDER: MapsProviderKind.Fake,
+  ...(env as Record<string, string>),
+});
+
+const EnvSchema = z.preprocess(withSwitchDefaults, BaseEnv.and(AppCheckEnv).and(MapsEnv));
 
 export type ApiConfig = z.output<typeof EnvSchema>;
 

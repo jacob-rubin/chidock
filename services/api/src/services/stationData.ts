@@ -7,7 +7,6 @@ import {
   type StationRepository,
 } from '../stations/repository.js';
 
-/** Runs `work` on one station snapshot; a database failure becomes 503 SNAPSHOT_UNAVAILABLE. */
 export async function readStationData<T>(
   repository: StationRepository,
   log: FastifyBaseLogger,

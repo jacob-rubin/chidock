@@ -3,9 +3,25 @@ import { FIXTURE_NOW, offsetMeters } from '@chidock/shared/testing';
 import { describe, expect, it } from 'vitest';
 
 import { ApiError, ErrorCode } from '../../src/errors.js';
-import { MapsUpstreamError, TransportType } from '../../src/maps/types.js';
-import { LegKind, TripOutcome, planTrip, type PlanTripInput } from '../../src/trip/planTrip.js';
+import { MapsUpstreamError, TransportType, type MapsProvider } from '../../src/maps/types.js';
+import {
+  LegKind,
+  TripOutcome,
+  TripPlanKind,
+  routeTrip,
+  selectTrip,
+} from '../../src/trip/planTrip.js';
 import { DESTINATION, ORIGIN, snapshotOf, spyMaps, station, tripStations } from './fixtures.js';
+import { readerForSnapshot } from '../helpers.js';
+
+type PlanTripInput = Parameters<typeof selectTrip>[0] & {
+  reader: Parameters<typeof selectTrip>[1];
+  maps: MapsProvider;
+};
+
+async function planTrip({ maps, reader, ...query }: PlanTripInput) {
+  return routeTrip(await selectTrip(query, reader), maps);
+}
 
 function input(stations: CompactStation[], overrides: Partial<PlanTripInput> = {}) {
   return {
@@ -13,7 +29,7 @@ function input(stations: CompactStation[], overrides: Partial<PlanTripInput> = {
     to: DESTINATION,
     minBikes: 2,
     minDocks: 2,
-    snapshot: snapshotOf(stations),
+    reader: readerForSnapshot(snapshotOf(stations)),
     maps: spyMaps().maps,
     now: FIXTURE_NOW,
     ...overrides,
@@ -21,6 +37,42 @@ function input(stations: CompactStation[], overrides: Partial<PlanTripInput> = {
 }
 
 const point = ({ lat, lng }: { lat: number; lng: number }) => ({ lat, lng });
+
+describe('selectTrip', () => {
+  const select = (stations: CompactStation[], overrides: Partial<PlanTripInput> = {}) => {
+    const { maps: _maps, reader, ...query } = input(stations, overrides);
+    return selectTrip(query, reader);
+  };
+
+  it('returns an outside plan when the destination is outside the service area', async () => {
+    const to = offsetMeters(DESTINATION, 1900, 0);
+    expect(await select(tripStations(), { to })).toEqual({
+      kind: TripPlanKind.Outside,
+      outcome: TripOutcome.DestinationOutsideServiceArea,
+    });
+  });
+
+  it('returns a walk plan when one station serves both ends', async () => {
+    const to = offsetMeters(ORIGIN, 300, 0);
+    expect(await select([station('S', ORIGIN, 150)], { to })).toEqual({
+      kind: TripPlanKind.Walk,
+      from: ORIGIN,
+      to,
+    });
+  });
+
+  it('returns a ride plan with presented stations and warnings', async () => {
+    const stations = [station('P', ORIGIN, 600), station('D', DESTINATION, -100)];
+    expect(await select(stations)).toMatchObject({
+      kind: TripPlanKind.Ride,
+      from: ORIGIN,
+      to: DESTINATION,
+      pickup: { id: 'P', distanceMeters: 600, meetsThreshold: true },
+      dropoff: { id: 'D', distanceMeters: 100, meetsThreshold: true },
+      warnings: [SelectionWarning.FarPickup],
+    });
+  });
+});
 
 describe('planTrip: ok', () => {
   it('returns walk, ride, walk legs between origin, stations, and destination', async () => {

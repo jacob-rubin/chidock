@@ -1,6 +1,5 @@
 /** Deployed test titles; the safe reporter prints only these names. */
 export enum Scenario {
-  RefreshAndSnapshot = 'refresh-and-snapshot',
   HealthAndVersion = 'health-and-version',
   AppCheck = 'app-check',
   NearbyStations = 'nearby-stations',

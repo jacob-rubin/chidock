@@ -4,7 +4,6 @@ import {
   isUsable,
   snapshotAgeSeconds,
   type CompactStation,
-  type Snapshot,
   type StationMode,
 } from '@chidock/shared';
 
@@ -30,10 +29,10 @@ export function toStationDto(station: CompactStation, options: StationDtoOptions
   return dto;
 }
 
-export function toSnapshotMeta(snapshot: Snapshot, now: Date): SnapshotMeta {
+export function toSnapshotMeta(fetchedAt: Date, now: Date): SnapshotMeta {
   return {
-    fetchedAt: snapshot.fetchedAt.toISOString(),
-    ageSeconds: snapshotAgeSeconds(snapshot, now),
-    stale: isSnapshotStale(snapshot, now),
+    fetchedAt: fetchedAt.toISOString(),
+    ageSeconds: snapshotAgeSeconds(fetchedAt, now),
+    stale: isSnapshotStale(fetchedAt, now),
   };
 }

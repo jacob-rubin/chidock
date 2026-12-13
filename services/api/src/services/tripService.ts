@@ -4,12 +4,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { MapsProvider } from '../maps/types.js';
 import { toSnapshotMeta } from '../presenters.js';
 import type { SnapshotMeta } from '../schemas.js';
-import { requireSnapshot, type SnapshotStore } from '../snapshot/store.js';
-import { planTrip } from '../trip/planTrip.js';
+import type { StationRepository } from '../stations/repository.js';
+import { routeTrip, selectTrip } from '../trip/planTrip.js';
 import type { TripResult } from '../trip/types.js';
+import { readStationData } from './stationData.js';
 
 export interface TripServiceDeps {
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   maps: MapsProvider;
   now: () => Date;
 }
@@ -27,13 +28,19 @@ export interface TripService {
   planTrip(query: TripQuery, log: FastifyBaseLogger): Promise<TripResponse>;
 }
 
-export function createTripService({ snapshotStore, maps, now }: TripServiceDeps): TripService {
+export function createTripService({ stationRepository, maps, now }: TripServiceDeps): TripService {
   return {
     async planTrip(query, log) {
-      const snapshot = await requireSnapshot(snapshotStore, log);
       const at = now();
-      const trip = await planTrip({ ...query, snapshot, maps, now: at });
-      return { ...trip, snapshot: toSnapshotMeta(snapshot, at) };
+      const { plan, fetchedAt } = await readStationData(
+        stationRepository,
+        log,
+        async (reader, fetchedAt) => ({
+          plan: await selectTrip({ ...query, now: at }, reader),
+          fetchedAt,
+        }),
+      );
+      return { ...(await routeTrip(plan, maps)), snapshot: toSnapshotMeta(fetchedAt, at) };
     },
   };
 }

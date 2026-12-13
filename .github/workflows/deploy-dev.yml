@@ -73,10 +73,8 @@ jobs:
           gcloud run deploy chidock-api --image="$API_IMAGE" --quiet
           gcloud run services update-traffic chidock-api --to-latest --quiet
           echo "API_URL=$(gcloud run services describe chidock-api --format='value(status.url)')" >>"$GITHUB_ENV"
-      - name: Update and run the refresh job
-        run: |
-          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
-          gcloud run jobs execute station-refresh --wait --quiet
+      - name: Update the scheduled refresh job
+        run: gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
       - name: Smoke test
         run: pnpm --filter @chidock/api smoke
       - name: End-to-end tests

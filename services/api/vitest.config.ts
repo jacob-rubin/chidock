@@ -1,8 +1,7 @@
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-// Node never applies Vite's 'module' condition; @opentelemetry/api (via @google-cloud/firestore)
-// maps it to an ESM build with extensionless imports that Node cannot load.
+// Node cannot load the OpenTelemetry ESM build selected by Vite's module condition.
 const nodeConditions = (conditions: readonly string[]) => conditions.filter((c) => c !== 'module');
 
 // Resolve workspace packages to TypeScript source through the @chidock/source export condition,

@@ -48,10 +48,7 @@ export function mergeFeeds(
 
   return {
     snapshot: {
-      schemaVersion: 1,
       fetchedAt,
-      feedLastUpdated: status.lastUpdated,
-      stationCount: stations.length,
       stations,
     },
     stats: {

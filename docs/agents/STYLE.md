@@ -25,7 +25,7 @@ enum StationMode {
 type StationMode = 'pickup' | 'dropoff';
 ```
 
-- Name members in PascalCase, and keep values that appear in API responses, logs, Firestore, or env vars unchanged.
+- Name members in PascalCase, and keep values that appear in API responses, logs, the database, or env vars unchanged.
 - Use plain `enum`, not `const enum` (`isolatedModules` is on).
 - Tests that check wire output, such as log JSON, still assert the literal strings.
 

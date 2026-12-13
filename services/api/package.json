@@ -7,8 +7,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:integration": "firebase --config ../../firebase.json emulators:exec --only firestore --project demo-chidock \"vitest run --config vitest.integration.config.ts\"",
-    "dev": "node --conditions=@chidock/source --watch --import tsx src/server.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "dev": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_api:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --watch --import tsx src/server.ts'",
     "start": "node dist/server.js",
     "openapi": "node --conditions=@chidock/source --import tsx src/cli/openapi.ts",
     "smoke": "node --conditions=@chidock/source --import tsx scripts/smoke.ts",
@@ -19,7 +19,6 @@
     "@chidock/shared": "workspace:*",
     "@fastify/rate-limit": "^11.2.1",
     "@fastify/swagger": "^9.9.2",
-    "@google-cloud/firestore": "^9.3.1",
     "@google-cloud/secret-manager": "^7.2.0",
     "fastify": "^5.12.7",
     "fastify-type-provider-zod": "^7.0.0",
@@ -30,8 +29,10 @@
   },
   "devDependencies": {
     "@types/newman": "^5.3.6",
+    "@types/pg": "^8.23.1",
     "google-auth-library": "^11.3.0",
     "newman": "^6.2.3",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15"
   }
 }

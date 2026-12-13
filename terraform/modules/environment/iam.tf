@@ -1,15 +1,15 @@
-resource "google_project_iam_member" "api_datastore_viewer" {
+resource "google_project_iam_member" "api_cloudsql_client" {
   project = var.project_id
-  role    = "roles/datastore.viewer"
+  role    = "roles/cloudsql.client"
   member  = "serviceAccount:${local.accounts["api"]}"
 
   depends_on = [module.apis]
 }
 
-resource "google_project_iam_member" "refresh_datastore_user" {
+resource "google_project_iam_member" "api_cloudsql_instance_user" {
   project = var.project_id
-  role    = "roles/datastore.user"
-  member  = "serviceAccount:${local.accounts["refresh"]}"
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${local.accounts["api"]}"
 
   depends_on = [module.apis]
 }
@@ -22,12 +22,18 @@ resource "google_project_iam_member" "deployer_run_developer" {
   depends_on = [module.apis]
 }
 
-resource "google_project_iam_member" "deployer_e2e_firestore_viewer" {
-  count = var.env == "dev" ? 1 : 0
-
+resource "google_project_iam_member" "refresh_cloudsql_client" {
   project = var.project_id
-  role    = "roles/datastore.viewer"
-  member  = local.deployer_member
+  role    = "roles/cloudsql.client"
+  member  = "serviceAccount:${local.accounts["refresh"]}"
+
+  depends_on = [module.apis]
+}
+
+resource "google_project_iam_member" "refresh_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${local.accounts["refresh"]}"
 
   depends_on = [module.apis]
 }
@@ -36,6 +42,22 @@ resource "google_project_iam_member" "appcheck_signer_admin" {
   project = var.project_id
   role    = "roles/firebaseappcheck.admin"
   member  = "serviceAccount:${local.accounts["appcheck_smoke"]}"
+
+  depends_on = [module.apis]
+}
+
+resource "google_project_iam_member" "owner_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = "user:${local.owner_email}"
+
+  depends_on = [module.apis]
+}
+
+resource "google_project_iam_member" "owner_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "user:${local.owner_email}"
 
   depends_on = [module.apis]
 }

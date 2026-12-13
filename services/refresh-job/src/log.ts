@@ -20,6 +20,3 @@ export function createLogger(sink: LineSink = process.stdout): Logger {
     sink.write(`${JSON.stringify({ severity, message, ...fields })}\n`);
   };
 }
-
-export const log: Logger = (severity, message, fields) =>
-  createLogger(process.stdout)(severity, message, fields);

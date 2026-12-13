@@ -1,28 +1,40 @@
 import {
   StationMode,
-  checkServiceArea,
-  selectStation,
+  chooseSelection,
   type LatLng,
   type Selection,
   type SelectionWarning,
-  type Snapshot,
 } from '@chidock/shared';
 
 import { ApiError, ErrorCode } from '../errors.js';
 import { translateMapsErrors } from '../maps/errors.js';
 import { TransportType, type MapsProvider } from '../maps/types.js';
 import { toStationDto } from '../presenters.js';
-import { LegKind, TripOutcome, type TripLeg, type TripResult } from './types.js';
+import type { StationReader } from '../stations/repository.js';
+import {
+  LegKind,
+  TripOutcome,
+  TripPlanKind,
+  type TripLeg,
+  type TripPlan,
+  type TripResult,
+} from './types.js';
 
-export { LegKind, TripOutcome, type TripLeg, type TripResult, type TripTotals } from './types.js';
+export {
+  LegKind,
+  TripOutcome,
+  TripPlanKind,
+  type TripLeg,
+  type TripPlan,
+  type TripResult,
+  type TripTotals,
+} from './types.js';
 
-export interface PlanTripInput {
+interface TripEndpoints {
   from: LatLng;
   to: LatLng;
   minBikes: number;
   minDocks: number;
-  snapshot: Snapshot;
-  maps: MapsProvider;
   now: Date;
 }
 
@@ -82,47 +94,68 @@ function withTotals(outcome: TripOutcome, legs: TripLeg[], stations: TripStation
   return { outcome, ...stations, legs, totals };
 }
 
-export async function planTrip({
-  from,
-  to,
-  minBikes,
-  minDocks,
-  snapshot,
-  maps,
-  now,
-}: PlanTripInput): Promise<TripResult> {
-  const { stations } = snapshot;
+export async function selectTrip(
+  { from, to, minBikes, minDocks, now }: TripEndpoints,
+  reader: StationReader,
+): Promise<TripPlan> {
   // An unreachable destination is the more common and more useful message.
-  if (!checkServiceArea(to, stations)) return noTrip(TripOutcome.DestinationOutsideServiceArea);
-  if (!checkServiceArea(from, stations)) return noTrip(TripOutcome.OriginOutsideServiceArea);
+  if (!(await reader.inServiceArea(to))) {
+    return { kind: TripPlanKind.Outside, outcome: TripOutcome.DestinationOutsideServiceArea };
+  }
+  if (!(await reader.inServiceArea(from))) {
+    return { kind: TripPlanKind.Outside, outcome: TripOutcome.OriginOutsideServiceArea };
+  }
 
-  const nowSeconds = Math.floor(now.getTime() / 1000);
-  const pickup = selectStation(StationMode.Pickup, from, minBikes, stations, nowSeconds);
-  const dropoff = selectStation(StationMode.Dropoff, to, minDocks, stations, nowSeconds);
+  const pickup = chooseSelection(
+    StationMode.Pickup,
+    await reader.selectionCandidates({ point: from, mode: StationMode.Pickup, min: minBikes, now }),
+  );
+  const dropoff = chooseSelection(
+    StationMode.Dropoff,
+    await reader.selectionCandidates({ point: to, mode: StationMode.Dropoff, min: minDocks, now }),
+  );
   if (!pickup || !dropoff) {
     throw new ApiError(503, ErrorCode.NoUsableStation, 'No usable station near this trip');
   }
 
-  if (pickup.station.id === dropoff.station.id) {
-    const legs = await fetchLegs([fetchLeg(maps, LegKind.Walk, from, to)]);
-    return withTotals(TripOutcome.WalkInstead, legs, { pickup: null, dropoff: null, warnings: [] });
-  }
+  if (pickup.station.id === dropoff.station.id) return { kind: TripPlanKind.Walk, from, to };
 
-  const pickupPoint = latLng(pickup.station);
-  const dropoffPoint = latLng(dropoff.station);
-  const legs = await fetchLegs([
-    fetchLeg(maps, LegKind.Walk, from, pickupPoint),
-    fetchLeg(maps, LegKind.Ride, pickupPoint, dropoffPoint),
-    fetchLeg(maps, LegKind.Walk, dropoffPoint, to),
-  ]);
   const present = (selection: Selection, mode: StationMode, min: number) =>
     toStationDto(selection.station, { distanceMeters: selection.distanceMeters, mode, min, now });
-  const warnings = [pickup.warning, dropoff.warning].filter(
-    (warning): warning is SelectionWarning => warning !== null,
-  );
-  return withTotals(TripOutcome.Ok, legs, {
+  return {
+    kind: TripPlanKind.Ride,
+    from,
+    to,
     pickup: present(pickup, StationMode.Pickup, minBikes),
     dropoff: present(dropoff, StationMode.Dropoff, minDocks),
-    warnings,
-  });
+    warnings: [pickup.warning, dropoff.warning].filter(
+      (warning): warning is SelectionWarning => warning !== null,
+    ),
+  };
+}
+
+export async function routeTrip(plan: TripPlan, maps: MapsProvider): Promise<TripResult> {
+  switch (plan.kind) {
+    case TripPlanKind.Outside:
+      return noTrip(plan.outcome);
+    case TripPlanKind.Walk: {
+      const legs = await fetchLegs([fetchLeg(maps, LegKind.Walk, plan.from, plan.to)]);
+      return withTotals(TripOutcome.WalkInstead, legs, {
+        pickup: null,
+        dropoff: null,
+        warnings: [],
+      });
+    }
+    case TripPlanKind.Ride: {
+      const { from, to, pickup, dropoff, warnings } = plan;
+      const pickupPoint = latLng(pickup);
+      const dropoffPoint = latLng(dropoff);
+      const legs = await fetchLegs([
+        fetchLeg(maps, LegKind.Walk, from, pickupPoint),
+        fetchLeg(maps, LegKind.Ride, pickupPoint, dropoffPoint),
+        fetchLeg(maps, LegKind.Walk, dropoffPoint, to),
+      ]);
+      return withTotals(TripOutcome.Ok, legs, { pickup, dropoff, warnings });
+    }
+  }
 }

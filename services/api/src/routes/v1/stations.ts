@@ -1,13 +1,18 @@
-import { DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, StationMode } from '@chidock/shared';
+import { StationMode } from '@chidock/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { SnapshotMetaSchema, StationDtoSchema, errorResponses } from '../../schemas.js';
-import type { SnapshotStore } from '../../snapshot/store.js';
+import {
+  SnapshotMetaSchema,
+  StationDtoSchema,
+  ThresholdParamSchema,
+  errorResponses,
+} from '../../schemas.js';
+import type { StationRepository } from '../../stations/repository.js';
 import { createStationService } from '../../services/stationService.js';
 
 export interface StationRoutesOptions {
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   now: () => Date;
 }
 
@@ -15,13 +20,9 @@ const ModeSchema = z
   .enum(StationMode)
   .describe('pickup counts available bikes; dropoff counts open docks');
 
-const MinSchema = z.coerce
-  .number()
-  .int()
-  .min(MIN_THRESHOLD)
-  .max(MAX_THRESHOLD)
-  .default(DEFAULT_THRESHOLD)
-  .describe('Threshold N: minimum bikes (pickup) or open docks (dropoff)');
+const MinSchema = ThresholdParamSchema.describe(
+  'Threshold N: minimum bikes (pickup) or open docks (dropoff)',
+);
 
 const NearbyQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),

@@ -53,16 +53,18 @@ class EnvironmentRootsTest(unittest.TestCase):
             with self.subTest(env=env, run=run):
                 api = state["module.environment.module.cloud_run.google_cloud_run_v2_service.api"]
                 job = state["module.environment.module.cloud_run.google_cloud_run_v2_job.refresh"]
-                database = state["module.environment.module.firestore.google_firestore_database.default"]
+                database = state["module.environment.module.cloud_sql.google_sql_database_instance.this"]
                 for runtime in (api, job):
                     self.assertEqual(runtime["project"], f"chidock-{env}-ef32")
                     self.assertEqual(runtime["location"], "us-central1")
                     self.assertEqual(runtime["deletion_protection"], env == "prod")
                 self.assertEqual(api["template"][0]["scaling"][0]["max_instance_count"], 2 if env == "dev" else 5)
                 self.assertEqual(database["project"], f"chidock-{env}-ef32")
-                self.assertEqual(database["location_id"], "us-central1")
-                self.assertEqual(database["delete_protection_state"], "DELETE_PROTECTION_ENABLED" if env == "prod" else "DELETE_PROTECTION_DISABLED")
-                self.assertEqual(database["deletion_policy"], "ABANDON" if env == "prod" else "DELETE")
+                self.assertEqual(database["region"], "us-central1")
+                self.assertEqual(database["database_version"], "POSTGRES_18")
+                self.assertEqual(database["deletion_protection"], env == "prod")
+                self.assertEqual(database["settings"][0]["deletion_protection_enabled"], env == "prod")
+                self.assertEqual(database["settings"][0]["tier"], "db-f1-micro")
 
     def test_github_deployer_wiring(self):
         for (env, run), (state, _) in self.scenarios.items():
@@ -70,12 +72,6 @@ class EnvironmentRootsTest(unittest.TestCase):
                 deployer = f"serviceAccount:github-deploy-{env}@chidock-ops-ef32.iam.gserviceaccount.com"
                 deploy = state["module.environment.google_project_iam_member.deployer_run_developer"]
                 self.assertEqual((deploy["project"], deploy["role"], deploy["member"]), (f"chidock-{env}-ef32", "roles/run.developer", deployer))
-                e2e_read = "module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]"
-                if env == "dev":
-                    self.assertEqual((state[e2e_read]["project"], state[e2e_read]["role"], state[e2e_read]["member"]),
-                                     ("chidock-dev-ef32", "roles/datastore.viewer", deployer))
-                else:
-                    self.assertNotIn(e2e_read, state, "Prod runs no e2e suite, so its deployer never reads Firestore")
                 for name, account, role in (
                     ("deployer_acts_as_api", "chidock-api", "roles/iam.serviceAccountUser"),
                     ("deployer_acts_as_refresh", "chidock-refresh", "roles/iam.serviceAccountUser"),
@@ -85,7 +81,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                     self.assertEqual((grant["role"], grant["member"]), (role, deployer))
                     self.assertIn(f"{account}@chidock-{env}-ef32.", grant["service_account_id"])
                 deployer_grants = sorted(address for address, values in state.items() if values.get("member") == deployer)
-                self.assertEqual(len(deployer_grants), 5 if env == "dev" else 4, deployer_grants)
+                self.assertEqual(len(deployer_grants), 4, deployer_grants)
 
     def test_signer_and_registry_wiring(self):
         for (env, run), (state, _) in self.scenarios.items():
@@ -105,19 +101,34 @@ class EnvironmentRootsTest(unittest.TestCase):
                 )
                 expected_iam = [
                     "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
-                    "module.environment.google_project_iam_member.api_datastore_viewer",
+                    "module.environment.google_project_iam_member.api_cloudsql_client",
+                    "module.environment.google_project_iam_member.api_cloudsql_instance_user",
                     "module.environment.google_project_iam_member.appcheck_signer_admin",
+                    "module.environment.google_project_iam_member.owner_cloudsql_client",
+                    "module.environment.google_project_iam_member.owner_cloudsql_instance_user",
                     "module.environment.google_project_iam_member.deployer_run_developer",
-                    "module.environment.google_project_iam_member.refresh_datastore_user",
+                    "module.environment.google_project_iam_member.refresh_cloudsql_client",
+                    "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
                     "module.environment.google_service_account_iam_member.deployer_acts_as_api",
                     "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
                     "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
                     "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
                     "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
                 ]
-                if env == "dev":
-                    expected_iam.append("module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]")
                 self.assertEqual(iam_addresses, sorted(expected_iam))
+                for name, role in (
+                    ("owner_cloudsql_client", "roles/cloudsql.client"),
+                    ("owner_cloudsql_instance_user", "roles/cloudsql.instanceUser"),
+                ):
+                    grant = state[f"module.environment.google_project_iam_member.{name}"]
+                    self.assertEqual((grant["project"], grant["role"], grant["member"]),
+                                     (f"chidock-{env}-ef32", role, "user:jacob.rubin18@gmail.com"))
+                owner = state["module.environment.module.cloud_sql.google_sql_user.owner"]
+                self.assertEqual((owner["name"], owner["type"], owner["database_roles"]),
+                                 ("jacob.rubin18@gmail.com", "CLOUD_IAM_USER", ["cloudsqlsuperuser"]))
+                for key in ("api", "refresh"):
+                    workload = state[f'module.environment.module.cloud_sql.google_sql_user.iam["{key}"]']
+                    self.assertIsNone(workload.get("database_roles"))
                 registry = state["module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent"]
                 self.assertEqual((registry["project"], registry["location"], registry["repository"]), ("chidock-ops-ef32", "us-central1", "chidock"))
                 number = "1003446721573" if env == "dev" else "651685054198"
@@ -144,6 +155,15 @@ class EnvironmentRootsTest(unittest.TestCase):
                 configured = run == "configured"
                 self.assertEqual(settings["GCP_PROJECT_ID"], f"chidock-{env}-ef32")
                 self.assertEqual(settings["APP_CHECK_ENFORCED"], "true")
+                self.assertEqual(settings["DATABASE_NAME"], "chidock")
+                self.assertEqual(settings["DATABASE_USER"], f"chidock-api@chidock-{env}-ef32.iam")
+                job = state["module.environment.module.cloud_run.google_cloud_run_v2_job.refresh"]
+                job_env = {item["name"]: item["value"] for item in job["template"][0]["template"][0]["containers"][0]["env"]}
+                self.assertEqual(job_env, {
+                    "DATABASE_INSTANCE": settings["DATABASE_INSTANCE"],
+                    "DATABASE_NAME": "chidock",
+                    "DATABASE_USER": f"chidock-refresh@chidock-{env}-ef32.iam",
+                })
                 self.assertEqual(settings["MAPS_PROVIDER"], "apple" if configured else "fake")
                 self.assertEqual(settings["APPLE_MAPS_TEAM_ID"], "TEAM123456" if configured else "")
                 self.assertEqual(settings["APPLE_MAPS_KEY_ID"], "KEY1234567" if configured else "")
@@ -197,6 +217,12 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "scheduler_job_name": "station-refresh-every-minute",
                     "apple_maps_secret_id": state["module.environment.module.apple_maps_key.google_secret_manager_secret.this"]["id"],
                     "region": "us-central1",
+                    "database_connection_name": state["module.environment.module.cloud_sql.google_sql_database_instance.this"]["connection_name"],
+                    "database_name": "chidock",
+                    "database_users": {
+                        "api": f"chidock-api@chidock-{env}-ef32.iam",
+                        "refresh": f"chidock-refresh@chidock-{env}-ef32.iam",
+                    },
                 }
                 self.assertEqual({name: output["value"] for name, output in outputs.items()}, expected)
 

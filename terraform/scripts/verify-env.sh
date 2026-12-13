@@ -17,11 +17,9 @@ esac
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tf_root="$repo_root/terraform"
 JOB_NAME=station-refresh
-MIN_STATIONS=1500
-# Matches the API's ten-minute stale flag; the snapshot check enforces the cadence limit.
+# Matches the API's ten-minute stale flag.
 SMOKE_MAX_AGE_SECONDS=600
-CHECK_COUNT=5
-FIRESTORE_DOCS=https://firestore.googleapis.com/v1/projects
+CHECK_COUNT=4
 
 failures=0
 pass() { printf 'PASS %s (%s)\n' "$1" "$2"; }
@@ -64,9 +62,8 @@ region="$(string_output "$env_outputs" region)" || config_error 'region output m
 [[ $region =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || config_error 'region output is not a Google Cloud region'
 
 execution_limit=$((interval * 60 + 120))
-snapshot_limit=$((interval * 60 + 240))
-[ "$stale_after" -ge "$snapshot_limit" ] ||
-  config_error "snapshot_stale_after_seconds ($stale_after) is below the snapshot age limit ($snapshot_limit)"
+[ "$stale_after" -gt "$((interval * 60))" ] ||
+  config_error 'snapshot_stale_after_seconds must exceed the refresh interval'
 now="$(date -u +%s)"
 [[ $now =~ ^[0-9]+$ ]] || config_error 'cannot read the current time'
 
@@ -119,48 +116,16 @@ check_execution() {
   fi
 }
 
-# The token reaches curl through stdin so it never appears in a process argument list.
-firestore_get() {
-  printf 'Authorization: Bearer %s\nx-goog-user-project: %s\n' "$token" "$project_id" |
-    curl -sS --fail --max-time 20 -H @- "$FIRESTORE_DOCS/$project_id/databases/(default)/documents/$1" 2>/dev/null
-}
-
-check_snapshot() {
-  local json count fetched age
-  json="$(firestore_get 'stations/latest?mask.fieldPaths=stationCount&mask.fieldPaths=fetchedAt')" || {
-    fail snapshot 'cannot read stations/latest'
-    return
-  }
-  count="$(jq -er '.fields.stationCount.integerValue | select(type == "string" and test("^[0-9]+$"))' \
-    <<<"$json" 2>/dev/null)" || {
-    fail snapshot 'stationCount missing'
-    return
-  }
-  if ! fetched="$(jq -er '.fields.fetchedAt.timestampValue | select(type == "string")' <<<"$json" 2>/dev/null)" ||
-    ! fetched="$(to_epoch "$fetched" 2>/dev/null)"; then
-    fail snapshot 'fetchedAt missing or not a timestamp'
-    return
-  fi
-  age=$((now - fetched))
-  if [ "$count" -lt "$MIN_STATIONS" ]; then
-    fail snapshot "stationCount $count is below $MIN_STATIONS"
-  elif ! fresh "$age" "$snapshot_limit"; then
-    fail snapshot "fetchedAt is ${age}s old, limit ${snapshot_limit}s"
-  else
-    pass snapshot "stationCount=$count, age ${age}s, limit ${snapshot_limit}s"
-  fi
-}
-
-check_history() {
+check_database() {
   local json
-  json="$(firestore_get 'snapshots?pageSize=1&mask.fieldPaths=stationCount')" || {
-    fail history 'cannot list snapshots'
+  json="$(gcloud sql instances describe "chidock-$target_env" --project="$project_id" --format=json 2>/dev/null)" || {
+    fail database 'cannot describe the Cloud SQL instance'
     return
   }
-  if [ "$(jq '.documents // [] | length' <<<"$json" 2>/dev/null || echo 0)" -ge 1 ]; then
-    pass history 'snapshot documents present'
+  if jq -e '.state == "RUNNABLE"' >/dev/null 2>&1 <<<"$json"; then
+    pass database 'Cloud SQL instance is RUNNABLE'
   else
-    fail history 'no snapshot documents'
+    fail database 'Cloud SQL instance is not RUNNABLE'
   fi
 }
 
@@ -177,14 +142,7 @@ check_smoke() {
 
 check_scheduler
 check_execution
-if token="$(gcloud auth print-access-token 2>/dev/null)" && [ -n "$token" ]; then
-  check_snapshot
-  check_history
-else
-  fail snapshot 'gcloud auth print-access-token failed; run gcloud auth login'
-  fail history 'no access token'
-fi
-token=''
+check_database
 check_smoke
 
 if [ "$failures" -eq 0 ]; then

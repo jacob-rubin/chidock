@@ -38,7 +38,7 @@ terraform/
   modules/
     environment/           composes the per-type modules below for one environment
     apis/  service-accounts/  iam/
-    secrets/  firestore/  firebase/  cloud-run/  scheduler/  monitoring/  budget/
+    secrets/  cloud-sql/  firebase/  cloud-run/  scheduler/  monitoring/  budget/
     artifact-registry/  workload-identity/
 ```
 
@@ -114,8 +114,8 @@ terraform apply
 
 | Identity | Can do |
 | --- | --- |
-| `github-deploy-dev` | Runs the `deploy-dev` job of `deploy-dev.yml` on `main` in the `development` GitHub environment: pushes images to `chidock` and moves their `verified` tags after dev passes, is Cloud Run developer in dev, acts as the dev API and refresh accounts, mints App Check tokens as dev `appcheck-smoke`, and reads dev Firestore for the e2e suite |
-| `github-deploy-prod` | Runs manual `promote-prod.yml` deployments from `main` in the `production` GitHub environment: only reads images, and has the same prod grants without any Firestore access |
+| `github-deploy-dev` | Runs `deploy-dev.yml` on `main`, pushes and verifies images, deploys Cloud Run, acts as the dev runtime accounts, and mints App Check smoke tokens; it has no database access |
+| `github-deploy-prod` | Runs manual `promote-prod.yml` deployments with the equivalent prod grants and no database access |
 
 Each GitHub deployer is bound only to its own pool, `gh-deploy-dev` or `gh-deploy-prod`, through `roles/iam.workloadIdentityUser` on `principalSet://.../attribute.repository_id/<github_repository_id>`. Each pool has one provider, `github`, whose condition checks the numeric repository and owner IDs, the exact workflow on `main`, and the matching GitHub environment. Dev accepts `push` and prod accepts `workflow_dispatch` (see `terraform/ops/deployers.tf`). Separate pools mean a dev token can never match the prod binding. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The deployers' environment-project grants live in the environment module; registry grants live in the ops root.
 
@@ -123,20 +123,20 @@ Artifact Registry keeps mutable tags with three cleanup policies: untagged versi
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Firestore database and snapshot TTL/index policies, the API service, refresh job, refresh scheduler, three runtime identities, the `appcheck-smoke` App Check signer, an Apple Maps secret and its key version, Firebase iOS registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for PostgreSQL instance and database, IAM database users for the two workloads and for the owner's Google account, the API service, refresh job, scheduler, runtime identities, App Check signer, Apple Maps secret, Firebase registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
 | API maximum instances | 2 | 5 |
-| Firestore deletion protection | Disabled (`DELETE` on teardown) | Enabled (`ABANDON` on teardown) |
+| Cloud SQL deletion protection | Disabled | Enabled |
 | Cloud Run deletion protection | Disabled | Enabled |
 | Initial maps provider | `fake` | `fake` |
-| Initial scheduler state | Paused | Paused |
+| Scheduler state | Enabled | Enabled |
 | Refresh interval | 5 minutes (`*/5 * * * *`) | 1 minute (`*/1 * * * *`) |
 | Snapshot absence alert | 15 minutes | 5 minutes |
 | Refresh failure-count window | 20 minutes | 5 minutes |
 
-The default `google` and `google-beta` providers use each environment as their quota project, matching where Firestore, Cloud Run, Scheduler, Secret Manager, Monitoring, Logging, and Firebase are enabled. A separate `google.ops` provider alias uses ops for Billing Budgets and Artifact Registry IAM, whose APIs are enabled in ops.
+The default `google` and `google-beta` providers use each environment as their quota project, matching where Cloud SQL, Cloud Run, Scheduler, Secret Manager, Monitoring, Logging, and Firebase are enabled. A separate `google.ops` provider alias uses ops for Billing Budgets and Artifact Registry IAM.
 
 ### Human steps
 
@@ -151,7 +151,7 @@ cp -n terraform/prod/terraform.tfvars.example terraform/prod/terraform.tfvars
 terraform/scripts/apply.sh
 ```
 
-With no arguments, the wrapper checks that the ops, dev, and prod input files exist, reads a GitHub token with `gh auth token` when `GITHUB_TOKEN` is unset, and keeps a token you already exported. It then runs plain `terraform init` and `terraform apply -auto-approve` for ops, then dev, then prod, then GitHub. Ops goes first because both environments read its outputs, and GitHub goes last because its variables name the deployers and projects the others create. The GitHub root has no input file; its values are locals in `terraform/github/main.tf`. Terraform reads the bucket from each root's `backend.tf`; the wrapper never calls the bootstrap root. Every apply proceeds without interactive confirmation, so use it for routine applies, not for a plan you still need to review. A failed init or apply stops the script before the next root, as does a failed or empty `gh auth token`. Run `gh auth login` first. Authentication and input-file preparation remain manual. Terraform prints each root's outputs after a successful apply.
+With no arguments, the wrapper checks that the ops, dev, and prod input files exist, reads a GitHub token with `gh auth token` when `GITHUB_TOKEN` is unset, and keeps a token you already exported. It then runs plain `terraform init` and `terraform apply -auto-approve` for ops, then dev, then prod, then GitHub. Ops goes first because it creates the environment deployer identities and registry, and GitHub goes last because its variables name the deployers and projects the others create. The GitHub root has no input file; its values are locals in `terraform/github/main.tf`. Terraform reads the bucket from each root's `backend.tf`; the wrapper never calls the bootstrap root. Every apply proceeds without interactive confirmation, so use it for routine applies, not for a plan you still need to review. A failed init or apply stops the script before the next root, as does a failed or empty `gh auth token`. Run `gh auth login` first. Authentication and input-file preparation remain manual. Terraform prints each root's outputs after a successful apply.
 
 To apply only one root (a single environment does not need the ops input file; `github` gets its token from `gh auth token` unless `GITHUB_TOKEN` is already set):
 
@@ -162,9 +162,9 @@ terraform/scripts/apply.sh prod
 terraform/scripts/apply.sh github
 ```
 
-No follow-up ops apply is needed after creating the Firebase apps. Each root exports region, the refresh interval, and the stale threshold, plus the API, refresh, and smoke service accounts, the scheduler job name, and the Apple Maps secret id.
+No follow-up ops apply is needed after creating the Firebase apps. Each root exports region, the refresh interval, and the stale threshold, plus the API, refresh, and smoke service accounts, the scheduler job name, the Apple Maps secret id, and the database connection name, name, and IAM users.
 
-The refresh scheduler always runs. Until an environment's first deployment, its job runs Google's placeholder image, which writes no snapshot, so the stale-data alert can fire until that deployment. Deployment-triggered refreshes still run immediately. The scheduler keeps the compatibility name `station-refresh-every-minute` in both environments; its cron expression determines the actual cadence. Terraform ignores image, client, and client-version changes so GitHub Actions can change images independently; every other service setting comes from Terraform, so a deployment leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
+The refresh scheduler always runs. The first successful scheduled run after deploying the refresh image writes the initial snapshot. It runs every five minutes in dev and every minute in prod under the compatibility name `station-refresh-every-minute`. Terraform ignores image, client, and client-version changes so GitHub Actions can change images independently; every other service setting comes from Terraform, so a deployment leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
 
 Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
@@ -172,7 +172,51 @@ Each environment manages one Apple Maps secret version through Terraform, even w
 
 The refresh-failure alert fires for more than two failed executions within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
 
-Slower scheduled dev refreshes reduce job executions, snapshot writes, history storage, and TTL deletions. Before retries or deployment runs, dev produces 576 document writes and 288 history copies per day; prod produces 2,880 writes and 1,440 history copies. API-driven Firestore reads are unaffected. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval; the environment roots fix the values shown above.
+Slower scheduled dev refreshes reduce job executions and database writes. History grows only when station counts or flags change. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval.
+
+### Cloud SQL schema
+
+Install the human schema tools with `brew install libpq cloud-sql-proxy`. Apply the environment Terraform, then set the built-in `postgres` password interactively. Keep the password outside the repo and Terraform.
+
+```sh
+ROLL_ENV=dev
+ROLL_PROJECT=$(terraform -chdir="terraform/$ROLL_ENV" output -raw project_id)
+ROLL_CONNECTION=$(terraform -chdir="terraform/$ROLL_ENV" output -raw database_connection_name)
+gcloud sql users set-password postgres --instance="chidock-$ROLL_ENV" --project="$ROLL_PROJECT" --prompt-for-password
+cloud-sql-proxy --port 6543 "$ROLL_CONNECTION"
+```
+
+Run the schema from another terminal with the same `ROLL_ENV`. Stop the proxy afterward.
+
+```sh
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 \
+  -v api_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .api)" \
+  -v refresh_user="$(terraform -chdir="terraform/$ROLL_ENV" output -json database_users | jq -r .refresh)" \
+  -f db/schema.sql
+```
+
+Use `ROLL_ENV=prod` for production. Install the schema before deploying the images that use Cloud SQL. For the first cutover, follow the [EP-16 human steps](../docs/exec-plans/EP-16-cloud-sql-storage.md#human-steps-apply-and-deploy) for rollout order, row counts, and legacy database retirement.
+
+### Signing in to Cloud SQL as yourself
+
+`terraform/modules/environment/main.tf` sets `owner_email` to `jacob.rubin18@gmail.com` for both dev and prod. That account is the only human IAM database superuser. Terraform creates one `CLOUD_IAM_USER` with that name, adds it to `cloudsqlsuperuser`, and grants it `roles/cloudsql.client` and `roles/cloudsql.instanceUser`. The API and refresh users are not members of `cloudsqlsuperuser`. The built-in `postgres` user still owns the tables and stays Cloud SQL's built-in member of that role.
+
+`cloudsqlsuperuser` does not bypass table privileges. `db/schema.sql` grants `jacob.rubin18@gmail.com` full access to existing tables, and default privileges on tables `postgres` creates later, when that role already exists. Local Postgres has no such role, so the grant does nothing there. Apply Terraform before the schema so the role exists; rerunning `db/schema.sql` applies the grant if the first run happened too early. To change the account, edit `owner_email` and the same address in `db/schema.sql`.
+
+To sign in, have Application Default Credentials use your account and start the proxy with automatic IAM authentication. Your database user name is your full email address, and no password is needed.
+
+```sh
+gcloud auth application-default login
+ROLL_ENV=dev
+ROLL_CONNECTION=$(terraform -chdir="terraform/$ROLL_ENV" output -raw database_connection_name)
+cloud-sql-proxy --auto-iam-authn --port 6543 "$ROLL_CONNECTION"
+```
+
+From another terminal:
+
+```sh
+"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=jacob.rubin18@gmail.com"
+```
 
 ### Credential-free validation
 
@@ -189,13 +233,13 @@ python3 terraform/tests/test_state_moves.py
 bash terraform/scripts/test-apply.sh
 ```
 
-Module and root tests use mocked Google providers. Each per-type module tests its own resources; `modules/environment` and the roots test their wiring through module outputs. The root Python checks verify backend bucket and prefix declarations and provider quota-project settings, then run both environment roots’ mocked scenarios and inspect the full nested state. The state-move check applies an earlier configuration and plans the current one against the same mocked state. It fails if anything is moved in place, or if retiring delivery destroys anything else. Upstream state is replaced with fixtures, so these checks use no cloud credentials and create no resources. The wrapper’s CI test uses a temporary fixture repository and a fake Terraform executable to check routing, automatic approval arguments, and failure handling.
+Module and root tests use mocked Google providers. Each per-type module tests its own resources; `modules/environment` and the roots test their wiring through module outputs. The root Python checks verify backend bucket and prefix declarations and provider quota-project settings, then run both environment roots’ mocked scenarios and inspect the full nested state. The state-move check applies an earlier configuration and plans the current one against the same mocked state. It checks for unexpected address moves and changes outside the delivery and database cutovers. Upstream state is replaced with fixtures, so these checks use no cloud credentials and create no resources. The wrapper’s CI test uses a temporary fixture repository and a fake Terraform executable to check routing, automatic approval arguments, and failure handling.
 
 ### Recovery and teardown
 
 Reapplying is safe after a partial apply. Newly enabled APIs and service agents can take one or two minutes to propagate; wait and rerun the same apply if Google reports an API or service-agent error. Do not enable resources outside Terraform to work around propagation.
 
-Dev’s Firestore `DELETE` policy is for full teardown; a deleted database name cannot be reused immediately. Prod enables Firestore and Cloud Run deletion protection. A deliberate configuration change and apply must disable protection before removal; Firestore’s protected policy abandons the database instead of deleting it from Google Cloud. Record live apply results and post-deployment drift checks in EP-13.
+Prod enables Cloud SQL and Cloud Run deletion protection. A deliberate configuration change and apply must disable protection before removal. The next refresh rebuilds current rows after an empty database; history restarts with a full baseline. Daily backups cover accidental loss.
 
 ## GitHub Actions delivery
 
@@ -203,8 +247,10 @@ Image builds, dev deployment, dev verification, and prod promotion run in GitHub
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and publishes both images, deploys them, and runs refresh, smoke, and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the tested images, and the summary links to the production workflow. |
-| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the `verified` images as a no-traffic candidate, runs refresh and smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
+| `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. |
+| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, updates the refresh job image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
+
+Smoke and dev e2e use the existing snapshot and require station data no more than ten minutes old. If the first deployment against an empty database reaches smoke before the scheduler has populated it, wait for the first successful scheduled refresh and rerun the workflow.
 
 `terraform/github` owns the `development` and `production` environments and allows only `main` in both. It sets the repository variables `GCP_REGION` and `AR_REPO` and, in each environment, `GCP_PROJECT_ID`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`, `WIF_PROVIDER`, and `DEPLOYER_SA`. These are public configuration values written as locals in `terraform/github/main.tf`, with no tfvars file or remote state. If one of the matching ops, dev, or prod outputs changes, update the local and apply this root. A private repository needs a GitHub plan that supports environment branch policies.
 
@@ -245,7 +291,7 @@ Review the plan. It should replace the production `v*` rule with the `main` bran
 
 ### Human deployment verification
 
-1. Watch the dev run for the first merge that contains these workflows. Confirm refresh, smoke, and e2e pass, then confirm both images carry the `verified` tag. Rerun that run and confirm the tags moved to the rerun's images.
+1. Watch the dev run for the first merge that contains these workflows. Confirm smoke and e2e pass, then confirm both images carry the `verified` tag. Rerun that run and confirm the tags moved to the rerun's images.
 2. Follow the **Deploy to production** link in the dev summary and choose **Run workflow** on `main`. Confirm the candidate and refresh job run the `verified` digests and smoke passes before traffic moves.
 3. Run `terraform/scripts/verify-env.sh dev` and `terraform/scripts/verify-env.sh prod`. Record run IDs, digests, and no-change plans in EP-15.
 
@@ -265,19 +311,18 @@ gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 
 
 ## Verify
 
-`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all five checks pass. It reads the project, API URL, Firebase app ID, scheduler name, refresh interval, and stale threshold, and App Check signer (`appcheck_smoke_service_account`), and region from the chosen environment's outputs. Invalid or missing outputs fail before any Google call. It prints check names, counts, and ages only.
+`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all four checks pass. It reads environment outputs and fails invalid or missing outputs before any Google call. It prints check names, counts, and ages only.
 
 | Check | Passes when | dev | prod |
 | --- | --- | --- | --- |
 | `scheduler` | the job named by `scheduler_job_name` is `ENABLED` with cron `*/<interval> * * * *` | `*/5 * * * *` | `*/1 * * * *` |
 | `execution` | the most recently finished of the newest five `station-refresh` executions succeeded less than interval + 2 minutes ago; running executions are skipped | < 7 min | < 3 min |
-| `snapshot` | `stations/latest` has `stationCount >= 1500` and `fetchedAt` younger than interval + 4 minutes; only those two fields are requested | < 9 min | < 5 min |
-| `history` | the `snapshots` collection has at least one document, masked to `stationCount` | same | same |
+| `database` | `gcloud sql instances describe` reports `RUNNABLE` | same | same |
 | `smoke` | `pnpm --filter @chidock/api smoke` passes with App Check required, signing through your ADC as that environment's `appcheck-smoke` | same | same |
 
-Future timestamps fail, as does a stale threshold shorter than the snapshot limit (dev uses 900 seconds, prod 300).
+Future execution timestamps fail. The stale alert threshold must exceed the refresh interval (dev uses 900 seconds, prod 300).
 
-Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Firestore in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator (`iam.serviceAccounts.getAccessToken`) on that account; project Owner does not include it. The owner is granted it in both environments through `google_service_account_iam_member.appcheck_smoke_owner_token_creator`, whose member comes from the `appcheck_smoke_owner_email` variable set in each environment's `terraform.tfvars`; anyone else sets that variable to their own account. If smoke fails with `FAIL app-check-token`, check that your ADC belongs to a granted account and that the environment root is applied. Never grant it by hand, use a key file, or skip the smoke check.
+Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Cloud SQL in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator on that account. The owner receives it through Terraform. If smoke fails with `FAIL app-check-token`, check that your ADC belongs to the configured owner and the environment root is applied.
 
 The script's own credential-free tests also run in CI: `bash terraform/scripts/test-verify-env.sh`.
 

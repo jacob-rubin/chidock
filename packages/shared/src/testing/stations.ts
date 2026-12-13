@@ -35,10 +35,7 @@ export function makeStation(overrides: Partial<CompactStation> = {}): CompactSta
 
 export function makeSnapshot(stations: CompactStation[], fetchedAt: Date = FIXTURE_NOW): Snapshot {
   return {
-    schemaVersion: 1,
     fetchedAt,
-    feedLastUpdated: Math.floor(fetchedAt.getTime() / 1000),
-    stationCount: stations.length,
     stations,
   };
 }

@@ -2,7 +2,7 @@
 
 Each scenario applies an earlier configuration with mocked providers, then plans the current
 configuration against the same state. Nothing is moved in place. Removing Cloud Build and Cloud
-Deploy may destroy only their resources, and replacing the pre-split environment addresses is allowed.
+Deploy and switching station storage may retire only the expected resources.
 """
 
 import json
@@ -78,10 +78,14 @@ REPLACED_ENVIRONMENT_IAM_DEV = REPLACED_ENVIRONMENT_IAM | {
     'module.environment.module.iam.google_project_iam_member.this["deployer_e2e_read"]',
 }
 CREATED_ENVIRONMENT_IAM = {
-    "module.environment.google_project_iam_member.api_datastore_viewer",
-    "module.environment.google_project_iam_member.refresh_datastore_user",
+    "module.environment.google_project_iam_member.api_cloudsql_client",
+    "module.environment.google_project_iam_member.api_cloudsql_instance_user",
+    "module.environment.google_project_iam_member.refresh_cloudsql_client",
+    "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
     "module.environment.google_project_iam_member.deployer_run_developer",
     "module.environment.google_project_iam_member.appcheck_signer_admin",
+    "module.environment.google_project_iam_member.owner_cloudsql_client",
+    "module.environment.google_project_iam_member.owner_cloudsql_instance_user",
     "module.environment.google_service_account_iam_member.deployer_acts_as_api",
     "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
     "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
@@ -89,8 +93,13 @@ CREATED_ENVIRONMENT_IAM = {
     "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
     "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
 }
-CREATED_ENVIRONMENT_IAM_DEV = CREATED_ENVIRONMENT_IAM | {
-    "module.environment.google_project_iam_member.deployer_e2e_firestore_viewer[0]",
+CREATED_DATABASE = {
+    'module.environment.module.apis.google_project_service.this["sqladmin.googleapis.com"]',
+    "module.environment.module.cloud_sql.google_sql_database_instance.this",
+    "module.environment.module.cloud_sql.google_sql_database.this",
+    'module.environment.module.cloud_sql.google_sql_user.iam["api"]',
+    'module.environment.module.cloud_sql.google_sql_user.iam["refresh"]',
+    "module.environment.module.cloud_sql.google_sql_user.owner",
 }
 
 
@@ -183,7 +192,6 @@ class StateMovesTest(unittest.TestCase):
               alert_email                     = "alerts@example.com"
               appcheck_smoke_owner_email      = "owner@example.com"
               api_max_instances               = 2
-              firestore_delete_protection     = false
               apple_maps_private_key_file     = "{key}"
             }}
 
@@ -199,6 +207,7 @@ class StateMovesTest(unittest.TestCase):
               }}
               variables {{
                 deployer_service_account_email = "gha-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+                firestore_delete_protection    = false
                 # Both environments were applied with the schedule running, which is now the only behavior.
                 refresh_schedule_enabled       = true
               }}
@@ -231,6 +240,7 @@ class StateMovesTest(unittest.TestCase):
               }}
               variables {{
                 deployer_service_account_email = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
+                database_deletion_protection   = false
               }}
             }}
         """)
@@ -337,12 +347,12 @@ class DeliveryRemovalTest(unittest.TestCase):
             self.assertIn(address, destroyed)
         self.assert_only(changes, destroyed)
 
-    def test_environments_destroy_grants_and_the_target(self):
+    def test_environments_retire_delivery_and_switch_storage(self):
         for env in ("dev", "prod"):
             with self.subTest(env=env):
                 key = self.root / "old/terraform/tests/fixtures/apple-maps-key.txt"
                 deployers = f'{{ dev = "github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", prod = "github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }}'
-                _, changes = run_harness(self.root / env, f"""
+                baseline, changes = run_harness(self.root / env, f"""
                     mock_provider "google" {{{MOCK_ACCOUNT}}}
                     mock_provider "google" {{
                       alias = "ops"
@@ -388,13 +398,19 @@ class DeliveryRemovalTest(unittest.TestCase):
                 actions = changes_by_action(changes)
                 deleted = actions.pop(("delete",), set())
                 created = actions.pop(("create",), set())
+                self.assertEqual(actions.pop(("update",), set()), {
+                    "module.environment.module.cloud_run.google_cloud_run_v2_job.refresh",
+                    "module.environment.module.cloud_run.google_cloud_run_v2_service.api",
+                })
                 self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
                 replaced = REPLACED_ENVIRONMENT_IAM_DEV if env == "dev" else REPLACED_ENVIRONMENT_IAM
-                created_iam = CREATED_ENVIRONMENT_IAM_DEV if env == "dev" else CREATED_ENVIRONMENT_IAM
-                self.assertEqual(deleted, environment_delivery_retired(env) | replaced | {
+                retired_storage = {address for address in baseline if address.startswith("module.environment.module.firestore.")}
+                self.assertEqual(len(retired_storage), 4)
+                self.assertEqual(deleted, environment_delivery_retired(env) | replaced | retired_storage | {
                     "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this",
+                    'module.environment.module.apis.google_project_service.this["firestore.googleapis.com"]',
                 })
-                self.assertEqual(created, created_iam)
+                self.assertEqual(created, CREATED_ENVIRONMENT_IAM | CREATED_DATABASE)
 
 
 if __name__ == "__main__":

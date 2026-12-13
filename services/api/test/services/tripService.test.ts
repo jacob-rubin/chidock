@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorCode } from '../../src/errors.js';
 import { createTripService } from '../../src/services/tripService.js';
 import { TripOutcome } from '../../src/trip/types.js';
-import { InMemorySnapshotStore, captureLogger } from '../helpers.js';
+import { InMemoryStationRepository, captureLogger } from '../helpers.js';
 import { DESTINATION, ORIGIN, spyMaps, tripStations } from '../trip/fixtures.js';
 
 const { log } = captureLogger();
@@ -13,7 +13,7 @@ const query = { from: ORIGIN, to: DESTINATION, minBikes: 2, minDocks: 2 };
 
 function service(snapshot: Snapshot | null) {
   return createTripService({
-    snapshotStore: new InMemorySnapshotStore(snapshot),
+    stationRepository: new InMemoryStationRepository(snapshot),
     maps: spyMaps().maps,
     now: () => FIXTURE_NOW,
   });

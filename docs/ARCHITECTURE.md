@@ -2,39 +2,30 @@
 
 Architecture for ChiDock v1, derived from [PRODUCT_SPEC.md](PRODUCT_SPEC.md).
 
-ChiDock is a React Native iOS app that talks to a single small backend on Google Cloud. The backend wraps the Divvy GBFS feed and the Apple Maps Server API, so one call returns a full trip (pickup station, dropoff station, three-leg route, time estimate).
-
-**Design principle:** the client stays thin. Maps API keys never ship in the app, and the app never calls Divvy or the Apple Maps Server API directly.
+ChiDock is a React Native iOS app that talks to a small backend on Google Cloud. The backend wraps the Divvy GBFS feed and Apple Maps Server API, so one call returns a full trip. The client stays thin. Maps API keys never ship in the app, and the app never calls Divvy or the Apple Maps Server API directly.
 
 ## 1. System context
 
 ```mermaid
 flowchart LR
-    subgraph Phone["iPhone: ChiDock app (React Native)"]
-        UI["UI + react-native-maps<br/>(native Apple Maps)"]
-        Local[("On-device storage<br/>saved commutes, rider type, N")]
-        AC["App Check client<br/>(App Attest)"]
+    subgraph Phone["iPhone: ChiDock app"]
+        UI["UI + react-native-maps"]
+        Local[("On-device storage<br/>saved commutes, settings")]
+        AC["App Check client"]
     end
-
     subgraph GCP["Google Cloud, us-central1"]
-        API["Cloud Run service: API<br/>/v1/*"]
-        Job["Cloud Run job: station refresh<br/>(no HTTP endpoint)"]
-        Sched["Cloud Scheduler<br/>every 1 min"]
-        FS[("Firestore<br/>stations/latest<br/>snapshots/* (1-day TTL)")]
+        API["Cloud Run service: API"]
+        Job["Cloud Run job: station refresh"]
+        Sched["Cloud Scheduler"]
+        DB[("Cloud SQL for PostgreSQL<br/>PostGIS: snapshots + history")]
         SM["Secret Manager<br/>Apple Maps private key"]
-        Mon["Cloud Monitoring<br/>alerts"]
+        Mon["Cloud Monitoring"]
     end
-
-    subgraph Ext["External services"]
-        GBFS["Divvy GBFS<br/>station_information<br/>station_status"]
-        AMS["Apple Maps Server API<br/>search, geocode, walking + cycling directions"]
-        FAC["Firebase App Check"]
-    end
-
-    subgraph Handoff["Handoffs (separate apps)"]
-        AM["Apple Maps app<br/>per-leg navigation"]
-        Divvy["Divvy / Lyft app<br/>unlock"]
-    end
+    GBFS["Divvy GBFS"]
+    AMS["Apple Maps Server API"]
+    FAC["Firebase App Check"]
+    AM["Apple Maps app"]
+    Divvy["Divvy / Lyft app"]
 
     UI --> AC
     AC -- "token" --> FAC
@@ -42,33 +33,29 @@ flowchart LR
     UI <--> Local
     UI -. "Navigate" .-> AM
     UI -. "Unlock in Divvy" .-> Divvy
-
     API -- "verify token" --> FAC
-    API -- "read only: get stations/latest<br/>(Divvy never called on request path)" --> FS
+    API -- "read-only SQL" --> DB
     API -- "read key, sign + cache token" --> SM
     API --> AMS
-
     Sched -- "triggers" --> Job
     Job --> GBFS
-    Job -- "write only: overwrite latest,<br/>add snapshot" --> FS
-
-    Job -. "run failures" .-> Mon
-    FS -. "stations/latest age" .-> Mon
+    Job -- "one write transaction" --> DB
+    Job -. "run failures and snapshot_written" .-> Mon
 ```
 
 ## 2. Component responsibilities
 
 | Component | Does | Owns | Must not |
 | --- | --- | --- | --- |
-| **App** (React Native, iOS) | Search, results, route map, trip mode; attaches App Check token; hands off to Apple Maps and the Divvy app | Saved commutes, settings (rider type, N) on device; live location | Hold maps keys; call Divvy or Apple Maps Server API; send user data to be stored |
-| **API service** (Cloud Run) | Verifies App Check, selects stations, fetches directions, returns results; caches search results; rate-limits per IP | Apple Maps access token cache; station selection logic | Call Divvy on the request path; write to Firestore; read snapshot history; log or store coordinates or destinations |
-| **Refresh job** (Cloud Run job) | Fetches GBFS, merges by station ID, writes latest and a history copy, exits | GBFS merge code (shared with API, same repo) | Expose an HTTP endpoint; run longer than 60 s; retry more than once |
-| **Firestore** | Stores the station snapshot and one day of history | `stations/latest`, `snapshots/*` | Hold any user data |
-| **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or the job |
-| **Cloud Scheduler** | Triggers the refresh job every minute | Schedule | — |
+| **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
+| **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read `history`; log coordinates or destinations |
+| **Refresh job** | Fetches and merges GBFS, writes current stations and change history, exits | Feed fetching and transactional writes | Expose HTTP; run longer than 60 seconds; retry more than once |
+| **Cloud SQL** | Stores current station rows and append-only change history | `snapshots`, `history`, PostGIS GiST index | Hold user data |
+| **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or job |
+| **Cloud Scheduler** | Triggers the refresh job | Schedule | — |
 | **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
 
-Service accounts are least-privilege: the API service account can only read Firestore; only the refresh job's account can write.
+Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
 
 ## 3. Request flow: `GET /v1/trip?from=&to=`
 
@@ -77,34 +64,32 @@ sequenceDiagram
     participant App
     participant API as API service
     participant FAC as Firebase App Check
-    participant FS as Firestore
-    participant SM as Secret Manager
+    participant DB as Cloud SQL
     participant AMS as Apple Maps Server API
 
     App->>API: GET /v1/trip (App Check token)
     API->>FAC: verify token
     FAC-->>API: valid
-    API->>FS: get stations/latest
-    FS-->>API: snapshot (+ fetch time)
-    Note over API: Usable = renting/returning, reported within 60 min.<br/>Pickup: nearest to origin with >= N bikes.<br/>Dropoff: nearest to destination with >= N open docks.<br/>Nearest = straight-line distance.
-    API->>SM: read Apple Maps key (if token expired)
-    SM-->>API: private key
-    Note over API: Sign Apple Maps access token, cache until expiry
-    API->>AMS: walking: origin to pickup
-    API->>AMS: cycling: pickup to dropoff
-    API->>AMS: walking: dropoff to destination
+    API->>DB: BEGIN READ ONLY, REPEATABLE READ
+    API->>DB: newest fetched_at, service-area and nearest-station queries
+    DB-->>API: small candidate sets from one refresh
+    API->>DB: COMMIT
+    Note over API: chooseSelection applies near, low-availability, and far warnings
+    API->>AMS: walking, cycling, walking directions
     AMS-->>API: routes, distances, durations
-    API-->>App: pickup, dropoff, 3-leg route, total time, snapshot age
+    API-->>App: pickup, dropoff, route, snapshot age
 ```
 
-Other v1 endpoints (all under `/v1/`, all require an App Check token, all station responses include snapshot age):
+Every station request uses one read-only repeatable-read transaction. SQL considers only rows from the newest `fetched_at`, filters usability and thresholds, and uses `ST_Distance` and `ST_DWithin` on WGS 84 geography. The GiST index finds candidates by spherical distance. A bounded radius query ranks the final candidates by the exact distance returned to the client. `/stations/{id}` is a primary-key lookup; `/stations/nearby` returns at most the requested limit; trip selection reads small candidate sets rather than the whole table.
+
+Other endpoints also require App Check. Station responses include snapshot age.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /places/search?q=&near=` | Calls Apple Maps Server API search/autocomplete, biased to Chicago. Results cached; rate-limited per IP. |
-| `GET /stations/nearby?lat=&lng=&mode=&min=` | Reads `stations/latest`, returns nearest stations meeting the threshold for `pickup` or `dropoff`. No routing. |
-| `GET /stations/{id}` | Reads `stations/latest`, returns live bikes, docks, last-reported time for one station. |
-| `GET /directions?from=&to=&mode=` | Calls Apple Maps Server API walking or cycling directions for one leg (trip-mode reroutes). Points at most 25 km apart; rate-limited per IP. |
+| `GET /v1/places/search?q=&near=` | Calls Apple Maps search and autocomplete, biased to Chicago. Results are cached. |
+| `GET /v1/stations/nearby?lat=&lng=&mode=&min=` | Returns the nearest stations meeting the threshold for pickup or dropoff. |
+| `GET /v1/stations/{id}` | Returns current counts and last-reported time for one station. |
+| `GET /v1/directions?from=&to=&mode=` | Gets walking or cycling directions for one leg. Points must be at most 25 km apart. |
 
 ## 4. Station refresh flow
 
@@ -113,26 +98,21 @@ sequenceDiagram
     participant Sched as Cloud Scheduler
     participant Job as Refresh job
     participant GBFS as Divvy GBFS
-    participant FS as Firestore
-    participant Mon as Cloud Monitoring
+    participant DB as Cloud SQL
 
-    Sched->>Job: run (every minute)
-    Job->>GBFS: fetch station_information
-    Job->>GBFS: fetch station_status
+    Sched->>Job: run
+    Job->>GBFS: fetch station_information and station_status
     alt Divvy fails
-        Note over Job: Run fails, previous snapshot stays in place
-        Job-->>Mon: failed run
+        Note over Job: Run fails; previous committed rows stay available
     else Divvy ok
-        Note over Job: Merge by station ID into compact records.<br/>Stamp fetch time.<br/>Check size, fail loudly if nearing 1 MiB.
-        Job->>FS: overwrite stations/latest
-        Job->>FS: write snapshots/{fetch time} with expireAt = +1 day
-        Note over FS: TTL policy deletes expired snapshots
-        Job-->>Job: exit
+        Note over Job: Merge by station ID and stamp one fetched_at
+        Job->>DB: BEGIN; temporary incoming rows
+        Job->>DB: append changed rows to history
+        Job->>DB: guarded upsert into snapshots; COMMIT
     end
 ```
 
-- Task timeout under 60 seconds, at most one retry, so runs do not pile up. If two overlap, the later write wins.
-- History is for debugging only. The API never reads it.
+The job writes both tables in one transaction. The upsert guard prevents an older overlapping run from replacing a newer fetch. The `snapshot_written` event is logged after commit with `stationCount`, `fetchedAt`, duration, and merge stats. The task timeout is under 60 seconds with at most one retry.
 
 ## 5. Trip mode and availability re-check
 
@@ -158,24 +138,35 @@ stateDiagram-v2
 
 ## 6. Data model
 
-**Firestore** (station data only):
+`snapshots` has one row per station: ID, name, PostGIS `geography(Point, 4326)`, capacity, bikes, e-bikes, docks, renting and returning flags, last-reported time, and fetch time. `snapshots_location_idx` is a GiST index on location.
 
-| Path | Contents |
-| --- | --- |
-| `stations/latest` | One compact record per station: name, coordinates, bike count, e-bike count, open docks, renting/returning flags, last reported. Plus the fetch time. |
-| `snapshots/{ISO fetch time}` (e.g. `2026-10-12T08:14:00Z`) | Same shape as `stations/latest`, plus `expireAt` (+1 day) for the TTL policy. |
+`history` has a compound key `(station_id, fetched_at)` and stores bikes, e-bikes, docks, renting, and returning. A row is appended when a station is new or one of those tracked values changes. Name, location, capacity, last-reported, and fetch-time changes update `snapshots` without adding history. History has no foreign key, so it survives stations leaving the feed and is kept permanently for now.
 
-**On device:** saved commutes (name, fixed origin and destination), rider type, threshold N. Nothing user-related is stored server-side.
+| Column group | Adds history | Reason |
+| --- | --- | --- |
+| Bikes, e-bikes, docks, renting, returning | Yes | Changes what riders can do |
+| Last reported, fetched at | No | Would add rows every run |
+| Name, location, capacity | No | Latest value belongs in `snapshots` |
+
+To recover the last recorded counts and flags at a point in time:
+
+```sql
+SELECT DISTINCT ON (station_id) *
+FROM history
+WHERE fetched_at <= $1
+ORDER BY station_id, fetched_at DESC;
+```
+
+On-device storage contains saved commutes and settings. Nothing user-related is stored server-side.
 
 ## 7. Security, privacy, and failure handling
 
-**Security and privacy**
-
-- Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API verifies the token on every request. Simulator and dev builds use the App Check debug provider.
-- Per-IP rate limiting, cached geocoding results, and Apple Maps usage tracked against its quota.
-- Least-privilege service accounts (API reads, job writes). The refresh job has no public endpoint.
-- Apple Maps private key lives only in Secret Manager.
-- Coordinates and destinations are used only to answer the request and are never logged or stored.
+- Firebase App Check protects every `/v1/*` route; the API also enforces per-IP rate limits.
+- IAM database authentication uses short-lived Google tokens. Connections are encrypted; the instance has a public IP with no authorized networks.
+- Only the built-in `postgres` user owns the tables. Its password is set interactively and never enters Terraform or the repository.
+- Apple Maps key material lives only in Secret Manager.
+- Coordinates, destinations, full URLs, SQL text, and SQL parameters are never logged.
+- If Divvy fails, the previous committed snapshot remains available. An empty table or database read failure returns `SNAPSHOT_UNAVAILABLE`.
 
 **Failure modes**
 
@@ -187,34 +178,29 @@ stateDiagram-v2
 | Pickup and dropoff are the same station | Suggest walking instead |
 | No station within ~1.5 km of destination | Say it is outside the Divvy service area; do not route |
 | Location permission denied | Ask the user for a starting address |
-| Divvy feed fails | Refresh run fails; previous snapshot keeps being served |
 
-## 8. Monitoring and operations
+## 8. Monitoring, cost, and operations
 
-- Cloud Monitoring alerts when the refresh job fails several runs in a row, or when `stations/latest` is more than 5 minutes old.
-- Region `us-central1` for Cloud Run, Firestore, and Cloud Scheduler (closest to Chicago).
-- API service and refresh job live in one repo and share the GBFS merge code.
-- Each snapshot read transfers the whole snapshot (a few hundred KB); this fits the Firestore free tier at v1 traffic.
+Cloud Monitoring alerts on repeated refresh failures and absence of a recent `snapshot_written` event. Dev refreshes every five minutes with a fifteen-minute stale threshold; prod refreshes every minute with a five-minute threshold. All runtime resources use `us-central1`.
+
+Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance, 10 GB SSD with automatic increase, daily backups at 08:00 UTC, and no point-in-time recovery. Dev disables deletion protection; prod enables it. The estimated monthly cost is about $7.67 for the instance, $1.70 for storage, under $0.50 for backups, and about $0.17 for each extra GB of history. The shared-core tier has no SLA; `db-g1-small` would cost about $26 monthly. The existing $25 budget remains.
+
+### Local development
+
+Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6`, creates `chidock`, local API and refresh roles, and applies `db/schema.sql`. `pnpm job:run` fills real station data; `pnpm dev:api` starts the API. Use `pnpm db:psql` for a shell and `pnpm db:down` to delete the throwaway container. Integration tests create isolated databases and require the same Docker service.
 
 ### Delivery
 
-A push to main runs deploy-dev.yml. That workflow builds the API and refresh-job images with Google's buildpacks, pushes them to Artifact Registry in the ops project, deploys them to dev, runs the refresh job, smoke-tests the API, and runs the dev-only end-to-end suite. Only then does it move the verified tags. Deploy to production (promote-prod.yml) is a manual run on main. It deploys those verified images to prod with no rebuild: a no-traffic candidate must pass refresh and smoke before traffic moves.
+A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, then moves verified image tags. Production promotion is a manual workflow that deploys those verified images without rebuilding. Both workflows update the refresh job image. Cloud Scheduler runs the job on its normal cadence, and deployment checks use the latest available snapshot. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
 
-```mermaid
-flowchart LR
-    Push["push to main"] --> Dev["deploy-dev: build, deploy, verify"]
-    Dev --> Tags["move verified tags"]
-    Manual["Run workflow on main"] --> Prod["promote-prod: deploy verified images"]
-    Tags --> Prod
-```
+### Open questions
 
-GitHub signs each deploy job in with Workload Identity Federation. Terraform stays authoritative for every Cloud Run setting except images and traffic. The deployers never write Firestore and never call Divvy. Only the dev deployer reads Firestore, for the end-to-end suite.
+- Check history size after the first week and decide whether old rows should move to Cloud Storage.
+- Decide whether rename or move events need their own audit stream.
+- Decide whether snapshot log field names should change now that history is relational.
 
 ## 9. Out of scope / future
 
-These would change the architecture and are not part of v1:
-
-- **v1.1:** pre-departure alerts for saved commutes (needs device registration, a scheduler, server push, and storage); cost estimates (prices from GBFS `system_pricing_plans` or a backend config); backup dropoff station.
-- **Possible optimization:** in-memory snapshot copy in the API if Firestore cost or latency grows.
-- **Android:** may need a different maps provider depending on Apple's terms (open question in the spec).
+- **v1.1:** pre-departure alerts, cost estimates, backup dropoff station.
+- **Android:** may need a different maps provider.
 - **Later:** CTA + Divvy trips, in-app turn-by-turn navigation, Live Activity.

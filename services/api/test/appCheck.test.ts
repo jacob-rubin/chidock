@@ -2,12 +2,11 @@ import { LOOP } from '@chidock/shared/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FirebaseAppCheckVerifier } from '../src/appCheck.js';
-import type { SnapshotStore } from '../src/snapshot/store.js';
+import type { StationRepository } from '../src/stations/repository.js';
 import {
   StaticAppCheckVerifier,
   VALID_TOKEN,
   buildTestApp,
-  testSnapshot,
   type TestApp,
   type TestAppOptions,
 } from './helpers.js';
@@ -28,12 +27,12 @@ async function build(options: TestAppOptions = {}): Promise<TestApp> {
   return t;
 }
 
-function countingStore(): SnapshotStore & { reads: number } {
+function countingStore(): StationRepository & { reads: number } {
   const store = {
     reads: 0,
-    getLatest: () => {
+    read: () => {
       store.reads += 1;
-      return Promise.resolve(testSnapshot());
+      return Promise.reject(new Error('not called'));
     },
   };
   return store;
@@ -43,7 +42,7 @@ describe('App Check enforcement on /v1', () => {
   it.each(routes)('%s without a token gives 401 APP_CHECK_REQUIRED', async (url) => {
     const store = countingStore();
     const appCheck = new StaticAppCheckVerifier([VALID_TOKEN]);
-    const { app } = await build({ snapshotStore: store, appCheck });
+    const { app } = await build({ stationRepository: store, appCheck });
     for (const headers of [{}, { 'x-firebase-appcheck': '' }]) {
       const res = await app.inject({ method: 'GET', url, headers });
       expect(res.statusCode).toBe(401);
@@ -57,7 +56,7 @@ describe('App Check enforcement on /v1', () => {
 
   it.each(routes)('%s with a wrong token gives 401 APP_CHECK_INVALID', async (url) => {
     const store = countingStore();
-    const { app } = await build({ snapshotStore: store });
+    const { app } = await build({ stationRepository: store });
     const res = await app.inject({
       method: 'GET',
       url,

@@ -3,8 +3,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
 
 import { MapsProviderKind } from '../../config.js';
-import { MAX_PLACES } from '../fake.js';
 import {
+  MAX_PLACES,
   MapsOperation,
   MapsUpstreamError,
   type Directions,

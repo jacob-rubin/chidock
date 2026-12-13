@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { parseStationInformation, parseStationStatus } from '../src/gbfs.js';
 import { mergeFeeds } from '../src/merge.js';
-import { parseSnapshot, serializeSnapshot } from '../src/snapshot.js';
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '../src/testing/feeds.js';
-import { FIXTURE_NOW, FIXTURE_NOW_SECONDS } from '../src/testing/time.js';
+import { FIXTURE_NOW } from '../src/testing/time.js';
 
 const UUID_ID = 'a3b81c4e-5d2f-4e6a-9b7c-1d2e3f4a5b6c';
 
@@ -108,28 +107,17 @@ describe('mergeFeeds', () => {
     });
   });
 
-  it('stamps the snapshot header from the fetch time and station_status.last_updated', () => {
+  it('stamps the snapshot fetch time', () => {
     const { snapshot } = mergeSamples();
 
-    expect(snapshot.schemaVersion).toBe(1);
     expect(snapshot.fetchedAt).toEqual(FIXTURE_NOW);
-    expect(snapshot.feedLastUpdated).toBe(FIXTURE_NOW_SECONDS - 20);
-    expect(snapshot.stationCount).toBe(6);
     expect(snapshot.stations).toHaveLength(6);
-  });
-
-  it('produces a snapshot that passes validation', () => {
-    const { snapshot } = mergeSamples();
-    expect(parseSnapshot(serializeSnapshot(snapshot))).toEqual(snapshot);
   });
 
   it('handles empty feeds', () => {
     const empty = { lastUpdated: 5, stations: [], invalidCount: 0 };
     expect(mergeFeeds(empty, empty, FIXTURE_NOW).snapshot).toEqual({
-      schemaVersion: 1,
       fetchedAt: FIXTURE_NOW,
-      feedLastUpdated: 5,
-      stationCount: 0,
       stations: [],
     });
   });

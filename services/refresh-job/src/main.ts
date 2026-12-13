@@ -2,15 +2,14 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Firestore } from '@google-cloud/firestore';
+import { createPool } from '@chidock/shared/db';
 
-import { SnapshotWriterKind, loadConfig, type JobConfig } from './config.js';
+import { loadConfig, type JobConfig } from './config.js';
 import { RefreshError } from './errors.js';
 import type { FetchImpl } from './fetchFeeds.js';
 import { Severity, createLogger, type LineSink } from './log.js';
 import { runRefresh } from './run.js';
-import { FileSnapshotWriter } from './writers/file.js';
-import { FirestoreSnapshotWriter } from './writers/firestore.js';
+import { PostgresSnapshotWriter } from './writers/postgres.js';
 import type { SnapshotWriter } from './writers/types.js';
 
 export interface MainDeps {
@@ -18,14 +17,11 @@ export interface MainDeps {
   stdout?: LineSink;
   fetchImpl?: FetchImpl;
   now?: () => Date;
-  createWriter?: (config: JobConfig) => SnapshotWriter;
+  createWriter?: (config: JobConfig) => SnapshotWriter | Promise<SnapshotWriter>;
 }
 
-export function createWriter(config: JobConfig): SnapshotWriter {
-  if (config.snapshotWriter === SnapshotWriterKind.File) {
-    return new FileSnapshotWriter(config.snapshotFile);
-  }
-  return new FirestoreSnapshotWriter(new Firestore({ projectId: config.gcpProjectId }));
+export async function createWriter(config: JobConfig): Promise<SnapshotWriter> {
+  return new PostgresSnapshotWriter(await createPool(config.database, { max: 1 }));
 }
 
 const messageOf = (error: unknown): string =>
@@ -45,12 +41,11 @@ export async function main({
 
   try {
     const config = loadConfig(env);
-    writer = makeWriter(config);
+    writer = await makeWriter(config);
     const result = await runRefresh({ config, writer, fetchImpl, now });
     log(Severity.Info, 'snapshot written', {
       event: 'snapshot_written',
       stationCount: result.stationCount,
-      bytes: result.bytes,
       fetchedAt: result.fetchedAt.toISOString(),
       durationMs: result.durationMs,
       stats: result.stats,

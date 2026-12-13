@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 
-import { ConfigError, MapsProviderKind, type ApiConfig } from '../config.js';
+import { MapsProviderKind, type ApiConfig } from '../config.js';
 import { AppleMapsProvider } from './apple/client.js';
 import { createSecretTextLoader, type SecretAccessClient } from './apple/secret.js';
 import { AppleTokenManager } from './apple/token.js';
@@ -31,15 +31,10 @@ export function createMapsProvider(
   if (config.MAPS_PROVIDER === MapsProviderKind.Fake) {
     return withSearchCache(new FakeMapsProvider(log), DEFAULT_SEARCH_CACHE);
   }
-  const { APPLE_MAPS_TEAM_ID: teamId, APPLE_MAPS_KEY_ID: keyId } = config;
-  const secretName = config.APPLE_MAPS_KEY_SECRET;
-  if (!teamId || !keyId || !secretName) {
-    throw new ConfigError('Apple Maps configuration is incomplete');
-  }
   const tokens = new AppleTokenManager({
-    teamId,
-    keyId,
-    loadPrivateKey: createSecretTextLoader(secretName, deps.createSecretClient),
+    teamId: config.APPLE_MAPS_TEAM_ID,
+    keyId: config.APPLE_MAPS_KEY_ID,
+    loadPrivateKey: createSecretTextLoader(config.APPLE_MAPS_KEY_SECRET, deps.createSecretClient),
     fetchImpl: deps.fetchImpl,
   });
   const apple = new AppleMapsProvider({ tokens, log, fetchImpl: deps.fetchImpl });

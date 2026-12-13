@@ -55,10 +55,8 @@ jobs:
           candidate_url=$(gcloud run services describe chidock-api --format=json |
             jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
           echo "API_URL=$candidate_url" >>"$GITHUB_ENV"
-      - name: Update and run the refresh job
-        run: |
-          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
-          gcloud run jobs execute station-refresh --wait --quiet
+      - name: Update the scheduled refresh job
+        run: gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
       - name: Smoke test the candidate
         run: pnpm --filter @chidock/api smoke
       - name: Move traffic to the candidate

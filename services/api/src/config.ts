@@ -1,13 +1,8 @@
-import { defaultSnapshotFilePath } from '@chidock/shared';
+import { loadDatabaseSettings, type DatabaseSettings } from '@chidock/shared/db';
 import { z } from 'zod';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
-}
-
-export enum SnapshotStoreKind {
-  Firestore = 'firestore',
-  File = 'file',
 }
 
 export enum MapsProviderKind {
@@ -28,38 +23,41 @@ export enum LogLevel {
 
 const optionalString = z.string().optional();
 
-const EnvSchema = z
-  .object({
-    PORT: z.coerce.number().int().min(0).max(65535).default(8080),
+const BaseEnv = z.object({
+  PORT: z.coerce.number().int().min(0).max(65535).default(8080),
+  APP_VERSION: z.string().default('dev'),
+  LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
+  K_SERVICE: optionalString,
+});
+
+const AppCheckEnv = z.discriminatedUnion('APP_CHECK_ENFORCED', [
+  z.object({
+    APP_CHECK_ENFORCED: z.literal('true').transform(() => true as const),
+    GCP_PROJECT_ID: z.string(),
+  }),
+  z.object({
+    APP_CHECK_ENFORCED: z.literal('false').transform(() => false as const),
     GCP_PROJECT_ID: optionalString,
-    APP_CHECK_ENFORCED: z
-      .enum(['true', 'false'])
-      .default('true')
-      .transform((v) => v === 'true'),
-    MAPS_PROVIDER: z.enum(MapsProviderKind).default(MapsProviderKind.Fake),
-    SNAPSHOT_STORE: z.enum(SnapshotStoreKind).default(SnapshotStoreKind.Firestore),
-    SNAPSHOT_FILE: z.string().default(() => defaultSnapshotFilePath()),
-    APPLE_MAPS_TEAM_ID: optionalString,
-    APPLE_MAPS_KEY_ID: optionalString,
-    APPLE_MAPS_KEY_SECRET: optionalString,
-    APP_VERSION: z.string().default('dev'),
-    LOG_LEVEL: z.enum(LogLevel).default(LogLevel.Info),
-    K_SERVICE: optionalString,
-  })
-  .superRefine((env, ctx) => {
-    const requireVar = (name: keyof typeof env): void => {
-      if (env[name] === undefined)
-        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
-    };
-    if (env.SNAPSHOT_STORE === SnapshotStoreKind.Firestore || env.APP_CHECK_ENFORCED) {
-      requireVar('GCP_PROJECT_ID');
-    }
-    if (env.MAPS_PROVIDER === MapsProviderKind.Apple) {
-      requireVar('APPLE_MAPS_TEAM_ID');
-      requireVar('APPLE_MAPS_KEY_ID');
-      requireVar('APPLE_MAPS_KEY_SECRET');
-    }
-  });
+  }),
+]);
+
+const MapsEnv = z.discriminatedUnion('MAPS_PROVIDER', [
+  z.object({ MAPS_PROVIDER: z.literal(MapsProviderKind.Fake) }),
+  z.object({
+    MAPS_PROVIDER: z.literal(MapsProviderKind.Apple),
+    APPLE_MAPS_TEAM_ID: z.string(),
+    APPLE_MAPS_KEY_ID: z.string(),
+    APPLE_MAPS_KEY_SECRET: z.string(),
+  }),
+]);
+
+const withSwitchDefaults = (env: unknown) => ({
+  APP_CHECK_ENFORCED: 'true',
+  MAPS_PROVIDER: MapsProviderKind.Fake,
+  ...(env as Record<string, string>),
+});
+
+const EnvSchema = z.preprocess(withSwitchDefaults, BaseEnv.and(AppCheckEnv).and(MapsEnv));
 
 export type ApiConfig = z.output<typeof EnvSchema>;
 
@@ -76,4 +74,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError(`Invalid or missing configuration: ${names.join(', ')}`);
   }
   return result.data;
+}
+
+export function loadDatabaseConfig(
+  env: Record<string, string | undefined> = process.env,
+): DatabaseSettings {
+  try {
+    return loadDatabaseSettings(env);
+  } catch (error) {
+    throw new ConfigError(error instanceof Error ? error.message : 'Invalid database settings', {
+      cause: error,
+    });
+  }
 }

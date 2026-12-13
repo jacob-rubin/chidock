@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorCode } from '../../src/errors.js';
 import { createStationService } from '../../src/services/stationService.js';
 import {
-  InMemorySnapshotStore,
+  InMemoryStationRepository,
   SNAPSHOT_AGE_SECONDS,
   UUID_STATION_ID,
   captureLogger,
@@ -16,7 +16,7 @@ const { log } = captureLogger();
 
 function service(snapshot = testSnapshot()) {
   return createStationService({
-    snapshotStore: new InMemorySnapshotStore(snapshot),
+    stationRepository: new InMemoryStationRepository(snapshot),
     now: () => FIXTURE_NOW,
   });
 }
@@ -71,7 +71,7 @@ describe('getStation', () => {
 describe('snapshot availability', () => {
   it('rejects with 503 SNAPSHOT_UNAVAILABLE when there is no snapshot', async () => {
     const error = await createStationService({
-      snapshotStore: new InMemorySnapshotStore(null),
+      stationRepository: new InMemoryStationRepository(null),
       now: () => FIXTURE_NOW,
     })
       .findNearby({ ...LOOP, mode: StationMode.Pickup, min: 2, limit: 5 }, log)

@@ -28,19 +28,14 @@ const RUNTIME_EXPORTS = [
   'GbfsParseError',
   'SUPPORTED_GBFS_VERSION',
   'mergeFeeds',
-  'SnapshotJsonSchema',
-  'serializeSnapshot',
-  'parseSnapshot',
+  'CompactStationSchema',
   'snapshotAgeSeconds',
   'isSnapshotStale',
-  'snapshotDocumentId',
-  'defaultSnapshotFilePath',
   'haversineMeters',
   'availableCount',
   'isUsable',
-  'selectStation',
-  'nearbyStations',
-  'checkServiceArea',
+  'chooseSelection',
+  'compareIds',
   'FRESHNESS_SECONDS',
   'NEAR_RADIUS_METERS',
   'SERVICE_AREA_RADIUS_METERS',
@@ -55,9 +50,5 @@ const RUNTIME_EXPORTS = [
 describe('@chidock/shared entry point', () => {
   it.each(RUNTIME_EXPORTS)('exports %s', (name) => {
     expect((shared as Record<string, unknown>)[name]).toBeDefined();
-  });
-
-  it('keeps the deprecated EP-00 placeholder until the service placeholder tests are removed', () => {
-    expect(shared.SHARED_PACKAGE_NAME).toBe('@chidock/shared');
   });
 });

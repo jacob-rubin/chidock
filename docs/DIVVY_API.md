@@ -225,7 +225,7 @@ Each run fetches both feeds, joins them by `station_id`, and writes one compact 
 | lastReported | `station_status.last_reported` |
 | fetchedAt | Job's fetch time, stamped on the whole snapshot |
 
-Observed size: **436,607 bytes** (about 437 KB) from `serializeSnapshot` for all 2,074 stations in the capture, comfortably under Firestore's 1 MiB document limit. The job's size check still applies.
+Observed size: **436,607 bytes** (about 437 KB) for all 2,074 stations in the capture. The refresh job writes these records in one batch to PostgreSQL.
 
 ## 5. Observed data quirks
 

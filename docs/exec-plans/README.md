@@ -34,7 +34,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-13](EP-13-cloud-build-deploy.md) | Cloud Build and Cloud Deploy | EP-05 through EP-08 and EP-12 merged implementations (owner-approved rollout exception) | `deploy/**`, deployment workflows/helpers, API smoke and dev e2e integration, Terraform roots and per-resource-type modules, deployment docs | Y | in progress |
 | [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | done |
 | [EP-15](EP-15-github-actions-delivery.md) | GitHub Actions delivery | EP-13 (merged implementation; its live cutover is superseded), EP-14 | `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (removed), API smoke scripts and `services/api/package.json`, `terraform/ops/**`, the artifact-registry, workload-identity, cloud-build, cloud-deploy, and storage modules, `terraform/dev/**`, `terraform/prod/**`, `terraform/github/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md` | Y | in progress (manual promotion implemented; live adoption pending) |
-| [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | not started |
+| [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | in progress (single-release implementation; Docker replaces Java for integration tests) |
 
 ## Dependencies
 
@@ -162,7 +162,6 @@ This documentation-only revision reduces planned dev background usage; Terraform
 Observed on 2026-10-13: Node 26 and pnpm 11 are installed; Terraform, the Google Cloud CLI, Docker, and Java are not.
 
 - **Node.js 24+ and pnpm**: needed from EP-00 on. Node 26 works for local development; production images use Node 24.
-- **Java 21**: needed by the Firestore emulator for integration tests (EP-02, EP-03) until EP-16 replaces it: `brew install openjdk@21`.
 - **Docker**: needed for the local PostGIS database and integration tests from EP-16 on: `brew install --cask docker`.
 - **Terraform >= 1.9**: needed for `terraform fmt` and `terraform validate` (EP-06, EP-07): `brew install hashicorp/tap/terraform`.
 - **Google Cloud CLI**: needed only for human steps (EP-06 to EP-09): `brew install --cask google-cloud-sdk`.

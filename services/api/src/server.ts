@@ -1,27 +1,21 @@
-import { Firestore } from '@google-cloud/firestore';
+import { createPool, type DatabaseSettings } from '@chidock/shared/db';
 
 import { buildApp } from './app.js';
 import { AllowAllAppCheckVerifier, FirebaseAppCheckVerifier } from './appCheck.js';
-import { ConfigError, SnapshotStoreKind, loadConfig, type ApiConfig } from './config.js';
-import { FileSnapshotStore } from './snapshot/fileStore.js';
+import { ConfigError, loadConfig, loadDatabaseConfig, type ApiConfig } from './config.js';
 import { Severity } from './logging.js';
-import { FirestoreSnapshotStore } from './snapshot/firestoreStore.js';
-import type { SnapshotStore } from './snapshot/store.js';
+import { PostgresStationRepository } from './stations/repository.js';
 
 function logError(event: string, message: string): void {
   process.stdout.write(`${JSON.stringify({ severity: Severity.Error, event, message })}\n`);
 }
 
-function createSnapshotStore(config: ApiConfig): SnapshotStore {
-  return config.SNAPSHOT_STORE === SnapshotStoreKind.File
-    ? new FileSnapshotStore(config.SNAPSHOT_FILE)
-    : new FirestoreSnapshotStore(new Firestore({ projectId: config.GCP_PROJECT_ID }));
-}
-
 async function main(): Promise<void> {
   let config: ApiConfig;
+  let databaseSettings: DatabaseSettings;
   try {
     config = loadConfig();
+    databaseSettings = loadDatabaseConfig();
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     logError('config_invalid', error.message);
@@ -29,13 +23,15 @@ async function main(): Promise<void> {
     return;
   }
 
+  const database = await createPool(databaseSettings, { max: 3 });
   const app = await buildApp({
     config,
-    snapshotStore: createSnapshotStore(config),
+    stationRepository: new PostgresStationRepository(database.pool),
     appCheck: config.APP_CHECK_ENFORCED
       ? new FirebaseAppCheckVerifier(config.GCP_PROJECT_ID)
       : new AllowAllAppCheckVerifier(),
   });
+  app.addHook('onClose', async () => database.close());
 
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {

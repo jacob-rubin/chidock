@@ -18,7 +18,7 @@ variable "project_number" {
 }
 
 variable "region" {
-  description = "Region for runtime resources and Firestore."
+  description = "Region for runtime resources and Cloud SQL."
   type        = string
   default     = "us-central1"
 }
@@ -69,8 +69,8 @@ variable "api_max_instances" {
   type        = number
 }
 
-variable "firestore_delete_protection" {
-  description = "Protect the database and abandon it on removal from state."
+variable "database_deletion_protection" {
+  description = "Protect the Cloud SQL instance from deletion."
   type        = bool
 }
 

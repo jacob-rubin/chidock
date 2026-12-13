@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { parseStationInformation, parseStationStatus } from '../src/gbfs.js';
 import { haversineMeters } from '../src/geo.js';
-import { parseSnapshot } from '../src/snapshot.js';
 import * as testing from '../src/testing/index.js';
 import {
   FIXTURE_NOW,
@@ -25,6 +24,7 @@ describe('@chidock/shared/testing', () => {
         'FIXTURE_NOW',
         'FIXTURE_NOW_SECONDS',
         'LOOP',
+        'createTestDatabase',
         'makeSnapshot',
         'makeStation',
         'offsetMeters',
@@ -103,18 +103,14 @@ describe('makeSnapshot', () => {
     const snapshot = makeSnapshot(stations);
 
     expect(snapshot).toEqual({
-      schemaVersion: 1,
       fetchedAt: FIXTURE_NOW,
-      feedLastUpdated: FIXTURE_NOW_SECONDS,
-      stationCount: 2,
       stations,
     });
-    expect(parseSnapshot(snapshot)).toEqual(snapshot);
   });
 
   it('accepts a custom fetch time', () => {
     const fetchedAt = new Date('2026-10-12T08:14:00Z');
-    expect(makeSnapshot([], fetchedAt)).toMatchObject({ fetchedAt, stationCount: 0 });
+    expect(makeSnapshot([], fetchedAt)).toEqual({ fetchedAt, stations: [] });
   });
 });
 

@@ -12,8 +12,6 @@ mkdir -p "$FIXTURE/terraform/scripts" "$WORK/bin"
 cp "$SCRIPT_DIR/verify-env.sh" "$FIXTURE/terraform/scripts/verify-env.sh"
 
 NOW=1793977445
-TOKEN=stub-secret-token
-COORDINATE=41.8781
 DEV_PROJECT=chidock-dev-ef32
 PROD_PROJECT=chidock-prod-ef32
 DEV_SIGNER=appcheck-smoke@chidock-dev-ef32.iam.gserviceaccount.com
@@ -40,30 +38,14 @@ cat >"$WORK/bin/gcloud" <<'STUB'
 set -euo pipefail
 printf 'gcloud %s\n' "$*" >>"$STUB_DIR/calls"
 case "$1 $2" in
-  'auth print-access-token')
-    [ ! -f "$STUB_DIR/token.fail" ] || exit 1
-    printf '%s\n' "$STUB_TOKEN"
+  'sql instances')
+    [ "$3" = describe ] || exit 94
+    cat "$STUB_DIR/database.json"
     ;;
   'scheduler jobs') cat "$STUB_DIR/scheduler.json" ;;
   'run jobs') cat "$STUB_DIR/executions.json" ;;
   *) exit 93 ;;
 esac
-STUB
-
-cat >"$WORK/bin/curl" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-printf 'curl %s\n' "$*" >>"$STUB_DIR/calls"
-cat >>"$STUB_DIR/curl-headers"
-doc=''
-for arg in "$@"; do
-  case "$arg" in
-    */documents/stations/latest\?*) doc=latest ;;
-    */documents/snapshots\?*) doc=snapshots ;;
-  esac
-done
-[ -n "$doc" ] && [ -f "$STUB_DIR/$doc.json" ] || exit 22
-cat "$STUB_DIR/$doc.json"
 STUB
 
 cat >"$WORK/bin/pnpm" <<'STUB'
@@ -98,12 +80,6 @@ running_execution() {
 }
 set_executions() { printf '%s\n' "$@" | jq -s . >"$WORK/executions.json"; }
 
-# Arguments: stationCount string, fetchedAt timestamp (empty omits the field).
-set_latest() {
-  jq -n --arg c "$1" --arg t "$2" --argjson lat "$COORDINATE" \
-    '{name: "stations/latest", fields: ({stationCount: {integerValue: $c}, stations: {arrayValue: {values: [{doubleValue: $lat}]}}}
-      + (if $t == "" then {} else {fetchedAt: {timestampValue: $t}} end))}' >"$WORK/latest.json"
-}
 set_scheduler() { jq -n --arg s "$1" --arg c "$2" '{name: "job", state: $s, schedule: $c}' >"$WORK/scheduler.json"; }
 
 # Arguments: environment, refresh interval, stale threshold (raw JSON values).
@@ -129,20 +105,17 @@ healthy() {
     cron='*/1 * * * *'
   fi
   set_scheduler ENABLED "$cron"
+  printf '{"state":"RUNNABLE"}\n' >"$WORK/database.json"
   set_executions "$(execution True "$age")"
-  set_latest 1712 "$(iso_ago "$age")"
-  jq -n --argjson lat "$COORDINATE" '{documents: [{name: "snapshots/x", fields: {stationCount: {integerValue: "1712"}, lat: {doubleValue: $lat}}}]}' >"$WORK/snapshots.json"
   printf '%s\n' "$NOW" >"$WORK/now"
   printf '0\n' >"$WORK/pnpm-status"
-  rm -f "$WORK/token.fail"
 }
 
 run_verify() {
   : >"$WORK/calls"
-  : >"$WORK/curl-headers"
   : >"$WORK/pnpm-env"
   run_capture "$WORK" env PATH="$WORK/bin:$PATH" STUB_DIR="$WORK" EXPECTED_REPO="$FIXTURE" \
-    STUB_TOKEN="$TOKEN" SMOKE_EXPECT_APP_CHECK=false \
+    SMOKE_EXPECT_APP_CHECK=false \
     bash "$FIXTURE/terraform/scripts/verify-env.sh" "$@"
 }
 
@@ -154,9 +127,7 @@ no_gcloud_calls() { ! grep -q '^gcloud' "$WORK/calls"; }
 called_with() { grep -qF -- "$1" "$WORK/calls"; }
 not_called_with() { ! called_with "$1"; }
 smoke_env_has() { grep -qxF -- "$1" "$WORK/pnpm-env"; }
-headers_have() { grep -qF -- "$1" "$WORK/curl-headers"; }
-token_not_in_argv() { ! grep -qF -- "$TOKEN" "$WORK/calls"; }
-passed_all() { succeeded && stdout_has 'all 5 checks passed'; }
+passed_all() { succeeded && stdout_has 'all 4 checks passed'; }
 # Fails overall, names the failing check, and still runs the others.
 fails_only() {
   failed && stdout_has "FAIL $1" && grep -q '^pnpm' "$WORK/calls" \
@@ -180,20 +151,13 @@ check 'extra arguments call nothing' no_calls
 healthy dev
 run_verify dev
 check 'healthy dev data six minutes old passes' passed_all
-for name in scheduler execution snapshot history smoke; do
+for name in scheduler execution database smoke; do
   check "healthy dev reports PASS $name" stdout_has "PASS $name"
 done
 check 'dev reads the scheduler named by the output' called_with 'scheduler jobs describe station-refresh-every-minute'
 check 'dev scopes scheduler to region and project' called_with "--location=us-central1 --project=$DEV_PROJECT"
 check 'dev lists station-refresh executions' called_with "run jobs executions list --job=station-refresh --region=us-central1 --project=$DEV_PROJECT"
-check 'latest snapshot requests only stationCount and fetchedAt' \
-  called_with 'documents/stations/latest?mask.fieldPaths=stationCount&mask.fieldPaths=fetchedAt'
-check 'history requests one masked document' called_with 'documents/snapshots?pageSize=1&mask.fieldPaths=stationCount'
-check 'Firestore requests carry the token in a header' headers_have "Authorization: Bearer $TOKEN"
-check 'Firestore requests bill the environment project' headers_have "x-goog-user-project: $DEV_PROJECT"
-check 'token never appears in command arguments' token_not_in_argv
-check 'token never appears in output' output_lacks "$TOKEN"
-check 'coordinates never appear in output' output_lacks "$COORDINATE"
+check 'dev describes the correct Cloud SQL instance' called_with "sql instances describe chidock-dev --project=$DEV_PROJECT"
 check 'API URL never appears in output' output_lacks 'a.run.app'
 check 'smoke signs as the dev App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$DEV_SIGNER"
 check 'smoke result names the dev signer' stdout_has "PASS smoke (authenticated endpoint checks as $DEV_SIGNER)"
@@ -205,19 +169,18 @@ check 'smoke always expects App Check' smoke_env_has 'SMOKE_EXPECT_APP_CHECK=tru
 
 healthy dev
 set_executions "$(execution True 360 | jq -c --arg t "$(fractional "$(iso_ago 360)")" '.status.completionTime = $t')"
-set_latest 1712 "$(fractional "$(iso_ago 360)")"
 run_verify dev
 check 'fractional-second timestamps parse' passed_all
 
 healthy prod
 run_verify prod
 check 'healthy prod data two minutes old passes' passed_all
-check 'prod scopes calls to the prod project' called_with "--project=$PROD_PROJECT"
+check 'prod describes the correct Cloud SQL instance' called_with "sql instances describe chidock-prod --project=$PROD_PROJECT"
 check 'smoke signs as the prod App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$PROD_SIGNER"
 
-# Age limits: execution interval*60+120, snapshot interval*60+240, strictly younger than.
-for spec in dev:419:420:539:540 prod:179:180:299:300; do
-  IFS=: read -r target exec_ok exec_bad snap_ok snap_bad <<<"$spec"
+# Execution age must be strictly younger than the refresh interval plus 120 seconds.
+for spec in dev:419:420 prod:179:180; do
+  IFS=: read -r target exec_ok exec_bad <<<"$spec"
   healthy "$target"
   set_executions "$(execution True "$exec_ok")"
   run_verify "$target"
@@ -225,23 +188,12 @@ for spec in dev:419:420:539:540 prod:179:180:299:300; do
   set_executions "$(execution True "$exec_bad")"
   run_verify "$target"
   check "$target execution ${exec_bad}s old fails" fails_only execution
-  healthy "$target"
-  set_latest 1712 "$(iso_ago "$snap_ok")"
-  run_verify "$target"
-  check "$target snapshot ${snap_ok}s old passes" passed_all
-  set_latest 1712 "$(iso_ago "$snap_bad")"
-  run_verify "$target"
-  check "$target snapshot ${snap_bad}s old fails" fails_only snapshot
 done
 
 healthy dev
 set_executions "$(execution True -60)"
 run_verify dev
 check 'future execution completion fails' fails_only execution
-healthy dev
-set_latest 1712 "$(iso_ago -60)"
-run_verify dev
-check 'future fetchedAt fails' fails_only snapshot
 
 healthy dev
 set_executions "$(execution True 360)" "$(execution False 60)"
@@ -274,36 +226,18 @@ run_verify dev
 check 'paused scheduler fails' fails_only scheduler
 
 healthy dev
-set_latest 1499 "$(iso_ago 360)"
+printf '{"state":"FAILED"}\n' >"$WORK/database.json"
 run_verify dev
-check 'stationCount below 1500 fails' fails_only snapshot
-set_latest 1500 "$(iso_ago 360)"
+check 'non-runnable database fails' fails_only database
+printf '{}\n' >"$WORK/database.json"
 run_verify dev
-check 'stationCount of 1500 passes' passed_all
-set_latest 1712 ''
+check 'missing database state fails' fails_only database
+printf 'malformed\n' >"$WORK/database.json"
 run_verify dev
-check 'missing fetchedAt fails' fails_only snapshot
-set_latest 1712 yesterday
+check 'malformed database output fails' fails_only database
+rm "$WORK/database.json"
 run_verify dev
-check 'malformed fetchedAt fails' fails_only snapshot
-set_latest '' "$(iso_ago 360)"
-run_verify dev
-check 'missing stationCount fails' fails_only snapshot
-rm "$WORK/latest.json"
-run_verify dev
-check 'unreadable latest document fails' fails_only snapshot
-
-healthy dev
-printf '{}\n' >"$WORK/snapshots.json"
-run_verify dev
-check 'empty snapshot history fails' fails_only history
-
-healthy dev
-touch "$WORK/token.fail"
-run_verify dev
-check 'token failure fails both Firestore checks' failed
-check 'token failure reports snapshot' stdout_has 'FAIL snapshot'
-check 'token failure reports history' stdout_has 'FAIL history'
+check 'unreadable Cloud SQL instance fails' fails_only database
 
 healthy dev
 printf '1\n' >"$WORK/pnpm-status"
@@ -318,7 +252,7 @@ for interval in 0 '"five"' 2.5 61 null; do
   check "invalid interval [$interval] is explained" stdout_has 'refresh_interval_minutes'
   check "invalid interval [$interval] calls no gcloud" no_gcloud_calls
 done
-for stale in 539 '"900"' null; do
+for stale in 0 300 '"900"' null; do
   healthy dev
   set_env_outputs dev 5 "$stale"
   run_verify dev

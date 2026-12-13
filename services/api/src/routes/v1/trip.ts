@@ -9,10 +9,10 @@ import {
   errorResponses,
 } from '../../schemas.js';
 import { createTripService } from '../../services/tripService.js';
-import type { SnapshotStore } from '../../snapshot/store.js';
+import type { StationRepository } from '../../stations/repository.js';
 
 export interface TripRoutesOptions {
-  snapshotStore: SnapshotStore;
+  stationRepository: StationRepository;
   maps: MapsProvider;
   now: () => Date;
 }

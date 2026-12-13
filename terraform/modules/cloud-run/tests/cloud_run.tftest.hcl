@@ -14,7 +14,7 @@ variables {
   refresh_job = {
     service_account = "chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com"
     image           = "us-docker.pkg.dev/cloudrun/container/job:latest"
-    env             = { GCP_PROJECT_ID = "chidock-dev-abcd", SNAPSHOT_WRITER = "firestore" }
+    env             = { DATABASE_INSTANCE = "project:region:instance", DATABASE_USER = "refresh@project.iam" }
   }
   refresh_job_invoker = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com"
 }

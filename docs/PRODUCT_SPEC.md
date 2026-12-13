@@ -59,7 +59,7 @@ The main flow is four screens: search, results, route, trip mode.
 
 ## Data and architecture
 
-The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A separate Cloud Run job, run by Cloud Scheduler every minute, refreshes station data into Firestore.
+The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A separate Cloud Run job, run by Cloud Scheduler, refreshes station data into Cloud SQL for PostgreSQL.
 
 &#91;embedded content: architecture · app, API service, refresh job, external services\]
 
@@ -69,11 +69,11 @@ The backend keeps the client thin: one call returns a full trip, and maps API ke
 
 - **App:** React Native, iOS first. Maps render with native Apple Maps through react-native-maps.
 - **Backend:** one Cloud Run service on Google Cloud. Station data comes from a separate Cloud Run job that Cloud Scheduler runs every minute.
-- **Storage:** Firestore holds the latest station snapshot (stations/latest) and a one-day history of snapshots for debugging. No user data is stored server-side; saved commutes stay on the phone.
+- **Storage:** Cloud SQL for PostgreSQL with PostGIS holds the latest row for every station and an append-only history of count and flag changes. No user data is stored server-side; saved commutes stay on the phone.
 - **Maps:** Apple Maps Server API for search, autocomplete, geocoding, and walking and cycling directions, called only from the backend. The API service signs Apple Maps access tokens with a private Maps key kept in Secret Manager and caches each token until it expires.
-- **Security:** Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API service verifies the App Check token on every request. Its service account can only read Firestore; only the refresh job's account can write. Simulator and development builds use App Check's debug provider, since App Attest only works on real devices.
-- **Region:** `us-central1` (Iowa) for Cloud Run, Firestore, and Cloud Scheduler, the closest Google Cloud region to Chicago.
-- **Monitoring:** Cloud Monitoring alerts when the refresh job fails several runs in a row or `stations/latest` is more than 5 minutes old.
+- **Security:** Firebase App Check (App Attest on iOS) protects every request. Separate IAM database users let the API read current stations and only the refresh job write station data. Simulator and development builds use App Check's debug provider.
+- **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, and Cloud Scheduler, the closest Google Cloud region to Chicago.
+- **Monitoring:** Cloud Monitoring alerts when the refresh job fails several runs in a row or stops writing fresh snapshots.
 - **Privacy:** the backend uses coordinates and destinations only to answer each request; they're never logged or stored.
 
 **Backend API (v1)**
@@ -89,13 +89,13 @@ All endpoints live under `/v1/`. Every request carries an App Check token. Every
 
 **Station data**
 
-- **Station refresh:** a Cloud Run job, separate from the API service, that Cloud Scheduler runs every minute (its finest interval). It has no HTTP endpoint, so there's nothing public to protect. Each run fetches `station_information` and `station_status`, merges them by station ID into one compact record per station (name, coordinates, bike and e-bike counts, open docks, renting/returning flags, last reported), stamps the fetch time, overwrites the stations/latest document with it, writes a timestamped copy to the snapshots collection, and exits. If Divvy fails, the run fails and the previous snapshot stays in place. Each history document's ID is its fetch time (e.g. 2026-10-12T08:14:00Z) and it carries an expireAt one day ahead; a Firestore TTL policy deletes it, keeping history around 400–800 MB, within the free tier. History is for debugging only; the API never reads it. Before writing, the job checks the snapshot's size and fails loudly if it nears Firestore's 1 MiB document limit. The task timeout is under 60 seconds with at most one retry, so runs don't pile up; if two ever overlap, the later write wins. The job and the API service live in one repo and share the GBFS merge code.
-- **Station reads:** Every API request that needs station data (`/trip`, `/stations/nearby`, `/stations/{id}`) reads stations/latest from Firestore with a direct get. All instances serve the same snapshot, data is at most about a minute old, and Divvy is never called on the request path. Usability (renting, recently reported, at least N bikes) is decided per request. Each read transfers the whole snapshot (a few hundred KB); at v1 traffic that fits Firestore's free tier, and an in-memory copy can be added later if cost or latency grows.
+- **Station refresh:** a separate Cloud Run job fetches `station_information` and `station_status`, merges them by station ID, and stamps one fetch time. In one transaction it appends history only for new stations or changed counts and flags, then upserts every current station. If Divvy fails, nothing is written. The task timeout is under 60 seconds with at most one retry, and an older overlapping run cannot overwrite a newer fetch.
+- **Station reads:** station endpoints use read-only SQL transactions over the newest fetch. PostGIS filters and orders nearest stations, and `/stations/{id}` uses a primary-key lookup. Each request reads a few rows, and Divvy is never called on the request path.
 
 **Identity and storage**
 
 - No accounts and no server-side user data. Saved commutes and settings stay on the phone.
-- Firestore stores only station data: the latest snapshot and a one-day history that shows exactly what the backend served at any minute.
+- Cloud SQL stores only station data: current rows and permanent change history that can reconstruct what the backend served at any minute.
 
 ## Constraints and risks
 

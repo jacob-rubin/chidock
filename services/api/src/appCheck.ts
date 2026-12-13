@@ -18,7 +18,7 @@ const APP_CHECK_HEADER = 'x-firebase-appcheck';
 
 const FIREBASE_APP_NAME = 'chidock-api';
 
-function firebaseAppCheck(projectId: string | undefined): AppCheckTokenClient {
+function firebaseAppCheck(projectId: string): AppCheckTokenClient {
   const app =
     getApps().find((a) => a.name === FIREBASE_APP_NAME) ??
     initializeApp({ projectId }, FIREBASE_APP_NAME);
@@ -27,7 +27,7 @@ function firebaseAppCheck(projectId: string | undefined): AppCheckTokenClient {
 
 export class FirebaseAppCheckVerifier implements AppCheckVerifier {
   constructor(
-    private readonly projectId: string | undefined,
+    private readonly projectId: string,
     private client?: AppCheckTokenClient,
   ) {}
 

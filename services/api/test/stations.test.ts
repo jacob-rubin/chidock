@@ -1,7 +1,7 @@
 import { LOOP } from '@chidock/shared/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { SnapshotStore } from '../src/snapshot/store.js';
+import { StationRepositoryError } from '../src/stations/repository.js';
 import {
   AUTH,
   SNAPSHOT_AGE_SECONDS,
@@ -134,11 +134,11 @@ describe('GET /v1/stations/:id', () => {
 });
 
 describe('snapshot availability and age', () => {
-  const failing: SnapshotStore = { getLatest: () => Promise.reject(new Error('unavailable')) };
+  const failing = { read: () => Promise.reject(new StationRepositoryError('unavailable')) };
 
   it.each([
     ['missing', { snapshot: null }],
-    ['failing', { snapshotStore: failing }],
+    ['failing', { stationRepository: failing }],
   ] as const)('gives 503 SNAPSHOT_UNAVAILABLE when the snapshot is %s', async (_name, options) => {
     for (const url of [`/v1/stations/nearby?${at}&mode=pickup`, '/v1/stations/1001']) {
       const res = await get(url, options);

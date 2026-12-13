@@ -37,14 +37,35 @@ export interface SelectionCandidates {
   lowAvailability: NearbyStation | null;
 }
 
-/** `bikes` already includes e-bikes. */
+interface ModeRules {
+  available: (station: CompactStation) => number;
+  isOpen: (station: CompactStation) => boolean;
+  lowAvailabilityWarning: SelectionWarning;
+  farWarning: SelectionWarning;
+}
+
+const modeRules: Record<StationMode, ModeRules> = {
+  [StationMode.Pickup]: {
+    /** `bikes` already includes e-bikes. */
+    available: (station) => station.bikes,
+    isOpen: (station) => station.renting,
+    lowAvailabilityWarning: SelectionWarning.LowAvailabilityPickup,
+    farWarning: SelectionWarning.FarPickup,
+  },
+  [StationMode.Dropoff]: {
+    available: (station) => station.docks,
+    isOpen: (station) => station.returning,
+    lowAvailabilityWarning: SelectionWarning.LowAvailabilityDropoff,
+    farWarning: SelectionWarning.FarDropoff,
+  },
+};
+
 export function availableCount(station: CompactStation, mode: StationMode): number {
-  return mode === StationMode.Pickup ? station.bikes : station.docks;
+  return modeRules[mode].available(station);
 }
 
 export function isUsable(station: CompactStation, mode: StationMode, nowSeconds: number): boolean {
-  const open = mode === StationMode.Pickup ? station.renting : station.returning;
-  return open && station.lastReported >= nowSeconds - FRESHNESS_SECONDS;
+  return modeRules[mode].isOpen(station) && station.lastReported >= nowSeconds - FRESHNESS_SECONDS;
 }
 
 export function chooseSelection(
@@ -56,16 +77,10 @@ export function chooseSelection(
     return { ...nearest, warning: null };
   }
   if (lowAvailability) {
-    const warning =
-      mode === StationMode.Pickup
-        ? SelectionWarning.LowAvailabilityPickup
-        : SelectionWarning.LowAvailabilityDropoff;
-    return { ...lowAvailability, warning };
+    return { ...lowAvailability, warning: modeRules[mode].lowAvailabilityWarning };
   }
   if (nearest) {
-    const warning =
-      mode === StationMode.Pickup ? SelectionWarning.FarPickup : SelectionWarning.FarDropoff;
-    return { ...nearest, warning };
+    return { ...nearest, warning: modeRules[mode].farWarning };
   }
   return null;
 }

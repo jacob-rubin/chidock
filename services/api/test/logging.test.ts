@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeSnapshot, makeStation } from '@chidock/shared/testing';
 
-import { loadConfig } from '../src/config.js';
+import { MapsProviderKind, loadConfig } from '../src/config.js';
 import { Severity, loggerOptions } from '../src/logging.js';
 import { StationRepositoryError } from '../src/stations/repository.js';
 import { AUTH, VALID_TOKEN, buildTestApp, type TestApp } from './helpers.js';
@@ -157,5 +157,37 @@ describe('request logging', () => {
       expect.objectContaining({ severity: 'ERROR', errorType: 'RangeError' }),
     );
     expect(t.logs.text).not.toContain('stack');
+  });
+
+  it('keeps a marker in an unexpected exception out of the response and the logs', async () => {
+    const marker = 'qid-search-marker';
+    t = await buildTestApp({
+      maps: {
+        name: MapsProviderKind.Fake,
+        search: () => Promise.reject(new Error(`upstream ${marker} q=home lat=41.8781`)),
+        directions: () => Promise.reject(new Error(marker)),
+      },
+    });
+    built = t;
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/v1/places/search?q=home&near=41.8781,-87.6298',
+      headers: AUTH,
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({
+      error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+    });
+    expect(res.body).not.toContain(marker);
+    expect(t.logs.text).not.toContain(marker);
+    expect(t.logs.text).not.toContain('41.87');
+    expect(t.logs.text).not.toContain('upstream');
+    expect(t.logs.entries().find((entry) => entry.event === 'unhandled_error')).toEqual(
+      expect.objectContaining({
+        severity: 'ERROR',
+        event: 'unhandled_error',
+        errorType: 'Error',
+      }),
+    );
   });
 });

@@ -50,6 +50,14 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
   );
 }
 
+const SAFE_ERROR_TYPE = /^[A-Za-z][A-Za-z0-9_]{0,80}$/;
+
+/** Class names only. Exception messages can echo a search query or coordinates. */
+function allowlistedErrorType(error: unknown): string {
+  const name = error instanceof Error ? error.name : '';
+  return SAFE_ERROR_TYPE.test(name) ? name : 'Error';
+}
+
 /** Names the offending fields only; Zod messages may echo values such as coordinates. */
 function validationMessage(issues: ValidationIssue[], context: string | undefined): string {
   const fields = new Set(
@@ -69,9 +77,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
       const message = validationMessage(error.validation, error.validationContext);
       return reply.code(400).send(new ApiError(400, ErrorCode.ValidationError, message).toBody());
     }
-    const errorType = error instanceof Error ? error.name : typeof error;
-    const errorMessage = error instanceof Error ? error.message : '';
-    request.log.error({ event: 'unhandled_error', errorType, errorMessage }, 'Unhandled error');
+    request.log.error(
+      { event: 'unhandled_error', errorType: allowlistedErrorType(error) },
+      'Unhandled error',
+    );
     return reply
       .code(500)
       .send(new ApiError(500, ErrorCode.InternalError, 'Internal server error').toBody());

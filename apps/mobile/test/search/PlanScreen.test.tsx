@@ -87,6 +87,35 @@ afterEach(() => {
 });
 
 describe('Plan a ride', () => {
+  test('keeps a chosen destination and asks for a start when no fix arrives', async () => {
+    permission('granted');
+    jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+    jest.mocked(Location.watchPositionAsync).mockResolvedValue({ remove: jest.fn() });
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      purpose: 'ride',
+      toLabel: 'Union Station',
+      toDetail: '225 S Canal St',
+      toLat: '41.8786',
+      toLng: '-87.6403',
+    });
+
+    await render(
+      <QueryClientProvider client={client}>
+        <LocationBinder />
+        <PlanScreen />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("We don't have a current location. Enter a starting address."),
+      ).toBeOnTheScreen(),
+    );
+    expect(toField()).toHaveProp('value', 'Union Station');
+    expect(fromField()).toHaveProp('value', '');
+    expect(screen.queryByText('Location is off.')).toBeNull();
+  });
+
   test('explains that location is off and links to iOS Settings when denied', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await renderPlan();

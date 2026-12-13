@@ -14,6 +14,7 @@ import { colors } from '../theme/colors';
 import { layout } from '../theme/layout';
 import { AppText } from '../ui/AppText';
 import { matchSavedPlaces, MIN_QUERY_LENGTH } from './logic';
+import { PlanPurpose } from './purpose';
 import { PlaceResults } from './PlaceResults';
 import { PLACE_ROW_TEXT_INSET, SavedPlaceRow } from './rows';
 import { SearchField } from './SearchField';
@@ -33,8 +34,17 @@ export function SearchScreen() {
   const saved = useMemo(() => matchSavedPlaces(savedPlaces(commutes), text), [commutes, text]);
 
   const choose = (destination: JourneyEndpoint) => {
-    // Search opens only with location granted; the first fix arrives almost at once.
     if (!position) {
+      router.navigate({
+        pathname: '/plan',
+        params: {
+          purpose: PlanPurpose.Ride,
+          toLabel: destination.label,
+          toDetail: destination.detail ?? '',
+          toLat: String(destination.lat),
+          toLng: String(destination.lng),
+        },
+      });
       return;
     }
     setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });

@@ -3,7 +3,7 @@ import { AppEnv, type AppConfig } from '../../src/config/env';
 const mockApp = { name: '[DEFAULT]' };
 const mockInstance = { app: mockApp };
 const mockConfigure = jest.fn();
-const mockInitializeAppCheck = jest.fn((..._args: unknown[]) => mockInstance);
+const mockInitializeAppCheck = jest.fn(async (..._args: unknown[]) => mockInstance);
 const mockGetToken = jest.fn(async (..._args: unknown[]) => ({
   token: 'app-check-token',
   expireTimeMillis: 0,
@@ -75,6 +75,15 @@ test('getAppCheckToken returns the cached token string', async () => {
 
   await expect(appCheck.getAppCheckToken()).resolves.toBe('app-check-token');
   expect(mockGetToken).toHaveBeenCalledWith(mockInstance, false);
+});
+
+test('retries initialization after a failure', async () => {
+  mockInitializeAppCheck.mockRejectedValueOnce(new Error('network'));
+
+  await expect(appCheck.initAppCheck(DEV)).rejects.toThrow('network');
+  await expect(appCheck.initAppCheck(DEV)).resolves.toBeUndefined();
+
+  expect(mockInitializeAppCheck).toHaveBeenCalledTimes(2);
 });
 
 test('getAppCheckToken fails before initialization', async () => {

@@ -63,23 +63,40 @@ export function createApiClient({
   });
 
   async function send<T>(call: (init: SendInit) => Promise<RawResult<T>>): Promise<T> {
-    let token: string;
-    try {
-      token = await getAppCheckToken();
-    } catch {
-      throw toApiFailure({ thrown: new AppCheckTokenError() });
-    }
-
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
     }, timeoutMs);
+    const untilDeadline = new Promise<never>((_resolve, reject) => {
+      const fail = () => reject(new RequestTimeoutError());
+      if (controller.signal.aborted) {
+        fail();
+        return;
+      }
+      controller.signal.addEventListener('abort', fail, { once: true });
+    });
+    // The loser of Promise.race can still reject; a handler keeps that from being unhandled.
+    void untilDeadline.catch(() => undefined);
+
+    let token: string;
+    try {
+      token = await Promise.race([getAppCheckToken(), untilDeadline]);
+    } catch (thrown) {
+      clearTimeout(timer);
+      const timeout = timedOut || thrown instanceof RequestTimeoutError;
+      throw toApiFailure({
+        thrown: timeout ? new RequestTimeoutError() : new AppCheckTokenError(),
+      });
+    }
+
+    const request = call({ signal: controller.signal, headers: { [APP_CHECK_HEADER]: token } });
+    void request.catch(() => undefined);
 
     let result: RawResult<T>;
     try {
-      result = await call({ signal: controller.signal, headers: { [APP_CHECK_HEADER]: token } });
+      result = await Promise.race([request, untilDeadline]);
     } catch (thrown) {
       throw toApiFailure({ thrown: timedOut ? new RequestTimeoutError() : thrown });
     } finally {

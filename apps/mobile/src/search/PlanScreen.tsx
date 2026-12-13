@@ -39,6 +39,26 @@ interface FieldState {
 
 const EMPTY_FIELD: FieldState = { text: '', endpoint: null };
 
+function destinationFromParams(params: {
+  toLabel?: string;
+  toDetail?: string;
+  toLat?: string;
+  toLng?: string;
+}): FieldState | null {
+  const lat = Number(params.toLat);
+  const lng = Number(params.toLng);
+  if (!params.toLabel || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return {
+    text: params.toLabel,
+    endpoint: {
+      label: params.toLabel,
+      detail: params.toDetail ? params.toDetail : null,
+      lat,
+      lng,
+    },
+  };
+}
+
 function toPurpose(value: string | undefined): PlanPurpose {
   return value === PlanPurpose.Commute ? PlanPurpose.Commute : PlanPurpose.Ride;
 }
@@ -46,7 +66,15 @@ function toPurpose(value: string | undefined): PlanPurpose {
 /** Start and destination by hand: a ride without location, or a new saved commute. */
 export function PlanScreen() {
   const insets = useSafeAreaInsets();
-  const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
+  const params = useLocalSearchParams<{
+    purpose?: string;
+    toLabel?: string;
+    toDetail?: string;
+    toLat?: string;
+    toLng?: string;
+  }>();
+  const purpose = toPurpose(params.purpose);
+  const presetDestination = destinationFromParams(params);
   const { title, savedTitle } = purposeCopy[purpose];
   const { status, request } = useLocationPermission();
   const position = useCurrentPosition();
@@ -55,7 +83,7 @@ export function PlanScreen() {
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,
-    [PlanField.To]: EMPTY_FIELD,
+    [PlanField.To]: presetDestination ?? EMPTY_FIELD,
   });
   const [focused, setFocused] = useState<PlanField | null>(null);
   const [name, setName] = useState('');
@@ -129,6 +157,11 @@ export function PlanScreen() {
 
         {locationOff ? (
           <LocationOffCard permission={locationOff} onRequest={() => void request()} />
+        ) : null}
+        {purpose === PlanPurpose.Ride && status === LocationPermission.Granted && !position ? (
+          <AppText variant={TextVariant.Caption} style={styles.notice}>
+            We don&apos;t have a current location. Enter a starting address.
+          </AppText>
         ) : null}
 
         <EndpointFields

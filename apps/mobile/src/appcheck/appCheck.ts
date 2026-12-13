@@ -22,8 +22,8 @@ export function appleProviderFor(appEnv: AppEnv): AppleAppCheckProvider {
     : AppleAppCheckProvider.Debug;
 }
 
-export function initAppCheck(config: AppConfig): Promise<void> {
-  appCheck ??= Promise.resolve().then(() => {
+function startAppCheck(config: AppConfig): Promise<AppCheck> {
+  return Promise.resolve().then(() => {
     const provider = new ReactNativeFirebaseAppCheckProvider();
     const appleProvider = appleProviderFor(config.appEnv);
     provider.configure({
@@ -33,6 +33,16 @@ export function initAppCheck(config: AppConfig): Promise<void> {
     });
     return initializeAppCheck(getApp(), { provider, isTokenAutoRefreshEnabled: true });
   });
+}
+
+export function initAppCheck(config: AppConfig): Promise<void> {
+  if (!appCheck) {
+    const pending = startAppCheck(config);
+    appCheck = pending;
+    void pending.catch(() => {
+      if (appCheck === pending) appCheck = null;
+    });
+  }
   return appCheck.then(() => undefined);
 }
 

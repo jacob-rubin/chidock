@@ -210,6 +210,21 @@ describe('failures', () => {
       jest.useRealTimers();
     });
 
+    test('times out a token promise that never settles', async () => {
+      const { api, fetch, getAppCheckToken } = setup(() => json({ places: [] }));
+      getAppCheckToken.mockReturnValue(new Promise(() => undefined));
+      let settled = false;
+      const pending = failureOf(api.searchPlaces({ query: 'Union', near: TO })).finally(() => {
+        settled = true;
+      });
+
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      expect(settled).toBe(true);
+      await expect(pending).resolves.toMatchObject({ kind: ApiFailureKind.Timeout });
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     test('aborts after 10 seconds', async () => {
       const { api } = setup(
         (request) =>

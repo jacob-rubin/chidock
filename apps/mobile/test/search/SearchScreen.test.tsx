@@ -77,7 +77,7 @@ beforeEach(() => {
       heading: null,
       speed: null,
     },
-    timestamp: 0,
+    timestamp: Date.now(),
   });
   resetLocationPermission();
   resetCurrentPosition();
@@ -221,6 +221,60 @@ test('choosing a place starts a journey from the current location', async () => 
     commuteId: null,
   });
   expect(router.navigate).toHaveBeenCalledWith('/results');
+});
+
+test('a stale fix after travel keeps the destination and asks for a start', async () => {
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue({
+    coords: {
+      latitude: 41.8,
+      longitude: -87.7,
+      altitude: null,
+      accuracy: 10,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+    },
+    timestamp: Date.now() - 30 * 60 * 1000,
+  });
+  jest.mocked(Location.watchPositionAsync).mockResolvedValue({ remove: jest.fn() });
+  await renderSearch();
+  await type('Union');
+  await wait(300);
+  await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Union Station' }));
+
+  expect(useJourney.getState().request).toBeNull();
+  expect(router.navigate).toHaveBeenCalledWith({
+    pathname: '/plan',
+    params: {
+      purpose: 'ride',
+      toLabel: 'Union Station',
+      toDetail: '225 S Canal St',
+      toLat: String(unionStation.lat),
+      toLng: String(unionStation.lng),
+    },
+  });
+});
+
+test('a watch that never produces a fix asks for a starting address', async () => {
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+  jest.mocked(Location.watchPositionAsync).mockResolvedValue({ remove: jest.fn() });
+  await renderSearch();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+
+  expect(useJourney.getState().request).toBeNull();
+  expect(router.navigate).toHaveBeenCalledWith({
+    pathname: '/plan',
+    params: {
+      purpose: 'ride',
+      toLabel: 'Work',
+      toDetail: 'River North',
+      toLat: String(homeToWork.destination.lat),
+      toLng: String(homeToWork.destination.lng),
+    },
+  });
 });
 
 test('choosing a saved place uses its label and detail', async () => {

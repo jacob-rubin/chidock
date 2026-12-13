@@ -13,8 +13,24 @@ import { LocationPermission, useLocationPermission } from './permission';
 
 const usePositionStore = create<{ position: LatLng | null }>(() => ({ position: null }));
 
+/** A cached or live fix older or coarser than this is not a trip origin. */
+export const MAX_CACHED_FIX_AGE_MS = 120_000;
+export const MAX_FIX_ACCURACY_METERS = 100;
+
 function toLatLng({ coords }: LocationObject): LatLng {
   return { lat: coords.latitude, lng: coords.longitude };
+}
+
+function usableFix(location: LocationObject, now = Date.now()): boolean {
+  const age = now - location.timestamp;
+  const accuracy = location.coords.accuracy;
+  return (
+    age >= 0 &&
+    age <= MAX_CACHED_FIX_AGE_MS &&
+    accuracy != null &&
+    accuracy >= 0 &&
+    accuracy <= MAX_FIX_ACCURACY_METERS
+  );
 }
 
 export function resetCurrentPosition(): void {
@@ -49,17 +65,22 @@ export function useBindCurrentPosition(): void {
     let cancelled = false;
     let subscription: LocationSubscription | null = null;
 
-    getLastKnownPositionAsync()
+    getLastKnownPositionAsync({
+      maxAge: MAX_CACHED_FIX_AGE_MS,
+      requiredAccuracy: MAX_FIX_ACCURACY_METERS,
+    })
       .then((last) => {
-        if (!cancelled && last && !usePositionStore.getState().position) {
+        if (!cancelled && last && usableFix(last) && !usePositionStore.getState().position) {
           usePositionStore.setState({ position: toLatLng(last) });
         }
       })
       .catch(() => undefined);
 
-    watchPositionAsync({ accuracy: Accuracy.Balanced, distanceInterval: 25 }, (location) =>
-      usePositionStore.setState({ position: toLatLng(location) }),
-    )
+    watchPositionAsync({ accuracy: Accuracy.Balanced, distanceInterval: 25 }, (location) => {
+      if (!cancelled && usableFix(location)) {
+        usePositionStore.setState({ position: toLatLng(location) });
+      }
+    })
       .then((started) => {
         if (cancelled) {
           started.remove();
@@ -72,6 +93,7 @@ export function useBindCurrentPosition(): void {
     return () => {
       cancelled = true;
       subscription?.remove();
+      usePositionStore.setState({ position: null });
     };
   }, [granted, active]);
 }

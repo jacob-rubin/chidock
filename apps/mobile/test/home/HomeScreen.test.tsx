@@ -74,7 +74,7 @@ function grantLocation(at: typeof LOOP | null) {
         heading: null,
         speed: null,
       },
-      timestamp: 0,
+      timestamp: Date.now(),
     },
   );
 }

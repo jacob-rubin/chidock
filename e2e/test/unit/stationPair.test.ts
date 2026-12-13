@@ -59,6 +59,54 @@ describe('checkStationConsistency', () => {
     expect(calls[3]?.path).toBe('/v1/stations/s2');
   });
 
+  const stationMissing = () =>
+    ok({ error: { code: 'STATION_NOT_FOUND', message: 'Station not found' } }, 404);
+
+  it('retries when a station disappears and then a consistent pair succeeds', async () => {
+    const { calls, client, now } = scripted([
+      nearbyAt(T1, 'gone'),
+      stationMissing(),
+      nearbyAt(T2, 's2'),
+      stationAt(T2, 's2'),
+    ]);
+    expect(await checkStationConsistency(client, { now })).toEqual({
+      stationId: 's2',
+      attempts: 2,
+    });
+    expect(calls.map((call) => call.path)).toEqual([
+      '/v1/stations/nearby',
+      '/v1/stations/gone',
+      '/v1/stations/nearby',
+      '/v1/stations/s2',
+    ]);
+  });
+
+  it('fails immediately when a station 404 has a different error code', async () => {
+    const { calls, client, now } = scripted([
+      nearbyAt(T1),
+      ok({ error: { code: 'INTERNAL_ERROR', message: 'nope' } }, 404),
+    ]);
+    expect((await caught(checkStationConsistency(client, { now }))).message).toBe(
+      FailureCode.UnexpectedStatus,
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it('fails with SNAPSHOT_CHANGED when the station stays missing', async () => {
+    const { calls, client, now } = scripted([
+      nearbyAt(T1, 'gone'),
+      stationMissing(),
+      nearbyAt(T1, 'gone'),
+      stationMissing(),
+      nearbyAt(T1, 'gone'),
+      stationMissing(),
+    ]);
+    expect((await caught(checkStationConsistency(client, { now }))).message).toBe(
+      FailureCode.SnapshotChanged,
+    );
+    expect(calls).toHaveLength(6);
+  });
+
   it('fails immediately on a count mismatch within one snapshot', async () => {
     const { calls, client, now } = scripted([nearbyAt(T1), stationAt(T1, 's1', { ebikes: 0 })]);
     expect((await caught(checkStationConsistency(client, { now }))).message).toBe(

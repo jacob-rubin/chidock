@@ -15,6 +15,7 @@ import {
   stationPath,
 } from '../../src/requests.js';
 import { Scenario } from '../../src/scenario.js';
+import { requireSnapshotFetchedSince } from '../../src/snapshotFreshness.js';
 import { validateHealth, validateNearby, validatePlaces, validateTrip } from '../../src/shapes.js';
 import { checkStationConsistency } from '../../src/stationPair.js';
 
@@ -44,11 +45,12 @@ test(Scenario.AppCheck, async () => {
   expectStatus(await api.get(ApiPath.Nearby, { query: NEARBY_QUERY }), 200);
 });
 
-// D4: the deployed API must serve a usable snapshot from the scheduled refresh.
+// D4: the deployed API must serve the snapshot written by the refresh image just deployed.
 test(Scenario.NearbyStations, async () => {
   const response = await api.get(ApiPath.Nearby, { query: NEARBY_QUERY });
   expectStatus(response, 200);
-  validateNearby(response.body);
+  const nearby = validateNearby(response.body);
+  requireSnapshotFetchedSince(nearby.snapshot.fetchedAt, process.env.MIN_SNAPSHOT_FETCHED_AT);
 });
 
 // D5: live station IDs change, so the ID comes from a fresh nearby response.

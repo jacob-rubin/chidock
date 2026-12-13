@@ -1,7 +1,7 @@
 import { E2eFailure, FailureCode, ensure } from './failure.js';
-import { DEFAULT_TIMEOUT_MS, expectStatus, type ApiClient } from './http.js';
-import { ApiPath, NEARBY_QUERY, stationPath } from './requests.js';
-import { validateNearby, validateStationResponse, type StationDto } from './shapes.js';
+import { DEFAULT_TIMEOUT_MS, expectStatus, type ApiClient, type ApiResponse } from './http.js';
+import { ApiErrorCode, ApiPath, NEARBY_QUERY, stationPath } from './requests.js';
+import { errorCode, validateNearby, validateStationResponse, type StationDto } from './shapes.js';
 
 export interface ConsistencyOptions {
   now?: () => number;
@@ -19,9 +19,14 @@ const COUNT_FIELDS = ['bikes', 'ebikes', 'docks', 'capacity'] as const satisfies
   keyof StationDto
 >;
 
+function stationDisappeared(response: ApiResponse): boolean {
+  return response.status === 404 && errorCode(response.body) === ApiErrorCode.StationNotFound;
+}
+
 /**
- * Both endpoints read stations/latest independently, and dev can publish a new snapshot between
- * the two requests. Counts are compared only when both responses come from the same snapshot.
+ * Both endpoints read the newest snapshot independently, and dev can publish a new one between
+ * the two requests. A station that left the feed returns STATION_NOT_FOUND, and that pair is
+ * retried. Counts are compared only when both responses come from the same snapshot.
  */
 export async function checkStationConsistency(
   client: ApiClient,
@@ -49,6 +54,7 @@ export async function checkStationConsistency(
     const [first] = nearby.stations;
 
     const stationResponse = await client.get(stationPath(first.id), { timeoutMs: timeoutMs() });
+    if (stationDisappeared(stationResponse)) continue;
     expectStatus(stationResponse, 200);
     const { station, snapshot } = validateStationResponse(stationResponse.body);
 

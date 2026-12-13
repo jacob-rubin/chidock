@@ -4,6 +4,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { MapsProviderKind } from '../config.js';
 import { FIXTURE_PLACES } from './places.fixture.js';
 import {
+  MAX_PLACES,
   MapsOperation,
   TransportType,
   type Directions,
@@ -22,7 +23,6 @@ const INSTRUCTION: Record<TransportType, string> = {
   [TransportType.Walking]: 'Walk to destination',
   [TransportType.Cycling]: 'Ride to destination',
 };
-export const MAX_PLACES = 8;
 
 /** Deterministic routing and search for tests and environments without Apple Maps credentials. */
 export class FakeMapsProvider implements MapsProvider {

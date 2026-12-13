@@ -51,8 +51,4 @@ describe('@chidock/shared entry point', () => {
   it.each(RUNTIME_EXPORTS)('exports %s', (name) => {
     expect((shared as Record<string, unknown>)[name]).toBeDefined();
   });
-
-  it('keeps the deprecated EP-00 placeholder until the service placeholder tests are removed', () => {
-    expect(shared.SHARED_PACKAGE_NAME).toBe('@chidock/shared');
-  });
 });

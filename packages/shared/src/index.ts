@@ -37,6 +37,3 @@ export {
   type CompactStation,
   type Snapshot,
 } from './snapshot.js';
-
-/** @deprecated placeholder from EP-00; EP-02 and EP-03 delete the service tests that import it. */
-export const SHARED_PACKAGE_NAME = '@chidock/shared';

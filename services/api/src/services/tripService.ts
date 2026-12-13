@@ -4,9 +4,10 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { MapsProvider } from '../maps/types.js';
 import { toSnapshotMeta } from '../presenters.js';
 import type { SnapshotMeta } from '../schemas.js';
-import { readStationData, type StationRepository } from '../stations/repository.js';
+import type { StationRepository } from '../stations/repository.js';
 import { routeTrip, selectTrip } from '../trip/planTrip.js';
 import type { TripResult } from '../trip/types.js';
+import { readStationData } from './stationData.js';
 
 export interface TripServiceDeps {
   stationRepository: StationRepository;

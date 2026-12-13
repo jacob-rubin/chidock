@@ -1,7 +1,35 @@
-import type { Snapshot } from '@chidock/shared';
+import type { CompactStation, Snapshot } from '@chidock/shared';
 import { TransactionMode, withTransaction, type DatabasePool } from '@chidock/shared/db';
 
 import type { SnapshotWriter } from './types.js';
+
+interface IncomingRow {
+  station_id: string;
+  name: string;
+  lon: number;
+  lat: number;
+  capacity: number;
+  bikes: number;
+  ebikes: number;
+  docks: number;
+  is_renting: boolean;
+  is_returning: boolean;
+  last_reported: string;
+}
+
+const toIncomingRow = (station: CompactStation): IncomingRow => ({
+  station_id: station.id,
+  name: station.name,
+  lon: station.lng,
+  lat: station.lat,
+  capacity: station.capacity,
+  bikes: station.bikes,
+  ebikes: station.ebikes,
+  docks: station.docks,
+  is_renting: station.renting,
+  is_returning: station.returning,
+  last_reported: new Date(station.lastReported * 1000).toISOString(),
+});
 
 export class PostgresSnapshotWriter implements SnapshotWriter {
   constructor(private readonly database: DatabasePool) {}
@@ -30,30 +58,18 @@ export class PostgresSnapshotWriter implements SnapshotWriter {
           fetched_at timestamptz NOT NULL
         ) ON COMMIT DROP
       `);
+      // Rows are matched by field name, so a missing field fails NOT NULL instead of shifting.
       await client.query(
         `INSERT INTO incoming (
           station_id, name, lon, lat, capacity, bikes, ebikes, docks,
           is_renting, is_returning, last_reported, fetched_at
         )
-        SELECT * FROM unnest(
-          $1::text[], $2::text[], $3::double precision[], $4::double precision[],
-          $5::integer[], $6::integer[], $7::integer[], $8::integer[],
-          $9::boolean[], $10::boolean[], $11::timestamptz[], $12::timestamptz[]
+        SELECT r.*, $2::timestamptz FROM jsonb_to_recordset($1::jsonb) AS r(
+          station_id text, name text, lon double precision, lat double precision,
+          capacity integer, bikes integer, ebikes integer, docks integer,
+          is_renting boolean, is_returning boolean, last_reported timestamptz
         )`,
-        [
-          snapshot.stations.map((s) => s.id),
-          snapshot.stations.map((s) => s.name),
-          snapshot.stations.map((s) => s.lng),
-          snapshot.stations.map((s) => s.lat),
-          snapshot.stations.map((s) => s.capacity),
-          snapshot.stations.map((s) => s.bikes),
-          snapshot.stations.map((s) => s.ebikes),
-          snapshot.stations.map((s) => s.docks),
-          snapshot.stations.map((s) => s.renting),
-          snapshot.stations.map((s) => s.returning),
-          snapshot.stations.map((s) => new Date(s.lastReported * 1000).toISOString()),
-          snapshot.stations.map(() => snapshot.fetchedAt.toISOString()),
-        ],
+        [JSON.stringify(snapshot.stations.map(toIncomingRow)), snapshot.fetchedAt.toISOString()],
       );
       await client.query(`
         INSERT INTO history (station_id, fetched_at, bikes, ebikes, docks, is_renting, is_returning)

@@ -4,7 +4,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import { ApiError, ErrorCode } from '../errors.js';
 import { toSnapshotMeta, toStationDto } from '../presenters.js';
 import type { SnapshotMeta, StationDto } from '../schemas.js';
-import { readStationData, type StationRepository } from '../stations/repository.js';
+import type { StationRepository } from '../stations/repository.js';
+import { readStationData } from './stationData.js';
 
 export interface StationServiceDeps {
   stationRepository: StationRepository;

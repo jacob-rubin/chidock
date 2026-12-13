@@ -55,9 +55,6 @@ export function readerForSnapshot(snapshot: Snapshot): StationReader {
     },
     async selectionCandidates(query) {
       const nearest = nearby(query, query.min)[0] ?? null;
-      if (nearest && nearest.distanceMeters <= NEAR_RADIUS_METERS) {
-        return { nearest, lowAvailability: null };
-      }
       const lowAvailability = nearby(query, 1)
         .filter((candidate) => candidate.distanceMeters <= NEAR_RADIUS_METERS)
         .sort(

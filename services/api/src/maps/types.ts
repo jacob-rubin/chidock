@@ -46,6 +46,9 @@ export interface MapsProvider {
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions>;
 }
 
+/** Product cap on place search results, for every provider. */
+export const MAX_PLACES = 8;
+
 /** Messages name the operation and status only; Apple URLs carry coordinates and queries. */
 export class MapsUpstreamError extends Error {
   override name = 'MapsUpstreamError';

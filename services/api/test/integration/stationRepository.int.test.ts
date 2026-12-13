@@ -216,6 +216,15 @@ describe('PostgresStationRepository', () => {
     });
   });
 
+  it('returns the low-availability candidate even when a qualifying station is near', async () => {
+    await load(testSnapshot());
+    const query = { point: LOOP, mode: StationMode.Dropoff, min: 2, now: FIXTURE_NOW };
+    const candidates = await repository.read((reader) => reader.selectionCandidates(query));
+    expect(candidates.nearest?.station.id).toBe('1001');
+    expect(candidates.nearest!.distanceMeters).toBeLessThan(400);
+    expect(candidates.lowAvailability?.station.id).toBe(U);
+  });
+
   it('enforces freshness and breaks distance ties by station ID', async () => {
     const cutoff = Math.floor(FIXTURE_NOW.getTime() / 1000) - 3600;
     const fresh = makeStation({ id: 'b', lastReported: cutoff, ...offsetMeters(LOOP, 100, 0) });

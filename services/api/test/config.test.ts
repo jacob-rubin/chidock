@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { DatabaseAuth } from '@chidock/shared/db';
 
@@ -111,6 +111,31 @@ describe('loadConfig', () => {
     expect(message).toContain('APP_CHECK_ENFORCED');
     expect(message).not.toContain('not-a-port');
     expect(message).not.toContain('maybe');
+  });
+
+  it('names an unknown MAPS_PROVIDER without its value', () => {
+    const message = captureMessage(() =>
+      loadConfig({ GCP_PROJECT_ID: 'p', MAPS_PROVIDER: 'bogus-provider' }),
+    );
+    expect(message).toContain('MAPS_PROVIDER');
+    expect(message).not.toContain('bogus-provider');
+  });
+
+  it('types the variables each mode requires as present', () => {
+    const config = loadConfig({
+      GCP_PROJECT_ID: 'p',
+      MAPS_PROVIDER: 'apple',
+      APPLE_MAPS_TEAM_ID: 'TEAM123',
+      APPLE_MAPS_KEY_ID: 'KEY123',
+      APPLE_MAPS_KEY_SECRET: 'projects/p/secrets/apple-maps-private-key/versions/latest',
+    });
+    if (!config.APP_CHECK_ENFORCED || config.MAPS_PROVIDER !== MapsProviderKind.Apple) {
+      throw new Error('expected enforced App Check with Apple Maps');
+    }
+    expectTypeOf(config.GCP_PROJECT_ID).toEqualTypeOf<string>();
+    expectTypeOf(config.APPLE_MAPS_TEAM_ID).toEqualTypeOf<string>();
+    expectTypeOf(config.APPLE_MAPS_KEY_ID).toEqualTypeOf<string>();
+    expectTypeOf(config.APPLE_MAPS_KEY_SECRET).toEqualTypeOf<string>();
   });
 });
 

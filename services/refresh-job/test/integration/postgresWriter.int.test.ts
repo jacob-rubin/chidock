@@ -129,4 +129,61 @@ describe('PostgresSnapshotWriter', () => {
       await admin.query('DROP TRIGGER delay_history ON history');
     }
   });
+
+  it('stores every station field in its own column', async () => {
+    const written = new Date('2026-12-10T12:07:00Z');
+    await writer.write(
+      makeSnapshot(
+        [
+          makeStation({
+            id: 'columns',
+            name: 'Columns',
+            lat: 41.9,
+            lng: -87.65,
+            capacity: 21,
+            bikes: 7,
+            ebikes: 3,
+            docks: 11,
+            renting: true,
+            returning: false,
+            lastReported: 1_765_368_000,
+          }),
+        ],
+        written,
+      ),
+    );
+    const snapshot = await admin.query(
+      `SELECT station_id, name, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
+         capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported, fetched_at
+       FROM snapshots WHERE station_id = 'columns'`,
+    );
+    expect(snapshot.rows).toEqual([
+      {
+        station_id: 'columns',
+        name: 'Columns',
+        lat: 41.9,
+        lng: -87.65,
+        capacity: 21,
+        bikes: 7,
+        ebikes: 3,
+        docks: 11,
+        is_renting: true,
+        is_returning: false,
+        last_reported: new Date(1_765_368_000 * 1000),
+        fetched_at: written,
+      },
+    ]);
+    const history = await admin.query("SELECT * FROM history WHERE station_id = 'columns'");
+    expect(history.rows).toEqual([
+      {
+        station_id: 'columns',
+        fetched_at: written,
+        bikes: 7,
+        ebikes: 3,
+        docks: 11,
+        is_renting: true,
+        is_returning: false,
+      },
+    ]);
+  });
 });

@@ -9,10 +9,7 @@ import {
   type SelectionCandidates,
 } from '@chidock/shared';
 import { TransactionError, TransactionMode, withTransaction } from '@chidock/shared/db';
-import type { FastifyBaseLogger } from 'fastify';
 import type pg from 'pg';
-
-import { ApiError, ErrorCode } from '../errors.js';
 
 export interface SelectionQuery {
   point: LatLng;
@@ -155,9 +152,6 @@ export class PostgresStationRepository implements StationRepository {
       nearby: (query) => nearbyRows(query, query.limit),
       async selectionCandidates(query) {
         const nearest = (await nearbyRows(query, 1))[0] ?? null;
-        if (nearest && nearest.distanceMeters <= NEAR_RADIUS_METERS) {
-          return { nearest, lowAvailability: null };
-        }
         const columns = MODE_COLUMNS[query.mode];
         const fallback = await runQuery<NearbyRow>(
           client,
@@ -201,26 +195,5 @@ export class PostgresStationRepository implements StationRepository {
         return result.rows[0] ? toStation(result.rows[0]) : null;
       },
     };
-  }
-}
-
-export async function readStationData<T>(
-  repository: StationRepository,
-  log: FastifyBaseLogger,
-  work: (reader: StationReader, fetchedAt: Date) => Promise<T>,
-): Promise<T> {
-  try {
-    return await repository.read(work);
-  } catch (error) {
-    if (!(error instanceof StationRepositoryError)) throw error;
-    log.error(
-      {
-        event: 'snapshot_read_failed',
-        errorType: error.errorType,
-        sqlState: error.sqlState,
-      },
-      'Station snapshot read failed',
-    );
-    throw new ApiError(503, ErrorCode.SnapshotUnavailable, 'Station snapshot unavailable');
   }
 }

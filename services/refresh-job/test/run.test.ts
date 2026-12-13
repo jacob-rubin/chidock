@@ -34,7 +34,10 @@ function statusKeeping(count: number): FeedReply {
 }
 
 /** Station feeds of `count` matched stations whose names are `nameLength` characters long. */
-function syntheticFeeds(count: number, nameLength: number): { info: FeedReply; status: FeedReply } {
+function syntheticFeeds(
+  count: number,
+  nameLength: number,
+): { info: { json: unknown }; status: { json: unknown } } {
   const info = structuredClone(sampleStationInformationFeed);
   const status = structuredClone(sampleStationStatusFeed);
   const infoTemplate = info.data.stations[0]!;
@@ -132,6 +135,32 @@ describe('runRefresh', () => {
   it('fails with TOO_FEW_MATCHED when fewer than half the stations match', async () => {
     const error = await expectFailure({ status: statusKeeping(3) }, RefreshReason.TooFewMatched);
     expect(error.message).toBe('only 3 of 7 stations have a status');
+  });
+
+  it('rejects a mostly malformed information feed and writes nothing', async () => {
+    const feeds = syntheticFeeds(1, 20);
+    const info = feeds.info.json as { data: { stations: unknown[] } };
+    for (let i = 0; i < 99; i += 1) info.data.stations.push({ station_id: `bad-${i}` });
+    const error = await expectFailure(
+      { info: feeds.info, status: feeds.status },
+      RefreshReason.TooFewMatched,
+    );
+    expect(error.message).toBe('only 1 of 100 stations have a status');
+  });
+
+  it('still accepts a healthy feed with one malformed information row', async () => {
+    const feeds = syntheticFeeds(4, 20);
+    const info = feeds.info.json as { data: { stations: unknown[] } };
+    info.data.stations.push({ station_id: 'bad-row' });
+    const writer = recordingWriter();
+    const result = await runRefresh({
+      config: TEST_CONFIG,
+      writer,
+      fetchImpl: fakeFetch({ info: feeds.info, status: feeds.status }).fetchImpl,
+      now: () => FIXTURE_NOW,
+    });
+    expect(result.stationCount).toBe(4);
+    expect(writer.written).toHaveLength(1);
   });
 
   it('accepts exactly half or more matched', async () => {

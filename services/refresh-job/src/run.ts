@@ -5,7 +5,7 @@ import { mergeFeeds, type MergeStats } from '@chidock/shared';
 import type { JobConfig } from './config.js';
 import { RefreshError, RefreshReason } from './errors.js';
 import { fetchFeeds, type FetchImpl } from './fetchFeeds.js';
-import type { SnapshotWriter } from './writers/types.js';
+import { type WriteOutcome, type SnapshotWriter } from './writers/types.js';
 
 /** A run fails when fewer than this share of station_information stations have a status. */
 export const MIN_MATCHED_RATIO = 0.5;
@@ -15,6 +15,7 @@ export interface RefreshResult {
   fetchedAt: Date;
   stats: MergeStats;
   durationMs: number;
+  outcome: WriteOutcome;
 }
 
 export interface RunRefreshOptions {
@@ -40,15 +41,17 @@ export async function runRefresh({
   if (snapshot.stations.length === 0) {
     throw new RefreshError(RefreshReason.EmptySnapshot, 'merged snapshot has no stations');
   }
-  if (snapshot.stations.length < MIN_MATCHED_RATIO * stats.infoCount) {
+  const informationRows = stats.infoCount + stats.invalidInfo;
+  if (snapshot.stations.length < MIN_MATCHED_RATIO * informationRows) {
     throw new RefreshError(
       RefreshReason.TooFewMatched,
-      `only ${snapshot.stations.length} of ${stats.infoCount} stations have a status`,
+      `only ${snapshot.stations.length} of ${informationRows} stations have a status`,
     );
   }
 
+  let outcome: WriteOutcome;
   try {
-    await writer.write(snapshot);
+    outcome = await writer.write(snapshot);
   } catch (error) {
     throw new RefreshError(RefreshReason.WriteFailed, 'snapshot write failed', {
       cause: error,
@@ -60,5 +63,6 @@ export async function runRefresh({
     fetchedAt,
     stats,
     durationMs: Math.round(performance.now() - started),
+    outcome,
   };
 }

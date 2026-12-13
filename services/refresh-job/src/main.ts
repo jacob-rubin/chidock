@@ -10,7 +10,7 @@ import type { FetchImpl } from './fetchFeeds.js';
 import { Severity, createLogger, type LineSink } from './log.js';
 import { runRefresh } from './run.js';
 import { PostgresSnapshotWriter } from './writers/postgres.js';
-import type { SnapshotWriter } from './writers/types.js';
+import { WriteOutcome, type SnapshotWriter } from './writers/types.js';
 
 export interface MainDeps {
   env?: NodeJS.ProcessEnv;
@@ -43,8 +43,9 @@ export async function main({
     const config = loadConfig(env);
     writer = await makeWriter(config);
     const result = await runRefresh({ config, writer, fetchImpl, now });
-    log(Severity.Info, 'snapshot written', {
-      event: 'snapshot_written',
+    const committed = result.outcome === WriteOutcome.Written;
+    log(Severity.Info, committed ? 'snapshot written' : 'snapshot skipped', {
+      event: committed ? 'snapshot_written' : 'snapshot_skipped',
       stationCount: result.stationCount,
       fetchedAt: result.fetchedAt.toISOString(),
       durationMs: result.durationMs,

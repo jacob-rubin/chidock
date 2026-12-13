@@ -7,6 +7,7 @@ import { FIXTURE_NOW } from '@chidock/shared/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { isEntryPoint, main, type MainDeps } from '../src/main.js';
+import { WriteOutcome } from '../src/writers/types.js';
 import {
   INFO_URL,
   STATUS_URL,
@@ -159,6 +160,18 @@ describe('main', () => {
       reason: 'INVALID_CONFIG',
     });
     expect(lines[0]!.message).toContain('DATABASE_URL');
+  });
+
+  it('logs snapshot_skipped instead of snapshot_written when the write is skipped', async () => {
+    const writer = recordingWriter();
+    writer.write = async (snapshot) => {
+      writer.written.push(snapshot);
+      return WriteOutcome.Skipped;
+    };
+    const { code, lines, raw } = await runMain({ writer });
+    expect(code).toBe(0);
+    expect(lines.map((line) => line.event)).toEqual(['snapshot_skipped']);
+    expect(raw).not.toContain('snapshot_written');
   });
 
   it('keeps exit code 0 and logs a WARNING when close fails after a successful write', async () => {

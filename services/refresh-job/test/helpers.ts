@@ -5,7 +5,7 @@ import { DatabaseAuth } from '@chidock/shared/db';
 
 import type { JobConfig } from '../src/config.js';
 import type { FetchImpl } from '../src/fetchFeeds.js';
-import type { SnapshotWriter } from '../src/writers/types.js';
+import { WriteOutcome, type SnapshotWriter } from '../src/writers/types.js';
 
 export const INFO_URL = 'https://feeds.test/station_information.json';
 export const STATUS_URL = 'https://feeds.test/station_status.json';
@@ -55,6 +55,7 @@ export function recordingWriter(options: { failWith?: Error } = {}): RecordingWr
     async write(snapshot) {
       if (options.failWith) throw options.failWith;
       writer.written.push(snapshot);
+      return WriteOutcome.Written;
     },
     async close() {
       writer.closed += 1;

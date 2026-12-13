@@ -29,7 +29,7 @@ afterAll(async () => {
 
 describe('PostgresSnapshotWriter', () => {
   it('writes a baseline and appends history only for tracked changes', async () => {
-    await expect(writer.write(makeSnapshot([station()], fetchedAt))).resolves.toBeUndefined();
+    await expect(writer.write(makeSnapshot([station()], fetchedAt))).resolves.toBe('written');
     expect(await counts('snapshots')).toBe(1);
     expect(await counts('history')).toBe(1);
 
@@ -53,7 +53,9 @@ describe('PostgresSnapshotWriter', () => {
     const before = await admin.query('SELECT * FROM snapshots WHERE station_id = $1', [
       'station-a',
     ]);
-    await writer.write(makeSnapshot([{ ...station(), bikes: 99 }], fetchedAt));
+    await expect(
+      writer.write(makeSnapshot([{ ...station(), bikes: 99 }], fetchedAt)),
+    ).resolves.toBe('skipped');
     const after = await admin.query('SELECT * FROM snapshots WHERE station_id = $1', ['station-a']);
     expect(after.rows[0]).toEqual(before.rows[0]);
     expect(after.rows[0].name).toBe('Renamed');
@@ -113,10 +115,10 @@ describe('PostgresSnapshotWriter', () => {
     );
     try {
       const results = await Promise.allSettled([writer.write(next), otherWriter.write(next)]);
-      expect(results).toEqual([
-        { status: 'fulfilled', value: undefined },
-        { status: 'fulfilled', value: undefined },
-      ]);
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+      expect(
+        results.map((result) => (result.status === 'fulfilled' ? result.value : null)).sort(),
+      ).toEqual(['skipped', 'written']);
       expect(
         (
           await admin.query(

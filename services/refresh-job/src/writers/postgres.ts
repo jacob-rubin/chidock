@@ -1,7 +1,7 @@
 import type { CompactStation, Snapshot } from '@chidock/shared';
 import { TransactionMode, withTransaction, type DatabasePool } from '@chidock/shared/db';
 
-import type { SnapshotWriter } from './types.js';
+import { WriteOutcome, type SnapshotWriter } from './types.js';
 
 interface IncomingRow {
   station_id: string;
@@ -34,14 +34,14 @@ const toIncomingRow = (station: CompactStation): IncomingRow => ({
 export class PostgresSnapshotWriter implements SnapshotWriter {
   constructor(private readonly database: DatabasePool) {}
 
-  async write(snapshot: Snapshot): Promise<void> {
+  async write(snapshot: Snapshot): Promise<WriteOutcome> {
     return withTransaction(this.database.pool, TransactionMode.ReadWrite, async (client) => {
       await client.query("SELECT pg_advisory_xact_lock(hashtext('chidock_station_refresh'))");
       const result = await client.query<{ current: Date | null }>(
         'SELECT max(fetched_at) AS current FROM snapshots',
       );
       const current = result.rows[0]?.current;
-      if (current && current >= snapshot.fetchedAt) return;
+      if (current && current >= snapshot.fetchedAt) return WriteOutcome.Skipped;
       await client.query(`
         CREATE TEMP TABLE incoming (
           station_id text PRIMARY KEY,
@@ -95,6 +95,7 @@ export class PostgresSnapshotWriter implements SnapshotWriter {
           last_reported = EXCLUDED.last_reported, fetched_at = EXCLUDED.fetched_at
         WHERE s.fetched_at < EXCLUDED.fetched_at
       `);
+      return WriteOutcome.Written;
     });
   }
 

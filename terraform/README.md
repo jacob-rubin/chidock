@@ -199,16 +199,9 @@ Use `ROLL_ENV=prod` for production. Install the schema before deploying the imag
 
 ### Signing in to Cloud SQL as yourself
 
-Each environment root passes the owner's Google account, `jacob.rubin18@gmail.com`, as `database_user_email`. Terraform creates a `CLOUD_IAM_USER` database user with that name, makes it a member of `cloudsqlsuperuser`, and grants the account `roles/cloudsql.client` and `roles/cloudsql.instanceUser` in the environment project. To change the account, edit `database_user_email` in `terraform/dev/main.tf` and `terraform/prod/main.tf`.
+`terraform/modules/environment/main.tf` sets `owner_email` to `jacob.rubin18@gmail.com` for both dev and prod. That account is the only human IAM database superuser. Terraform creates one `CLOUD_IAM_USER` with that name, adds it to `cloudsqlsuperuser`, and grants it `roles/cloudsql.client` and `roles/cloudsql.instanceUser`. The API and refresh users are not members of `cloudsqlsuperuser`. The built-in `postgres` user still owns the tables and stays Cloud SQL's built-in member of that role.
 
-`cloudsqlsuperuser` is not a PostgreSQL superuser, and the built-in `postgres` user owns the tables, so give the admin role table access once per environment. Run this as `postgres` through the proxy from the schema step. The default-privileges line covers tables that `postgres` creates later.
-
-```sh
-"$(brew --prefix libpq)/bin/psql" "host=127.0.0.1 port=6543 dbname=chidock user=postgres" -v ON_ERROR_STOP=1 <<'SQL'
-GRANT ALL ON ALL TABLES IN SCHEMA public TO cloudsqlsuperuser;
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO cloudsqlsuperuser;
-SQL
-```
+`cloudsqlsuperuser` does not bypass table privileges. `db/schema.sql` grants `jacob.rubin18@gmail.com` full access to existing tables, and default privileges on tables `postgres` creates later, when that role already exists. Local Postgres has no such role, so the grant does nothing there. Apply Terraform before the schema so the role exists; rerunning `db/schema.sql` applies the grant if the first run happened too early. To change the account, edit `owner_email` and the same address in `db/schema.sql`.
 
 To sign in, have Application Default Credentials use your account and start the proxy with automatic IAM authentication. Your database user name is your full email address, and no password is needed.
 

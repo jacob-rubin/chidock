@@ -47,8 +47,8 @@ variable "iam_service_accounts" {
   type        = map(string)
 }
 
-variable "iam_user_email" {
-  description = "Google account email that signs in as an admin IAM database user."
+variable "owner_email" {
+  description = "Google account that is the only IAM database superuser."
   type        = string
 }
 

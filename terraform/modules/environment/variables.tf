@@ -48,11 +48,6 @@ variable "appcheck_smoke_owner_email" {
   type        = string
 }
 
-variable "database_user_email" {
-  description = "Google account that signs in to Cloud SQL as an IAM database user."
-  type        = string
-}
-
 variable "billing_account_id" {
   description = "Billing account that owns the environment budget."
   type        = string

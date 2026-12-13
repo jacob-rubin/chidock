@@ -58,7 +58,6 @@ variables {
   billing_account_id              = "000000-000000-000000"
   alert_email                     = "alerts@example.com"
   appcheck_smoke_owner_email      = "owner@example.com"
-  database_user_email             = "database-user@example.com"
   api_max_instances               = 2
   database_deletion_protection    = false
   apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"
@@ -108,26 +107,26 @@ run "grants_only_the_required_environment_roles" {
         role    = google_project_iam_member.appcheck_signer_admin.role
         member  = google_project_iam_member.appcheck_signer_admin.member
       }
-      database_user_cloudsql_client = {
-        project = google_project_iam_member.database_user_cloudsql_client.project
-        role    = google_project_iam_member.database_user_cloudsql_client.role
-        member  = google_project_iam_member.database_user_cloudsql_client.member
+      owner_cloudsql_client = {
+        project = google_project_iam_member.owner_cloudsql_client.project
+        role    = google_project_iam_member.owner_cloudsql_client.role
+        member  = google_project_iam_member.owner_cloudsql_client.member
       }
-      database_user_cloudsql_instance_user = {
-        project = google_project_iam_member.database_user_cloudsql_instance_user.project
-        role    = google_project_iam_member.database_user_cloudsql_instance_user.role
-        member  = google_project_iam_member.database_user_cloudsql_instance_user.member
+      owner_cloudsql_instance_user = {
+        project = google_project_iam_member.owner_cloudsql_instance_user.project
+        role    = google_project_iam_member.owner_cloudsql_instance_user.role
+        member  = google_project_iam_member.owner_cloudsql_instance_user.member
       }
       } == {
-      api_cloudsql_client                  = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      api_cloudsql_instance_user           = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_cloudsql_client              = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_cloudsql_instance_user       = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      appcheck_signer_admin                = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
-      database_user_cloudsql_client        = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "user:database-user@example.com" }
-      database_user_cloudsql_instance_user = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "user:database-user@example.com" }
+      api_cloudsql_client            = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
+      api_cloudsql_instance_user     = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
+      refresh_cloudsql_client        = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
+      refresh_cloudsql_instance_user = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
+      appcheck_signer_admin          = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
+      owner_cloudsql_client          = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "user:jacob.rubin18@gmail.com" }
+      owner_cloudsql_instance_user   = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "user:jacob.rubin18@gmail.com" }
     }
-    error_message = "The two runtime accounts and the database user, and only they, can connect as their own IAM database users."
+    error_message = "Only the API, the refresh job, and jacob.rubin18@gmail.com can connect as IAM database users."
   }
   assert {
     condition = {
@@ -223,7 +222,9 @@ run "prod_database_is_protected" {
       module.cloud_sql.instance_name == "chidock-prod" &&
       google_project_iam_member.appcheck_signer_admin.role == "roles/firebaseappcheck.admin" &&
       google_project_iam_member.deployer_run_developer.role == "roles/run.developer" &&
-      google_project_iam_member.deployer_run_developer.member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+      google_project_iam_member.deployer_run_developer.member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com" &&
+      google_project_iam_member.owner_cloudsql_client.member == "user:jacob.rubin18@gmail.com" &&
+      google_project_iam_member.owner_cloudsql_instance_user.member == "user:jacob.rubin18@gmail.com"
     )
     error_message = "Prod retains separate database access and deploys as the prod deployer."
   }

@@ -58,7 +58,6 @@ variables {
   billing_account_id              = "000000-000000-000000"
   alert_email                     = "alerts@example.com"
   appcheck_smoke_owner_email      = "owner@example.com"
-  database_user_email             = "database-user@example.com"
   api_max_instances               = 2
   database_deletion_protection    = false
   apple_maps_private_key_file     = "../../tests/fixtures/apple-maps-key.txt"

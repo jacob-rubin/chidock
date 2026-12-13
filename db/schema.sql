@@ -30,3 +30,12 @@ CREATE TABLE IF NOT EXISTS history (
 GRANT SELECT ON snapshots TO :"api_user";
 GRANT SELECT, INSERT, UPDATE ON snapshots TO :"refresh_user";
 GRANT INSERT ON history TO :"refresh_user";
+
+DO $do$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jacob.rubin18@gmail.com') THEN
+    EXECUTE 'GRANT ALL ON ALL TABLES IN SCHEMA public TO "jacob.rubin18@gmail.com"';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO "jacob.rubin18@gmail.com"';
+  END IF;
+END
+$do$;

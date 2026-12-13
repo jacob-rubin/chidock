@@ -48,7 +48,6 @@ module "environment" {
   billing_account_id              = var.billing_account_id
   alert_email                     = var.alert_email
   appcheck_smoke_owner_email      = var.appcheck_smoke_owner_email
-  database_user_email             = "jacob.rubin18@gmail.com"
   api_max_instances               = 2
   database_deletion_protection    = false
   refresh_interval_minutes        = 5

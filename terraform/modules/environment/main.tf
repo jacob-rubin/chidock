@@ -2,6 +2,7 @@ locals {
   labels          = { app = "chidock", env = var.env }
   accounts        = module.service_accounts.emails
   deployer_member = "serviceAccount:${var.deployer_service_account_email}"
+  owner_email     = "jacob.rubin18@gmail.com"
 
   api_env = {
     GCP_PROJECT_ID        = var.project_id
@@ -84,7 +85,7 @@ module "cloud_sql" {
     api     = local.accounts["api"]
     refresh = local.accounts["refresh"]
   }
-  iam_user_email = var.database_user_email
+  owner_email = local.owner_email
 
   depends_on = [module.apis]
 }

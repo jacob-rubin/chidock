@@ -48,10 +48,10 @@ resource "google_sql_user" "iam" {
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
 }
 
-resource "google_sql_user" "person" {
+resource "google_sql_user" "owner" {
   project        = var.project_id
   instance       = google_sql_database_instance.this.name
-  name           = var.iam_user_email
+  name           = var.owner_email
   type           = "CLOUD_IAM_USER"
   database_roles = ["cloudsqlsuperuser"]
 }

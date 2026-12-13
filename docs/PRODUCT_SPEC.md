@@ -95,7 +95,7 @@ All endpoints live under `/v1/`. Every request carries an App Check token. Every
 **Identity and storage**
 
 - No accounts and no server-side user data. Saved commutes and settings stay on the phone.
-- Cloud SQL stores only station data: current rows and permanent change history that can reconstruct what the backend served at any minute.
+- Cloud SQL stores only station data: the current station set, and a permanent history of new stations and of changes to bike counts, dock counts, and renting flags. A station that leaves the feed and later returns with the same counts and flags does not add a history row. History does not record name, location, or report-time changes.
 
 ## Constraints and risks
 

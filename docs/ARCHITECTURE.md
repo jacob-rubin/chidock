@@ -80,7 +80,7 @@ sequenceDiagram
     API-->>App: pickup, dropoff, route, snapshot age
 ```
 
-Every station request uses one read-only repeatable-read transaction. SQL considers only rows from the newest `fetched_at`, filters usability and thresholds, and uses `ST_Distance` and `ST_DWithin` on WGS 84 geography. The GiST index finds candidates by spherical distance. A bounded radius query ranks the final candidates by the exact distance returned to the client. `/stations/{id}` is a primary-key lookup; `/stations/nearby` returns at most the requested limit; trip selection reads small candidate sets rather than the whole table.
+Every station request uses one read-only repeatable-read transaction. SQL considers only rows from the newest `fetched_at`, filters usability and thresholds, and sorts those eligible rows by exact `ST_Distance` on WGS 84 geography, then by station ID. `/stations/nearby` returns at most the requested limit. The GiST index and `ST_DWithin` are used only by the low-availability fallback inside the service-area radius. `/stations/{id}` is a primary-key lookup. Trip selection reads the nearest eligible station and, when needed, one fallback row.
 
 Other endpoints also require App Check. Station responses include snapshot age.
 
@@ -112,7 +112,7 @@ sequenceDiagram
     end
 ```
 
-The job writes both tables in one transaction. The upsert guard prevents an older overlapping run from replacing a newer fetch. The `snapshot_written` event is logged after commit with `stationCount`, `fetchedAt`, duration, and merge stats. The task timeout is under 60 seconds with at most one retry.
+The job writes both tables in one transaction. The upsert guard prevents an older overlapping run from replacing a newer fetch. A run that finds an equal or newer fetch logs `snapshot_skipped` and does not emit `snapshot_written`. The `snapshot_written` event is logged only after a commit that stored this run's snapshot, with `stationCount`, `fetchedAt`, duration, and merge stats. The task timeout is under 60 seconds with at most one retry.
 
 ## 5. Trip mode and availability re-check
 

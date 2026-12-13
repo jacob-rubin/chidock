@@ -210,7 +210,7 @@ The 1.1-only fields `legacy_id` and `eightd_has_available_keys` are not in 2.3.
 
 ## 4. How the refresh job uses them
 
-Each run fetches both feeds, joins them by `station_id`, and writes one compact record per station to `stations/latest` (and a timestamped copy to `snapshots/*`). See [ARCHITECTURE.md](ARCHITECTURE.md) §4 and §6.
+Each run fetches both feeds, joins them by `station_id`, and upserts the current station set into the `snapshots` table. New stations and changed counts and flags are appended to `history`. See [ARCHITECTURE.md](ARCHITECTURE.md) §4 and §6.
 
 | Compact field (illustrative names) | Source |
 | --- | --- |
@@ -243,7 +243,7 @@ Observed size: **436,607 bytes** (about 437 KB) for all 2,074 stations in the ca
 
 ## 6. Failure behavior
 
-The job treats any of these as a failed run, leaving the previous `stations/latest` untouched ([ARCHITECTURE.md](ARCHITECTURE.md) §4):
+The job treats any of these as a failed run, leaving the previous `snapshots` rows for the newest fetch untouched ([ARCHITECTURE.md](ARCHITECTURE.md) §4):
 
 - A non-200 response or network error on either feed.
 - A body that is not valid JSON.

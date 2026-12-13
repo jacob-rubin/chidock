@@ -72,6 +72,7 @@ The edge states around the home screen work too: first launch asks for location 
 - Decision: Plan a ride treats location as off only when the status is `Denied` or `Undetermined`. The card and the trip-mode footer both use that value. Rationale: while the status is still null the footer said trip mode cannot follow you and the card was absent. Date: 2026-11-28.
 - Decision: `PlaceResults` treats `isPlaceholderData` as still searching. Rationale: `keepPreviousData` leaves the previous places on `data` while the next query loads, so "Searching…" only appeared for the first query. Date: 2026-11-28.
 - Decision: `PlanPurpose` lives in `src/search/purpose.ts`. Home and Settings pass `PlanPurpose.Commute`. Rationale: the enum value is the route param, and importing it from `PlanScreen` pulled the API client into Settings. Date: 2026-11-28.
+- Decision: A search row tapped without a usable fix opens Plan a ride with that destination filled in, and the rider enters a starting address. A fix older than two minutes or coarser than 100 meters is not usable, and leaving the foreground drops the cached fix. Rationale: the 2026-11-27 decision assumed the first fix arrives immediately. A last-known fix from another place, or a watch that never reports, would start the trip from the wrong origin or drop the selection. Supersedes the decision that a tap before the first fix does nothing. Date: 2026-12-13.
 
 ## Outcomes & Retrospective
 

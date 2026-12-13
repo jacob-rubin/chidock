@@ -224,7 +224,7 @@ From the repository root, with Terraform and Python 3 installed:
 
 ```sh
 terraform fmt -check -recursive terraform
-sh scripts/ci/terraform-check.sh   # init -backend=false and validate every root
+sh scripts/ci/terraform-check.sh   # fmt, validate, root checks, and state-move checks
 for ROOT in $(find terraform -name '*.tftest.hcl' -not -path '*/.terraform/*' | xargs -n1 dirname | xargs -n1 dirname | sort -u); do
   terraform -chdir="$ROOT" init -backend=false -input=false >/dev/null && terraform -chdir="$ROOT" test
 done
@@ -247,10 +247,10 @@ Image builds, dev deployment, dev verification, and prod promotion run in GitHub
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. |
-| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, updates the refresh job image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
+| `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and deploys both images, and waits for a successful scheduled execution of the new refresh image. Smoke and dev e2e then require that snapshot. When everything passes, it publishes one `verified-release` artifact containing both image digests, and the summary links to the production workflow. |
+| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the API and refresh images from the latest successful `verified-release` artifact: the API as a no-traffic candidate, then the refresh job, then smoke, then API traffic. Both workflows share one concurrency group. The artifact is kept for 14 days. |
 
-Smoke and dev e2e use the existing snapshot and require station data no more than ten minutes old. If the first deployment against an empty database reaches smoke before the scheduler has populated it, wait for the first successful scheduled refresh and rerun the workflow.
+Smoke and dev e2e run only after Cloud Scheduler has completed a run of the new refresh image. The nearby check requires that run's fetch time, so a fresh snapshot from the previous image does not pass. The gate waits up to 12 minutes and does not start the job itself. If the first deployment against an empty database has no successful scheduled refresh in that window, rerun the workflow after the scheduler writes one.
 
 `terraform/github` owns the `development` and `production` environments and allows only `main` in both. It sets the repository variables `GCP_REGION` and `AR_REPO` and, in each environment, `GCP_PROJECT_ID`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`, `WIF_PROVIDER`, and `DEPLOYER_SA`. These are public configuration values written as locals in `terraform/github/main.tf`, with no tfvars file or remote state. If one of the matching ops, dev, or prod outputs changes, update the local and apply this root. A private repository needs a GitHub plan that supports environment branch policies.
 

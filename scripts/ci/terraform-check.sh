@@ -18,3 +18,8 @@ for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terra
     terraform -chdir="$root" validate
   fi
 done
+
+echo 'running terraform root checks'
+python3 terraform/tests/test_roots.py
+echo 'running terraform state-move checks'
+python3 terraform/tests/test_state_moves.py

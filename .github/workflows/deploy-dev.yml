@@ -24,6 +24,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: write
     concurrency:
       group: deploy
       cancel-in-progress: false
@@ -74,7 +75,13 @@ jobs:
           gcloud run services update-traffic chidock-api --to-latest --quiet
           echo "API_URL=$(gcloud run services describe chidock-api --format='value(status.url)')" >>"$GITHUB_ENV"
       - name: Update the scheduled refresh job
-        run: gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
+        run: |
+          echo "REFRESH_UPDATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_ENV"
+          gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
+      - name: Wait for the scheduled refresh
+        run: |
+          fetched=$(bash scripts/ci/refresh-gate.sh)
+          echo "MIN_SNAPSHOT_FETCHED_AT=$fetched" >>"$GITHUB_ENV"
       - name: Smoke test
         run: pnpm --filter @chidock/api smoke
       - name: End-to-end tests
@@ -82,8 +89,13 @@ jobs:
           CLOUD_RUN_LOCATION: ${{ vars.GCP_REGION }}
           APP_VERSION: ${{ github.sha }}
         run: bash scripts/ci/run-deployed-e2e.sh
-      - name: Mark the images as verified
+      - name: Publish the verified release
         run: |
-          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/api:verified" "$API_IMAGE"
-          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/refresh-job:verified" "$REFRESH_IMAGE"
+          bash scripts/ci/release-record.sh publish release.json
           echo "[Deploy to production]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/promote-prod.yml)" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: verified-release
+          path: release.json
+          retention-days: 14
+          if-no-files-found: error

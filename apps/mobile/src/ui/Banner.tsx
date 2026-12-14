@@ -27,32 +27,37 @@ export interface BannerProps {
   onLink?: () => void;
 }
 
+enum BannerSurface {
+  Glass = 'glass',
+  Warning = 'warning',
+}
+
 interface BannerToneStyle {
   iconBackground: string;
   iconColor: string;
-  surface: 'glass' | 'warning';
+  surface: BannerSurface;
 }
 
 const toneStyles: Record<BannerTone, BannerToneStyle> = {
   [BannerTone.Info]: {
     iconBackground: colors.fillControl,
     iconColor: colors.white,
-    surface: 'glass',
+    surface: BannerSurface.Glass,
   },
   [BannerTone.Warning]: {
     iconBackground: colors.warning,
     iconColor: colors.ink,
-    surface: 'warning',
+    surface: BannerSurface.Warning,
   },
   [BannerTone.Riding]: {
     iconBackground: colors.riding,
     iconColor: colors.white,
-    surface: 'glass',
+    surface: BannerSurface.Glass,
   },
   [BannerTone.Dropoff]: {
     iconBackground: colors.dropoff,
     iconColor: colors.white,
-    surface: 'glass',
+    surface: BannerSurface.Glass,
   },
 };
 
@@ -146,7 +151,7 @@ export function Banner({
     </>
   );
 
-  if (toneStyle.surface === 'warning') {
+  if (toneStyle.surface === BannerSurface.Warning) {
     return (
       <View style={[styles.surface, styles.warning]}>
         <LinearGradient

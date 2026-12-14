@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { colors } from '../../src/theme/colors';
 import { Banner, BannerTone } from '../../src/ui/Banner';
 import { IconName } from '../../src/ui/Icon';
 
@@ -44,6 +46,21 @@ test('a Warning banner renders the icon the caller passed', async () => {
 
   expect(screen.queryByLabelText(IconName.CloudOff)).toBeTruthy();
   expect(screen.queryByLabelText(IconName.Warning)).toBeNull();
+});
+
+test.each([
+  [BannerTone.Warning, colors.warningBorder],
+  [BannerTone.Info, undefined],
+  [BannerTone.Riding, undefined],
+  [BannerTone.Dropoff, undefined],
+])('a %s banner has the warning border only for the Warning tone', async (tone, borderColor) => {
+  await render(<Banner tone={tone} icon={IconName.CloudOff} title="Stale data" />);
+  const root = screen.toJSON();
+
+  if (!root || Array.isArray(root)) {
+    throw new Error('Banner should render one root view');
+  }
+  expect(StyleSheet.flatten(root.props.style).borderColor).toBe(borderColor);
 });
 
 test('an icon-only Banner action uses its accessibility label', async () => {

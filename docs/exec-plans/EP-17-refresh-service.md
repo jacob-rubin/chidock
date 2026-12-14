@@ -1,0 +1,354 @@
+# EP-17: Refresh as a Cloud Run service
+
+- **Depends on:** EP-16 (implementation merged; its `db/schema.sql` human step must be done in an environment before that environment's acceptance)
+- **Branch:** `codex/ep-17-refresh-service`
+- **Owns:** `services/refresh-job/**`; `terraform/modules/cloud-run/**`, `terraform/modules/scheduler/**`, `terraform/modules/monitoring/**`, and `terraform/modules/environment/**`; `terraform/tests/**`; `terraform/scripts/verify-env.sh` and `terraform/scripts/test-verify-env.sh`
+- **May also edit:** `.github/workflows/deploy-dev.yml` and `.github/workflows/promote-prod.yml` (the refresh image entrypoint and the refresh deploy step only); `terraform/dev/**` and `terraform/prod/**` (only if an environment input or output name changes); `terraform/README.md` (Environments, GitHub Actions delivery, Refresh schedule and alerts, Verify, Rollback, Troubleshooting); `AGENTS.md` (the `services/refresh-job/` layout row, the `pnpm job:run` row, and the boundary rule's wording); `docs/agents/GUARDRAILS.md` and `docs/agents/TESTING.md` (refresh wording only); `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, and `docs/DIVVY_API.md` (refresh descriptions only)
+- **Human steps:** Yes (dev and prod Terraform applies, deleting the protected prod job, production promotion, live verification, and the cost check)
+
+## Purpose / Big Picture
+
+Station data reaches the database through a Cloud Run job named `station-refresh`. Cloud Scheduler starts the job every minute in prod and every five minutes in dev. Each run does about one second of work, but Cloud Run bills every job task for at least one minute of 1 vCPU and 512 MiB. In prod the job therefore costs the same as an instance that never stops: about $44 a month after the free tier, while the whole environment's budget is $25. Dev adds about $10.
+
+After this plan, the same refresh code runs inside a private Cloud Run service named `chidock-refresh`. Cloud Scheduler calls `POST /refresh` on it with a Google-signed identity token on the same schedule. The service runs one refresh per request and answers `204` when the refresh succeeds or `500` when it fails. Cloud Run bills only the seconds a request is running, so refreshes in both environments fit inside the free tier, which is about $0–3 a month in total. Data freshness, the database writes, the log events, the alerts, and the deployment workflow's checks behave as they do today.
+
+To see it working: in dev, the Cloud Run **Services** page lists `chidock-refresh` with one request every five minutes. The `station-refresh` job no longer exists. `terraform/scripts/verify-env.sh dev` passes, and `SELECT now() - max(fetched_at) FROM snapshots` in Cloud SQL Studio stays under five minutes. A day after the prod rollout, Cloud Monitoring shows under 10,000 billable instance seconds per day for `chidock-refresh` in prod. The job's minimum billing comes to 86,400 seconds a day.
+
+## Progress
+
+- [ ] Confirm EP-16 is merged and that `main` still matches Context and Orientation; create `codex/ep-17-refresh-service` from up-to-date `main`.
+- [ ] Run the refresh-job unit tests for a green baseline, then extract `refreshOnce` from `main` with the tests still green.
+- [ ] Add a stub `createRefreshServer` that answers `501`, write `test/server.test.ts`, and observe its assertion failures.
+- [ ] Implement the HTTP server until `test/server.test.ts` passes; add the `serve:local` script and the `dist/server.js` start script.
+- [ ] Update the Terraform module tests (cloud-run, scheduler, monitoring, environment) to the service contract, and observe them fail.
+- [ ] Implement the Terraform changes until the module tests pass.
+- [ ] Update `terraform/tests/test_roots.py` and `terraform/tests/test_state_moves.py`, observe them fail, and make them pass.
+- [ ] Update `terraform/scripts/test-verify-env.sh` for the `refresh` check, observe it fail, then update `terraform/scripts/verify-env.sh`.
+- [ ] Update both deployment workflows.
+- [ ] Update the documents listed under **May also edit**.
+- [ ] Run every command in Validation and Acceptance, record the evidence, set the index row to `in progress`, and open the pull request.
+- [ ] (Human) Apply dev from the branch, merge, and verify dev.
+- [ ] (Human) Delete the prod job, apply prod, promote, and verify prod.
+- [ ] (Human) After one day, record prod billable instance time and set the index row to `done`.
+
+## Surprises & Discoveries
+
+None yet.
+
+## Decision Log
+
+- Decision: run the refresh as a Cloud Run service with request-based billing that Cloud Scheduler calls over HTTP. Rejected: keeping the job (it pays a 60-second minimum per run) and an always-on service with a timer loop (it bills every second at 1 vCPU, the same as the job, and Cloud Run allows less than 1 vCPU only with request-based billing, which throttles CPU outside requests). Rationale: measured on 2026-12-13 in dev, a refresh takes 0.5–1.2 seconds (`durationMs` 503, 646, 708, 1193). Billing about 3 seconds per call instead of 60 cuts the cost from about $54 a month for both environments to the free tier. Date: 2026-12-13.
+- Decision: keep the folder `services/refresh-job`, the package name `@chidock/refresh-job`, the Artifact Registry image name `refresh-job` (and its `verified` tag), the `pnpm job:run` command, and the Scheduler job name `station-refresh-every-minute`. Rationale: renaming them touches the workspace filters, both workflows, and many documents without changing behavior. "job" in these names is historical. Date: 2026-12-13.
+- Decision: name the service `chidock-refresh`, matching `chidock-api` and the `chidock-refresh` service account. Date: 2026-12-13.
+- Decision: build the server with `node:http` instead of Fastify. Rationale: it has one route with no body, no query, and no validation. TD-09's Fastify and Zod stack serves the public API's typed endpoints. Avoiding the dependency keeps the image and startup small. Date: 2026-12-13.
+- Decision: each request loads configuration, creates a writer (a new connection pool), refreshes, and closes the writer, which is exactly what one job run does today. Rationale: with request-based billing, Cloud Run throttles CPU between requests. A pool kept open between requests would hold idle Cloud SQL connections and connector timers that cannot run reliably. Opening a connection costs a fraction of a second per call. Loading configuration per request keeps today's `refresh_failed` / `INVALID_CONFIG` log and alert behavior instead of a crash loop. Date: 2026-12-13.
+- Decision: the HTTP contract is `POST /refresh` → `204` with an empty body when the refresh succeeded; `500` with an empty body when it failed; `405` with `Allow: POST` for any other method on `/refresh`; `404` for any other path. Only the path name is matched; a query string is ignored. Rationale: Cloud Scheduler reads only the status code; empty bodies keep station data off the wire. Date: 2026-12-13.
+- Decision: ingress `INGRESS_TRAFFIC_INTERNAL_ONLY`, no `allUsers` binding, and `roles/run.invoker` for `chidock-scheduler` only. Rationale: Cloud Run treats Cloud Scheduler requests from the same project as internal traffic (https://cloud.google.com/run/docs/securing/ingress), so nothing outside the project can reach the URL. The IAM check additionally requires the scheduler's identity token. Date: 2026-12-13.
+- Decision: service limits are 1 vCPU, 512 MiB, `cpu_idle = true` (request-based billing), `startup_cpu_boost = true`, minimum 0 and maximum 1 instance, concurrency 1, and a 50-second request timeout. Rationale: these are the job's limits; one instance serving one request at a time serializes refreshes, and the writer's advisory lock still guards against overlap. Date: 2026-12-13.
+- Decision: the Scheduler job keeps its schedule, time zone, and name; its target becomes `POST <service URL>/refresh` with an OIDC token for `chidock-scheduler` whose audience is the service URL, an attempt deadline of `60s`, and `retry_count = 0`. Rationale: the deadline must exceed the 50-second request timeout. A failed refresh is retried by the next scheduled call, so each scheduled run stays exactly one request and the failure alert keeps its meaning. This removes the job's single in-run retry. Date: 2026-12-13.
+- Decision: the "Refresh job failing" alert becomes "Refresh failing" and counts `run.googleapis.com/request_count` with `response_code_class = "5xx"` for `chidock-refresh`, with the same threshold (more than two) and windows. The `snapshot_written` log metric and the stale alert move from `resource.type = "cloud_run_job"` to `"cloud_run_revision"` with `service_name = "chidock-refresh"`. Rationale: 5xx covers refresh failures, crashes, and timeouts (Cloud Run answers `504`), which matches the job's failed-execution count. Date: 2026-12-13.
+- Decision: the deployment workflows swap only the refresh image, as they do today. Neither workflow calls the service or waits for a refresh, and smoke and end-to-end tests keep using the current snapshot (TD-30). The deployers need no new permissions: `roles/run.developer` and acting as `chidock-refresh` already cover deploying a service. Date: 2026-12-13.
+- Decision: the prod job is deleted by a person with `gcloud run jobs delete` before the prod apply. Rationale: prod sets `deletion_protection = true` on the job, a Terraform-side setting, so Terraform refuses to destroy it, and the repository forbids `removed` blocks. After the deletion, the apply's refresh finds the job gone and drops it and its IAM binding from state. Dev has no protection and Terraform destroys its job. Date: 2026-12-13.
+- Decision: the new service starts from the placeholder image `us-docker.pkg.dev/cloudrun/container/hello`, set by the environment variable `refresh_placeholder_image`, which replaces `job_placeholder_image`. Until the first deployment, the placeholder answers Scheduler with `200` and no snapshot is written, so the stale alert may fire. Rationale: Terraform must create the service before a workflow can deploy to it. Prod has no users (EP-16 Decision Log), and the gap ends with the next deployment. Date: 2026-12-13.
+
+## Outcomes & Retrospective
+
+Not started.
+
+## Context and Orientation
+
+This section describes `main` at commit `8426c22` (EP-16 merged, followed by the EP-14 cleanup merge). If `main` has since gained a refresh gate in the deploy workflow, a release record in place of the `verified` tags, or a `WriteOutcome` from the refresh writer, stop and update this plan before implementing (PLANS.md rule 7).
+
+ChiDock helps Chicago riders find a Divvy bike and an open dock. Divvy publishes station data through GBFS (General Bikeshare Feed Specification) feeds. A refresh fetches two feeds, merges them, and writes one row per station into the PostgreSQL table `snapshots`, appending changed rows to `history`, in one transaction. The API service `chidock-api` only reads those tables. Only the refresh code calls Divvy or writes station data (`docs/agents/GUARDRAILS.md`).
+
+Terms used here:
+
+- **Cloud Run job:** a container that runs to completion when started. Each task is billed for its container's lifetime, with a one-minute minimum.
+- **Cloud Run service:** a container that listens for HTTP requests. With **request-based billing** (`cpu_idle = true`), CPU is allocated and billed only while a request is in progress, in 100 ms units, and an idle instance costs nothing. A **revision** is one immutable deployment of a service; each image change creates a new revision.
+- **Ingress:** which networks may reach a service URL. **Internal only** admits the project's own VPC and same-project Google sources such as Cloud Scheduler.
+- **OIDC token:** a Google-signed identity token. Cloud Scheduler attaches one for a service account, and Cloud Run checks that the account has `roles/run.invoker`. Cloud Scheduler's service agent can mint these tokens for service accounts in its project automatically.
+- **Cloud Scheduler:** Google's cron service. The job `station-refresh-every-minute` runs on `*/1 * * * *` in prod and `*/5 * * * *` in dev (America/Chicago).
+
+Current refresh code in `services/refresh-job/src/`:
+
+- `main.ts` exports `main(deps: MainDeps): Promise<number>`. It loads configuration (`config.ts`), creates a `PostgresSnapshotWriter` through `createWriter`, calls `runRefresh` (`run.ts`), and logs one JSON line through `log.ts`. On success that line is `snapshot_written` with `stationCount`, `fetchedAt`, `durationMs`, and `stats`; on failure it is `refresh_failed` with a `reason` from `errors.ts`. It always closes the writer and returns `0` or `1`. `isEntryPoint(moduleUrl, argv1)` runs `main` when the file is started with Node.
+- `writers/types.ts` defines `SnapshotWriter { write(snapshot): Promise<void>; close(): Promise<void> }`. `writers/postgres.ts` takes an advisory lock, returns without writing when `snapshots` already holds an equal or newer `fetched_at`, and otherwise writes both tables.
+- `loadDatabaseSettings` in `packages/shared/src/db.ts` rejects `DATABASE_URL` on Cloud Run by checking `K_SERVICE` or `CLOUD_RUN_JOB`, so it already handles a service. The service gets the same `DATABASE_INSTANCE`, `DATABASE_NAME`, and `DATABASE_USER` variables as the job.
+- Tests: `test/main.test.ts`, `test/run.test.ts`, `test/helpers.ts` (`fakeFetch`, `recordingWriter`, `TEST_CONFIG`), and integration tests under `test/integration/`.
+- `package.json`: `start` runs `node dist/main.js`; `start:local` runs `src/main.ts` once against the local database, and the root `pnpm job:run` calls it.
+
+Current infrastructure:
+
+- `terraform/modules/cloud-run/main.tf` declares `google_cloud_run_v2_service.api`, `google_cloud_run_v2_job.refresh` (`station-refresh`, 1 vCPU, 512 MiB, 50-second timeout, one retry), and `google_cloud_run_v2_job_iam_member.scheduler` (`roles/run.invoker` for the scheduler account). Inputs are `refresh_job` and `refresh_job_invoker`, and outputs are `refresh_job_name` and `invokers = { api, refresh_job }`.
+- `terraform/modules/scheduler/main.tf` declares `google_cloud_scheduler_job.refresh`. It POSTs to the Cloud Run Admin API's `jobs/station-refresh:run` with an OAuth token for `chidock-scheduler`, with a `30s` deadline and no retries. Its inputs include `job_name`.
+- `terraform/modules/monitoring/main.tf` declares the `snapshot_written` log metric and the "Station data stale" alert, both on `resource.type = "cloud_run_job"`. It also declares the "Refresh job failing" alert on `run.googleapis.com/job/completed_execution_count`.
+- `terraform/modules/environment/main.tf` wires those modules. `variables.tf` holds `job_placeholder_image` (default `us-docker.pkg.dev/cloudrun/container/job:latest`) and the cadence inputs. `iam.tf` grants the deployer `roles/run.developer` and lets it act as the API and refresh accounts.
+- Tests: `terraform/modules/*/tests/*.tftest.hcl` (mocked providers); `terraform/tests/test_roots.py` (inspects both roots' planned state); `terraform/tests/test_state_moves.py` (applies an earlier configuration and plans the current one against it, asserting the exact created, updated, and deleted addresses).
+
+Current delivery:
+
+- `.github/workflows/deploy-dev.yml` builds the refresh image with `GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js`. Its step "Update the scheduled refresh job" runs `gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet`. Smoke and the end-to-end suite then run against the current snapshot, and "Mark the images as verified" moves the `api:verified` and `refresh-job:verified` tags.
+- `.github/workflows/promote-prod.yml` sets `REFRESH_IMAGE` to `refresh-job:verified` and runs the same `gcloud run jobs update` command after deploying the API candidate.
+- `terraform/scripts/verify-env.sh` has four checks: `scheduler`, `execution` (the newest finished job execution succeeded within interval + 2 minutes), `database`, and `smoke`. `terraform/scripts/test-verify-env.sh` checks it with stubs, and `scripts/ci/check.sh` runs that test.
+
+Pricing, as listed on https://cloud.google.com/run/pricing on 2026-12-13 (Tier 1 regions such as `us-central1`):
+
+- Instance-based billing, which jobs use: $0.000018 per vCPU-second and $0.000002 per GiB-second, with a one-minute minimum per job task. The free tier is 240,000 vCPU-seconds and 450,000 GiB-seconds a month.
+- Request-based billing: $0.000024 per vCPU-second, $0.0000025 per GiB-second, and $0.40 per million requests. The free tier is 180,000 vCPU-seconds, 360,000 GiB-seconds, and 2 million requests a month.
+
+Free tiers are shared by the billing account. At about 3 billable seconds per call, prod uses about 130,000 and dev about 26,000 vCPU-seconds a month.
+
+Observed on 2026-12-13: dev's refreshes failed until its schema was applied at about 19:28Z. Prod still failed with `relation "snapshots" does not exist` on every run, so prod needs EP-16's schema step before this plan's prod acceptance can pass.
+
+## Plan of Work
+
+**Milestone 1: refresh code.** First run `pnpm --filter @chidock/refresh-job test` for a green baseline. Then move the body of `main` into a new `src/refresh.ts` as `refreshOnce(deps: RefreshDeps): Promise<boolean>`, which returns `true` after `snapshot_written` and `false` after `refresh_failed`. Move `createWriter` there too. `main` becomes `return (await refreshOnce(deps)) ? 0 : 1`, `MainDeps` becomes an alias of `RefreshDeps`, and `isEntryPoint` stays in `main.ts`. The existing `main.test.ts` must pass unchanged; it is the characterization test for this refactor.
+
+Next, add `src/server.ts` with a stub `createRefreshServer` that answers `501` to everything, then write `test/server.test.ts` (cases under Validation and Acceptance) and watch its assertions fail. Implement `createRefreshServer(deps)`: a `node:http` server whose handler parses the request URL's path name only. For `POST /refresh` it awaits `refreshOnce(deps)` and answers `204` or `500` with no body. Any other method on `/refresh` gets `405` with `Allow: POST`, and any other path gets `404`. Only `refreshOnce` writes log lines, so no request path, query, or header is ever logged. Add `startServer(env)`, which listens on `Number(env.PORT ?? 8080)` on `0.0.0.0`, logs `{"severity":"INFO","message":"refresh server listening","event":"server_started","port":8080}`, and closes the server on `SIGTERM` and `SIGINT`. Run `startServer` when `isEntryPoint(import.meta.url, process.argv[1])` holds. In `package.json`, set `start` to `node dist/server.js`, keep `start:local`, and add `serve:local` (same `DATABASE_URL` default as `start:local`, running `src/server.ts`).
+
+**Milestone 2: Terraform.** Update each module's `.tftest.hcl` first and observe the failures, then change the configuration.
+
+- `terraform/modules/cloud-run`: replace `google_cloud_run_v2_job.refresh` and `google_cloud_run_v2_job_iam_member.scheduler` with `google_cloud_run_v2_service.refresh` and `google_cloud_run_v2_service_iam_member.refresh_invoker` exactly as in Artifacts and Notes. Rename the input `refresh_job` to `refresh` (same object type) and `refresh_job_invoker` to `refresh_invoker`. Replace the output `refresh_job_name` with `refresh_name` and `refresh_url`, and change `invokers` to `{ api, refresh }`. The deletion-protection test now covers both services.
+- `terraform/modules/scheduler`: replace the input `job_name` with `target_url` (the service URL, no trailing slash). The `http_target` becomes `POST "${var.target_url}/refresh"` with `oidc_token { service_account_email = var.service_account_email, audience = var.target_url }`. `attempt_deadline` becomes `"60s"` and `retry_count` stays `0`. Name, schedule, time zone, and `paused = false` are unchanged.
+- `terraform/modules/monitoring`: the log metric filter becomes `resource.type="cloud_run_revision" AND resource.labels.service_name="chidock-refresh" AND jsonPayload.event="snapshot_written"`. The stale condition's filter becomes `metric.type = "logging.googleapis.com/user/snapshot_written" AND resource.type = "cloud_run_revision"`. Rename the failure policy's display name to `Refresh failing`, set its condition name to `More than two failed refresh requests in N minutes`, and set its filter to `resource.type = "cloud_run_revision" AND resource.labels.service_name = "chidock-refresh" AND metric.type = "run.googleapis.com/request_count" AND metric.labels.response_code_class = "5xx"`. Keep the threshold, aligners, reducer, and windows.
+- `terraform/modules/environment`: rename `job_placeholder_image` to `refresh_placeholder_image` with default `us-docker.pkg.dev/cloudrun/container/hello`. Pass `refresh` and `refresh_invoker = "serviceAccount:${local.accounts["scheduler"]}"` to the cloud-run module, and `target_url = module.cloud_run.refresh_url` to the scheduler module. Update `composition.tftest.hcl` and `cadence.tftest.hcl` for the renamed module outputs and the new invoker map. The environment outputs keep their names, and `iam.tf` is unchanged.
+- `terraform/tests/test_roots.py`: read `google_cloud_run_v2_service.refresh` in place of the job, assert its ingress, scaling, concurrency, timeout, environment, and placeholder image, and assert the scheduler's OIDC target.
+- `terraform/tests/test_state_moves.py`: in `test_environments_retire_delivery_and_switch_storage`, the deleted set gains `module.environment.module.cloud_run.google_cloud_run_v2_job.refresh` and `module.environment.module.cloud_run.google_cloud_run_v2_job_iam_member.scheduler`. Remove the job from the updated set. The created set gains the refresh service and its invoker binding. The updated set gains the scheduler job, the log metric, and both alert policies. If Terraform plans a replacement instead of an update for any of these, record it under Surprises & Discoveries and assert the actual action.
+
+**Milestone 3: delivery and verification.** In `deploy-dev.yml`, the refresh image's entrypoint becomes `env NODE_ENV=production node services/refresh-job/dist/server.js`. Replace the step "Update the scheduled refresh job" with "Deploy the refresh service", which runs `gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet` and then `gcloud run services update-traffic chidock-refresh --to-latest --quiet`. In `promote-prod.yml`, replace the job update with the same step. Nothing else in either workflow changes.
+
+Update `terraform/scripts/test-verify-env.sh` first, then `verify-env.sh`. The `execution` check becomes `refresh`. It runs `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="chidock-refresh" AND jsonPayload.event="snapshot_written"' --project=<project> --freshness=1h --limit=1 --format=json` and passes when the newest entry's `timestamp` is less than interval + 2 minutes old. Keep `CHECK_COUNT=4`, the future-timestamp failure, and the rule to print only names, counts, and ages. The person running the script already has log access as project owner.
+
+**Milestone 4: documents.** `docs/TECHNICAL_DECISIONS.md` gains TD-32 for the refresh service: request-based billing, internal ingress, scheduler-only invoker, one instance with concurrency 1, a 50-second timeout, and no retry within a run. The rationale is the cost measurements above. Update TD-16 so `chidock-scheduler` invokes the refresh service, and TD-30 so the workflows deploy the refresh service's image. `docs/ARCHITECTURE.md` changes the context diagram, the component table row ("Refresh service": runs one refresh per scheduled request; must not accept requests from outside the project or from any identity but the scheduler, run longer than 50 seconds, or retry within a run), the Cloud Scheduler row, the refresh sequence (`Sched->>Svc: POST /refresh (OIDC)`), the paragraph after it, Monitoring (with the new cost), Local development (`serve:local`), and Delivery. Update `docs/PRODUCT_SPEC.md` and `docs/DIVVY_API.md` wherever they say "Cloud Run job". In `AGENTS.md`, change the layout row to `services/refresh-job/   Station refresh service (Cloud Run service called by Cloud Scheduler)`, keep `pnpm job:run` described as "Run one refresh locally", and say "refresh service" in the boundary rule. Make the same boundary wording change in `docs/agents/GUARDRAILS.md`. In `terraform/README.md`, update the Environments text, the GitHub Actions delivery table, the stale-alert log query, the Verify table's `refresh` row, Rollback (`gcloud run services update-traffic chidock-refresh --to-revisions=<previous>=100`), and the Troubleshooting entries that mention executions.
+
+## Concrete Steps
+
+All commands run from the repository root.
+
+    git switch main && git pull --ff-only
+    git switch -c codex/ep-17-refresh-service
+    pnpm install --frozen-lockfile
+    pnpm --filter @chidock/refresh-job test                 # baseline: all tests pass
+
+After extracting `refreshOnce`, the same command passes with no test edits. After adding the stub server and `test/server.test.ts`:
+
+    pnpm --filter @chidock/refresh-job test -- test/server.test.ts
+    # expected red: assertions such as "expected 501 to be 204"; no import or syntax errors
+
+After implementing the server, the same command passes. Terraform, one module at a time, editing tests before configuration:
+
+    terraform -chdir=terraform/modules/cloud-run init -backend=false -input=false >/dev/null
+    terraform -chdir=terraform/modules/cloud-run test        # red, then green
+    # repeat for terraform/modules/scheduler, terraform/modules/monitoring, terraform/modules/environment
+    python3 terraform/tests/test_roots.py                     # red, then green
+    python3 terraform/tests/test_state_moves.py               # red, then green
+    terraform fmt -check -recursive terraform
+    sh scripts/ci/terraform-check.sh
+
+Verification script:
+
+    bash terraform/scripts/test-verify-env.sh                 # red against the old check, then green
+
+Local run against Docker PostGIS:
+
+    pnpm db:up
+    pnpm --filter @chidock/refresh-job serve:local            # logs server_started on port 8080
+    curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8080/refresh   # 204
+    curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8080/refresh           # 405
+    pnpm db:psql   # then: SELECT count(*), max(fetched_at) FROM snapshots;  about 2,000 rows, fetched seconds ago
+
+**Human steps** (a person with the owner's credentials runs these; agents must not):
+
+1. Confirm both environments have EP-16's schema: in Cloud SQL Studio, sign in to `chidock` with IAM database authentication as `jacob.rubin18@gmail.com` and run `SELECT count(*) FROM snapshots;`. If prod reports `relation "snapshots" does not exist`, run the EP-16 schema step from `terraform/README.md` ("Cloud SQL schema") first.
+2. Apply dev from the branch checkout before merging, because a push to `main` deploys dev:
+
+        terraform/scripts/apply.sh dev
+
+   Review the plan before approving. Expect to create `chidock-refresh` and its invoker binding; to destroy `station-refresh` and its invoker binding; and to update the Scheduler job, the `snapshot_written` metric, and both alert policies.
+
+3. Merge the pull request. In the `Deploy to development` run, "Deploy the refresh service" deploys the image, and smoke and the end-to-end tests pass.
+4. About seven minutes after the deployment finishes, run `terraform/scripts/verify-env.sh dev` and expect four `PASS` lines.
+5. Delete the protected prod job, then apply prod:
+
+        gcloud run jobs delete station-refresh --region=us-central1 --project=chidock-prod-ef32 --quiet
+        terraform/scripts/apply.sh prod
+
+6. Run **Deploy to production** on `main` from the Actions tab. About three minutes after it finishes, run `terraform/scripts/verify-env.sh prod`.
+7. A day later, open Metrics Explorer in `chidock-prod-ef32`. Select `Cloud Run Revision > Container > Billable instance time` and filter to `service_name = chidock-refresh`. Use a 1-day sum and record the value in Artifacts and Notes.
+
+## Validation and Acceptance
+
+`services/refresh-job/test/server.test.ts` must exist. Each test starts `createRefreshServer` on port 0 with `fakeFetch`, a recording writer, `FIXTURE_NOW`, and a captured stdout, sends requests with `fetch` to `127.0.0.1`, and closes the server afterwards:
+
+- `POST /refresh` answers `204` with an empty body, writes one snapshot, closes the writer, and logs exactly one `snapshot_written` line.
+- When the writer throws, `POST /refresh` answers `500` with an empty body and logs `refresh_failed` with `reason: "WRITE_FAILED"`.
+- With no database settings in the environment, `POST /refresh` answers `500` and logs `refresh_failed` with `reason: "INVALID_CONFIG"`.
+- `GET /refresh` answers `405` with `Allow: POST`, makes no feed request, and creates no writer.
+- `POST /other` answers `404`, makes no feed request, and creates no writer.
+- Two sequential `POST /refresh` calls create and close two writers.
+- `POST /refresh?lat=41.88&q=home` answers `204`, and captured stdout contains neither `41.88`, `home`, nor `/refresh`.
+
+The red result for each is an assertion failure against the `501` stub; record it in Artifacts and Notes.
+
+`services/refresh-job/test/main.test.ts` passes unchanged after the `refreshOnce` extraction.
+
+`terraform/scripts/test-verify-env.sh` replaces its execution cases with `refresh` cases. A dev entry six minutes old passes and eight minutes old fails; a prod entry two minutes old passes and four minutes old fails. A future timestamp fails, no entries fail, and the filter names `chidock-refresh` and `snapshot_written` with the right `--project`.
+
+The module tests must assert the values in Artifacts and Notes: ingress, scaling, concurrency, timeout, `cpu_idle`, the image placeholder, the invoker member, the OIDC target and audience, the attempt deadline, the retry count, and the monitoring filters.
+
+Repository checks, all passing:
+
+    pnpm lint
+    pnpm typecheck
+    pnpm test
+    pnpm test:integration
+    bash scripts/ci/check.sh
+    terraform fmt -check -recursive terraform
+    python3 terraform/tests/test_roots.py
+    python3 terraform/tests/test_state_moves.py
+
+Live acceptance comes from human steps 3, 4, 6, and 7. The deploy workflows pass, and `verify-env.sh` passes in both environments. The `station-refresh` job no longer exists in either project (`gcloud run jobs list` is empty). Prod's billable instance time for `chidock-refresh` is under 10,000 seconds for a full day.
+
+## Idempotence and Recovery
+
+Code, tests, and documents can be edited and rerun freely. `terraform/scripts/apply.sh <env>` can be rerun. If an apply stops partway, for example after creating the service but before updating Scheduler, rerunning it finishes the change. Deleting the prod job is safe to repeat: if the job is already gone, `gcloud` reports `NOT_FOUND`.
+
+If `verify-env.sh` reports `FAIL refresh` after the switch, read the service's logs in the console (`chidock-refresh` > Logs) for `refresh_failed` and its `reason`, and the Scheduler job's last result on the Cloud Scheduler page. If Scheduler reports `PERMISSION_DENIED` or `403`, check that the invoker binding names `chidock-scheduler` and that the OIDC audience equals the service URL with no path. If Scheduler reports `404`, check the `/refresh` path and the ingress setting. Record any such fix under Surprises & Discoveries.
+
+To roll back the whole change, revert the merge commit and re-apply each environment. Terraform recreates `station-refresh` from the placeholder job image and destroys the service. In prod, first remove the protected service by deleting it with `gcloud run services delete chidock-refresh --region=us-central1 --project=chidock-prod-ef32 --quiet`. Then restore the real job image with `gcloud run jobs update station-refresh --image=<refresh-job image built before this change>`; the reverted workflows also do this on their next run. To roll back only the refresh image, pin the previous revision with `gcloud run services update-traffic chidock-refresh --to-revisions=<previous-revision>=100`. The next deployment's `--to-latest` releases the pin.
+
+## Artifacts and Notes
+
+Cloud Run service in `terraform/modules/cloud-run/main.tf` (no comments in Terraform files):
+
+    resource "google_cloud_run_v2_service" "refresh" {
+      project             = var.project_id
+      name                = "chidock-refresh"
+      location            = var.region
+      ingress             = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+      deletion_protection = var.deletion_protection
+      labels              = var.labels
+
+      template {
+        service_account                  = var.refresh.service_account
+        max_instance_request_concurrency = 1
+        timeout                          = "50s"
+
+        scaling {
+          min_instance_count = 0
+          max_instance_count = 1
+        }
+
+        containers {
+          image = var.refresh.image
+
+          ports {
+            container_port = 8080
+          }
+
+          resources {
+            limits            = { cpu = "1", memory = "512Mi" }
+            cpu_idle          = true
+            startup_cpu_boost = true
+          }
+
+          dynamic "env" {
+            for_each = var.refresh.env
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+        }
+      }
+
+      lifecycle {
+        ignore_changes = [template[0].containers[0].image, client, client_version]
+      }
+    }
+
+    resource "google_cloud_run_v2_service_iam_member" "refresh_invoker" {
+      project  = var.project_id
+      location = var.region
+      name     = google_cloud_run_v2_service.refresh.name
+      role     = "roles/run.invoker"
+      member   = var.refresh_invoker
+    }
+
+Scheduler target in `terraform/modules/scheduler/main.tf`:
+
+    attempt_deadline = "60s"
+
+    retry_config {
+      retry_count = 0
+    }
+
+    http_target {
+      http_method = "POST"
+      uri         = "${var.target_url}/refresh"
+
+      oidc_token {
+        service_account_email = var.service_account_email
+        audience              = var.target_url
+      }
+    }
+
+Refresh step in both workflows:
+
+    - name: Deploy the refresh service
+      run: |
+        gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
+        gcloud run services update-traffic chidock-refresh --to-latest --quiet
+
+Log lines are unchanged from the job, plus one startup line:
+
+    {"severity":"INFO","message":"refresh server listening","event":"server_started","port":8080}
+    {"severity":"INFO","message":"snapshot written","event":"snapshot_written","stationCount":2088,"fetchedAt":"2026-12-13T19:36:51.471Z","durationMs":708,"stats":{...}}
+
+Measurements behind this plan (dev, 2026-12-13): the four successful runs logged `durationMs` 1193, 708, 646, and 503. Their executions took 24–100 seconds from start to completion, mostly before the container started. The container exited about 0.05 seconds after logging `snapshot_written`.
+
+Record during execution: the red and green output for each test step, the Terraform plan summaries from human steps 2 and 5, both `verify-env.sh` outputs, and the one-day billable instance time.
+
+## Interfaces and Dependencies
+
+Code, in `services/refresh-job/src/`:
+
+    // refresh.ts
+    export interface RefreshDeps {
+      env?: NodeJS.ProcessEnv;
+      stdout?: LineSink;
+      fetchImpl?: FetchImpl;
+      now?: () => Date;
+      createWriter?: (config: JobConfig) => SnapshotWriter | Promise<SnapshotWriter>;
+    }
+    export async function createWriter(config: JobConfig): Promise<SnapshotWriter>;
+    /** Runs one refresh, logs one result line, always closes the writer; true unless refresh_failed. */
+    export async function refreshOnce(deps?: RefreshDeps): Promise<boolean>;
+
+    // main.ts
+    export type MainDeps = RefreshDeps;
+    export async function main(deps?: MainDeps): Promise<number>;
+    export function isEntryPoint(moduleUrl: string, argv1: string | undefined): boolean;
+
+    // server.ts
+    export const REFRESH_PATH = '/refresh';
+    export function createRefreshServer(deps?: RefreshDeps): http.Server;
+    export async function startServer(env?: NodeJS.ProcessEnv): Promise<http.Server>;
+
+No new libraries; `node:http` is built in. Environment variables are unchanged (`DATABASE_INSTANCE`, `DATABASE_NAME`, `DATABASE_USER`, optional `GBFS_STATION_INFORMATION_URL`, `GBFS_STATION_STATUS_URL`, `FETCH_TIMEOUT_MS`), plus `PORT` (set by Cloud Run, default 8080).
+
+Package scripts in `services/refresh-job/package.json`: `start` = `node dist/server.js`; `start:local` unchanged; `serve:local` = `sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/server.ts'`.
+
+Image entrypoint (`deploy-dev.yml`): `GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/server.js`.
+
+Terraform at completion:
+
+- `terraform/modules/cloud-run`: resources `google_cloud_run_v2_service.api`, `google_cloud_run_v2_service.refresh`, `google_cloud_run_v2_service_iam_member.public`, and `google_cloud_run_v2_service_iam_member.refresh_invoker`. Inputs: `project_id`, `region`, `labels`, `deletion_protection`, `api`, `refresh` (`{ service_account, image, env }`), and `refresh_invoker`. Outputs: `api_url`, `api`, `refresh_name`, `refresh_url`, and `invokers = { api, refresh }`.
+- `terraform/modules/scheduler`: inputs `project_id`, `region`, `interval_minutes`, `target_url`, and `service_account_email`. Outputs `job_name` and `schedule` are unchanged.
+- `terraform/modules/monitoring`: same resources, inputs, and outputs, with the filters and names above.
+- `terraform/modules/environment`: variable `refresh_placeholder_image` replaces `job_placeholder_image`. Outputs and IAM are unchanged.
+- Google Cloud resources per environment: Cloud Run service `chidock-refresh` in `us-central1`; Scheduler job `station-refresh-every-minute`; no Cloud Run job.
+
+Scripts: `terraform/scripts/verify-env.sh` checks `scheduler`, `refresh`, `database`, and `smoke`.
+
+Earlier plans consumed: EP-16 (`PostgresSnapshotWriter`, `loadDatabaseSettings`, the Cloud SQL IAM users, and `db/schema.sql`) and EP-15 (GitHub Actions deployers, federation, both workflows, and the `verified` image tags).

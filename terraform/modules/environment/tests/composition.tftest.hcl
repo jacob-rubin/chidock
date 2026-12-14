@@ -185,8 +185,8 @@ run "scopes_runtime_access" {
     error_message = "Only the API reads the Apple Maps secret."
   }
   assert {
-    condition     = module.cloud_run.invokers == { api = "allUsers", refresh_job = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com" }
-    error_message = "Anyone may invoke the API (App Check gates it); only the scheduler runs the refresh job."
+    condition     = module.cloud_run.invokers == { api = "allUsers", refresh = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com" }
+    error_message = "Anyone may invoke the API (App Check gates it); only the scheduler invokes the refresh service."
   }
 }
 

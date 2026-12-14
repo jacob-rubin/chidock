@@ -43,7 +43,7 @@ case "$1 $2" in
     cat "$STUB_DIR/database.json"
     ;;
   'scheduler jobs') cat "$STUB_DIR/scheduler.json" ;;
-  'run jobs') cat "$STUB_DIR/executions.json" ;;
+  'logging read') cat "$STUB_DIR/logs.json" ;;
   *) exit 93 ;;
 esac
 STUB
@@ -70,15 +70,17 @@ chmod +x "$WORK/bin/"*
 iso_ago() { jq -nr --argjson t "$((NOW - $1))" '$t | todate'; }
 fractional() { printf '%s' "${1%Z}.123456Z"; }
 
-# Arguments: Completed condition status, seconds since completion.
-execution() {
-  jq -nc --arg s "$1" --arg t "$(iso_ago "$2")" \
-    '{metadata: {name: "done"}, status: {completionTime: $t, conditions: [{type: "Completed", status: $s}]}}'
+# Arguments: seconds since the snapshot_written log. A negative age is in the future.
+log_entry() {
+  jq -nc --arg t "$(iso_ago "$1")" '{timestamp: $t, jsonPayload: {event: "snapshot_written"}}'
 }
-running_execution() {
-  jq -nc '{metadata: {name: "running"}, status: {conditions: [{type: "Completed", status: "Unknown"}]}}'
+set_logs() {
+  if [ "$#" -eq 0 ]; then
+    printf '[]\n' >"$WORK/logs.json"
+  else
+    printf '%s\n' "$@" | jq -s . >"$WORK/logs.json"
+  fi
 }
-set_executions() { printf '%s\n' "$@" | jq -s . >"$WORK/executions.json"; }
 
 set_scheduler() { jq -n --arg s "$1" --arg c "$2" '{name: "job", state: $s, schedule: $c}' >"$WORK/scheduler.json"; }
 
@@ -106,7 +108,7 @@ healthy() {
   fi
   set_scheduler ENABLED "$cron"
   printf '{"state":"RUNNABLE"}\n' >"$WORK/database.json"
-  set_executions "$(execution True "$age")"
+  set_logs "$(log_entry "$age")"
   printf '%s\n' "$NOW" >"$WORK/now"
   printf '0\n' >"$WORK/pnpm-status"
 }
@@ -151,12 +153,12 @@ check 'extra arguments call nothing' no_calls
 healthy dev
 run_verify dev
 check 'healthy dev data six minutes old passes' passed_all
-for name in scheduler execution database smoke; do
+for name in scheduler refresh database smoke; do
   check "healthy dev reports PASS $name" stdout_has "PASS $name"
 done
 check 'dev reads the scheduler named by the output' called_with 'scheduler jobs describe station-refresh-every-minute'
 check 'dev scopes scheduler to region and project' called_with "--location=us-central1 --project=$DEV_PROJECT"
-check 'dev lists station-refresh executions' called_with "run jobs executions list --job=station-refresh --region=us-central1 --project=$DEV_PROJECT"
+check 'dev reads chidock-refresh snapshot_written logs' called_with "logging read resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"chidock-refresh\" AND jsonPayload.event=\"snapshot_written\" --project=$DEV_PROJECT --freshness=1h --limit=1 --format=json"
 check 'dev describes the correct Cloud SQL instance' called_with "sql instances describe chidock-dev --project=$DEV_PROJECT"
 check 'API URL never appears in output' output_lacks 'a.run.app'
 check 'smoke signs as the dev App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$DEV_SIGNER"
@@ -168,49 +170,39 @@ check 'smoke uses the dev API' smoke_env_has 'API_URL=https://chidock-api-dev.a.
 check 'smoke always expects App Check' smoke_env_has 'SMOKE_EXPECT_APP_CHECK=true'
 
 healthy dev
-set_executions "$(execution True 360 | jq -c --arg t "$(fractional "$(iso_ago 360)")" '.status.completionTime = $t')"
+set_logs "$(log_entry 360 | jq -c --arg t "$(fractional "$(iso_ago 360)")" '.timestamp = $t')"
 run_verify dev
 check 'fractional-second timestamps parse' passed_all
 
 healthy prod
 run_verify prod
 check 'healthy prod data two minutes old passes' passed_all
+check 'prod reads chidock-refresh snapshot_written logs' called_with "logging read resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"chidock-refresh\" AND jsonPayload.event=\"snapshot_written\" --project=$PROD_PROJECT --freshness=1h --limit=1 --format=json"
 check 'prod describes the correct Cloud SQL instance' called_with "sql instances describe chidock-prod --project=$PROD_PROJECT"
 check 'smoke signs as the prod App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$PROD_SIGNER"
 
-# Execution age must be strictly younger than the refresh interval plus 120 seconds.
-for spec in dev:419:420 prod:179:180; do
-  IFS=: read -r target exec_ok exec_bad <<<"$spec"
+# A snapshot must be strictly younger than the refresh interval plus 120 seconds.
+# Dev: six minutes passes and eight fails. Prod: two minutes passes and four fails.
+for spec in dev:360:480 prod:120:240 dev:419:420 prod:179:180; do
+  IFS=: read -r target age_ok age_bad <<<"$spec"
   healthy "$target"
-  set_executions "$(execution True "$exec_ok")"
+  set_logs "$(log_entry "$age_ok")"
   run_verify "$target"
-  check "$target execution ${exec_ok}s old passes" passed_all
-  set_executions "$(execution True "$exec_bad")"
+  check "$target refresh ${age_ok}s old passes" passed_all
+  set_logs "$(log_entry "$age_bad")"
   run_verify "$target"
-  check "$target execution ${exec_bad}s old fails" fails_only execution
+  check "$target refresh ${age_bad}s old fails" fails_only refresh
 done
 
 healthy dev
-set_executions "$(execution True -60)"
+set_logs "$(log_entry -60)"
 run_verify dev
-check 'future execution completion fails' fails_only execution
+check 'future refresh timestamp fails' fails_only refresh
 
 healthy dev
-set_executions "$(execution True 360)" "$(execution False 60)"
+set_logs
 run_verify dev
-check 'newest failed execution fails despite an older success' fails_only execution
-healthy dev
-set_executions "$(running_execution)" "$(execution True 360)"
-run_verify dev
-check 'running newest execution is skipped' passed_all
-healthy dev
-set_executions
-run_verify dev
-check 'no executions fails' fails_only execution
-healthy dev
-set_executions "$(running_execution)"
-run_verify dev
-check 'only a running execution fails' fails_only execution
+check 'no snapshot_written logs fails' fails_only refresh
 
 healthy dev
 set_scheduler ENABLED '*/1 * * * *'

@@ -9,12 +9,12 @@ variable "region" {
 }
 
 variable "labels" {
-  description = "Labels on the service and the job."
+  description = "Labels on the services."
   type        = map(string)
 }
 
 variable "deletion_protection" {
-  description = "Protect the service and job from deletion."
+  description = "Protect the services from deletion."
   type        = bool
 }
 
@@ -28,8 +28,8 @@ variable "api" {
   })
 }
 
-variable "refresh_job" {
-  description = "Refresh job settings; GitHub Actions changes only the image afterwards."
+variable "refresh" {
+  description = "Refresh service settings; GitHub Actions changes only the image afterwards."
   type = object({
     service_account = string
     image           = string
@@ -37,7 +37,7 @@ variable "refresh_job" {
   })
 }
 
-variable "refresh_job_invoker" {
-  description = "Member allowed to run the refresh job, normally the scheduler's account."
+variable "refresh_invoker" {
+  description = "Member allowed to invoke the refresh service, normally the scheduler's account."
   type        = string
 }

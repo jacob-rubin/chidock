@@ -16,24 +16,25 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 
 ## Progress
 
-- [ ] Confirm EP-16 is merged and that `main` still matches Context and Orientation; create `codex/ep-17-refresh-service` from up-to-date `main`.
-- [ ] Run the refresh-job unit tests for a green baseline, then extract `refreshOnce` from `main` with the tests still green.
-- [ ] Add a stub `createRefreshServer` that answers `501`, write `test/server.test.ts`, and observe its assertion failures.
-- [ ] Implement the HTTP server until `test/server.test.ts` passes; add the `serve:local` script and the `dist/server.js` start script.
-- [ ] Update the Terraform module tests (cloud-run, scheduler, monitoring, environment) to the service contract, and observe them fail.
-- [ ] Implement the Terraform changes until the module tests pass.
-- [ ] Update `terraform/tests/test_roots.py` and `terraform/tests/test_state_moves.py`, observe them fail, and make them pass.
-- [ ] Update `terraform/scripts/test-verify-env.sh` for the `refresh` check, observe it fail, then update `terraform/scripts/verify-env.sh`.
-- [ ] Update both deployment workflows.
-- [ ] Update the documents listed under **May also edit**.
-- [ ] Run every command in Validation and Acceptance, record the evidence, set the index row to `in progress`, and open the pull request.
+- [x] (2026-12-14 02:51Z) Confirmed EP-16's implementation is on `main` (`509cb48`) and that `main` at `8763ce6` is `8426c22` plus this plan. No refresh gate, release record, or `WriteOutcome`. Created `codex/ep-17-refresh-service` from that `main`.
+- [x] (2026-12-14 02:51Z) Refresh-job unit tests passed as the baseline (47). Extracted `refreshOnce`; the same tests passed with no test edits.
+- [x] (2026-12-14 02:52Z) Added a `501` stub and `test/server.test.ts`. All seven assertions failed (`expected 501 to be 204`, `500`, `405`, and `404`).
+- [x] (2026-12-14 02:52Z) Implemented the HTTP server. `test/server.test.ts` (7) and `test/main.test.ts` (10) pass. `start` is `node dist/server.js`, and `serve:local` is added.
+- [x] (2026-12-14 02:56Z) Module tests failed against the job configuration, then passed after the service, scheduler, monitoring, and environment changes. Cloud Run 3, scheduler 1, monitoring 5, environment 25.
+- [x] (2026-12-14 02:57Z) `test_roots.py` failed with `KeyError` for `google_cloud_run_v2_job.refresh`, then passed (23). `test_state_moves.py` failed on the old update set, then passed (5). The scheduler, log metric, and both alerts update in place.
+- [x] (2026-12-14 02:58Z) `test-verify-env.sh` failed 24 checks against the execution check, then passed every check after `verify-env.sh` read `snapshot_written` logs.
+- [x] (2026-12-14 02:59Z) Both workflows deploy `chidock-refresh` and the refresh image starts `dist/server.js`.
+- [x] (2026-12-14 03:00Z) Updated the documents listed under **May also edit**. `docs/agents/TESTING.md` had no refresh-job wording to change. `cadence.tftest.hcl` already asserted the unchanged scheduler name and cron.
+- [x] (2026-12-14 03:04Z) Ran Validation and Acceptance, recorded the evidence below, and set the index row to `in progress`. The pull request is this commit.
 - [ ] (Human) Apply dev from the branch, merge, and verify dev.
 - [ ] (Human) Delete the prod job, apply prod, promote, and verify prod.
 - [ ] (Human) After one day, record prod billable instance time and set the index row to `done`.
 
 ## Surprises & Discoveries
 
-None yet.
+- `pnpm --filter @chidock/refresh-job test -- test/server.test.ts` still ran the whole package (Vitest treated the extra `--` as its own). The seven server assertions failed against the `501` stub exactly as specified (`expected 501 to be 204` and the other status codes). Re-running `vitest run test/server.test.ts` after the implementation passed those seven tests.
+- The delivery-baseline state plan updates the scheduler job, the `snapshot_written` metric, and both alert policies in place. It does not replace them. The job and its invoker binding are deletes; the refresh service and its invoker binding are creates.
+- `pnpm db:psql` runs `docker exec -it`, which fails when stdin is not a terminal. The same query through `docker exec -i chidock-db psql` returned the snapshot count.
 
 ## Decision Log
 
@@ -50,10 +51,13 @@ None yet.
 - Decision: the deployment workflows swap only the refresh image, as they do today. Neither workflow calls the service or waits for a refresh, and smoke and end-to-end tests keep using the current snapshot (TD-30). The deployers need no new permissions: `roles/run.developer` and acting as `chidock-refresh` already cover deploying a service. Date: 2026-12-13.
 - Decision: the prod job is deleted by a person with `gcloud run jobs delete` before the prod apply. Rationale: prod sets `deletion_protection = true` on the job, a Terraform-side setting, so Terraform refuses to destroy it, and the repository forbids `removed` blocks. After the deletion, the apply's refresh finds the job gone and drops it and its IAM binding from state. Dev has no protection and Terraform destroys its job. Date: 2026-12-13.
 - Decision: the new service starts from the placeholder image `us-docker.pkg.dev/cloudrun/container/hello`, set by the environment variable `refresh_placeholder_image`, which replaces `job_placeholder_image`. Until the first deployment, the placeholder answers Scheduler with `200` and no snapshot is written, so the stale alert may fire. Rationale: Terraform must create the service before a workflow can deploy to it. Prod has no users (EP-16 Decision Log), and the gap ends with the next deployment. Date: 2026-12-13.
+- Decision: start implementation while the EP-16 index row is still `in progress`. Rationale: its implementation is merged (`509cb48`), and this plan's dependency line says the `db/schema.sql` human step is required only before an environment's acceptance. `main` at `8763ce6` adds only this plan on top of `8426c22`. Date: 2026-12-14.
+- Decision: leave `terraform/modules/environment/tests/cadence.tftest.hcl` unchanged. Rationale: it asserts the scheduler job name and cron, which this plan keeps. `composition.tftest.hcl` asserts the renamed invoker map `{ api, refresh }`. Date: 2026-12-14.
+- Decision: leave `docs/agents/TESTING.md` unchanged. Rationale: its only refresh sentence already says "scheduled refreshes" and does not call the refresh a Cloud Run job. Date: 2026-12-14.
 
 ## Outcomes & Retrospective
 
-Not started.
+The refresh code serves `POST /refresh`, Terraform declares `chidock-refresh` instead of the `station-refresh` job, both workflows deploy that service, and `verify-env.sh` checks the `snapshot_written` log. Live dev and prod acceptance, including the one-day billable-instance check, still belong to the human steps. `cadence.tftest.hcl` and `docs/agents/TESTING.md` needed no edits.
 
 ## Context and Orientation
 
@@ -308,6 +312,19 @@ Log lines are unchanged from the job, plus one startup line:
 Measurements behind this plan (dev, 2026-12-13): the four successful runs logged `durationMs` 1193, 708, 646, and 503. Their executions took 24–100 seconds from start to completion, mostly before the container started. The container exited about 0.05 seconds after logging `snapshot_written`.
 
 Record during execution: the red and green output for each test step, the Terraform plan summaries from human steps 2 and 5, both `verify-env.sh` outputs, and the one-day billable instance time.
+
+Red and green evidence from this implementation (2026-12-14):
+
+- Baseline `pnpm --filter @chidock/refresh-job test`: 6 files, 47 tests passed. After `refreshOnce`, the same command passed with no test edits.
+- Server red: 7 failed, including `expected 501 to be 204`, `expected 501 to be 500`, `expected 501 to be 405`, and `expected 501 to be 404`. Green: `test/server.test.ts` 7 passed and `test/main.test.ts` 10 passed.
+- Cloud Run tests failed first with `No value for required variable` `refresh_job` (and `refresh_job_invoker`). Green: 3 passed. Scheduler failed the same way on `job_name`, then 1 passed. Monitoring failed the filter and display-name assertions (still `cloud_run_job` / `Refresh job failing`), then 5 passed. The environment module failed to load with `An argument named "refresh_job" is not expected here` (and `refresh_job_invoker`, `job_name`). Green: 25 passed.
+- `test_roots.py` red: `KeyError: 'module.environment.module.cloud_run.google_cloud_run_v2_job.refresh'` (8 errors). Green: 23 passed. `test_state_moves.py` red: the update set had gained the scheduler, the log metric, and both alert policies, and had lost the job. Green: 5 passed, with those four resources updating in place.
+- `test-verify-env.sh` red: 24 checks failed, including `healthy dev reports PASS refresh` and `dev reads chidock-refresh snapshot_written logs`. Green: `all verify-env checks passed`. Dev at 360s passes and 480s fails; prod at 120s passes and 240s fails; a future timestamp fails; no log entries fail.
+- `sh scripts/ci/terraform-check.sh` validated bootstrap, ops, dev, prod, and github. `terraform fmt -check -recursive terraform` passed.
+- `bash scripts/ci/check.sh` exited 0. It includes lint, typecheck, unit tests, integration tests, and the deployed-e2e, terraform-apply, and verify-env harnesses. Refresh-job unit tests: 54 passed across 7 files, including the 7 server tests.
+- Local acceptance against Docker PostGIS: `pnpm db:up` applied the existing schema. `serve:local` logged `server_started` on port 8080. `POST /refresh` answered `204` with an empty body and logged `snapshot_written` (`stationCount` 2088, `durationMs` 758, `fetchedAt` `2026-12-14T03:03:19.037Z`). `GET /refresh` answered `405` with `Allow: POST` and an empty body. `SELECT count(*), max(fetched_at) FROM snapshots` returned 2088 rows at that same timestamp.
+
+Human steps 2, 5, 6, and 7 still need their plan summaries, `verify-env.sh` output, and the one-day billable instance time.
 
 ## Interfaces and Dependencies
 

@@ -399,8 +399,11 @@ class DeliveryRemovalTest(unittest.TestCase):
                 deleted = actions.pop(("delete",), set())
                 created = actions.pop(("create",), set())
                 self.assertEqual(actions.pop(("update",), set()), {
-                    "module.environment.module.cloud_run.google_cloud_run_v2_job.refresh",
                     "module.environment.module.cloud_run.google_cloud_run_v2_service.api",
+                    "module.environment.module.scheduler.google_cloud_scheduler_job.refresh",
+                    "module.environment.module.monitoring.google_logging_metric.snapshot_written",
+                    "module.environment.module.monitoring.google_monitoring_alert_policy.refresh_failed",
+                    "module.environment.module.monitoring.google_monitoring_alert_policy.station_stale",
                 })
                 self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
                 replaced = REPLACED_ENVIRONMENT_IAM_DEV if env == "dev" else REPLACED_ENVIRONMENT_IAM
@@ -409,8 +412,13 @@ class DeliveryRemovalTest(unittest.TestCase):
                 self.assertEqual(deleted, environment_delivery_retired(env) | replaced | retired_storage | {
                     "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this",
                     'module.environment.module.apis.google_project_service.this["firestore.googleapis.com"]',
+                    "module.environment.module.cloud_run.google_cloud_run_v2_job.refresh",
+                    "module.environment.module.cloud_run.google_cloud_run_v2_job_iam_member.scheduler",
                 })
-                self.assertEqual(created, CREATED_ENVIRONMENT_IAM | CREATED_DATABASE)
+                self.assertEqual(created, CREATED_ENVIRONMENT_IAM | CREATED_DATABASE | {
+                    "module.environment.module.cloud_run.google_cloud_run_v2_service.refresh",
+                    "module.environment.module.cloud_run.google_cloud_run_v2_service_iam_member.refresh_invoker",
+                })
 
 
 if __name__ == "__main__":

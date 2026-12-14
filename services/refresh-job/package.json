@@ -9,7 +9,8 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "start:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/main.ts'",
-    "start": "node dist/main.js"
+    "serve:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/server.ts'",
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "@chidock/shared": "workspace:*",

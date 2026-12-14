@@ -11,12 +11,12 @@ variables {
     image           = "us-docker.pkg.dev/cloudrun/container/hello"
     env             = { GCP_PROJECT_ID = "chidock-dev-abcd", APP_CHECK_ENFORCED = "true" }
   }
-  refresh_job = {
+  refresh = {
     service_account = "chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com"
-    image           = "us-docker.pkg.dev/cloudrun/container/job:latest"
+    image           = "us-docker.pkg.dev/cloudrun/container/hello"
     env             = { DATABASE_INSTANCE = "project:region:instance", DATABASE_USER = "refresh@project.iam" }
   }
-  refresh_job_invoker = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com"
+  refresh_invoker = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com"
 }
 
 run "api_runtime_contract" {
@@ -69,32 +69,51 @@ run "api_runtime_contract" {
 run "refresh_runtime_contract" {
   assert {
     condition = (
-      google_cloud_run_v2_job.refresh.name == "station-refresh" &&
-      google_cloud_run_v2_job.refresh.location == "us-central1" &&
-      google_cloud_run_v2_job.refresh.deletion_protection == false &&
-      try(one(google_cloud_run_v2_job.refresh.template).task_count == 1 &&
-        one(google_cloud_run_v2_job.refresh.template).parallelism == 1 &&
-        one(one(google_cloud_run_v2_job.refresh.template).template).service_account == var.refresh_job.service_account &&
-        one(one(google_cloud_run_v2_job.refresh.template).template).timeout == "50s" &&
-      one(one(google_cloud_run_v2_job.refresh.template).template).max_retries == 1, false)
+      google_cloud_run_v2_service.refresh.project == "chidock-dev-abcd" &&
+      google_cloud_run_v2_service.refresh.name == "chidock-refresh" &&
+      google_cloud_run_v2_service.refresh.location == "us-central1" &&
+      google_cloud_run_v2_service.refresh.ingress == "INGRESS_TRAFFIC_INTERNAL_ONLY" &&
+      google_cloud_run_v2_service.refresh.deletion_protection == false &&
+      google_cloud_run_v2_service.refresh.labels == tomap({ app = "chidock", env = "dev" })
     )
-    error_message = "One refresh task uses its own identity, a 50s timeout, and one retry."
+    error_message = "The refresh service is the internal-only regional chidock-refresh service."
   }
   assert {
     condition = (
-      try(one(one(one(google_cloud_run_v2_job.refresh.template).template).containers).image == var.refresh_job.image &&
-        one(one(one(one(google_cloud_run_v2_job.refresh.template).template).containers).resources).limits == tomap({ cpu = "1", memory = "512Mi" }) &&
-      tomap({ for item in one(one(one(google_cloud_run_v2_job.refresh.template).template).containers).env : item.name => item.value }) == tomap(var.refresh_job.env), false)
+      try(one(google_cloud_run_v2_service.refresh.template).service_account == var.refresh.service_account &&
+        one(google_cloud_run_v2_service.refresh.template).timeout == "50s" &&
+        one(google_cloud_run_v2_service.refresh.template).max_instance_request_concurrency == 1 &&
+        one(one(google_cloud_run_v2_service.refresh.template).scaling).min_instance_count == 0 &&
+      one(one(google_cloud_run_v2_service.refresh.template).scaling).max_instance_count == 1, false)
     )
-    error_message = "The job uses the configured image, resources, and environment."
+    error_message = "One instance serves one request at a time, scales from zero to one, and times out at 50s."
   }
   assert {
     condition = (
-      google_cloud_run_v2_job_iam_member.scheduler.name == google_cloud_run_v2_job.refresh.name &&
-      google_cloud_run_v2_job_iam_member.scheduler.role == "roles/run.invoker" &&
-      google_cloud_run_v2_job_iam_member.scheduler.member == var.refresh_job_invoker
+      try(one(one(google_cloud_run_v2_service.refresh.template).containers).image == "us-docker.pkg.dev/cloudrun/container/hello" &&
+        one(one(one(google_cloud_run_v2_service.refresh.template).containers).ports).container_port == 8080 &&
+        one(one(one(google_cloud_run_v2_service.refresh.template).containers).resources).limits == tomap({ cpu = "1", memory = "512Mi" }) &&
+        one(one(one(google_cloud_run_v2_service.refresh.template).containers).resources).cpu_idle &&
+      one(one(one(google_cloud_run_v2_service.refresh.template).containers).resources).startup_cpu_boost, false)
     )
-    error_message = "Only the configured invoker may run the refresh job."
+    error_message = "The placeholder image, port, CPU, memory, idle CPU, and startup boost must match the service contract."
+  }
+  assert {
+    condition = (
+      try(tomap({ for item in one(one(google_cloud_run_v2_service.refresh.template).containers).env : item.name => item.value }) == tomap(var.refresh.env), false)
+    )
+    error_message = "The refresh environment must be exactly the configured map."
+  }
+  assert {
+    condition = (
+      google_cloud_run_v2_service_iam_member.refresh_invoker.name == google_cloud_run_v2_service.refresh.name &&
+      google_cloud_run_v2_service_iam_member.refresh_invoker.role == "roles/run.invoker" &&
+      google_cloud_run_v2_service_iam_member.refresh_invoker.member == var.refresh_invoker &&
+      output.refresh_name == "chidock-refresh" &&
+      output.refresh_url == google_cloud_run_v2_service.refresh.uri &&
+      output.invokers == { api = "allUsers", refresh = var.refresh_invoker }
+    )
+    error_message = "Only the configured invoker may call the refresh service, and outputs name that service and its URL."
   }
 }
 
@@ -103,7 +122,7 @@ run "protects_production" {
     deletion_protection = true
   }
   assert {
-    condition     = google_cloud_run_v2_service.api.deletion_protection && google_cloud_run_v2_job.refresh.deletion_protection
-    error_message = "Protection applies to both the service and the job."
+    condition     = google_cloud_run_v2_service.api.deletion_protection && google_cloud_run_v2_service.refresh.deletion_protection
+    error_message = "Protection applies to both services."
   }
 }

@@ -2,73 +2,13 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createPool } from '@chidock/shared/db';
+import { refreshOnce, type RefreshDeps } from './refresh.js';
 
-import { loadConfig, type JobConfig } from './config.js';
-import { RefreshError } from './errors.js';
-import type { FetchImpl } from './fetchFeeds.js';
-import { Severity, createLogger, type LineSink } from './log.js';
-import { runRefresh } from './run.js';
-import { PostgresSnapshotWriter } from './writers/postgres.js';
-import type { SnapshotWriter } from './writers/types.js';
-
-export interface MainDeps {
-  env?: NodeJS.ProcessEnv;
-  stdout?: LineSink;
-  fetchImpl?: FetchImpl;
-  now?: () => Date;
-  createWriter?: (config: JobConfig) => SnapshotWriter | Promise<SnapshotWriter>;
-}
-
-export async function createWriter(config: JobConfig): Promise<SnapshotWriter> {
-  return new PostgresSnapshotWriter(await createPool(config.database, { max: 1 }));
-}
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+export type MainDeps = RefreshDeps;
 
 /** Returns the process exit code: 0 on success, 1 on any failure. */
-export async function main({
-  env = process.env,
-  stdout = process.stdout,
-  fetchImpl = globalThis.fetch,
-  now,
-  createWriter: makeWriter = createWriter,
-}: MainDeps = {}): Promise<number> {
-  const log = createLogger(stdout);
-  let writer: SnapshotWriter | undefined;
-  let code: number;
-
-  try {
-    const config = loadConfig(env);
-    writer = await makeWriter(config);
-    const result = await runRefresh({ config, writer, fetchImpl, now });
-    log(Severity.Info, 'snapshot written', {
-      event: 'snapshot_written',
-      stationCount: result.stationCount,
-      fetchedAt: result.fetchedAt.toISOString(),
-      durationMs: result.durationMs,
-      stats: result.stats,
-    });
-    code = 0;
-  } catch (error) {
-    log(Severity.Error, messageOf(error), {
-      event: 'refresh_failed',
-      reason: error instanceof RefreshError ? error.reason : 'UNEXPECTED',
-    });
-    code = 1;
-  }
-
-  if (writer) {
-    try {
-      await writer.close();
-    } catch (error) {
-      log(Severity.Warning, `writer close failed: ${messageOf(error)}`, {
-        event: 'writer_close_failed',
-      });
-    }
-  }
-  return code;
+export async function main(deps?: MainDeps): Promise<number> {
+  return (await refreshOnce(deps)) ? 0 : 1;
 }
 
 /** True when `argv1` (the script Node was started with) is the module at `moduleUrl`. */

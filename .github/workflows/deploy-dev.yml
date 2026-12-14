@@ -67,14 +67,16 @@ jobs:
           pack build "$REFRESH_IMAGE" \
             --builder "$BUILDER" \
             --publish \
-            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/main.js"
+            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/server.js"
       - name: Deploy the API
         run: |
           gcloud run deploy chidock-api --image="$API_IMAGE" --quiet
           gcloud run services update-traffic chidock-api --to-latest --quiet
           echo "API_URL=$(gcloud run services describe chidock-api --format='value(status.url)')" >>"$GITHUB_ENV"
-      - name: Update the scheduled refresh job
-        run: gcloud run jobs update station-refresh --image="$REFRESH_IMAGE" --quiet
+      - name: Deploy the refresh service
+        run: |
+          gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
+          gcloud run services update-traffic chidock-refresh --to-latest --quiet
       - name: Smoke test
         run: pnpm --filter @chidock/api smoke
       - name: End-to-end tests

@@ -16,7 +16,6 @@ esac
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tf_root="$repo_root/terraform"
-JOB_NAME=station-refresh
 # Matches the API's ten-minute stale flag.
 SMOKE_MAX_AGE_SECONDS=600
 CHECK_COUNT=4
@@ -61,7 +60,7 @@ stale_after="$(jq -er '.snapshot_stale_after_seconds.value
 region="$(string_output "$env_outputs" region)" || config_error 'region output missing'
 [[ $region =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || config_error 'region output is not a Google Cloud region'
 
-execution_limit=$((interval * 60 + 120))
+refresh_limit=$((interval * 60 + 120))
 [ "$stale_after" -gt "$((interval * 60))" ] ||
   config_error 'snapshot_stale_after_seconds must exceed the refresh interval'
 now="$(date -u +%s)"
@@ -85,34 +84,28 @@ check_scheduler() {
   fi
 }
 
-# Running executions are skipped; the most recently finished one must have succeeded.
-check_execution() {
-  local json newest finished completed age
-  json="$(gcloud run jobs executions list --job="$JOB_NAME" --region="$region" --project="$project_id" \
-    --limit=5 --format=json 2>/dev/null)" || {
-    fail execution 'cannot list job executions'
+# The newest snapshot_written log must be younger than the interval plus two minutes.
+check_refresh() {
+  local json timestamp finished age
+  json="$(gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="chidock-refresh" AND jsonPayload.event="snapshot_written"' \
+    --project="$project_id" --freshness=1h --limit=1 --format=json 2>/dev/null)" || {
+    fail refresh 'cannot read refresh logs'
     return
   }
-  newest="$(jq -c '[.[]? | select(.status.completionTime != null)] | sort_by(.status.completionTime) | last // empty' \
-    <<<"$json" 2>/dev/null)" || newest=''
-  if [ -z "$newest" ]; then
-    fail execution 'no completed executions among the newest 5'
+  timestamp="$(jq -r '.[0].timestamp // empty' <<<"$json" 2>/dev/null)" || timestamp=''
+  if [ -z "$timestamp" ]; then
+    fail refresh 'no snapshot_written log in the last hour'
     return
   fi
-  completed="$(jq -r '[.status.conditions[]? | select(.type == "Completed") | .status][0] // "missing"' <<<"$newest")"
-  if [ "$completed" != True ]; then
-    fail execution "newest completed execution did not succeed (Completed=$completed)"
-    return
-  fi
-  finished="$(to_epoch "$(jq -r '.status.completionTime' <<<"$newest")")" || {
-    fail execution 'completion time is not a timestamp'
+  finished="$(to_epoch "$timestamp")" || {
+    fail refresh 'timestamp is not a timestamp'
     return
   }
   age=$((now - finished))
-  if fresh "$age" "$execution_limit"; then
-    pass execution "succeeded ${age}s ago, limit ${execution_limit}s"
+  if fresh "$age" "$refresh_limit"; then
+    pass refresh "snapshot written ${age}s ago, limit ${refresh_limit}s"
   else
-    fail execution "newest success finished ${age}s ago, limit ${execution_limit}s"
+    fail refresh "newest snapshot is ${age}s ago, limit ${refresh_limit}s"
   fi
 }
 
@@ -141,7 +134,7 @@ check_smoke() {
 }
 
 check_scheduler
-check_execution
+check_refresh
 check_database
 check_smoke
 

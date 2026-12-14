@@ -120,10 +120,10 @@ variable "api_placeholder_image" {
   default     = "us-docker.pkg.dev/cloudrun/container/hello"
 }
 
-variable "job_placeholder_image" {
+variable "refresh_placeholder_image" {
   description = "Initial refresh image; subsequent image changes belong to CI/CD."
   type        = string
-  default     = "us-docker.pkg.dev/cloudrun/container/job:latest"
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
 }
 
 variable "refresh_interval_minutes" {

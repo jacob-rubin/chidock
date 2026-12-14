@@ -15,7 +15,7 @@ flowchart LR
     end
     subgraph GCP["Google Cloud, us-central1"]
         API["Cloud Run service: API"]
-        Job["Cloud Run job: station refresh"]
+        Svc["Cloud Run service: refresh"]
         Sched["Cloud Scheduler"]
         DB[("Cloud SQL for PostgreSQL<br/>PostGIS: snapshots + history")]
         SM["Secret Manager<br/>Apple Maps private key"]
@@ -37,10 +37,10 @@ flowchart LR
     API -- "read-only SQL" --> DB
     API -- "read key, sign + cache token" --> SM
     API --> AMS
-    Sched -- "triggers" --> Job
-    Job --> GBFS
-    Job -- "one write transaction" --> DB
-    Job -. "run failures and snapshot_written" .-> Mon
+    Sched -- "POST /refresh (OIDC)" --> Svc
+    Svc --> GBFS
+    Svc -- "one write transaction" --> DB
+    Svc -. "refresh failures and snapshot_written" .-> Mon
 ```
 
 ## 2. Component responsibilities
@@ -49,10 +49,10 @@ flowchart LR
 | --- | --- | --- | --- |
 | **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
 | **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read `history`; log coordinates or destinations |
-| **Refresh job** | Fetches and merges GBFS, writes current stations and change history, exits | Feed fetching and transactional writes | Expose HTTP; run longer than 60 seconds; retry more than once |
+| **Refresh service** | Runs one refresh per scheduled request | Feed fetching and transactional writes | Accept requests from outside the project or from any identity but the scheduler; run longer than 50 seconds; retry within a run |
 | **Cloud SQL** | Stores current station rows and append-only change history | `snapshots`, `history`, PostGIS GiST index | Hold user data |
-| **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or job |
-| **Cloud Scheduler** | Triggers the refresh job | Schedule | — |
+| **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or the refresh service |
+| **Cloud Scheduler** | Calls `POST /refresh` with the scheduler's OIDC token | Schedule | Call the refresh service as any other identity |
 | **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
 
 Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
@@ -96,23 +96,23 @@ Other endpoints also require App Check. Station responses include snapshot age.
 ```mermaid
 sequenceDiagram
     participant Sched as Cloud Scheduler
-    participant Job as Refresh job
+    participant Svc as Refresh service
     participant GBFS as Divvy GBFS
     participant DB as Cloud SQL
 
-    Sched->>Job: run
-    Job->>GBFS: fetch station_information and station_status
+    Sched->>Svc: POST /refresh (OIDC)
+    Svc->>GBFS: fetch station_information and station_status
     alt Divvy fails
-        Note over Job: Run fails; previous committed rows stay available
+        Note over Svc: Request fails; previous committed rows stay available
     else Divvy ok
-        Note over Job: Merge by station ID and stamp one fetched_at
-        Job->>DB: BEGIN; temporary incoming rows
-        Job->>DB: append changed rows to history
-        Job->>DB: guarded upsert into snapshots; COMMIT
+        Note over Svc: Merge by station ID and stamp one fetched_at
+        Svc->>DB: BEGIN; temporary incoming rows
+        Svc->>DB: append changed rows to history
+        Svc->>DB: guarded upsert into snapshots; COMMIT
     end
 ```
 
-The job writes both tables in one transaction. The upsert guard prevents an older overlapping run from replacing a newer fetch. The `snapshot_written` event is logged after commit with `stationCount`, `fetchedAt`, duration, and merge stats. The task timeout is under 60 seconds with at most one retry.
+The service runs one refresh per request and writes both tables in one transaction. The upsert guard prevents an older overlapping request from replacing a newer fetch. The `snapshot_written` event is logged after commit with `stationCount`, `fetchedAt`, duration, and merge stats. The request timeout is 50 seconds. A failed refresh is not retried within the run; the next scheduled call tries again.
 
 ## 5. Trip mode and availability re-check
 
@@ -181,17 +181,17 @@ On-device storage contains saved commutes and settings. Nothing user-related is 
 
 ## 8. Monitoring, cost, and operations
 
-Cloud Monitoring alerts on repeated refresh failures and absence of a recent `snapshot_written` event. Dev refreshes every five minutes with a fifteen-minute stale threshold; prod refreshes every minute with a five-minute threshold. All runtime resources use `us-central1`.
+Cloud Monitoring alerts when `chidock-refresh` returns more than two 5xx responses in the failure window, and when a recent `snapshot_written` event is absent. Dev refreshes every five minutes with a fifteen-minute stale threshold; prod refreshes every minute with a five-minute threshold. All runtime resources use `us-central1`. Request-based billing charges CPU only while a refresh request is running. At about three seconds a call, both environments stay inside Cloud Run's free tier, about $0–3 a month, compared with the job's one-minute minimum of about $44 a month in prod and $10 in dev.
 
 Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance, 10 GB SSD with automatic increase, daily backups at 08:00 UTC, and no point-in-time recovery. Dev disables deletion protection; prod enables it. The estimated monthly cost is about $7.67 for the instance, $1.70 for storage, under $0.50 for backups, and about $0.17 for each extra GB of history. The shared-core tier has no SLA; `db-g1-small` would cost about $26 monthly. The existing $25 budget remains.
 
 ### Local development
 
-Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6`, creates `chidock`, local API and refresh roles, and applies `db/schema.sql`. `pnpm job:run` fills real station data; `pnpm dev:api` starts the API. Use `pnpm db:psql` for a shell and `pnpm db:down` to delete the throwaway container. Integration tests create isolated databases and require the same Docker service.
+Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6`, creates `chidock`, local API and refresh roles, and applies `db/schema.sql`. `pnpm job:run` runs one refresh against the local database. `pnpm --filter @chidock/refresh-job serve:local` serves `POST /refresh` on port 8080. `pnpm dev:api` starts the API. Use `pnpm db:psql` for a shell and `pnpm db:down` to delete the throwaway container. Integration tests create isolated databases and require the same Docker service.
 
 ### Delivery
 
-A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, then moves verified image tags. Production promotion is a manual workflow that deploys those verified images without rebuilding. Both workflows update the refresh job image. Cloud Scheduler runs the job on its normal cadence, and deployment checks use the latest available snapshot. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
+A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, then moves verified image tags. Production promotion is a manual workflow that deploys those verified images without rebuilding. Both workflows deploy the refresh service's image. Cloud Scheduler calls `POST /refresh` on its normal cadence, and deployment checks use the latest available snapshot. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
 
 ### Open questions
 

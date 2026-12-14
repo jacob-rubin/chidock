@@ -52,13 +52,25 @@ class EnvironmentRootsTest(unittest.TestCase):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
                 api = state["module.environment.module.cloud_run.google_cloud_run_v2_service.api"]
-                job = state["module.environment.module.cloud_run.google_cloud_run_v2_job.refresh"]
+                refresh = state["module.environment.module.cloud_run.google_cloud_run_v2_service.refresh"]
                 database = state["module.environment.module.cloud_sql.google_sql_database_instance.this"]
-                for runtime in (api, job):
+                for runtime in (api, refresh):
                     self.assertEqual(runtime["project"], f"chidock-{env}-ef32")
                     self.assertEqual(runtime["location"], "us-central1")
                     self.assertEqual(runtime["deletion_protection"], env == "prod")
                 self.assertEqual(api["template"][0]["scaling"][0]["max_instance_count"], 2 if env == "dev" else 5)
+                self.assertEqual(refresh["name"], "chidock-refresh")
+                self.assertEqual(refresh["ingress"], "INGRESS_TRAFFIC_INTERNAL_ONLY")
+                template = refresh["template"][0]
+                self.assertEqual(template["max_instance_request_concurrency"], 1)
+                self.assertEqual(template["timeout"], "50s")
+                self.assertEqual(template["scaling"][0]["min_instance_count"], 0)
+                self.assertEqual(template["scaling"][0]["max_instance_count"], 1)
+                container = template["containers"][0]
+                self.assertEqual(container["image"], "us-docker.pkg.dev/cloudrun/container/hello")
+                self.assertEqual(container["resources"][0]["limits"], {"cpu": "1", "memory": "512Mi"})
+                self.assertTrue(container["resources"][0]["cpu_idle"])
+                self.assertTrue(container["resources"][0]["startup_cpu_boost"])
                 self.assertEqual(database["project"], f"chidock-{env}-ef32")
                 self.assertEqual(database["region"], "us-central1")
                 self.assertEqual(database["database_version"], "POSTGRES_18")
@@ -157,9 +169,9 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(settings["APP_CHECK_ENFORCED"], "true")
                 self.assertEqual(settings["DATABASE_NAME"], "chidock")
                 self.assertEqual(settings["DATABASE_USER"], f"chidock-api@chidock-{env}-ef32.iam")
-                job = state["module.environment.module.cloud_run.google_cloud_run_v2_job.refresh"]
-                job_env = {item["name"]: item["value"] for item in job["template"][0]["template"][0]["containers"][0]["env"]}
-                self.assertEqual(job_env, {
+                refresh = state["module.environment.module.cloud_run.google_cloud_run_v2_service.refresh"]
+                refresh_env = {item["name"]: item["value"] for item in refresh["template"][0]["containers"][0]["env"]}
+                self.assertEqual(refresh_env, {
                     "DATABASE_INSTANCE": settings["DATABASE_INSTANCE"],
                     "DATABASE_NAME": "chidock",
                     "DATABASE_USER": f"chidock-refresh@chidock-{env}-ef32.iam",
@@ -175,9 +187,21 @@ class EnvironmentRootsTest(unittest.TestCase):
         for (env, run), (state, outputs) in self.scenarios.items():
             with self.subTest(env=env, run=run):
                 schedule = state["module.environment.module.scheduler.google_cloud_scheduler_job.refresh"]
+                refresh = state["module.environment.module.cloud_run.google_cloud_run_v2_service.refresh"]
                 self.assertEqual(schedule["schedule"], "*/5 * * * *" if env == "dev" else "*/1 * * * *")
                 self.assertEqual(schedule["name"], "station-refresh-every-minute")
                 self.assertFalse(schedule["paused"])
+                self.assertEqual(schedule["attempt_deadline"], "60s")
+                self.assertEqual(schedule["retry_config"][0]["retry_count"], 0)
+                target = refresh["uri"]
+                http = schedule["http_target"][0]
+                self.assertEqual(http["http_method"], "POST")
+                self.assertEqual(http["uri"], f"{target}/refresh")
+                self.assertEqual(http["oidc_token"][0]["audience"], target)
+                self.assertEqual(
+                    http["oidc_token"][0]["service_account_email"],
+                    f"chidock-scheduler@chidock-{env}-ef32.iam.gserviceaccount.com",
+                )
                 absent = state["module.environment.module.monitoring.google_monitoring_alert_policy.station_stale"]["conditions"][0]["condition_absent"][0]
                 failed = state["module.environment.module.monitoring.google_monitoring_alert_policy.refresh_failed"]["conditions"][0]["condition_threshold"][0]
                 self.assertEqual(absent["duration"], "900s" if env == "dev" else "300s")

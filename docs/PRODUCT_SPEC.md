@@ -44,7 +44,7 @@ The main flow is four screens: search, results, route, trip mode.
 - Location permission denied: ask the user for a starting address.
 - Backend unreachable: show an error state with a retry button. v1 has no offline fallback.
 - Destination outside the Divvy service area (no station within about 1.5 km of it): say so instead of routing to a distant station.
-- Station snapshot more than 10 minutes old (refresh job failing): show a "data may be outdated" banner.
+- Station snapshot more than 10 minutes old (refresh failing): show a "data may be outdated" banner.
 
 ## Features
 
@@ -59,21 +59,21 @@ The main flow is four screens: search, results, route, trip mode.
 
 ## Data and architecture
 
-The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A separate Cloud Run job, run by Cloud Scheduler, refreshes station data into Cloud SQL for PostgreSQL.
+The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A private Cloud Run service, called by Cloud Scheduler, refreshes station data into Cloud SQL for PostgreSQL.
 
-&#91;embedded content: architecture · app, API service, refresh job, external services\]
+&#91;embedded content: architecture · app, API service, refresh service, external services\]
 
 The backend keeps the client thin: one call returns a full trip, and maps API keys never ship in the app.
 
 **Stack**
 
 - **App:** React Native, iOS first. Maps render with native Apple Maps through react-native-maps.
-- **Backend:** one Cloud Run service on Google Cloud. Station data comes from a separate Cloud Run job that Cloud Scheduler runs every minute.
+- **Backend:** one Cloud Run service on Google Cloud. Station data comes from a private Cloud Run service that Cloud Scheduler calls every minute in prod and every five minutes in dev.
 - **Storage:** Cloud SQL for PostgreSQL with PostGIS holds the latest row for every station and an append-only history of count and flag changes. No user data is stored server-side; saved commutes stay on the phone.
 - **Maps:** Apple Maps Server API for search, autocomplete, geocoding, and walking and cycling directions, called only from the backend. The API service signs Apple Maps access tokens with a private Maps key kept in Secret Manager and caches each token until it expires.
-- **Security:** Firebase App Check (App Attest on iOS) protects every request. Separate IAM database users let the API read current stations and only the refresh job write station data. Simulator and development builds use App Check's debug provider.
+- **Security:** Firebase App Check (App Attest on iOS) protects every request. Separate IAM database users let the API read current stations and only the refresh service write station data. Simulator and development builds use App Check's debug provider.
 - **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, and Cloud Scheduler, the closest Google Cloud region to Chicago.
-- **Monitoring:** Cloud Monitoring alerts when the refresh job fails several runs in a row or stops writing fresh snapshots.
+- **Monitoring:** Cloud Monitoring alerts when the refresh service fails several requests in a row or stops writing fresh snapshots.
 - **Privacy:** the backend uses coordinates and destinations only to answer each request; they're never logged or stored.
 
 **Backend API (v1)**
@@ -89,7 +89,7 @@ All endpoints live under `/v1/`. Every request carries an App Check token. Every
 
 **Station data**
 
-- **Station refresh:** a separate Cloud Run job fetches `station_information` and `station_status`, merges them by station ID, and stamps one fetch time. In one transaction it appends history only for new stations or changed counts and flags, then upserts every current station. If Divvy fails, nothing is written. The task timeout is under 60 seconds with at most one retry, and an older overlapping run cannot overwrite a newer fetch.
+- **Station refresh:** a private Cloud Run service fetches `station_information` and `station_status`, merges them by station ID, and stamps one fetch time. In one transaction it appends history only for new stations or changed counts and flags, then upserts every current station. If Divvy fails, nothing is written. The request timeout is 50 seconds with no retry within a run, and an older overlapping run cannot overwrite a newer fetch.
 - **Station reads:** station endpoints use read-only SQL transactions over the newest fetch. PostGIS filters and orders nearest stations, and `/stations/{id}` uses a primary-key lookup. Each request reads a few rows, and Divvy is never called on the request path.
 
 **Identity and storage**
@@ -111,11 +111,11 @@ The backend keeps maps API keys off the phone, at the cost of running and paying
 
 ## Scope and open questions
 
-v1 ships the API service and refresh job with the core lookup, route map, trip mode, and saved commutes; cost estimates and alerts follow in v1.1.
+v1 ships the API service and refresh service with the core lookup, route map, trip mode, and saved commutes; cost estimates and alerts follow in v1.1.
 
 **v1 (MVP)**
 
-- API service (`/trip`, `/places/search`, and `/stations` endpoints) and the station refresh job
+- API service (`/trip`, `/places/search`, and `/stations` endpoints) and the station refresh service
 - Destination search and station selection with threshold N
 - Walk + bike + walk route map with time estimate
 - Trip mode with per-leg handoff to Apple Maps

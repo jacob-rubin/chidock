@@ -59,49 +59,56 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   member   = "allUsers"
 }
 
-resource "google_cloud_run_v2_job" "refresh" {
+resource "google_cloud_run_v2_service" "refresh" {
   project             = var.project_id
-  name                = "station-refresh"
+  name                = "chidock-refresh"
   location            = var.region
+  ingress             = "INGRESS_TRAFFIC_INTERNAL_ONLY"
   deletion_protection = var.deletion_protection
   labels              = var.labels
 
   template {
-    task_count  = 1
-    parallelism = 1
+    service_account                  = var.refresh.service_account
+    max_instance_request_concurrency = 1
+    timeout                          = "50s"
 
-    template {
-      service_account = var.refresh_job.service_account
-      timeout         = "50s"
-      max_retries     = 1
+    scaling {
+      min_instance_count = 0
+      max_instance_count = 1
+    }
 
-      containers {
-        image = var.refresh_job.image
+    containers {
+      image = var.refresh.image
 
-        resources {
-          limits = { cpu = "1", memory = "512Mi" }
-        }
+      ports {
+        container_port = 8080
+      }
 
-        dynamic "env" {
-          for_each = var.refresh_job.env
-          content {
-            name  = env.key
-            value = env.value
-          }
+      resources {
+        limits            = { cpu = "1", memory = "512Mi" }
+        cpu_idle          = true
+        startup_cpu_boost = true
+      }
+
+      dynamic "env" {
+        for_each = var.refresh.env
+        content {
+          name  = env.key
+          value = env.value
         }
       }
     }
   }
 
   lifecycle {
-    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+    ignore_changes = [template[0].containers[0].image, client, client_version]
   }
 }
 
-resource "google_cloud_run_v2_job_iam_member" "scheduler" {
+resource "google_cloud_run_v2_service_iam_member" "refresh_invoker" {
   project  = var.project_id
   location = var.region
-  name     = google_cloud_run_v2_job.refresh.name
+  name     = google_cloud_run_v2_service.refresh.name
   role     = "roles/run.invoker"
-  member   = var.refresh_job_invoker
+  member   = var.refresh_invoker
 }

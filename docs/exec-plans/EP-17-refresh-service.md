@@ -26,6 +26,8 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - [x] (2026-12-14 02:59Z) Both workflows deploy `chidock-refresh` and the refresh image starts `dist/server.js`.
 - [x] (2026-12-14 03:00Z) Updated the documents listed under **May also edit**. `docs/agents/TESTING.md` had no refresh-job wording to change. `cadence.tftest.hcl` already asserted the unchanged scheduler name and cron.
 - [x] (2026-12-14 03:04Z) Ran Validation and Acceptance, recorded the evidence below, and set the index row to `in progress`. The pull request is this commit.
+- [x] (2026-12-14 21:50Z) Compared the refresh service with the owner's updated product spec. The service matches it on ingress, invoker, OIDC token, timeout, retries, scaling, concurrency, overlap handling, and shared merge code.
+- [x] (2026-12-14 21:50Z) Replaced `docs/PRODUCT_SPEC.md` with the owner's updated spec, with four edits listed in the Decision Log.
 - [ ] (Human) Apply dev from the branch, merge, and verify dev.
 - [ ] (Human) Delete the prod job, apply prod, promote, and verify prod.
 - [ ] (Human) After one day, record prod billable instance time and set the index row to `done`.
@@ -54,10 +56,15 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - Decision: start implementation while the EP-16 index row is still `in progress`. Rationale: its implementation is merged (`509cb48`), and this plan's dependency line says the `db/schema.sql` human step is required only before an environment's acceptance. `main` at `8763ce6` adds only this plan on top of `8426c22`. Date: 2026-12-14.
 - Decision: leave `terraform/modules/environment/tests/cadence.tftest.hcl` unchanged. Rationale: it asserts the scheduler job name and cron, which this plan keeps. `composition.tftest.hcl` asserts the renamed invoker map `{ api, refresh }`. Date: 2026-12-14.
 - Decision: leave `docs/agents/TESTING.md` unchanged. Rationale: its only refresh sentence already says "scheduled refreshes" and does not call the refresh a Cloud Run job. Date: 2026-12-14.
+- Decision: replace `docs/PRODUCT_SPEC.md` with the owner's updated product spec (dated Sep 27, 2026, saved 2026-12-14), copied word for word except for four edits: the diagram caption says "refresh service"; the Backend and Monitoring bullets note dev's five-minute cadence and 15-minute stale alert; the Security bullet names `chidock-refresh` as the only account that can write BigQuery history; and the `snapshots` row lists `capacity`, which the API returns and history does not track (EP-16 Decision Log). Rationale: the owner asked for this branch to match the spec. The whole-file replacement goes beyond this plan's "refresh descriptions only" edit scope, so it is recorded here as an owner-requested change, as `docs/agents/GIT.md` requires. The Markdown keeps the repository's compact table style; `pnpm lint` checks only code and configuration files. Date: 2026-12-14.
+- Decision: keep dev on a five-minute cadence with a 15-minute stale threshold, and record it in the spec as the one exception to "every minute". Rationale: owner choice. Prod refreshes every minute, as the spec says. Date: 2026-12-14.
+- Decision: the spec now describes station history in BigQuery, while this branch still appends history to Cloud SQL. Rationale: the owner wants the spec to state the target design. Moving history to BigQuery, and the spec's index-backed nearest-station sort, are EP-18 on the separate branch `codex/ep-18-bigquery-history`, so this branch holds only the scheduler and refresh-service design. `docs/ARCHITECTURE.md` and `docs/TECHNICAL_DECISIONS.md` keep describing Cloud SQL history here. Date: 2026-12-14.
 
 ## Outcomes & Retrospective
 
 The refresh code serves `POST /refresh`, Terraform declares `chidock-refresh` instead of the `station-refresh` job, both workflows deploy that service, and `verify-env.sh` checks the `snapshot_written` log. Live dev and prod acceptance, including the one-day billable-instance check, still belong to the human steps. `cadence.tftest.hcl` and `docs/agents/TESTING.md` needed no edits.
+
+The refresh service matches the owner's updated product spec except for dev's documented five-minute cadence. The spec's BigQuery history and index-backed nearest sort belong to EP-18 on `codex/ep-18-bigquery-history`.
 
 ## Context and Orientation
 

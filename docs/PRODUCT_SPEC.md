@@ -44,7 +44,7 @@ The main flow is four screens: search, results, route, trip mode.
 - Location permission denied: ask the user for a starting address.
 - Backend unreachable: show an error state with a retry button. v1 has no offline fallback.
 - Destination outside the Divvy service area (no station within about 1.5 km of it): say so instead of routing to a distant station.
-- Station snapshot more than 10 minutes old (refresh failing): show a "data may be outdated" banner.
+- Station snapshot more than 10 minutes old (refresh service failing): show a "data may be outdated" banner.
 
 ## Features
 
@@ -59,21 +59,21 @@ The main flow is four screens: search, results, route, trip mode.
 
 ## Data and architecture
 
-The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A private Cloud Run service, called by Cloud Scheduler, refreshes station data into Cloud SQL for PostgreSQL.
+The app talks only to a small backend that wraps the Divvy feed and Apple Maps. It runs as a Cloud Run service on Google Cloud. A separate internal-only Cloud Run service, called by Cloud Scheduler every minute, refreshes station data into Cloud SQL (PostgreSQL) and records station changes in BigQuery.
 
-&#91;embedded content: architecture · app, API service, refresh service, external services\]
+*Diagram: The app talks only to its backend, which wraps Divvy and Apple Maps (architecture · app, API service, refresh service, external services)*
 
 The backend keeps the client thin: one call returns a full trip, and maps API keys never ship in the app.
 
 **Stack**
 
 - **App:** React Native, iOS first. Maps render with native Apple Maps through react-native-maps.
-- **Backend:** one Cloud Run service on Google Cloud. Station data comes from a private Cloud Run service that Cloud Scheduler calls every minute in prod and every five minutes in dev.
-- **Storage:** Cloud SQL for PostgreSQL with PostGIS holds the latest row for every station and an append-only history of count and flag changes. No user data is stored server-side; saved commutes stay on the phone.
+- **Backend:** the API, a public Cloud Run service on Google Cloud. Station data comes from a separate Cloud Run internal-only service that Cloud Scheduler calls every minute. In dev, Cloud Scheduler calls it every five minutes instead, and the stale-data alert waits 15 minutes.
+- **Storage:** Cloud SQL for PostgreSQL, with the PostGIS extension, holds one table, snapshots, with one row per station holding its latest state. Station history goes to BigQuery: a table that gets a row only when a station's counts or flags change, kept permanently for now. The smallest shared-core instance (db-f1-micro, about $8 a month plus a 10 GB disk) is enough for v1; Cloud SQL has no free tier. Local development runs the postgis/postgis Docker image so queries match production. No user data is stored server-side; saved commutes stay on the phone.
 - **Maps:** Apple Maps Server API for search, autocomplete, geocoding, and walking and cycling directions, called only from the backend. The API service signs Apple Maps access tokens with a private Maps key kept in Secret Manager and caches each token until it expires.
-- **Security:** Firebase App Check (App Attest on iOS) protects every request. Separate IAM database users let the API read current stations and only the refresh service write station data. Simulator and development builds use App Check's debug provider.
-- **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, and Cloud Scheduler, the closest Google Cloud region to Chicago.
-- **Monitoring:** Cloud Monitoring alerts when the refresh service fails several requests in a row or stops writing fresh snapshots.
+- **Security:** Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API service verifies the App Check token on every request. It connects to Cloud SQL as a database user with SELECT only; only the refresh service's user can write. Both use Cloud Run's built-in Cloud SQL connection with IAM database authentication, so no database passwords are stored. The refresh service accepts only internal traffic and requires IAM auth, so only Cloud Scheduler's service account can call it, with an OIDC token. The refresh service's own account, `chidock-refresh`, is the only one that can write to the BigQuery history dataset. Simulator and development builds use App Check's debug provider, since App Attest only works on real devices.
+- **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, Cloud Scheduler, and the BigQuery history dataset, the closest Google Cloud region to Chicago.
+- **Monitoring:** Cloud Monitoring alerts when the refresh service returns errors several minutes in a row, when history writes to BigQuery fail, or when the newest `fetched_at` in snapshots is more than 5 minutes old (15 minutes in dev).
 - **Privacy:** the backend uses coordinates and destinations only to answer each request; they're never logged or stored.
 
 **Backend API (v1)**
@@ -89,13 +89,20 @@ All endpoints live under `/v1/`. Every request carries an App Check token. Every
 
 **Station data**
 
-- **Station refresh:** a private Cloud Run service fetches `station_information` and `station_status`, merges them by station ID, and stamps one fetch time. In one transaction it appends history only for new stations or changed counts and flags, then upserts every current station. If Divvy fails, nothing is written. The request timeout is 50 seconds with no retry within a run, and an older overlapping run cannot overwrite a newer fetch.
-- **Station reads:** station endpoints use read-only SQL transactions over the newest fetch. PostGIS filters and orders nearest stations, and `/stations/{id}` uses a primary-key lookup. Each request reads a few rows, and Divvy is never called on the request path.
+- **Station refresh:** a Cloud Run service, separate from the API service, that Cloud Scheduler calls every minute (its finest interval). It accepts only internal traffic and requires IAM auth, so only Cloud Scheduler can call it; its endpoint is designed separately. Each run fetches `station_information` and `station_status`, merges them by station ID into one compact record per station (name, coordinates, bike and e-bike counts, open docks, renting/returning flags, last reported), stamps the fetch time, and in one transaction selects the stations whose counts or flags changed since the last run and upserts every station's row in the snapshots table. After the commit, it writes those changed stations to the BigQuery history table with the Storage Write API, then responds. If Divvy fails, the run fails and the previous snapshot stays in place. The change check ignores last\_reported, which ticks forward on most runs even when nothing changed; counting it would write every station every minute. Overnight, when few bikes move, a run appends only a handful of history rows. Readers never see a half-applied refresh, since the transaction commits atomically. History is outside that transaction: if the BigQuery write still fails after a couple of retries, the run logs it and still succeeds, leaving a gap, because the next run compares against the updated snapshot and won't see that change again. Nothing deletes history rows for now; a retention rule can be added once real growth is measured. The API reads only snapshots; history is for debugging. The request timeout is under 60 seconds, Cloud Scheduler doesn't retry (the next minute's call is the retry), and max-instances and concurrency are both 1, so runs don't pile up; if two ever overlap, the upsert keeps whichever fetch is newer. The refresh service and the API service live in one repo and share the GBFS merge code.
+- **Station reads:** Every API request that needs station data (`/trip`, `/stations/nearby`, `/stations/{id}`) queries the snapshots table with PostGIS. /trip (once near the origin, once near the destination) and /stations/nearby ask for the nearest usable stations to a point with ORDER BY location <-> point LIMIT n, served by a GiST index; /stations/{id} is a primary-key lookup. All instances serve the same snapshot, data is at most about a minute old, and Divvy is never called on the request path. Usability (renting or returning, recently reported, at least N bikes or docks) is a WHERE clause in the same query, so each request returns a few rows (about 1 KB) instead of the whole table, and no in-memory cache is needed. Straight-line distances come from ST\_Distance on the geography type, in meters. Points are built with ST\_MakePoint(lon, lat), longitude first. location is the only coordinate column; responses still give the app plain latitude and longitude, selected as ST\_Y(location::geometry) and ST\_X(location::geometry).
+
+| Table | Primary key | Columns | Written |
+| --- | --- | --- | --- |
+| `snapshots` | `station_id` | name, location (PostGIS geography point, GiST-indexed), capacity (returned by the API; not tracked in history), bikes, ebikes, docks, is\_renting, is\_returning, last\_reported, fetched\_at | Upserted for every station on every run |
+| `history` | None enforced; `(station_id, fetched_at)` identifies a row | bikes, ebikes, docks, is\_renting, is\_returning | Lives in BigQuery (partitioned by month, clustered by station\_id). Appended after each refresh only when one of these columns changes for a station; never deleted for now |
+
+To see what the backend served at a given minute, take each station's newest BigQuery history row at or before that time.
 
 **Identity and storage**
 
 - No accounts and no server-side user data. Saved commutes and settings stay on the phone.
-- Cloud SQL stores only station data: current rows and permanent change history that can reconstruct what the backend served at any minute.
+- Cloud SQL stores only the latest station snapshot; BigQuery holds a permanent change history that shows what the backend served at almost any minute (a failed write can leave a gap).
 
 ## Constraints and risks
 

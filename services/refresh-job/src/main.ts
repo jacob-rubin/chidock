@@ -1,3 +1,3 @@
-import { refreshOnce } from './refresh.js';
+import { refresh } from './refresh.js';
 
-process.exitCode = (await refreshOnce()) ? 0 : 1;
+process.exitCode = (await refresh()) ? 0 : 1;

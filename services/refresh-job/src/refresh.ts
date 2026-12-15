@@ -30,7 +30,7 @@ function checkStationCount(snapshot: Snapshot, stats: MergeStats): void {
 }
 
 /** Runs one refresh and logs one line about it; true unless it logged refresh_failed. */
-export async function refreshOnce(): Promise<boolean> {
+export async function refresh(): Promise<boolean> {
   const started = performance.now();
   try {
     const config = loadConfig();

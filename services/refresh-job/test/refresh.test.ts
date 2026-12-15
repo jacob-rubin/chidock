@@ -1,7 +1,7 @@
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/shared/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { refreshOnce } from '../src/refresh.js';
+import { refresh } from '../src/refresh.js';
 import { TEST_ENV, captureStdout, stubEnv, stubFetch, type FeedReply } from './helpers.js';
 
 /** Sample feeds with only the first `count` matching station_status stations kept. */
@@ -26,11 +26,11 @@ async function refreshWith(
   stubEnv(env);
   stubFetch(replies);
   stdout = captureStdout();
-  const ok = await refreshOnce();
+  const ok = await refresh();
   return { ok, lines: stdout.lines };
 }
 
-describe('refreshOnce', () => {
+describe('refresh', () => {
   it('logs one refresh_failed line when the database settings are missing', async () => {
     const { ok, lines } = await refreshWith(
       {},

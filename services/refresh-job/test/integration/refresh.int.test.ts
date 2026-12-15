@@ -2,7 +2,7 @@ import { createTestDatabase, type TestDatabase } from '@chidock/shared/testing';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { refreshOnce } from '../../src/refresh.js';
+import { refresh } from '../../src/refresh.js';
 import { INFO_URL, STATUS_URL, captureStdout, stubEnv, stubFetch } from '../helpers.js';
 
 let database: TestDatabase;
@@ -15,7 +15,7 @@ afterAll(async () => {
   await database?.drop();
 });
 
-async function refresh() {
+async function refreshAndCapture() {
   stubEnv({
     DATABASE_URL: database.refreshUrl,
     GBFS_STATION_INFORMATION_URL: INFO_URL,
@@ -24,16 +24,16 @@ async function refresh() {
   stubFetch();
   const stdout = captureStdout();
   try {
-    const ok = await refreshOnce();
+    const ok = await refresh();
     return { ok, lines: stdout.lines };
   } finally {
     stdout.restore();
   }
 }
 
-describe('refreshOnce against PostGIS', () => {
+describe('refresh against PostGIS', () => {
   it('logs one snapshot_written line with the changed-station count', async () => {
-    const first = await refresh();
+    const first = await refreshAndCapture();
     expect(first.ok).toBe(true);
     expect(first.lines).toEqual([
       {
@@ -46,7 +46,7 @@ describe('refreshOnce against PostGIS', () => {
       },
     ]);
 
-    const second = await refresh();
+    const second = await refreshAndCapture();
     expect(second.ok).toBe(true);
     expect(second.lines).toEqual([expect.objectContaining({ stationCount: 6, changedCount: 0 })]);
 

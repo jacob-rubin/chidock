@@ -35,6 +35,7 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - [x] (2026-12-15 00:15Z) Scheduler target: `scheduler.tftest.hcl` failed on the `/refresh` URI, then passed with `${var.target_url}/`.
 - [x] (2026-12-15 00:15Z) Local runs of `serve:local` and of the production entrypoint answered `POST /` with `204` against Docker PostGIS and live Divvy feeds.
 - [x] (2026-12-15 00:15Z) Updated TD-32, `docs/ARCHITECTURE.md`, `terraform/README.md`, and this plan for the rework.
+- [x] (2026-12-15 00:28Z) Owner asked to drop the injected `fetchImpl` and `env` and to extract the station-count check. Tests first moved to `vi.stubEnv` and `vi.stubGlobal('fetch', …)` and stayed green against the old code (27 unit, 10 integration); the parameters were then removed and `checkStationCount` extracted with the same tests green.
 - [ ] (Human) Apply dev from the branch, merge, and verify dev.
 - [ ] (Human) Delete the prod job, apply prod, promote, and verify prod.
 - [ ] (Human) After one day, record prod billable instance time and set the index row to `done`.
@@ -77,6 +78,8 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - Decision (2026-12-14 rework): each request still opens and closes its own one-connection pool, for the throttled-CPU reason above. Date: 2026-12-14.
 - Decision (2026-12-14 rework): each run logs exactly one line: `snapshot_written` with `stationCount`, `changedCount`, and `durationMs`, or `refresh_failed` with the error message. Merge stats, `fetchedAt`, and failure reason codes are dropped; no alert, metric, or script reads them. Rationale: owner chose a changed-station count over per-station debug lines. Date: 2026-12-14.
 - Decision (2026-12-14 rework): station history stays in Cloud SQL on this branch. `writeSnapshot` returns `HistoryRow` values in EP-18's shape, so EP-18 rebases onto it, drops the `recorded` history insert, and appends the returned rows to BigQuery after the statement. Rationale: owner chose to keep EP-18's BigQuery plan. Date: 2026-12-14.
+
+- Decision (2026-12-14 rework): `refreshOnce`, `fetchFeeds`, and `loadConfig` take no `env` or `fetchImpl` arguments and read `process.env` and the global `fetch`. Tests stub both, and both Vitest configs set `unstubEnvs` and `unstubGlobals` so stubs reset after every test. The station-count check is the private helper `checkStationCount`. Rationale: owner request; the injection existed only for tests. Date: 2026-12-14.
 
 ## Outcomes & Retrospective
 
@@ -133,7 +136,7 @@ Observed on 2026-12-13: dev's refreshes failed until its schema was applied at a
 
 **Milestone 1: refresh code.** This milestone describes the 2026-12-14 rework, which replaced the first implementation's `node:http` server and writer class. Add `@google-cloud/functions-framework@^5` as a dependency and `supertest` with `@types/supertest` as dev dependencies. Write `test/handler.test.ts` against a stub `createRefreshHandler` in `src/index.ts` that answers `501`, and watch its assertions fail. Then implement the handler: for the path `/`, `POST` awaits the injected `run` (default `refreshOnce`) and answers `204` or `500` with no body; any other method gets `405` with `Allow: POST`; any other path gets `404`. The handler logs nothing. `src/index.ts` registers it with `functions.http('refresh', createRefreshHandler())`.
 
-Next, write `test/refresh.test.ts` and the PostGIS tests `test/integration/snapshots.int.test.ts` and `test/integration/refresh.int.test.ts` (cases under Validation and Acceptance), and watch them fail. Rewrite `src/refresh.ts`: `refreshOnce({ env, fetchImpl })` loads the configuration, fetches both feeds, merges them, fails when no station merged or fewer than half the `station_information` stations have a status, opens a one-connection pool, calls `writeSnapshot` from `src/snapshots.ts`, closes the pool, and logs one line. Rename `fetchFeeds.ts` to `feeds.ts` and make it and `config.ts` throw plain `Error`s. Delete `server.ts`, `run.ts`, `writers/`, `errors.ts`, `log.ts`, and their tests. `src/main.ts` becomes `process.exitCode = (await refreshOnce()) ? 0 : 1;` so `pnpm job:run` still runs one refresh. In `package.json`, `start` runs `functions-framework --target=refresh --source=dist/index.js` and `serve:local` runs the framework on `src/index.ts` with `tsx`.
+Next, write `test/refresh.test.ts` and the PostGIS tests `test/integration/snapshots.int.test.ts` and `test/integration/refresh.int.test.ts` (cases under Validation and Acceptance), and watch them fail. Rewrite `src/refresh.ts`: `refreshOnce()` reads `process.env` and the global `fetch` directly (tests stub them with `vi.stubEnv` and `vi.stubGlobal`). It loads the configuration, fetches both feeds, merges them, checks the station count with the `checkStationCount` helper (fail when no station merged or fewer than half the `station_information` stations have a status), opens a one-connection pool, calls `writeSnapshot` from `src/snapshots.ts`, closes the pool, and logs one line. Rename `fetchFeeds.ts` to `feeds.ts` and make it and `config.ts` throw plain `Error`s. Delete `server.ts`, `run.ts`, `writers/`, `errors.ts`, `log.ts`, and their tests. `src/main.ts` becomes `process.exitCode = (await refreshOnce()) ? 0 : 1;` so `pnpm job:run` still runs one refresh. In `package.json`, `start` runs `functions-framework --target=refresh --source=dist/index.js` and `serve:local` runs the framework on `src/index.ts` with `tsx`.
 
 **Milestone 2: Terraform.** Update each module's `.tftest.hcl` first and observe the failures, then change the configuration.
 
@@ -374,12 +377,9 @@ Code, in `services/refresh-job/src/`:
 
     // refresh.ts
     export const MIN_MATCHED_RATIO = 0.5;
-    export interface RefreshOptions {
-      env?: NodeJS.ProcessEnv;
-      fetchImpl?: FetchImpl;
-    }
+    function checkStationCount(snapshot: Snapshot, stats: MergeStats): void;   // module-private
     /** Runs one refresh and logs one line about it; true unless it logged refresh_failed. */
-    export async function refreshOnce(options?: RefreshOptions): Promise<boolean>;
+    export async function refreshOnce(): Promise<boolean>;
 
     // snapshots.ts
     export interface HistoryRow {
@@ -394,10 +394,10 @@ Code, in `services/refresh-job/src/`:
     export async function writeSnapshot(pool: pg.Pool, snapshot: Snapshot): Promise<HistoryRow[]>;
 
     // feeds.ts
-    export async function fetchFeeds(config: RefreshConfig, fetchImpl?: FetchImpl): Promise<{ info; status }>;
+    export async function fetchFeeds(config: RefreshConfig): Promise<{ info; status }>;   // global fetch
 
     // config.ts
-    export function loadConfig(env?: NodeJS.ProcessEnv): RefreshConfig;
+    export function loadConfig(): RefreshConfig;   // process.env
 
     // main.ts
     process.exitCode = (await refreshOnce()) ? 0 : 1;

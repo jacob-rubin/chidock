@@ -8,8 +8,6 @@ import {
 
 import type { RefreshConfig } from './config.js';
 
-export type FetchImpl = typeof globalThis.fetch;
-
 enum Feed {
   StationInformation = 'station_information',
   StationStatus = 'station_status',
@@ -18,7 +16,6 @@ enum Feed {
 /** Fetches and parses both feeds in parallel; errors name the feed and never include its body. */
 export async function fetchFeeds(
   config: RefreshConfig,
-  fetchImpl: FetchImpl = globalThis.fetch,
 ): Promise<{ info: GbfsFeed<StationInformation>; status: GbfsFeed<StationStatus> }> {
   const requestFailed = (feed: Feed, error: unknown) => {
     const timedOut = error instanceof Error && error.name === 'TimeoutError';
@@ -32,7 +29,7 @@ export async function fetchFeeds(
   ): Promise<GbfsFeed<T>> => {
     let response: Response;
     try {
-      response = await fetchImpl(url, {
+      response = await fetch(url, {
         signal: AbortSignal.timeout(config.fetchTimeoutMs),
         headers: { accept: 'application/json', 'user-agent': 'chidock-refresh' },
       });

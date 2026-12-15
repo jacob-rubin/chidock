@@ -3,18 +3,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { refreshOnce } from '../../src/refresh.js';
-import { INFO_URL, STATUS_URL, captureStdout, fakeFetch } from '../helpers.js';
+import { INFO_URL, STATUS_URL, captureStdout, stubEnv, stubFetch } from '../helpers.js';
 
 let database: TestDatabase;
-let env: NodeJS.ProcessEnv;
 
 beforeAll(async () => {
   database = await createTestDatabase();
-  env = {
-    DATABASE_URL: database.refreshUrl,
-    GBFS_STATION_INFORMATION_URL: INFO_URL,
-    GBFS_STATION_STATUS_URL: STATUS_URL,
-  };
 });
 
 afterAll(async () => {
@@ -22,9 +16,15 @@ afterAll(async () => {
 });
 
 async function refresh() {
+  stubEnv({
+    DATABASE_URL: database.refreshUrl,
+    GBFS_STATION_INFORMATION_URL: INFO_URL,
+    GBFS_STATION_STATUS_URL: STATUS_URL,
+  });
+  stubFetch();
   const stdout = captureStdout();
   try {
-    const ok = await refreshOnce({ env, fetchImpl: fakeFetch().fetchImpl });
+    const ok = await refreshOnce();
     return { ok, lines: stdout.lines };
   } finally {
     stdout.restore();

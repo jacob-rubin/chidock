@@ -2,7 +2,7 @@ import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { refreshOnce } from '../src/refresh.js';
-import { TEST_ENV, captureStdout, fakeFetch, type FeedReply } from './helpers.js';
+import { TEST_ENV, captureStdout, stubEnv, stubFetch, type FeedReply } from './helpers.js';
 
 /** Sample feeds with only the first `count` matching station_status stations kept. */
 function statusKeeping(count: number): FeedReply {
@@ -21,10 +21,12 @@ afterEach(() => {
 
 async function refreshWith(
   replies: { info?: FeedReply; status?: FeedReply } = {},
-  env: NodeJS.ProcessEnv = TEST_ENV,
+  env: Record<string, string> = TEST_ENV,
 ) {
+  stubEnv(env);
+  stubFetch(replies);
   stdout = captureStdout();
-  const ok = await refreshOnce({ env, fetchImpl: fakeFetch(replies).fetchImpl });
+  const ok = await refreshOnce();
   return { ok, lines: stdout.lines };
 }
 

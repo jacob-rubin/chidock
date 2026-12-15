@@ -1,5 +1,5 @@
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/shared/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fetchFeeds } from '../src/feeds.js';
 import {
@@ -7,12 +7,13 @@ import {
   STATUS_URL,
   TEST_CONFIG,
   captureRejection,
-  fakeFetch,
+  stubFetch,
   type FeedReply,
 } from './helpers.js';
 
 async function failureMessage(replies: { info?: FeedReply; status?: FeedReply }) {
-  const error = await captureRejection(fetchFeeds(TEST_CONFIG, fakeFetch(replies).fetchImpl));
+  stubFetch(replies);
+  const error = await captureRejection(fetchFeeds(TEST_CONFIG));
   expect(error).toBeInstanceOf(Error);
   return (error as Error).message;
 }
@@ -23,7 +24,8 @@ const http = (status: number) => ({
 
 describe('fetchFeeds', () => {
   it('returns both parsed feeds', async () => {
-    const { info, status } = await fetchFeeds(TEST_CONFIG, fakeFetch().fetchImpl);
+    stubFetch();
+    const { info, status } = await fetchFeeds(TEST_CONFIG);
     expect(info.stations).toHaveLength(sampleStationInformationFeed.data.stations.length);
     expect(info.lastUpdated).toBe(sampleStationInformationFeed.last_updated);
     expect(status.stations).toHaveLength(sampleStationStatusFeed.data.stations.length - 1);
@@ -31,10 +33,10 @@ describe('fetchFeeds', () => {
   });
 
   it('requests both URLs with a timeout signal and the expected headers', async () => {
-    const fake = fakeFetch();
-    await fetchFeeds(TEST_CONFIG, fake.fetchImpl);
-    expect(fake.calls.map((c) => c.url).sort()).toEqual([INFO_URL, STATUS_URL]);
-    for (const { init } of fake.calls) {
+    const calls = stubFetch();
+    await fetchFeeds(TEST_CONFIG);
+    expect(calls.map((c) => c.url).sort()).toEqual([INFO_URL, STATUS_URL]);
+    for (const { init } of calls) {
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       const headers = new Headers(init?.headers);
       expect(headers.get('accept')).toBe('application/json');
@@ -46,7 +48,7 @@ describe('fetchFeeds', () => {
     const started: string[] = [];
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const fetchImpl = async (input: string | URL | Request) => {
+    vi.stubGlobal('fetch', async (input: string | URL | Request) => {
       const url = String(input);
       started.push(url);
       if (started.length === 2) release();
@@ -54,21 +56,19 @@ describe('fetchFeeds', () => {
       return Response.json(
         url === INFO_URL ? sampleStationInformationFeed : sampleStationStatusFeed,
       );
-    };
-    await fetchFeeds(TEST_CONFIG, fetchImpl as typeof fetch);
+    });
+    await fetchFeeds(TEST_CONFIG);
     expect(started).toHaveLength(2);
   });
 
   it('times out after fetchTimeoutMs', async () => {
-    const fetchImpl = (_input: unknown, init?: RequestInit) => {
+    vi.stubGlobal('fetch', (_input: unknown, init?: RequestInit) => {
       const signal = init?.signal;
       return new Promise<Response>((_resolve, reject) => {
         signal?.addEventListener('abort', () => reject(signal?.reason));
       });
-    };
-    const error = await captureRejection(
-      fetchFeeds({ ...TEST_CONFIG, fetchTimeoutMs: 20 }, fetchImpl as typeof fetch),
-    );
+    });
+    const error = await captureRejection(fetchFeeds({ ...TEST_CONFIG, fetchTimeoutMs: 20 }));
     expect((error as Error).message).toBe('station_information request timed out');
   });
 

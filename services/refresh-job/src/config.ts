@@ -27,15 +27,15 @@ const EnvSchema = z.object({
     .optional(),
 });
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): RefreshConfig {
-  const parsed = EnvSchema.safeParse(env);
+export function loadConfig(): RefreshConfig {
+  const parsed = EnvSchema.safeParse(process.env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
     throw new Error(`invalid configuration: ${problems.join('; ')}`);
   }
   try {
     return {
-      database: loadDatabaseSettings(env),
+      database: loadDatabaseSettings(),
       stationInformationUrl: parsed.data.GBFS_STATION_INFORMATION_URL,
       stationStatusUrl: parsed.data.GBFS_STATION_STATUS_URL,
       fetchTimeoutMs: parsed.data.FETCH_TIMEOUT_MS ?? DEFAULT_FETCH_TIMEOUT_MS,

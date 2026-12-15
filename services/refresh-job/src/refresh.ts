@@ -1,10 +1,10 @@
 import { performance } from 'node:perf_hooks';
 
-import { mergeFeeds } from '@chidock/shared';
+import { mergeFeeds, type MergeStats, type Snapshot } from '@chidock/shared';
 import { createPool } from '@chidock/shared/db';
 
 import { loadConfig } from './config.js';
-import { fetchFeeds, type FetchImpl } from './feeds.js';
+import { fetchFeeds } from './feeds.js';
 import { writeSnapshot } from './snapshots.js';
 
 /** A run fails when fewer than this share of station_information stations have a status. */
@@ -20,27 +20,23 @@ function log(severity: Severity, message: string, fields: Record<string, unknown
   process.stdout.write(`${JSON.stringify({ severity, message, ...fields })}\n`);
 }
 
-export interface RefreshOptions {
-  env?: NodeJS.ProcessEnv;
-  fetchImpl?: FetchImpl;
+/** Throws unless enough stations merged; a bad run must fail before writing so the previous snapshot stays. */
+function checkStationCount(snapshot: Snapshot, stats: MergeStats): void {
+  const stationCount = snapshot.stations.length;
+  if (stationCount === 0) throw new Error('merged snapshot has no stations');
+  if (stationCount < MIN_MATCHED_RATIO * stats.infoCount) {
+    throw new Error(`only ${stationCount} of ${stats.infoCount} stations have a status`);
+  }
 }
 
 /** Runs one refresh and logs one line about it; true unless it logged refresh_failed. */
-export async function refreshOnce({
-  env = process.env,
-  fetchImpl = globalThis.fetch,
-}: RefreshOptions = {}): Promise<boolean> {
+export async function refreshOnce(): Promise<boolean> {
   const started = performance.now();
   try {
-    const config = loadConfig(env);
-    const { info, status } = await fetchFeeds(config, fetchImpl);
+    const config = loadConfig();
+    const { info, status } = await fetchFeeds(config);
     const { snapshot, stats } = mergeFeeds(info, status, new Date());
-    const stationCount = snapshot.stations.length;
-    // A bad run fails before writing, so the previous snapshot stays in place.
-    if (stationCount === 0) throw new Error('merged snapshot has no stations');
-    if (stationCount < MIN_MATCHED_RATIO * stats.infoCount) {
-      throw new Error(`only ${stationCount} of ${stats.infoCount} stations have a status`);
-    }
+    checkStationCount(snapshot, stats);
 
     const database = await createPool(config.database, { max: 1 });
     let changed;
@@ -52,7 +48,7 @@ export async function refreshOnce({
 
     log(Severity.Info, 'snapshot written', {
       event: 'snapshot_written',
-      stationCount,
+      stationCount: snapshot.stations.length,
       changedCount: changed.length,
       durationMs: Math.round(performance.now() - started),
     });

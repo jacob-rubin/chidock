@@ -25,10 +25,10 @@ run "running_authenticated_schedule" {
   assert {
     condition = (
       try(one(google_cloud_scheduler_job.refresh.http_target).http_method == "POST" &&
-        one(google_cloud_scheduler_job.refresh.http_target).uri == "${var.target_url}/refresh" &&
+        one(google_cloud_scheduler_job.refresh.http_target).uri == "${var.target_url}/" &&
         one(one(google_cloud_scheduler_job.refresh.http_target).oidc_token).service_account_email == var.service_account_email &&
       one(one(google_cloud_scheduler_job.refresh.http_target).oidc_token).audience == var.target_url, false)
     )
-    error_message = "The scheduler POSTs to /refresh with an OIDC token whose audience is the service URL."
+    error_message = "The scheduler POSTs to / with an OIDC token whose audience is the service URL."
   }
 }

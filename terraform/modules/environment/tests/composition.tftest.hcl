@@ -126,7 +126,7 @@ run "grants_only_the_required_environment_roles" {
       owner_cloudsql_client          = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "user:jacob.rubin18@gmail.com" }
       owner_cloudsql_instance_user   = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "user:jacob.rubin18@gmail.com" }
     }
-    error_message = "Only the API, the refresh job, and jacob.rubin18@gmail.com can connect as IAM database users."
+    error_message = "Only the API, the refresh service, and jacob.rubin18@gmail.com can connect as IAM database users."
   }
   assert {
     condition = {

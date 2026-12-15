@@ -13,7 +13,7 @@ resource "google_cloud_scheduler_job" "refresh" {
 
   http_target {
     http_method = "POST"
-    uri         = "${var.target_url}/refresh"
+    uri         = "${var.target_url}/"
 
     oidc_token {
       service_account_email = var.service_account_email

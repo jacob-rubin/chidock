@@ -67,7 +67,7 @@ jobs:
           pack build "$REFRESH_IMAGE" \
             --builder "$BUILDER" \
             --publish \
-            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production node services/refresh-job/dist/server.js"
+            --env "GOOGLE_ENTRYPOINT=env NODE_ENV=production services/refresh-job/node_modules/.bin/functions-framework --target=refresh --source=services/refresh-job/dist/index.js"
       - name: Deploy the API
         run: |
           gcloud run deploy chidock-api --image="$API_IMAGE" --quiet

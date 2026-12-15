@@ -1,68 +1,66 @@
+import { performance } from 'node:perf_hooks';
+
+import { mergeFeeds } from '@chidock/shared';
 import { createPool } from '@chidock/shared/db';
 
-import { loadConfig, type JobConfig } from './config.js';
-import { RefreshError } from './errors.js';
-import type { FetchImpl } from './fetchFeeds.js';
-import { Severity, createLogger, type LineSink } from './log.js';
-import { runRefresh } from './run.js';
-import { PostgresSnapshotWriter } from './writers/postgres.js';
-import type { SnapshotWriter } from './writers/types.js';
+import { loadConfig } from './config.js';
+import { fetchFeeds, type FetchImpl } from './feeds.js';
+import { writeSnapshot } from './snapshots.js';
 
-export interface RefreshDeps {
+/** A run fails when fewer than this share of station_information stations have a status. */
+export const MIN_MATCHED_RATIO = 0.5;
+
+enum Severity {
+  Info = 'INFO',
+  Error = 'ERROR',
+}
+
+/** One JSON line; Cloud Logging reads severity and message from it. */
+function log(severity: Severity, message: string, fields: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify({ severity, message, ...fields })}\n`);
+}
+
+export interface RefreshOptions {
   env?: NodeJS.ProcessEnv;
-  stdout?: LineSink;
   fetchImpl?: FetchImpl;
-  now?: () => Date;
-  createWriter?: (config: JobConfig) => SnapshotWriter | Promise<SnapshotWriter>;
 }
 
-export async function createWriter(config: JobConfig): Promise<SnapshotWriter> {
-  return new PostgresSnapshotWriter(await createPool(config.database, { max: 1 }));
-}
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-/** Runs one refresh, logs one result line, always closes the writer; true unless refresh_failed. */
+/** Runs one refresh and logs one line about it; true unless it logged refresh_failed. */
 export async function refreshOnce({
   env = process.env,
-  stdout = process.stdout,
   fetchImpl = globalThis.fetch,
-  now,
-  createWriter: makeWriter = createWriter,
-}: RefreshDeps = {}): Promise<boolean> {
-  const log = createLogger(stdout);
-  let writer: SnapshotWriter | undefined;
-  let ok: boolean;
-
+}: RefreshOptions = {}): Promise<boolean> {
+  const started = performance.now();
   try {
     const config = loadConfig(env);
-    writer = await makeWriter(config);
-    const result = await runRefresh({ config, writer, fetchImpl, now });
+    const { info, status } = await fetchFeeds(config, fetchImpl);
+    const { snapshot, stats } = mergeFeeds(info, status, new Date());
+    const stationCount = snapshot.stations.length;
+    // A bad run fails before writing, so the previous snapshot stays in place.
+    if (stationCount === 0) throw new Error('merged snapshot has no stations');
+    if (stationCount < MIN_MATCHED_RATIO * stats.infoCount) {
+      throw new Error(`only ${stationCount} of ${stats.infoCount} stations have a status`);
+    }
+
+    const database = await createPool(config.database, { max: 1 });
+    let changed;
+    try {
+      changed = await writeSnapshot(database.pool, snapshot);
+    } finally {
+      await database.close().catch(() => undefined);
+    }
+
     log(Severity.Info, 'snapshot written', {
       event: 'snapshot_written',
-      stationCount: result.stationCount,
-      fetchedAt: result.fetchedAt.toISOString(),
-      durationMs: result.durationMs,
-      stats: result.stats,
+      stationCount,
+      changedCount: changed.length,
+      durationMs: Math.round(performance.now() - started),
     });
-    ok = true;
+    return true;
   } catch (error) {
-    log(Severity.Error, messageOf(error), {
+    log(Severity.Error, error instanceof Error ? error.message : String(error), {
       event: 'refresh_failed',
-      reason: error instanceof RefreshError ? error.reason : 'UNEXPECTED',
     });
-    ok = false;
+    return false;
   }
-
-  if (writer) {
-    try {
-      await writer.close();
-    } catch (error) {
-      log(Severity.Warning, `writer close failed: ${messageOf(error)}`, {
-        event: 'writer_close_failed',
-      });
-    }
-  }
-  return ok;
 }

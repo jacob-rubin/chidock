@@ -37,7 +37,7 @@ flowchart LR
     API -- "read-only SQL" --> DB
     API -- "read key, sign + cache token" --> SM
     API --> AMS
-    Sched -- "POST /refresh (OIDC)" --> Svc
+    Sched -- "POST / (OIDC)" --> Svc
     Svc --> GBFS
     Svc -- "one write transaction" --> DB
     Svc -. "refresh failures and snapshot_written" .-> Mon
@@ -52,7 +52,7 @@ flowchart LR
 | **Refresh service** | Runs one refresh per scheduled request | Feed fetching and transactional writes | Accept requests from outside the project or from any identity but the scheduler; run longer than 50 seconds; retry within a run |
 | **Cloud SQL** | Stores current station rows and append-only change history | `snapshots`, `history`, PostGIS GiST index | Hold user data |
 | **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or the refresh service |
-| **Cloud Scheduler** | Calls `POST /refresh` with the scheduler's OIDC token | Schedule | Call the refresh service as any other identity |
+| **Cloud Scheduler** | Calls `POST /` with the scheduler's OIDC token | Schedule | Call the refresh service as any other identity |
 | **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
 
 Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
@@ -100,19 +100,17 @@ sequenceDiagram
     participant GBFS as Divvy GBFS
     participant DB as Cloud SQL
 
-    Sched->>Svc: POST /refresh (OIDC)
+    Sched->>Svc: POST / (OIDC)
     Svc->>GBFS: fetch station_information and station_status
     alt Divvy fails
         Note over Svc: Request fails; previous committed rows stay available
     else Divvy ok
         Note over Svc: Merge by station ID and stamp one fetched_at
-        Svc->>DB: BEGIN; temporary incoming rows
-        Svc->>DB: append changed rows to history
-        Svc->>DB: guarded upsert into snapshots; COMMIT
+        Svc->>DB: one statement: guarded upsert into snapshots, changed rows into history
     end
 ```
 
-The service runs one refresh per request and writes both tables in one transaction. The upsert guard prevents an older overlapping request from replacing a newer fetch. The `snapshot_written` event is logged after commit with `stationCount`, `fetchedAt`, duration, and merge stats. The request timeout is 50 seconds. A failed refresh is not retried within the run; the next scheduled call tries again.
+The service runs on Google's Functions Framework and answers only `POST /`: `204` after a refresh succeeds and `500` after it fails. Each request runs one refresh and writes both tables in a single SQL statement, so readers never see a half-applied refresh. The upsert guard keeps the newer fetch when two requests overlap. Each run logs one line: `snapshot_written` with `stationCount`, `changedCount`, and `durationMs`, or `refresh_failed` with the error message. The request timeout is 50 seconds. A failed refresh is not retried within the run; the next scheduled call tries again.
 
 ## 5. Trip mode and availability re-check
 
@@ -187,11 +185,11 @@ Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance
 
 ### Local development
 
-Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6`, creates `chidock`, local API and refresh roles, and applies `db/schema.sql`. `pnpm job:run` runs one refresh against the local database. `pnpm --filter @chidock/refresh-job serve:local` serves `POST /refresh` on port 8080. `pnpm dev:api` starts the API. Use `pnpm db:psql` for a shell and `pnpm db:down` to delete the throwaway container. Integration tests create isolated databases and require the same Docker service.
+Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6`, creates `chidock`, local API and refresh roles, and applies `db/schema.sql`. `pnpm job:run` runs one refresh against the local database. `pnpm --filter @chidock/refresh-job serve:local` serves `POST /` on port 8080. `pnpm dev:api` starts the API. Use `pnpm db:psql` for a shell and `pnpm db:down` to delete the throwaway container. Integration tests create isolated databases and require the same Docker service.
 
 ### Delivery
 
-A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, then moves verified image tags. Production promotion is a manual workflow that deploys those verified images without rebuilding. Both workflows deploy the refresh service's image. Cloud Scheduler calls `POST /refresh` on its normal cadence, and deployment checks use the latest available snapshot. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
+A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, then moves verified image tags. Production promotion is a manual workflow that deploys those verified images without rebuilding. Both workflows deploy the refresh service's image. Cloud Scheduler calls `POST /` on its normal cadence, and deployment checks use the latest available snapshot. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
 
 ### Open questions
 

@@ -2,7 +2,6 @@ import { DatabaseAuth } from '@chidock/shared/db';
 import { describe, expect, it } from 'vitest';
 
 import { loadConfig } from '../src/config.js';
-import { RefreshError } from '../src/errors.js';
 
 const DATABASE_URL = 'postgres://chidock_refresh:dev@localhost:5432/chidock';
 
@@ -32,6 +31,6 @@ describe('loadConfig', () => {
     { DATABASE_URL, FETCH_TIMEOUT_MS: '0' },
     { DATABASE_URL, GBFS_STATION_STATUS_URL: 'ftp://example.com/feed.json' },
   ])('rejects invalid configuration %#', (env) => {
-    expect(() => loadConfig(env)).toThrow(RefreshError);
+    expect(() => loadConfig(env)).toThrow(/^invalid configuration: /);
   });
 });

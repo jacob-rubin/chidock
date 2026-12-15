@@ -1,16 +1,22 @@
-import type { Snapshot } from '@chidock/shared';
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/shared/testing';
+import { vi } from 'vitest';
 
 import { DatabaseAuth } from '@chidock/shared/db';
 
-import type { JobConfig } from '../src/config.js';
-import type { FetchImpl } from '../src/fetchFeeds.js';
-import type { SnapshotWriter } from '../src/writers/types.js';
+import type { RefreshConfig } from '../src/config.js';
+import type { FetchImpl } from '../src/feeds.js';
 
 export const INFO_URL = 'https://feeds.test/station_information.json';
 export const STATUS_URL = 'https://feeds.test/station_status.json';
 
-export const TEST_CONFIG: JobConfig = {
+/** Feed URLs for fakeFetch and a database that refuses connections, so a write fails fast. */
+export const TEST_ENV = {
+  DATABASE_URL: 'postgres://chidock_refresh:dev@127.0.0.1:9/chidock',
+  GBFS_STATION_INFORMATION_URL: INFO_URL,
+  GBFS_STATION_STATUS_URL: STATUS_URL,
+};
+
+export const TEST_CONFIG: RefreshConfig = {
   database: { auth: DatabaseAuth.Password, connectionString: 'postgres://localhost/chidock' },
   stationInformationUrl: INFO_URL,
   stationStatusUrl: STATUS_URL,
@@ -43,26 +49,6 @@ export function fakeFetch(replies: { info?: FeedReply; status?: FeedReply } = {}
   return { fetchImpl, calls };
 }
 
-export interface RecordingWriter extends SnapshotWriter {
-  written: Snapshot[];
-  closed: number;
-}
-
-export function recordingWriter(options: { failWith?: Error } = {}): RecordingWriter {
-  const writer: RecordingWriter = {
-    written: [],
-    closed: 0,
-    async write(snapshot) {
-      if (options.failWith) throw options.failWith;
-      writer.written.push(snapshot);
-    },
-    async close() {
-      writer.closed += 1;
-    },
-  };
-  return writer;
-}
-
 export async function captureRejection(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
@@ -70,4 +56,22 @@ export async function captureRejection(promise: Promise<unknown>): Promise<unkno
     return error;
   }
   throw new Error('expected the promise to reject');
+}
+
+/** Captures process.stdout until restore() and parses each JSON line. */
+export function captureStdout() {
+  let raw = '';
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+    raw += String(chunk);
+    return true;
+  });
+  return {
+    get lines(): Record<string, unknown>[] {
+      return raw
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    },
+    restore: () => spy.mockRestore(),
+  };
 }

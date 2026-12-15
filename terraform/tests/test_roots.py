@@ -196,7 +196,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                 target = refresh["uri"]
                 http = schedule["http_target"][0]
                 self.assertEqual(http["http_method"], "POST")
-                self.assertEqual(http["uri"], f"{target}/refresh")
+                self.assertEqual(http["uri"], f"{target}/")
                 self.assertEqual(http["oidc_token"][0]["audience"], target)
                 self.assertEqual(
                     http["oidc_token"][0]["service_account_email"],

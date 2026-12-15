@@ -9,15 +9,18 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "start:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/main.ts'",
-    "serve:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/server.ts'",
-    "start": "node dist/server.js"
+    "serve:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; NODE_OPTIONS=\"--conditions=@chidock/source --import tsx\" functions-framework --target=refresh --source=src/index.ts'",
+    "start": "functions-framework --target=refresh --source=dist/index.js"
   },
   "dependencies": {
     "@chidock/shared": "workspace:*",
+    "@google-cloud/functions-framework": "^5.0.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "pg": "^8.23.1"
+    "@types/supertest": "^7.2.1",
+    "pg": "^8.23.1",
+    "supertest": "^7.3.2"
   }
 }

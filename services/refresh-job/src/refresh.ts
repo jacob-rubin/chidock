@@ -29,17 +29,15 @@ export async function refresh(): Promise<void> {
   checkStationCount(snapshot, stats);
 
   const database = await createPool(config.database, { max: 1 });
-  let changed;
   try {
-    changed = await writeSnapshot(database.pool, snapshot);
+    const changed = await writeSnapshot(database.pool, snapshot);
+    log(Severity.Info, 'snapshot written', {
+      event: 'snapshot_written',
+      stationCount: snapshot.stations.length,
+      changedCount: changed.length,
+      durationMs: Math.round(performance.now() - started),
+    });
   } finally {
     await database.close().catch(() => undefined);
   }
-
-  log(Severity.Info, 'snapshot written', {
-    event: 'snapshot_written',
-    stationCount: snapshot.stations.length,
-    changedCount: changed.length,
-    durationMs: Math.round(performance.now() - started),
-  });
 }

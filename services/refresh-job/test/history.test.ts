@@ -12,6 +12,7 @@ vi.mock('@google-cloud/bigquery', async () =>
 
 const row = (station_id: string): HistoryRow => ({
   station_id,
+  name: `Station ${station_id}`,
   fetched_at: new Date('2026-12-10T12:00:00.123Z'),
   bikes: 4,
   ebikes: 1,

@@ -25,6 +25,8 @@ To see it working: in dev, `bq query --use_legacy_sql=false 'SELECT count(*) FRO
 - [x] (2026-12-16 02:56Z) Updated `docs/TECHNICAL_DECISIONS.md` (TD-31 superseded, TD-33), `docs/ARCHITECTURE.md`, and `terraform/README.md` (BigQuery history cutover).
 - [x] (2026-12-16 02:56Z) `bash scripts/ci/check.sh` exited 0, `sh scripts/ci/terraform-check.sh` exited 0, `terraform fmt -check -recursive terraform` passed, and the local refresh acceptance passed. Set the index row to `in progress`.
 - [ ] (Human) Dev: apply, merge, confirm BigQuery rows, rerun the schema, and verify.
+- [x] (2026-12-16 13:50Z) Station name on `codex/ep-18-history-station-name`: red, the snapshot tests "returns every station on the first write" and "stores every station field in its own column" failed without `name`, and `bigquery.tftest.hcl` failed its schema assertion. Green: refresh-job integration 11 and unit 31 passed, and the bigquery module test passed.
+- [ ] (Human) Station name, dev then prod: apply Terraform (the plan must update `chidock.history` in place), then deploy, then confirm new rows have a name.
 - [ ] (Human) Prod: apply, promote, confirm BigQuery rows, rerun the schema, and verify. Set the index row to `done`.
 
 ## Surprises & Discoveries
@@ -51,6 +53,7 @@ Found on this branch: inside the agent sandbox, Terraform's provider plugin fail
 - Decision: restart this plan on `codex/ep-18-bigquery-history-v2`, started from `main` at `5e49fa7` after EP-17 merged. The earlier implementation stays on `codex/ep-18-bigquery-history` for reference. Rationale: the owner asked for the plan alone on a new branch, and EP-17 was simplified before merge, so the earlier code no longer fits. Date: 2026-12-15.
 - Decision: change `TRUNCATE snapshots, history` to `TRUNCATE snapshots` in `services/api/test/integration/stationRepository.int.test.ts`, which is outside this plan's paths. Rationale: dropping the Cloud SQL `history` table broke the test's setup, so every recorded-selection test failed. The fix is that one statement. Found during implementation, recorded here and in the pull request per `docs/agents/GIT.md`. Date: 2026-12-16.
 - Decision: fold `openHistoryTable` into `appendHistory(rows, historyTable)`, which splits `dataset.table` and builds the client inline. Tests mock `@google-cloud/bigquery` itself. Rationale: the owner found the separate function and `HistoryTable` interface more structure than one insert needs, and the old `indexOf` slice mangled a value without a dot. Date: 2026-12-16.
+- Decision: add the station's current `name` to each history row, as a `NULLABLE` `STRING` column appended last to `chidock.history`. A rename alone still adds no row. Rationale: the owner wants readable analysis without joining Cloud SQL. BigQuery can add a column to a table with rows only if it is nullable, and appending it keeps the provider's schema change in place; rows written before the change have a null name. Date: 2026-12-16.
 
 ## Outcomes & Retrospective
 
@@ -289,6 +292,7 @@ BigQuery resources in `terraform/modules/bigquery/main.tf`, with the output in `
         { name = "docks", type = "INT64", mode = "REQUIRED" },
         { name = "is_renting", type = "BOOL", mode = "REQUIRED" },
         { name = "is_returning", type = "BOOL", mode = "REQUIRED" },
+        { name = "name", type = "STRING", mode = "NULLABLE" },
       ])
     }
 

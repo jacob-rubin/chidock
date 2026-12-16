@@ -25,6 +25,7 @@ resource "google_bigquery_table" "history" {
     { name = "docks", type = "INT64", mode = "REQUIRED" },
     { name = "is_renting", type = "BOOL", mode = "REQUIRED" },
     { name = "is_returning", type = "BOOL", mode = "REQUIRED" },
+    { name = "name", type = "STRING", mode = "NULLABLE" },
   ])
 }
 

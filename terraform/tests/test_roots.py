@@ -78,6 +78,18 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(database["settings"][0]["deletion_protection_enabled"], env == "prod")
                 self.assertEqual(database["settings"][0]["tier"], "db-f1-micro")
 
+    def test_history_dataset_and_writer(self):
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                dataset = state["module.environment.module.bigquery.google_bigquery_dataset.history"]
+                table = state["module.environment.module.bigquery.google_bigquery_table.history"]
+                writer = state["module.environment.module.bigquery.google_bigquery_dataset_iam_member.writer"]
+                self.assertEqual(dataset["project"], f"chidock-{env}-ef32")
+                self.assertEqual(dataset["location"], "us-central1")
+                self.assertFalse(table["deletion_protection"])
+                self.assertEqual(writer["role"], "roles/bigquery.dataEditor")
+                self.assertEqual(writer["member"], f"serviceAccount:chidock-refresh@chidock-{env}-ef32.iam.gserviceaccount.com")
+
     def test_github_deployer_wiring(self):
         for (env, run), (state, _) in self.scenarios.items():
             with self.subTest(env=env, run=run):
@@ -175,6 +187,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                     "DATABASE_INSTANCE": settings["DATABASE_INSTANCE"],
                     "DATABASE_NAME": "chidock",
                     "DATABASE_USER": f"chidock-refresh@chidock-{env}-ef32.iam",
+                    "HISTORY_TABLE": "chidock.history",
                 })
                 self.assertEqual(settings["MAPS_PROVIDER"], "apple" if configured else "fake")
                 self.assertEqual(settings["APPLE_MAPS_TEAM_ID"], "TEAM123456" if configured else "")

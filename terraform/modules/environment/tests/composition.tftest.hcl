@@ -74,8 +74,8 @@ run "creates_environment_identities_and_apis" {
     error_message = "Create the three runtime accounts and the App Check signer in the environment project."
   }
   assert {
-    condition     = toset(keys(module.apis.services)) == toset(["run.googleapis.com", "sqladmin.googleapis.com", "cloudscheduler.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com", "firebase.googleapis.com", "firebaseappcheck.googleapis.com"])
-    error_message = "Enable the eight environment APIs without taking ownership of bootstrap APIs."
+    condition     = toset(keys(module.apis.services)) == toset(["run.googleapis.com", "sqladmin.googleapis.com", "cloudscheduler.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com", "firebase.googleapis.com", "firebaseappcheck.googleapis.com", "bigquery.googleapis.com"])
+    error_message = "Enable the nine environment APIs without taking ownership of bootstrap APIs."
   }
 }
 
@@ -187,6 +187,10 @@ run "scopes_runtime_access" {
   assert {
     condition     = module.cloud_run.invokers == { api = "allUsers", refresh = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com" }
     error_message = "Anyone may invoke the API (App Check gates it); only the scheduler invokes the refresh service."
+  }
+  assert {
+    condition     = module.bigquery.table_ref == "chidock.history"
+    error_message = "The refresh service writes history to chidock.history."
   }
 }
 

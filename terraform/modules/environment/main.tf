@@ -20,6 +20,7 @@ locals {
     DATABASE_INSTANCE = module.cloud_sql.connection_name
     DATABASE_NAME     = module.cloud_sql.database_name
     DATABASE_USER     = module.cloud_sql.iam_user_names["refresh"]
+    HISTORY_TABLE     = module.bigquery.table_ref
   }
 }
 
@@ -36,6 +37,7 @@ module "apis" {
     "logging.googleapis.com",
     "firebase.googleapis.com",
     "firebaseappcheck.googleapis.com",
+    "bigquery.googleapis.com",
   ]
 }
 
@@ -86,6 +88,17 @@ module "cloud_sql" {
     refresh = local.accounts["refresh"]
   }
   owner_email = local.owner_email
+
+  depends_on = [module.apis]
+}
+
+module "bigquery" {
+  source = "../bigquery"
+
+  project_id    = var.project_id
+  region        = var.region
+  labels        = local.labels
+  writer_member = "serviceAccount:${local.accounts["refresh"]}"
 
   depends_on = [module.apis]
 }

@@ -6,6 +6,7 @@ import { Severity, log } from '@chidock/shared/log';
 
 import { loadConfig } from './config.js';
 import { fetchFeeds } from './feeds.js';
+import { appendHistory } from './history.js';
 import { writeSnapshot } from './snapshots.js';
 
 /** A run fails when fewer than this share of station_information stations have a status. */
@@ -31,6 +32,7 @@ export async function refresh(): Promise<void> {
   const database = await createPool(config.database, { max: 1 });
   try {
     const changed = await writeSnapshot(database.pool, snapshot);
+    await appendHistory(changed, config.historyTable);
     log(Severity.Info, 'snapshot written', {
       event: 'snapshot_written',
       stationCount: snapshot.stations.length,

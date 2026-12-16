@@ -30,7 +30,7 @@ afterAll(async () => {
 });
 
 describe('writeSnapshot', () => {
-  it('returns every station on the first write and records each in history', async () => {
+  it('returns every station on the first write', async () => {
     const changed = await writeSnapshot(pool, makeSnapshot([stationA(), stationB()], at(0)));
     expect(changed.map((row) => row.station_id).sort()).toEqual(['station-a', 'station-b']);
     expect(changed.find((row) => row.station_id === 'station-a')).toEqual({
@@ -43,13 +43,11 @@ describe('writeSnapshot', () => {
       is_returning: true,
     });
     expect(await count('snapshots')).toBe(2);
-    expect(await count('history')).toBe(2);
   });
 
   it('returns nothing when counts and flags are unchanged at a later fetch', async () => {
     expect(await writeSnapshot(pool, makeSnapshot([stationA(), stationB()], at(1)))).toEqual([]);
     expect((await rows('snapshots'))[0].fetched_at).toEqual(at(1));
-    expect(await count('history')).toBe(2);
   });
 
   it('returns only the station whose count changed', async () => {
@@ -58,7 +56,6 @@ describe('writeSnapshot', () => {
       makeSnapshot([{ ...stationA(), bikes: 5 }, stationB()], at(2)),
     );
     expect(changed).toEqual([expect.objectContaining({ station_id: 'station-a', bikes: 5 })]);
-    expect(await count('history')).toBe(3);
   });
 
   it('updates name and capacity without reporting a change', async () => {
@@ -67,7 +64,6 @@ describe('writeSnapshot', () => {
     const [snapshot] = await rows('snapshots');
     expect(snapshot.name).toBe('Renamed');
     expect(snapshot.capacity).toBe(30);
-    expect(await count('history')).toBe(3);
   });
 
   it('ignores an older fetch', async () => {
@@ -76,7 +72,6 @@ describe('writeSnapshot', () => {
       [],
     );
     expect(await rows('snapshots')).toEqual(before);
-    expect(await count('history')).toBe(3);
   });
 
   it('keeps a station that leaves the feed at its older fetch time', async () => {
@@ -84,7 +79,7 @@ describe('writeSnapshot', () => {
     expect((await rows('snapshots'))[0].fetched_at).toEqual(at(3));
   });
 
-  it('rolls back both tables when the statement fails', async () => {
+  it('rolls back when the statement fails', async () => {
     await admin.query(`
       CREATE FUNCTION reject_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'injected failure'; END;
@@ -93,26 +88,24 @@ describe('writeSnapshot', () => {
     await admin.query(
       'CREATE TRIGGER reject_snapshot BEFORE UPDATE ON snapshots FOR EACH ROW EXECUTE FUNCTION reject_snapshot()',
     );
-    const before = { snapshots: await rows('snapshots'), history: await rows('history') };
+    const before = await rows('snapshots');
     try {
       await expect(
         writeSnapshot(pool, makeSnapshot([{ ...stationA(), bikes: 8 }], at(5))),
       ).rejects.toThrow('injected failure');
-      expect({ snapshots: await rows('snapshots'), history: await rows('history') }).toEqual(
-        before,
-      );
+      expect(await rows('snapshots')).toEqual(before);
     } finally {
       await admin.query('DROP TRIGGER reject_snapshot ON snapshots');
     }
   });
 
-  it('lets two simultaneous identical writes succeed with one history row', async () => {
+  it('lets two simultaneous identical writes both succeed', async () => {
     await admin.query(`
-      CREATE FUNCTION delay_history() RETURNS trigger LANGUAGE plpgsql AS $$
+      CREATE FUNCTION delay_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END;
       $$;
-      CREATE TRIGGER delay_history BEFORE INSERT ON history
-      FOR EACH ROW EXECUTE FUNCTION delay_history();
+      CREATE TRIGGER delay_snapshot BEFORE INSERT ON snapshots
+      FOR EACH ROW EXECUTE FUNCTION delay_snapshot();
     `);
     const other = new pg.Pool({ connectionString: database.refreshUrl, max: 1 });
     const next = makeSnapshot([makeStation({ id: 'concurrent' })], at(6));
@@ -122,10 +115,10 @@ describe('writeSnapshot', () => {
         writeSnapshot(other, next),
       ]);
       expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
-      expect(await rows('history', 'concurrent')).toHaveLength(1);
+      expect(await rows('snapshots', 'concurrent')).toHaveLength(1);
     } finally {
       await other.end();
-      await admin.query('DROP TRIGGER delay_history ON history');
+      await admin.query('DROP TRIGGER delay_snapshot ON snapshots');
     }
   });
 
@@ -143,7 +136,7 @@ describe('writeSnapshot', () => {
       returning: false,
       lastReported: 1_765_368_000,
     });
-    await writeSnapshot(pool, makeSnapshot([station], at(7)));
+    const changed = await writeSnapshot(pool, makeSnapshot([station], at(7)));
     const snapshot = await admin.query(
       `SELECT station_id, name, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
          capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported, fetched_at
@@ -165,7 +158,7 @@ describe('writeSnapshot', () => {
         fetched_at: at(7),
       },
     ]);
-    expect(await rows('history', 'columns')).toEqual([
+    expect(changed).toEqual([
       {
         station_id: 'columns',
         fetched_at: at(7),

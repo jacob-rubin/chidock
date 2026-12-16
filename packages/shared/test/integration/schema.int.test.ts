@@ -35,6 +35,15 @@ afterAll(async () => {
   await database?.drop();
 });
 
+async function applySchema() {
+  const schema = await readFile(new URL('../../../../db/schema.sql', import.meta.url), 'utf8');
+  await admin.query(
+    schema
+      .replaceAll(':"api_user"', '"chidock_api"')
+      .replaceAll(':"refresh_user"', '"chidock_refresh"'),
+  );
+}
+
 describe('schema and grants', () => {
   it('creates the geography GiST index', async () => {
     const result = await admin.query(
@@ -43,34 +52,27 @@ describe('schema and grants', () => {
     expect(result.rows[0]?.indexdef).toContain('USING gist (location)');
   });
 
-  it('allows the API to read snapshots but not write or read history', async () => {
+  it('allows the API to read snapshots but not write them', async () => {
     await expect(api.query('SELECT * FROM snapshots')).resolves.toBeDefined();
     await expect(
       api.query(
         "INSERT INTO snapshots (station_id, name, location, capacity, bikes, ebikes, docks, is_renting, is_returning, fetched_at) VALUES ('x', 'x', ST_MakePoint(0, 0)::geography, 1, 1, 0, 1, true, true, now())",
       ),
     ).rejects.toMatchObject({ code: '42501' });
-    await expect(api.query('SELECT * FROM history')).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('keeps history append-only and prevents refresh deletes', async () => {
-    await expect(refresh.query('DELETE FROM history')).rejects.toMatchObject({ code: '42501' });
-    await expect(refresh.query('UPDATE history SET bikes = 0')).rejects.toMatchObject({
-      code: '42501',
-    });
+  it('prevents refresh deletes on snapshots', async () => {
     await expect(refresh.query('DELETE FROM snapshots')).rejects.toMatchObject({ code: '42501' });
   });
 
   it('grants the developer account full access to current and later tables', async () => {
-    for (const table of ['snapshots', 'history']) {
-      for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
-        const result = await admin.query('SELECT has_table_privilege($1, $2, $3) AS allowed', [
-          DEVELOPER,
-          table,
-          privilege,
-        ]);
-        expect(result.rows[0]?.allowed).toBe(true);
-      }
+    for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+      const result = await admin.query('SELECT has_table_privilege($1, $2, $3) AS allowed', [
+        DEVELOPER,
+        'snapshots',
+        privilege,
+      ]);
+      expect(result.rows[0]?.allowed).toBe(true);
     }
     await admin.query('CREATE TABLE developer_grant_check (id integer)');
     const later = await admin.query('SELECT has_table_privilege($1, $2, $3) AS allowed', [
@@ -82,15 +84,17 @@ describe('schema and grants', () => {
   });
 
   it('can apply the schema repeatedly', async () => {
-    const schema = await readFile(new URL('../../../../db/schema.sql', import.meta.url), 'utf8');
-    await admin.query(
-      schema
-        .replaceAll(':"api_user"', '"chidock_api"')
-        .replaceAll(':"refresh_user"', '"chidock_refresh"'),
-    );
+    await applySchema();
     const result = await admin.query(
-      "SELECT count(*)::int AS count FROM pg_tables WHERE tablename IN ('snapshots', 'history')",
+      "SELECT count(*)::int AS count FROM pg_tables WHERE tablename = 'snapshots'",
     );
-    expect(result.rows[0]?.count).toBe(2);
+    expect(result.rows[0]?.count).toBe(1);
+  });
+
+  it('drops a leftover history table', async () => {
+    await admin.query('CREATE TABLE IF NOT EXISTS history (station_id text)');
+    await applySchema();
+    const result = await admin.query("SELECT to_regclass('history') AS history");
+    expect(result.rows[0]?.history).toBeNull();
   });
 });

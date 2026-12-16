@@ -17,7 +17,8 @@ flowchart LR
         API["Cloud Run service: API"]
         Svc["Cloud Run service: refresh"]
         Sched["Cloud Scheduler"]
-        DB[("Cloud SQL for PostgreSQL<br/>PostGIS: snapshots + history")]
+        DB[("Cloud SQL for PostgreSQL<br/>PostGIS: snapshots")]
+        BQ[("BigQuery<br/>chidock.history")]
         SM["Secret Manager<br/>Apple Maps private key"]
         Mon["Cloud Monitoring"]
     end
@@ -40,6 +41,7 @@ flowchart LR
     Sched -- "POST / (OIDC)" --> Svc
     Svc --> GBFS
     Svc -- "one write transaction" --> DB
+    Svc -- "insert changed stations" --> BQ
     Svc -. "refresh failures and snapshot_written" .-> Mon
 ```
 
@@ -48,14 +50,15 @@ flowchart LR
 | Component | Does | Owns | Must not |
 | --- | --- | --- | --- |
 | **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
-| **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read `history`; log coordinates or destinations |
+| **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read or write BigQuery history; log coordinates or destinations |
 | **Refresh service** | Runs one refresh per scheduled request | Feed fetching and transactional writes | Accept requests from outside the project or from any identity but the scheduler; run longer than 50 seconds; retry within a run |
-| **Cloud SQL** | Stores current station rows and append-only change history | `snapshots`, `history`, PostGIS GiST index | Hold user data |
+| **Cloud SQL** | Stores current station rows | `snapshots`, PostGIS GiST index | Hold user data |
+| **BigQuery** | Stores the station change history for debugging and analysis | `chidock.history` | Be written by any account but `chidock-refresh`; be read by the API |
 | **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or the refresh service |
 | **Cloud Scheduler** | Calls `POST /` with the scheduler's OIDC token | Schedule | Call the refresh service as any other identity |
 | **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
 
-Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots` and `INSERT` on `history`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
+Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
 
 ## 3. Request flow: `GET /v1/trip?from=&to=`
 
@@ -65,6 +68,7 @@ sequenceDiagram
     participant API as API service
     participant FAC as Firebase App Check
     participant DB as Cloud SQL
+    participant BQ as BigQuery
     participant AMS as Apple Maps Server API
 
     App->>API: GET /v1/trip (App Check token)
@@ -106,11 +110,12 @@ sequenceDiagram
         Note over Svc: Request fails; previous committed rows stay available
     else Divvy ok
         Note over Svc: Merge by station ID and stamp one fetched_at
-        Svc->>DB: one statement: guarded upsert into snapshots, changed rows into history
+        Svc->>DB: one statement: guarded upsert into snapshots, returning changed stations
+        Svc->>BQ: insert changed stations (one attempt)
     end
 ```
 
-The service runs on Google's Functions Framework and answers only `POST /`: `204` after a refresh succeeds and `500` after it fails. Each request runs one refresh and writes both tables in a single SQL statement, so readers never see a half-applied refresh. The upsert guard keeps the newer fetch when two requests overlap. Each run logs one line: `snapshot_written` with `stationCount`, `changedCount`, and `durationMs`, or `refresh_failed` with the error message. The request timeout is 50 seconds. A failed refresh is not retried within the run; the next scheduled call tries again.
+The service runs on Google's Functions Framework and answers only `POST /`: `204` after a refresh succeeds and `500` after it fails. Each request runs one refresh and writes `snapshots` in a single SQL statement, so readers never see a half-applied refresh. The statement returns the stations whose counts or flags changed, and the service then sends them to BigQuery with one streaming insert. If that insert fails, the service logs a `history_write_failed` warning and the refresh still succeeds. The upsert guard keeps the newer fetch when two requests overlap. Each run logs one summary line: `snapshot_written` with `stationCount`, `changedCount`, and `durationMs`, or `refresh_failed` with the error message. The request timeout is 50 seconds. A failed refresh is not retried within the run; the next scheduled call tries again.
 
 ## 5. Trip mode and availability re-check
 
@@ -138,7 +143,7 @@ stateDiagram-v2
 
 `snapshots` has one row per station: ID, name, PostGIS `geography(Point, 4326)`, capacity, bikes, e-bikes, docks, renting and returning flags, last-reported time, and fetch time. `snapshots_location_idx` is a GiST index on location.
 
-`history` has a compound key `(station_id, fetched_at)` and stores bikes, e-bikes, docks, renting, and returning. A row is appended when a station is new or one of those tracked values changes. Name, location, capacity, last-reported, and fetch-time changes update `snapshots` without adding history. History has no foreign key, so it survives stations leaving the feed and is kept permanently for now.
+History lives in the BigQuery table `chidock.history`, partitioned by month on `fetched_at`. Each row holds a station ID, the fetch time, bikes, e-bikes, docks, renting, and returning. A row is added when a station is new or one of those tracked values changes. Name, location, capacity, last-reported, and fetch-time changes update `snapshots` without adding history. History is kept permanently for now. It is for debugging and occasional analysis, so a failed insert leaves a gap, and two overlapping refreshes can rarely add the same change twice with identical values.
 
 | Column group | Adds history | Reason |
 | --- | --- | --- |
@@ -149,10 +154,13 @@ stateDiagram-v2
 To recover the last recorded counts and flags at a point in time:
 
 ```sql
-SELECT DISTINCT ON (station_id) *
-FROM history
-WHERE fetched_at <= $1
-ORDER BY station_id, fetched_at DESC;
+SELECT * EXCEPT (rn)
+FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY station_id ORDER BY fetched_at DESC) AS rn
+  FROM chidock.history
+  WHERE fetched_at <= @at
+)
+WHERE rn = 1;
 ```
 
 On-device storage contains saved commutes and settings. Nothing user-related is stored server-side.
@@ -181,7 +189,7 @@ On-device storage contains saved commutes and settings. Nothing user-related is 
 
 Cloud Monitoring alerts when `chidock-refresh` returns more than two 5xx responses in the failure window, and when a recent `snapshot_written` event is absent. Dev refreshes every five minutes with a fifteen-minute stale threshold; prod refreshes every minute with a five-minute threshold. All runtime resources use `us-central1`. Request-based billing charges CPU only while a refresh request is running. At about three seconds a call, both environments stay inside Cloud Run's free tier, about $0–3 a month, compared with the job's one-minute minimum of about $44 a month in prod and $10 in dev.
 
-Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance, 10 GB SSD with automatic increase, daily backups at 08:00 UTC, and no point-in-time recovery. Dev disables deletion protection; prod enables it. The estimated monthly cost is about $7.67 for the instance, $1.70 for storage, under $0.50 for backups, and about $0.17 for each extra GB of history. The shared-core tier has no SLA; `db-g1-small` would cost about $26 monthly. The existing $25 budget remains.
+Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance, 10 GB SSD with automatic increase, daily backups at 08:00 UTC, and no point-in-time recovery. Dev disables deletion protection; prod enables it. The estimated monthly cost is about $7.67 for the instance, $1.70 for storage, under $0.50 for backups. BigQuery history costs a few dollars a year: streaming inserts bill each row as at least 1 KB at $0.05 per GB, and the monthly free tier covers 10 GiB of storage and 1 TiB of queries. The shared-core tier has no SLA; `db-g1-small` would cost about $26 monthly. The existing $25 budget remains.
 
 ### Local development
 
@@ -193,9 +201,8 @@ A push to main builds and deploys dev, runs smoke and the dev-only e2e suite, th
 
 ### Open questions
 
-- Check history size after the first week and decide whether old rows should move to Cloud Storage.
+- Decide a BigQuery history retention rule after measuring growth.
 - Decide whether rename or move events need their own audit stream.
-- Decide whether snapshot log field names should change now that history is relational.
 
 ## 9. Out of scope / future
 

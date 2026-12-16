@@ -144,7 +144,7 @@ let repository: PostgresStationRepository;
 let apiPool: pg.Pool;
 
 async function load(snapshot: Snapshot): Promise<void> {
-  await admin.query('TRUNCATE snapshots, history');
+  await admin.query('TRUNCATE snapshots');
   if (snapshot.stations.length === 0) return;
   const rows = snapshot.stations.map((station) => ({
     ...station,

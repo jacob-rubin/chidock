@@ -95,7 +95,7 @@ All endpoints live under `/v1/`. Every request carries an App Check token. Every
 | Table | Primary key | Columns | Written |
 | --- | --- | --- | --- |
 | `snapshots` | `station_id` | name, location (PostGIS geography point, GiST-indexed), capacity (returned by the API; not tracked in history), bikes, ebikes, docks, is\_renting, is\_returning, last\_reported, fetched\_at | Upserted for every station on every run |
-| `history` | None enforced; `(station_id, fetched_at)` identifies a row | bikes, ebikes, docks, is\_renting, is\_returning | Lives in BigQuery (partitioned by month). Appended after each refresh only when one of these columns changes for a station; never deleted for now |
+| `history` | None enforced; `(station_id, fetched_at)` identifies a row | bikes, ebikes, docks, is\_renting, is\_returning, name (the station's name when the row was added) | Lives in BigQuery (partitioned by month). Appended after each refresh only when a station's counts or flags change (a rename alone adds no row); never deleted for now |
 
 To see what the backend served at a given minute, take each station's newest BigQuery history row at or before that time.
 

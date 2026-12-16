@@ -4,6 +4,7 @@ import type pg from 'pg';
 /** One changed station, named after the history columns. */
 export interface HistoryRow {
   station_id: string;
+  name: string;
   fetched_at: Date;
   bikes: number;
   ebikes: number;
@@ -38,7 +39,7 @@ const WRITE_SNAPSHOT = `
     )
   ),
   changed AS (
-    SELECT i.station_id, i.fetched_at, i.bikes, i.ebikes, i.docks, i.is_renting, i.is_returning
+    SELECT i.station_id, i.name, i.fetched_at, i.bikes, i.ebikes, i.docks, i.is_renting, i.is_returning
     FROM incoming i
     LEFT JOIN snapshots s USING (station_id)
     WHERE s.station_id IS NULL

@@ -36,8 +36,9 @@ run "creates_the_history_dataset_and_table" {
       { name = "docks", type = "INT64", mode = "REQUIRED" },
       { name = "is_renting", type = "BOOL", mode = "REQUIRED" },
       { name = "is_returning", type = "BOOL", mode = "REQUIRED" },
+      { name = "name", type = "STRING", mode = "NULLABLE" },
     ]
-    error_message = "The table has the seven required history columns."
+    error_message = "The table has the seven required history columns, then a nullable station name."
   }
   assert {
     condition = (

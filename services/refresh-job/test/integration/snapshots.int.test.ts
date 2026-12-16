@@ -35,6 +35,7 @@ describe('writeSnapshot', () => {
     expect(changed.map((row) => row.station_id).sort()).toEqual(['station-a', 'station-b']);
     expect(changed.find((row) => row.station_id === 'station-a')).toEqual({
       station_id: 'station-a',
+      name: 'A',
       fetched_at: at(0),
       bikes: 4,
       ebikes: 0,
@@ -161,6 +162,7 @@ describe('writeSnapshot', () => {
     expect(changed).toEqual([
       {
         station_id: 'columns',
+        name: 'Columns',
         fetched_at: at(7),
         bikes: 7,
         ebikes: 3,

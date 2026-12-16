@@ -216,6 +216,8 @@ The first apply after EP-18 moves history out of Cloud SQL. Do dev completely, t
 
 For prod, use `prod` and `chidock-prod-ef32`. If inserts fail, a `403` in the warning means the dataset IAM member is missing, and a `404` means `HISTORY_TABLE` is wrong or the API is not enabled.
 
+The history table also has a nullable `name` column, the station's name when each row was added. When adding it to an existing table, apply before deploying, because the new image sends `name` and BigQuery rejects rows with a column the table lacks. The plan must show `chidock.history` updated in place. If it shows the table being replaced, stop: replacement deletes the history rows, and the table has no deletion protection. Rows written before the column existed have a null name.
+
 ### Signing in to Cloud SQL as yourself
 
 `terraform/modules/environment/main.tf` sets `owner_email` to `jacob.rubin18@gmail.com` for both dev and prod. That account is the only human IAM database superuser. Terraform creates one `CLOUD_IAM_USER` with that name, adds it to `cloudsqlsuperuser`, and grants it `roles/cloudsql.client` and `roles/cloudsql.instanceUser`. The API and refresh users are not members of `cloudsqlsuperuser`. The built-in `postgres` user still owns the tables and stays Cloud SQL's built-in member of that role.

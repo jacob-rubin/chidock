@@ -143,13 +143,14 @@ stateDiagram-v2
 
 `snapshots` has one row per station: ID, name, PostGIS `geography(Point, 4326)`, capacity, bikes, e-bikes, docks, renting and returning flags, last-reported time, and fetch time. `snapshots_location_idx` is a GiST index on location.
 
-History lives in the BigQuery table `chidock.history`, partitioned by month on `fetched_at`. Each row holds a station ID, the fetch time, bikes, e-bikes, docks, renting, and returning. A row is added when a station is new or one of those tracked values changes. Name, location, capacity, last-reported, and fetch-time changes update `snapshots` without adding history. History is kept permanently for now. It is for debugging and occasional analysis, so a failed insert leaves a gap, and two overlapping refreshes can rarely add the same change twice with identical values.
+History lives in the BigQuery table `chidock.history`, partitioned by month on `fetched_at`. Each row holds a station ID, the station's name at that moment, the fetch time, bikes, e-bikes, docks, renting, and returning. A row is added when a station is new or one of those tracked values changes. Name, location, capacity, last-reported, and fetch-time changes update `snapshots` without adding history; a renamed station's next row carries the new name. History is kept permanently for now. It is for debugging and occasional analysis, so a failed insert leaves a gap, and two overlapping refreshes can rarely add the same change twice with identical values.
 
 | Column group | Adds history | Reason |
 | --- | --- | --- |
 | Bikes, e-bikes, docks, renting, returning | Yes | Changes what riders can do |
 | Last reported, fetched at | No | Would add rows every run |
-| Name, location, capacity | No | Latest value belongs in `snapshots` |
+| Name | No; each row records the current name | Lets analysis read station names without joining `snapshots` |
+| Location, capacity | No | Latest value belongs in `snapshots` |
 
 To recover the last recorded counts and flags at a point in time:
 

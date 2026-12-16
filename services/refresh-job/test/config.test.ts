@@ -27,6 +27,13 @@ describe('loadConfig', () => {
     expect(loadConfig()).toMatchObject({ fetchTimeoutMs: 2500 });
   });
 
+  it('leaves history off unless HISTORY_TABLE is set', () => {
+    stubEnv({ DATABASE_URL });
+    expect(loadConfig().historyTable).toBeUndefined();
+    stubEnv({ DATABASE_URL, HISTORY_TABLE: 'chidock.history' });
+    expect(loadConfig().historyTable).toBe('chidock.history');
+  });
+
   it.each([
     {},
     { DATABASE_URL, FETCH_TIMEOUT_MS: '0' },

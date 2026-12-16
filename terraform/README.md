@@ -172,7 +172,7 @@ Each environment manages one Apple Maps secret version through Terraform, even w
 
 The refresh-failure alert fires for more than two failed refresh requests within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
 
-Slower scheduled dev refreshes reduce refresh requests and database writes. History grows only when station counts or flags change. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval.
+Slower scheduled dev refreshes reduce refresh requests and database writes. BigQuery history grows only when station counts or flags change. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval.
 
 ### Cloud SQL schema
 
@@ -196,6 +196,25 @@ Run the schema from another terminal with the same `ROLL_ENV`. Stop the proxy af
 ```
 
 Use `ROLL_ENV=prod` for production. Install the schema before deploying the images that use Cloud SQL. For the first cutover, follow the [EP-16 human steps](../docs/exec-plans/EP-16-cloud-sql-storage.md#human-steps-apply-and-deploy) for rollout order, row counts, and legacy database retirement.
+
+### BigQuery history cutover
+
+Each environment has a BigQuery dataset `chidock` with one table, `history`, partitioned by month on `fetched_at`. Only `chidock-refresh` can write to it, and the refresh service receives `HISTORY_TABLE=chidock.history`. After each snapshot write, the service inserts the changed stations once. A failed insert logs a `history_write_failed` warning, and the refresh still succeeds; there is no alert.
+
+The first apply after EP-18 moves history out of Cloud SQL. Do dev completely, then prod. The old Cloud SQL rows are not copied.
+
+1. Apply the environment with `terraform/scripts/apply.sh dev`. For dev, apply from the branch before merging, because a push to `main` deploys dev. Expect the BigQuery API, dataset, table, and dataset IAM member to be created, and `chidock-refresh` to be updated in place with `HISTORY_TABLE`.
+2. Deploy the new image. Dev: merge and wait for **Deploy to development**. Prod: run **Deploy to production**.
+3. One refresh interval later, confirm rows arrive:
+
+   ```sh
+   bq query --project_id=chidock-dev-ef32 --use_legacy_sql=false 'SELECT count(*) AS rows FROM chidock.history WHERE fetched_at > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 10 MINUTE)'
+   ```
+
+4. Only after step 2, rerun the schema as in "Cloud SQL schema". It drops the Cloud SQL `history` table, which the old image still writes to. Confirm `SELECT to_regclass('history');` returns null.
+5. Run `terraform/scripts/verify-env.sh dev`, then apply again and expect no changes.
+
+For prod, use `prod` and `chidock-prod-ef32`. If inserts fail, a `403` in the warning means the dataset IAM member is missing, and a `404` means `HISTORY_TABLE` is wrong or the API is not enabled.
 
 ### Signing in to Cloud SQL as yourself
 
@@ -239,7 +258,7 @@ Module and root tests use mocked Google providers. Each per-type module tests it
 
 Reapplying is safe after a partial apply. Newly enabled APIs and service agents can take one or two minutes to propagate; wait and rerun the same apply if Google reports an API or service-agent error. Do not enable resources outside Terraform to work around propagation.
 
-Prod enables Cloud SQL and Cloud Run deletion protection. A deliberate configuration change and apply must disable protection before removal. The next refresh rebuilds current rows after an empty database; history restarts with a full baseline. Daily backups cover accidental loss.
+Prod enables Cloud SQL and Cloud Run deletion protection. A deliberate configuration change and apply must disable protection before removal. The next refresh rebuilds current rows after an empty database; BigQuery history is unaffected. Daily backups cover accidental loss.
 
 ## GitHub Actions delivery
 

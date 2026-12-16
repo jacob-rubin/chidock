@@ -57,6 +57,7 @@ const REFRESH_ENV_KEYS = [
   'GBFS_STATION_INFORMATION_URL',
   'GBFS_STATION_STATUS_URL',
   'FETCH_TIMEOUT_MS',
+  'HISTORY_TABLE',
 ];
 
 /** Sets exactly these refresh settings in process.env, clearing any the shell provides. */

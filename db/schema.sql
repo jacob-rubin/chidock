@@ -16,20 +16,10 @@ CREATE TABLE IF NOT EXISTS snapshots (
 
 CREATE INDEX IF NOT EXISTS snapshots_location_idx ON snapshots USING GIST (location);
 
-CREATE TABLE IF NOT EXISTS history (
-  station_id    text NOT NULL,
-  fetched_at    timestamptz NOT NULL,
-  bikes         integer NOT NULL,
-  ebikes        integer NOT NULL,
-  docks         integer NOT NULL,
-  is_renting    boolean NOT NULL,
-  is_returning  boolean NOT NULL,
-  PRIMARY KEY (station_id, fetched_at)
-);
+DROP TABLE IF EXISTS history;
 
 GRANT SELECT ON snapshots TO :"api_user";
 GRANT SELECT, INSERT, UPDATE ON snapshots TO :"refresh_user";
-GRANT INSERT ON history TO :"refresh_user";
 
 DO $do$
 BEGIN

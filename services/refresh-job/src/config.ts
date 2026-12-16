@@ -12,6 +12,8 @@ export interface RefreshConfig {
   stationInformationUrl: string;
   stationStatusUrl: string;
   fetchTimeoutMs: number;
+  /** BigQuery history table as "dataset.table"; history is skipped when unset. */
+  historyTable?: string;
 }
 
 const feedUrl = (fallback: string) => z.url({ protocol: /^https?$/ }).default(fallback);
@@ -25,6 +27,7 @@ const EnvSchema = z.object({
     .transform(Number)
     .pipe(z.int().positive())
     .optional(),
+  HISTORY_TABLE: z.string().min(1).optional(),
 });
 
 export function loadConfig(): RefreshConfig {
@@ -39,6 +42,7 @@ export function loadConfig(): RefreshConfig {
       stationInformationUrl: parsed.data.GBFS_STATION_INFORMATION_URL,
       stationStatusUrl: parsed.data.GBFS_STATION_STATUS_URL,
       fetchTimeoutMs: parsed.data.FETCH_TIMEOUT_MS ?? DEFAULT_FETCH_TIMEOUT_MS,
+      historyTable: parsed.data.HISTORY_TABLE,
     };
   } catch (error) {
     throw new Error(

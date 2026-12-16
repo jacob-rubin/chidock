@@ -16,19 +16,20 @@ To see it working: in dev, `bq query --use_legacy_sql=false 'SELECT count(*) FRO
 
 ## Progress
 
-- [ ] Schema: `db/schema.sql` drops a leftover Cloud SQL `history` table and still reruns cleanly (red, then green).
-- [ ] Snapshot statement: `writeSnapshot` stops inserting into Cloud SQL `history` and still returns the changed stations (red, then green).
-- [ ] History insert: `HISTORY_TABLE` config, `openHistoryTable`, and `appendHistory` (red, then green).
-- [ ] Refresh: inserts the changed stations after the snapshot write (red, then green).
-- [ ] Terraform: the `bigquery` module, the environment wiring, `test_roots.py`, and `test_state_moves.py` (red, then green).
-- [ ] Update `docs/TECHNICAL_DECISIONS.md`, `docs/ARCHITECTURE.md`, and `terraform/README.md`.
-- [ ] `bash scripts/ci/check.sh` exits 0, the local refresh acceptance passes, and the index row is `in progress`.
+- [x] (2026-12-16 02:47Z) Schema: red, "drops a leftover history table" failed with `expected 'history' to be null`. Green: shared integration tests 7 passed after `DROP TABLE IF EXISTS history`.
+- [x] (2026-12-16 02:48Z) Snapshot statement: red, all 10 refresh-job integration tests failed with `relation "history" does not exist`. Green: 10 passed after removing the `recorded` CTE.
+- [x] (2026-12-16 02:50Z) History insert: installed `@google-cloud/bigquery` 9.7.2. Red: 6 failures (`expected undefined to be 'chidock.history'`, and `not implemented` from the stubs). Green: refresh-job unit tests 33 passed, and `tsc` was clean.
+- [x] (2026-12-16 02:51Z) Refresh: red, `history.int.test.ts` failed with `expected [] to deeply equal [ 6 ]`. Green: refresh-job integration tests 11 passed after `refresh()` called `appendHistory`.
+- [x] (2026-12-16 02:54Z) Terraform: red, `bigquery.tftest.hcl` failed with `Reference to undeclared resource`. `test_roots.py` failed 4 times (refresh env missing `HISTORY_TABLE`) with 4 errors (no BigQuery resources). Green: bigquery 1 run, environment 25, `test_roots.py` 24, and `test_state_moves.py` 5 passed. The composition assertion and the state-move created set were written before the configuration but not run red on their own; `test_roots.py` covered the same wiring.
+- [x] (2026-12-16 02:55Z) Fixed `TRUNCATE snapshots, history` in the API station repository integration test, outside this plan's paths (Decision Log). Red: the recorded-selection tests failed. Green: 14 passed.
+- [x] (2026-12-16 02:56Z) Updated `docs/TECHNICAL_DECISIONS.md` (TD-31 superseded, TD-33), `docs/ARCHITECTURE.md`, and `terraform/README.md` (BigQuery history cutover).
+- [x] (2026-12-16 02:56Z) `bash scripts/ci/check.sh` exited 0, `sh scripts/ci/terraform-check.sh` exited 0, `terraform fmt -check -recursive terraform` passed, and the local refresh acceptance passed. Set the index row to `in progress`.
 - [ ] (Human) Dev: apply, merge, confirm BigQuery rows, rerun the schema, and verify.
 - [ ] (Human) Prod: apply, promote, confirm BigQuery rows, rerun the schema, and verify. Set the index row to `done`.
 
 ## Surprises & Discoveries
 
-None yet on this branch. An earlier implementation on `codex/ep-18-bigquery-history` found two things that may recur:
+Found on this branch: inside the agent sandbox, Terraform's provider plugin failed its handshake, and localhost and Docker connections were blocked. Terraform tests, Vitest runs that open sockets, and `scripts/ci/check.sh` therefore ran outside the sandbox with approval. In `bigquery.tftest.hcl`, an unset `clustering` is `null`, so the test checks `== null` instead of `length(...) == 0`. An earlier implementation on `codex/ep-18-bigquery-history` found two things that may recur:
 
 - Vitest could not load the `@opentelemetry/api` ESM build that `@google-cloud/bigquery-storage` pulled in (`Cannot find module .../build/esm/baggage/utils`), although plain Node loaded it. This plan uses `@google-cloud/bigquery` instead. If Vitest fails the same way, load the client with `await import('@google-cloud/bigquery')` inside `openHistoryTable` and record it here.
 - `pnpm add` wrote the placeholder `core-js: set this to true or false` under `allowBuilds` in `pnpm-workspace.yaml`, which broke later pnpm commands. Setting it to `false` fixed it; core-js's install script only prints a message.
@@ -48,10 +49,11 @@ None yet on this branch. An earlier implementation on `codex/ep-18-bigquery-hist
 - Decision: leave ordering nearest stations by `location <-> point` out of this plan. The spec sentence stays, for a later plan. Rationale: it has nothing to do with BigQuery. The earlier attempt showed it also forces every distance onto the sphere so the order and the returned meters agree. Date: 2026-12-15.
 - Decision: start before EP-17 is `done`. Rationale: the owner asked on 2026-12-14 for this plan to proceed ahead of EP-17's human steps. EP-17's code is merged to `main`. Date: 2026-12-15.
 - Decision: restart this plan on `codex/ep-18-bigquery-history-v2`, started from `main` at `5e49fa7` after EP-17 merged. The earlier implementation stays on `codex/ep-18-bigquery-history` for reference. Rationale: the owner asked for the plan alone on a new branch, and EP-17 was simplified before merge, so the earlier code no longer fits. Date: 2026-12-15.
+- Decision: change `TRUNCATE snapshots, history` to `TRUNCATE snapshots` in `services/api/test/integration/stationRepository.int.test.ts`, which is outside this plan's paths. Rationale: dropping the Cloud SQL `history` table broke the test's setup, so every recorded-selection test failed. The fix is that one statement. Found during implementation, recorded here and in the pull request per `docs/agents/GIT.md`. Date: 2026-12-16.
 
 ## Outcomes & Retrospective
 
-Not started.
+The refresh service now writes `snapshots` without touching a Cloud SQL `history` table. After each write it inserts the changed stations into BigQuery `chidock.history` once, when `HISTORY_TABLE` is set, and logs `history_write_failed` as a warning on failure. `db/schema.sql` drops the Cloud SQL table. Terraform declares the BigQuery API, dataset, monthly-partitioned table, writer grant, and `HISTORY_TABLE` in both environments. The live applies, deployment, and schema rerun remain human steps. The only surprise was the API integration test that still truncated `history`.
 
 ## Context and Orientation
 
@@ -339,6 +341,13 @@ Expected log lines:
 
     {"severity":"WARNING","message":"Permission denied","event":"history_write_failed","changedCount":37}
     {"severity":"INFO","message":"snapshot written","event":"snapshot_written","stationCount":2088,"changedCount":37,"durationMs":912}
+
+Evidence from this implementation (2026-12-16):
+
+- Installed `@google-cloud/bigquery` 9.7.2. Vitest loaded it directly, so no dynamic import was needed.
+- Local acceptance: `sh db/local.sh up` printed `DROP TABLE` on the existing local database, and `to_regclass('history')` then returned null. Two `pnpm job:run` calls logged `snapshot_written` with `stationCount` 2089, `changedCount` 881 and then 0, and `durationMs` 686 and 648.
+- `bash scripts/ci/check.sh` exited 0. Unit tests: e2e 70, shared 125, refresh-job 33, API 252. Integration tests: shared 7, API 14, refresh-job 11. The deployed-e2e, terraform-apply, and verify-env harnesses also passed.
+- Terraform: bigquery 1 and environment 25 module runs, `test_roots.py` 24, and `test_state_moves.py` 5 passed. `sh scripts/ci/terraform-check.sh` validated every root, and `terraform fmt -check -recursive terraform` passed.
 
 Record during execution: each red and green result, the installed `@google-cloud/bigquery` version, the Terraform plan summaries from step 1, the row count from step 3, and both `verify-env.sh` outputs.
 

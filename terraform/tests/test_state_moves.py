@@ -418,6 +418,10 @@ class DeliveryRemovalTest(unittest.TestCase):
                 self.assertEqual(created, CREATED_ENVIRONMENT_IAM | CREATED_DATABASE | {
                     "module.environment.module.cloud_run.google_cloud_run_v2_service.refresh",
                     "module.environment.module.cloud_run.google_cloud_run_v2_service_iam_member.refresh_invoker",
+                    'module.environment.module.apis.google_project_service.this["bigquery.googleapis.com"]',
+                    "module.environment.module.bigquery.google_bigquery_dataset.history",
+                    "module.environment.module.bigquery.google_bigquery_table.history",
+                    "module.environment.module.bigquery.google_bigquery_dataset_iam_member.writer",
                 })
 
 

@@ -60,11 +60,6 @@ const WRITE_SNAPSHOT = `
       is_renting = EXCLUDED.is_renting, is_returning = EXCLUDED.is_returning,
       last_reported = EXCLUDED.last_reported, fetched_at = EXCLUDED.fetched_at
     WHERE s.fetched_at < EXCLUDED.fetched_at
-  ),
-  recorded AS (
-    INSERT INTO history (station_id, fetched_at, bikes, ebikes, docks, is_renting, is_returning)
-    SELECT * FROM changed
-    ON CONFLICT DO NOTHING
   )
   SELECT * FROM changed
 `;

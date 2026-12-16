@@ -69,7 +69,6 @@ const WRITE_SNAPSHOT = `
   SELECT * FROM changed
 `;
 
-/** Upserts every station, keeping the newer fetch; returns stations whose counts or flags changed. */
 export async function writeSnapshot(pool: pg.Pool, snapshot: Snapshot): Promise<HistoryRow[]> {
   const result = await pool.query<HistoryRow>(WRITE_SNAPSHOT, [
     JSON.stringify(snapshot.stations.map(toRecord)),

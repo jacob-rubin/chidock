@@ -3,7 +3,6 @@ import { Severity, log } from '@chidock/shared/log';
 
 import { refresh } from './refresh.js';
 
-/** Cloud Scheduler's only call: POST / runs one refresh. The request itself is never logged. */
 functions.http('refresh', async (request, response) => {
   if (request.path !== '/') {
     response.status(404).end();
@@ -24,5 +23,4 @@ functions.http('refresh', async (request, response) => {
   }
 });
 
-/** `pnpm job:run` starts this file directly for one refresh; a failure goes uncaught and exits nonzero. */
 if (import.meta.main) await refresh();

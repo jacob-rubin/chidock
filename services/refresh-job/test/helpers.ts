@@ -27,6 +27,34 @@ export type FeedReply = { json: unknown } | { response: () => Response } | { rej
 
 export type FetchCall = { url: string; init: RequestInit | undefined };
 
+export interface BigQueryInsert {
+  dataset: string;
+  table: string;
+  rows: object[];
+}
+
+export interface FakeBigQuery {
+  inserts: BigQueryInsert[];
+  failure?: Error;
+}
+
+export function fakeBigQueryModule(fake: FakeBigQuery) {
+  return {
+    BigQuery: class {
+      dataset(dataset: string) {
+        return {
+          table: (table: string) => ({
+            insert: async (rows: object[]) => {
+              fake.inserts.push({ dataset, table, rows });
+              if (fake.failure) throw fake.failure;
+            },
+          }),
+        };
+      }
+    },
+  };
+}
+
 /** Replaces the global fetch with fake feed replies and returns the calls it receives. */
 export function stubFetch(replies: { info?: FeedReply; status?: FeedReply } = {}): FetchCall[] {
   const byUrl = new Map<string, FeedReply>([

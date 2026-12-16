@@ -31,7 +31,7 @@ To see it working: in dev, `bq query --use_legacy_sql=false 'SELECT count(*) FRO
 
 Found on this branch: inside the agent sandbox, Terraform's provider plugin failed its handshake, and localhost and Docker connections were blocked. Terraform tests, Vitest runs that open sockets, and `scripts/ci/check.sh` therefore ran outside the sandbox with approval. In `bigquery.tftest.hcl`, an unset `clustering` is `null`, so the test checks `== null` instead of `length(...) == 0`. An earlier implementation on `codex/ep-18-bigquery-history` found two things that may recur:
 
-- Vitest could not load the `@opentelemetry/api` ESM build that `@google-cloud/bigquery-storage` pulled in (`Cannot find module .../build/esm/baggage/utils`), although plain Node loaded it. This plan uses `@google-cloud/bigquery` instead. If Vitest fails the same way, load the client with `await import('@google-cloud/bigquery')` inside `openHistoryTable` and record it here.
+- Vitest could not load the `@opentelemetry/api` ESM build that `@google-cloud/bigquery-storage` pulled in (`Cannot find module .../build/esm/baggage/utils`), although plain Node loaded it. This plan uses `@google-cloud/bigquery` instead. If Vitest fails the same way, load the client with `await import('@google-cloud/bigquery')` inside `appendHistory` and record it here.
 - `pnpm add` wrote the placeholder `core-js: set this to true or false` under `allowBuilds` in `pnpm-workspace.yaml`, which broke later pnpm commands. Setting it to `false` fixed it; core-js's install script only prints a message.
 
 ## Decision Log
@@ -50,6 +50,7 @@ Found on this branch: inside the agent sandbox, Terraform's provider plugin fail
 - Decision: start before EP-17 is `done`. Rationale: the owner asked on 2026-12-14 for this plan to proceed ahead of EP-17's human steps. EP-17's code is merged to `main`. Date: 2026-12-15.
 - Decision: restart this plan on `codex/ep-18-bigquery-history-v2`, started from `main` at `5e49fa7` after EP-17 merged. The earlier implementation stays on `codex/ep-18-bigquery-history` for reference. Rationale: the owner asked for the plan alone on a new branch, and EP-17 was simplified before merge, so the earlier code no longer fits. Date: 2026-12-15.
 - Decision: change `TRUNCATE snapshots, history` to `TRUNCATE snapshots` in `services/api/test/integration/stationRepository.int.test.ts`, which is outside this plan's paths. Rationale: dropping the Cloud SQL `history` table broke the test's setup, so every recorded-selection test failed. The fix is that one statement. Found during implementation, recorded here and in the pull request per `docs/agents/GIT.md`. Date: 2026-12-16.
+- Decision: fold `openHistoryTable` into `appendHistory(rows, historyTable)`, which splits `dataset.table` and builds the client inline. Tests mock `@google-cloud/bigquery` itself. Rationale: the owner found the separate function and `HistoryTable` interface more structure than one insert needs, and the old `indexOf` slice mangled a value without a dot. Date: 2026-12-16.
 
 ## Outcomes & Retrospective
 
@@ -128,18 +129,17 @@ Red: after Milestone 1 the test database has no `history` table, so the writes f
 **Milestone 3: history insert.** Install the client with `pnpm --filter @chidock/refresh-job add @google-cloud/bigquery@latest`, and record the installed version in Artifacts and Notes. Write the tests first:
 
 - `test/config.test.ts`: with `HISTORY_TABLE` unset, `historyTable` is `undefined`; `chidock.history` is passed through.
-- New `test/history.test.ts` uses a fake table whose `insert` records its argument:
-  - `appendHistory(rows, table)` calls `insert` once with each row's fields unchanged, except `fetched_at` as an ISO string (`2026-12-10T12:00:00.123Z`);
-  - an `undefined` table, or an empty row list, makes no call;
-  - when `insert` rejects, `appendHistory` resolves and logs exactly one line, `{ severity: 'WARNING', message: <error message>, event: 'history_write_failed', changedCount: <rows> }`, and the output contains no station ID;
-  - `openHistoryTable(undefined)` returns `undefined`, and `openHistoryTable('chidock.history')` returns a table with `id` `history` and `dataset.id` `chidock`. Building the client makes no network call.
+- New `test/history.test.ts` mocks `@google-cloud/bigquery` with `fakeBigQueryModule` from `test/helpers.ts`, which records each insert's dataset, table, and rows:
+  - `appendHistory(rows, 'chidock.history')` inserts once into dataset `chidock` and table `history`, with each row's fields unchanged except `fetched_at` as an ISO string (`2026-12-10T12:00:00.123Z`);
+  - an unset `HISTORY_TABLE`, or an empty row list, makes no insert;
+  - when the insert rejects, `appendHistory` resolves and logs exactly one line, `{ severity: 'WARNING', message: <error message>, event: 'history_write_failed', changedCount: <rows> }`, and the output contains no station ID.
 
 Red: `src/history.ts` exists only as stubs that throw `not implemented`, and `historyTable` is missing from the config. Then:
 
 - `config.ts`: add `HISTORY_TABLE: z.string().min(1).optional()` to `EnvSchema` and `historyTable?: string` to `RefreshConfig`.
-- `src/history.ts`: `HistoryTable`, `openHistoryTable`, and `appendHistory` as in Artifacts and Notes.
+- `src/history.ts`: `appendHistory` as in Artifacts and Notes.
 
-**Milestone 4: refresh.** Add a new file, `test/integration/history.int.test.ts`, with its own `createTestDatabase()`. It mocks `openHistoryTable` with `vi.mock('../../src/history.js', ...)` and keeps the real `appendHistory`; the mock returns a recording fake table for `chidock.history`. With `HISTORY_TABLE=chidock.history`, the first `refresh()` inserts 6 rows and the second inserts none. Red: the fake records nothing. Then, in `refresh()`, call `await appendHistory(changed, openHistoryTable(config.historyTable))` right after `writeSnapshot` and before logging `snapshot_written`. `appendHistory` never throws, so the run's result is unchanged.
+**Milestone 4: refresh.** Add a new file, `test/integration/history.int.test.ts`, with its own `createTestDatabase()`. It mocks `@google-cloud/bigquery` with `fakeBigQueryModule`. With `HISTORY_TABLE=chidock.history`, the first `refresh()` inserts 6 rows and the second inserts none. Red: the fake records nothing. Then, in `refresh()`, call `await appendHistory(changed, config.historyTable)` right after `writeSnapshot` and before logging `snapshot_written`. `appendHistory` never throws, so the run's result is unchanged.
 
 **Milestone 5: Terraform.** Write the tests first, then the configuration.
 
@@ -310,20 +310,17 @@ The history insert in `services/refresh-job/src/history.ts`:
 
     import type { HistoryRow } from './snapshots.js';
 
-    export interface HistoryTable {
-      insert(rows: object[]): Promise<unknown>;
-    }
-
-    export function openHistoryTable(ref: string | undefined): HistoryTable | undefined {
-      if (!ref) return undefined;
-      const dot = ref.indexOf('.');
-      return new BigQuery().dataset(ref.slice(0, dot)).table(ref.slice(dot + 1));
-    }
-
-    export async function appendHistory(rows: HistoryRow[], table: HistoryTable | undefined): Promise<void> {
-      if (!table || rows.length === 0) return;
+    export async function appendHistory(
+      rows: HistoryRow[],
+      historyTable: string | undefined,
+    ): Promise<void> {
+      if (!historyTable || rows.length === 0) return;
+      const [dataset = '', table = ''] = historyTable.split('.');
       try {
-        await table.insert(rows.map((row) => ({ ...row, fetched_at: row.fetched_at.toISOString() })));
+        await new BigQuery()
+          .dataset(dataset)
+          .table(table)
+          .insert(rows.map((row) => ({ ...row, fetched_at: row.fetched_at.toISOString() })));
       } catch (error) {
         log(Severity.Warning, error instanceof Error ? error.message : String(error), {
           event: 'history_write_failed',
@@ -332,7 +329,7 @@ The history insert in `services/refresh-job/src/history.ts`:
       }
     }
 
-If the client's `Table` type does not satisfy `HistoryTable`, wrap it as `{ insert: (rows) => table.insert(rows) }`.
+Tests mock `@google-cloud/bigquery` with `fakeBigQueryModule` from `test/helpers.ts`, which records each insert's dataset, table, and rows, and can reject with a set error.
 
 Expected log lines:
 
@@ -356,9 +353,7 @@ Code, in `services/refresh-job/src/`:
     export interface RefreshConfig { /* existing fields */ historyTable?: string }
 
     // history.ts
-    export interface HistoryTable { insert(rows: object[]): Promise<unknown> }
-    export function openHistoryTable(ref: string | undefined): HistoryTable | undefined;
-    export async function appendHistory(rows: HistoryRow[], table: HistoryTable | undefined): Promise<void>;
+    export async function appendHistory(rows: HistoryRow[], historyTable: string | undefined): Promise<void>;
 
     // snapshots.ts (unchanged signature; the statement no longer writes history)
     export async function writeSnapshot(pool: pg.Pool, snapshot: Snapshot): Promise<HistoryRow[]>;

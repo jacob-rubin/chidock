@@ -3,23 +3,17 @@ import { Severity, log } from '@chidock/shared/log';
 
 import type { HistoryRow } from './snapshots.js';
 
-export interface HistoryTable {
-  insert(rows: object[]): Promise<unknown>;
-}
-
-export function openHistoryTable(ref: string | undefined): HistoryTable | undefined {
-  if (!ref) return undefined;
-  const dot = ref.indexOf('.');
-  return new BigQuery().dataset(ref.slice(0, dot)).table(ref.slice(dot + 1));
-}
-
 export async function appendHistory(
   rows: HistoryRow[],
-  table: HistoryTable | undefined,
+  historyTable: string | undefined,
 ): Promise<void> {
-  if (!table || rows.length === 0) return;
+  if (!historyTable || rows.length === 0) return;
+  const [dataset = '', table = ''] = historyTable.split('.');
   try {
-    await table.insert(rows.map((row) => ({ ...row, fetched_at: row.fetched_at.toISOString() })));
+    await new BigQuery()
+      .dataset(dataset)
+      .table(table)
+      .insert(rows.map((row) => ({ ...row, fetched_at: row.fetched_at.toISOString() })));
   } catch (error) {
     log(Severity.Warning, error instanceof Error ? error.message : String(error), {
       event: 'history_write_failed',

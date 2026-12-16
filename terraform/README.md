@@ -123,7 +123,7 @@ Artifact Registry keeps mutable tags with three cleanup policies: untagged versi
 
 ## Environments
 
-Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for PostgreSQL instance and database, IAM database users for the two workloads and for the owner's Google account, the API service, refresh job, scheduler, runtime identities, App Check signer, Apple Maps secret, Firebase registration, monitoring alerts, and a monthly $25 budget.
+Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for PostgreSQL instance and database, IAM database users for the two workloads and for the owner's Google account, the API service, refresh service, scheduler, runtime identities, App Check signer, Apple Maps secret, Firebase registration, monitoring alerts, and a monthly $25 budget.
 
 | Setting | dev | prod |
 | --- | --- | --- |
@@ -164,15 +164,15 @@ terraform/scripts/apply.sh github
 
 No follow-up ops apply is needed after creating the Firebase apps. Each root exports region, the refresh interval, and the stale threshold, plus the API, refresh, and smoke service accounts, the scheduler job name, the Apple Maps secret id, and the database connection name, name, and IAM users.
 
-The refresh scheduler always runs. The first successful scheduled run after deploying the refresh image writes the initial snapshot. It runs every five minutes in dev and every minute in prod under the compatibility name `station-refresh-every-minute`. Terraform ignores image, client, and client-version changes so GitHub Actions can change images independently; every other service setting comes from Terraform, so a deployment leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated.
+The refresh scheduler always runs. The first successful scheduled call after deploying the refresh image writes the initial snapshot. It calls `POST /` on `chidock-refresh` every five minutes in dev and every minute in prod under the compatibility name `station-refresh-every-minute`. Terraform ignores image, client, and client-version changes so GitHub Actions can change images independently; every other service setting comes from Terraform, so a deployment leaves no drift. The API always sets `APP_CHECK_ENFORCED=true`; its public invocation permission lets mobile clients reach App Check authentication, and `/health` stays unauthenticated. The refresh service allows only internal traffic, and only the scheduler's identity may invoke it.
 
 Cloud Run platform request logs for `chidock-api` are excluded because their request URLs can contain sensitive query parameters. Application logs remain enabled and use sanitized route patterns. Apply Terraform after merging the final PR so this exclusion exists before real API traffic.
 
 Each environment manages one Apple Maps secret version through Terraform, even while `maps_provider="fake"` (the fake API does not read the key). Set the required `apple_maps_private_key_file` to a local file path, for example `../../secrets/AuthKey_YOURKEYID.p8`, relative to the environment root, in the ignored environment tfvars. The module reads the file directly into `secret_data_wo`, keeping the payload out of Terraform plan/state. A SHA-256 fingerprint in a singleton built-in `terraform_data` resource detects changed contents automatically and triggers secret-version replacement; no count or rotation counter is required. The API revision always references the immutable managed version, keeping its Key ID and private key paired during rotation. Old versions are retained for rollback. The secret, its version, and its accessor live in `terraform/modules/secrets`. Follow the [Apple Maps runbook](../docs/runbooks/apple-maps.md) for the human apply, dev-before-prod verification, rotation, and recovery. Store only the file path in tfvars, never the private-key contents. Keep the file available for future Terraform operations and leave Terraform/provider debug logging disabled.
 
-The refresh-failure alert fires for more than two failed executions within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
+The refresh-failure alert fires for more than two failed refresh requests within 20 minutes in dev or 5 minutes in prod. The stale-data alert watches for 15 minutes without a `snapshot_written` event in dev or 5 minutes in prod; it requires prior metric data, so an environment that has never refreshed stays quiet. Both alerts and the budget use the configured email channel; budget alerts also retain the default billing recipients. Budgets send notifications and do not stop spending.
 
-Slower scheduled dev refreshes reduce job executions and database writes. History grows only when station counts or flags change. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval.
+Slower scheduled dev refreshes reduce refresh requests and database writes. History grows only when station counts or flags change. The reusable module supports intervals of 1, 5, or 10 minutes and validates that stale/failure windows accommodate the selected interval.
 
 ### Cloud SQL schema
 
@@ -248,7 +248,7 @@ Image builds, dev deployment, dev verification, and prod promotion run in GitHub
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. |
-| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, updates the refresh job image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
+| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, deploys the refresh service image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
 
 Smoke and dev e2e use the existing snapshot and require station data no more than ten minutes old. If the first deployment against an empty database reaches smoke before the scheduler has populated it, wait for the first successful scheduled refresh and rerun the workflow.
 
@@ -292,7 +292,7 @@ Review the plan. It should replace the production `v*` rule with the `main` bran
 ### Human deployment verification
 
 1. Watch the dev run for the first merge that contains these workflows. Confirm smoke and e2e pass, then confirm both images carry the `verified` tag. Rerun that run and confirm the tags moved to the rerun's images.
-2. Follow the **Deploy to production** link in the dev summary and choose **Run workflow** on `main`. Confirm the candidate and refresh job run the `verified` digests and smoke passes before traffic moves.
+2. Follow the **Deploy to production** link in the dev summary and choose **Run workflow** on `main`. Confirm the candidate and the refresh service run the `verified` digests and smoke passes before traffic moves.
 3. Run `terraform/scripts/verify-env.sh dev` and `terraform/scripts/verify-env.sh prod`. Record run IDs, digests, and no-change plans in EP-15.
 
 ```sh
@@ -304,7 +304,7 @@ gcloud artifacts docker images list "$(terraform -chdir=terraform/ops output -ra
 The scheduler always runs; Terraform has no switch for it. After an environment's first successful deployment, run `terraform/scripts/verify-env.sh <env>` after one interval plus two minutes. To test the dev stale-data alert, note the last `snapshot_written` log time, pause the scheduler, and wait for the **Station data stale** email about 15–20 minutes after that write; then apply dev again to restore the schedule.
 
 ```sh
-gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="station-refresh" AND jsonPayload.event="snapshot_written"' \
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="chidock-refresh" AND jsonPayload.event="snapshot_written"' \
   --project="$ROLL_PROJECT" --freshness=1h --limit=1 --format='value(timestamp)'
 gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 --project="$ROLL_PROJECT"
 ```
@@ -316,13 +316,13 @@ gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 
 | Check | Passes when | dev | prod |
 | --- | --- | --- | --- |
 | `scheduler` | the job named by `scheduler_job_name` is `ENABLED` with cron `*/<interval> * * * *` | `*/5 * * * *` | `*/1 * * * *` |
-| `execution` | the most recently finished of the newest five `station-refresh` executions succeeded less than interval + 2 minutes ago; running executions are skipped | < 7 min | < 3 min |
+| `refresh` | the newest `snapshot_written` log from `chidock-refresh` is less than interval + 2 minutes old | < 7 min | < 3 min |
 | `database` | `gcloud sql instances describe` reports `RUNNABLE` | same | same |
 | `smoke` | `pnpm --filter @chidock/api smoke` passes with App Check required, signing through your ADC as that environment's `appcheck-smoke` | same | same |
 
-Future execution timestamps fail. The stale alert threshold must exceed the refresh interval (dev uses 900 seconds, prod 300).
+Future refresh timestamps fail. The stale alert threshold must exceed the refresh interval (dev uses 900 seconds, prod 300).
 
-Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Run, and Cloud SQL in the environment project. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator on that account. The owner receives it through Terraform. If smoke fails with `FAIL app-check-token`, check that your ADC belongs to the configured owner and the environment root is applied.
+Credentials: your `gcloud auth login` user needs read access to Cloud Scheduler, Cloud Logging, Cloud Run, and Cloud SQL in the environment project. The project owner already has log access. The smoke check impersonates the environment's `appcheck-smoke` account through your ADC, so your ADC principal also needs Token Creator on that account. The owner receives it through Terraform. If smoke fails with `FAIL app-check-token`, check that your ADC belongs to the configured owner and the environment root is applied.
 
 The script's own credential-free tests also run in CI: `bash terraform/scripts/test-verify-env.sh`.
 
@@ -344,16 +344,17 @@ done
 
 Production always deploys the latest `verified` images, so rolling back uses the manual commands below. The previous digests are in the earlier production run's step logs and in `gcloud run revisions list`.
 
-If prod's smoke check fails, prod's traffic stays on the previous revision, but `station-refresh` already runs the new image; restore it with the manual commands below. Dev deploys with traffic, so a failed dev check leaves dev serving the new revision; the `verified` tags stay on the last images that passed, so prod is unaffected. Merge a fix, or roll dev back by hand. To undo a deployment by hand, find the previous revision and the previous commit's images:
+If prod's smoke check fails, prod's API traffic stays on the previous revision, but `chidock-refresh` already serves the new image; pin the previous refresh revision with the command below. Dev deploys with traffic, so a failed dev check leaves dev serving the new revision; the `verified` tags stay on the last images that passed, so prod is unaffected. Merge a fix, or roll dev back by hand. To undo a deployment by hand, find the previous revisions:
 
 ```sh
 ROLL_PROJECT=$(terraform -chdir=terraform/prod output -raw project_id)   # or terraform/dev
 gcloud run revisions list --service=chidock-api --region=us-central1 --project="$ROLL_PROJECT" --limit=5
+gcloud run revisions list --service=chidock-refresh --region=us-central1 --project="$ROLL_PROJECT" --limit=5
 gcloud run services update-traffic chidock-api --to-revisions=<previous-revision>=100 --region=us-central1 --project="$ROLL_PROJECT"
-gcloud run jobs update station-refresh --image=<previous-refresh-digest-ref> --region=us-central1 --project="$ROLL_PROJECT" --quiet
+gcloud run services update-traffic chidock-refresh --to-revisions=<previous>=100 --region=us-central1 --project="$ROLL_PROJECT"
 ```
 
-The next successful deployment's `--to-latest` releases the traffic pin. A previous refresh image can be restored only while the registry still holds it. Then run `terraform/scripts/verify-env.sh <env>`.
+The next successful deployment's `--to-latest` releases both traffic pins. A previous refresh image can be restored only while the registry still holds it. Then run `terraform/scripts/verify-env.sh <env>`.
 
 **Retry.** Rerun the failed `deploy-dev` or `promote-prod` run (`gh run rerun <run-id>`). A dev rerun builds, pushes, and deploys again, and moves `verified` only if every check passes; a prod rerun deploys whatever `verified` points to.
 
@@ -375,4 +376,5 @@ Never paste or log access tokens, OAuth tokens, or credential files while debugg
 - **Firebase App Check signing errors:** verification impersonates the account in `SMOKE_SERVICE_ACCOUNT`, which must be the environment's `appcheck-smoke` account. An ops account fails with `app-check/permission-denied`. Check that the environment root is applied, so the signer exists with `roles/firebaseappcheck.admin` and Token Creator for the deployer and for itself. Never add a service-account private key as a workaround.
 - **`verify-env.sh` prints `FAIL config`:** an output could not be read or is invalid. Initialize the named root, confirm your login can read the state bucket, and check that the environment exports `refresh_interval_minutes` and `snapshot_stale_after_seconds`. No Google checks run until the configuration is valid.
 - **`FAIL app-check-token` locally but not in a deployment:** your ADC principal cannot impersonate the environment's `appcheck-smoke` account. See Verify; do not grant it by hand or skip smoke.
-- **`FAIL execution` right after a deployment:** the newest finished execution failed. Wait one refresh interval plus two minutes for a scheduled success and run the script again; if it persists, inspect `gcloud run jobs executions list --job=station-refresh`.
+- **`FAIL refresh` right after a deployment:** no fresh `snapshot_written` log has arrived. Wait one refresh interval plus two minutes and run the script again. If it persists, open `chidock-refresh` logs for `refresh_failed` and its message, and check the scheduler job's last result. `PERMISSION_DENIED` or `403` means the invoker binding or the OIDC audience (the service URL, with no path) is wrong. `404` means the scheduler target is not the service URL followed by `/`, or the internal-only ingress is wrong.
+- **`Error 400` updating `Station data stale` ("does not specify a valid combination of metric and monitored resource descriptors"):** the `snapshot_written` metric has not yet counted a log from the resource type in the filter. Deploy the refresh service, wait until `verify-env.sh` passes, and rerun the apply.

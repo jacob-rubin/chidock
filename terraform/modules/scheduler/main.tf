@@ -5,7 +5,7 @@ resource "google_cloud_scheduler_job" "refresh" {
   schedule         = "*/${var.interval_minutes} * * * *"
   time_zone        = "America/Chicago"
   paused           = false
-  attempt_deadline = "30s"
+  attempt_deadline = "60s"
 
   retry_config {
     retry_count = 0
@@ -13,11 +13,11 @@ resource "google_cloud_scheduler_job" "refresh" {
 
   http_target {
     http_method = "POST"
-    uri         = "https://run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/${var.job_name}:run"
+    uri         = "${var.target_url}/"
 
-    oauth_token {
+    oidc_token {
       service_account_email = var.service_account_email
-      scope                 = "https://www.googleapis.com/auth/cloud-platform"
+      audience              = var.target_url
     }
   }
 }

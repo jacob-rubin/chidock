@@ -4,7 +4,7 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "Scheduler and job region."
+  description = "Scheduler and refresh service region."
   type        = string
 }
 
@@ -13,12 +13,12 @@ variable "interval_minutes" {
   type        = number
 }
 
-variable "job_name" {
-  description = "Cloud Run job to execute."
+variable "target_url" {
+  description = "Refresh service URL, with no trailing slash."
   type        = string
 }
 
 variable "service_account_email" {
-  description = "Identity whose OAuth token calls the Cloud Run Admin API."
+  description = "Identity whose OIDC token calls the refresh service."
   type        = string
 }

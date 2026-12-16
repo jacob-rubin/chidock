@@ -22,6 +22,6 @@ Never commit secrets, `.env` files, Terraform state, or `*.tfvars` files with re
 
 ## Service boundaries
 
-The API service only reads the database and never calls Divvy; only the refresh job writes station data or calls Divvy. See [ARCHITECTURE.md](../ARCHITECTURE.md).
+The API service only reads the database and never calls Divvy; only the refresh service writes station data or calls Divvy. See [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 Deployment identities follow the same boundary: the GitHub Actions deployers have no database access and never call Divvy.

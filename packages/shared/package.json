@@ -23,6 +23,11 @@
       "@chidock/source": "./src/db.ts",
       "types": "./dist/db.d.ts",
       "default": "./dist/db.js"
+    },
+    "./log": {
+      "@chidock/source": "./src/log.ts",
+      "types": "./dist/log.d.ts",
+      "default": "./dist/log.js"
     }
   },
   "files": [

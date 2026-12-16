@@ -15,6 +15,8 @@ export default defineConfig({
   test: {
     include: ['test/integration/**/*.int.test.ts'],
     environment: 'node',
+    unstubEnvs: true,
+    unstubGlobals: true,
     testTimeout: 30000,
     hookTimeout: 30000,
   },

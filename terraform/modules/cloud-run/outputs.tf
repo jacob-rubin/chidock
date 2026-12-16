@@ -13,15 +13,20 @@ output "api" {
   }
 }
 
-output "refresh_job_name" {
-  description = "Refresh job name."
-  value       = google_cloud_run_v2_job.refresh.name
+output "refresh_name" {
+  description = "Refresh service name."
+  value       = google_cloud_run_v2_service.refresh.name
+}
+
+output "refresh_url" {
+  description = "Refresh service URL, with no trailing slash."
+  value       = google_cloud_run_v2_service.refresh.uri
 }
 
 output "invokers" {
-  description = "Run invoker member for the API service and the refresh job."
+  description = "Run invoker member for the API service and the refresh service."
   value = {
-    api         = google_cloud_run_v2_service_iam_member.public.member
-    refresh_job = google_cloud_run_v2_job_iam_member.scheduler.member
+    api     = google_cloud_run_v2_service_iam_member.public.member
+    refresh = google_cloud_run_v2_service_iam_member.refresh_invoker.member
   }
 }

@@ -34,8 +34,9 @@ run "routes_alerts_to_email" {
 run "detects_failed_refreshes" {
   assert {
     condition = (
-      google_monitoring_alert_policy.refresh_failed.display_name == "Refresh job failing" &&
-      try(one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).filter == "resource.type = \"cloud_run_job\" AND resource.labels.job_name = \"station-refresh\" AND metric.type = \"run.googleapis.com/job/completed_execution_count\" AND metric.labels.result = \"failed\"" &&
+      google_monitoring_alert_policy.refresh_failed.display_name == "Refresh failing" &&
+      one(google_monitoring_alert_policy.refresh_failed.conditions).display_name == "More than two failed refresh requests in 5 minutes" &&
+      try(one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).filter == "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"chidock-refresh\" AND metric.type = \"run.googleapis.com/request_count\" AND metric.labels.response_code_class = \"5xx\"" &&
         one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).comparison == "COMPARISON_GT" &&
         one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).threshold_value == 2 &&
         one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).duration == "0s" &&
@@ -43,7 +44,7 @@ run "detects_failed_refreshes" {
       one(one(one(google_monitoring_alert_policy.refresh_failed.conditions).condition_threshold).aggregations).cross_series_reducer == "REDUCE_SUM", false) &&
       output.windows.refresh_failed == "300s"
     )
-    error_message = "Alert when more than two refresh executions fail within the window."
+    error_message = "Alert when more than two refresh requests fail within the window."
   }
 }
 
@@ -51,16 +52,16 @@ run "detects_absent_snapshot_writes" {
   assert {
     condition = (
       google_logging_metric.snapshot_written.name == "snapshot_written" &&
-      google_logging_metric.snapshot_written.filter == "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"station-refresh\" AND jsonPayload.event=\"snapshot_written\"" &&
+      google_logging_metric.snapshot_written.filter == "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"chidock-refresh\" AND jsonPayload.event=\"snapshot_written\"" &&
       try(one(google_logging_metric.snapshot_written.metric_descriptor).metric_kind == "DELTA" &&
       one(google_logging_metric.snapshot_written.metric_descriptor).value_type == "INT64", false)
     )
-    error_message = "Count only successful station-refresh snapshot writes."
+    error_message = "Count only successful chidock-refresh snapshot writes."
   }
   assert {
     condition = (
       google_monitoring_alert_policy.station_stale.display_name == "Station data stale" &&
-      try(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).filter == "metric.type = \"logging.googleapis.com/user/snapshot_written\" AND resource.type = \"cloud_run_job\"" &&
+      try(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).filter == "metric.type = \"logging.googleapis.com/user/snapshot_written\" AND resource.type = \"cloud_run_revision\"" &&
         one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).alignment_period == "60s" &&
       one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).per_series_aligner == "ALIGN_SUM", false) &&
       output.windows.station_stale == "300s"

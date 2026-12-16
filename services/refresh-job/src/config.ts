@@ -1,15 +1,13 @@
 import { loadDatabaseSettings, type DatabaseSettings } from '@chidock/shared/db';
 import { z } from 'zod';
 
-import { RefreshError, RefreshReason } from './errors.js';
-
 export const DEFAULT_STATION_INFORMATION_URL =
   'https://gbfs.lyft.com/gbfs/2.3/chi/en/station_information.json';
 export const DEFAULT_STATION_STATUS_URL =
   'https://gbfs.lyft.com/gbfs/2.3/chi/en/station_status.json';
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
-export interface JobConfig {
+export interface RefreshConfig {
   database: DatabaseSettings;
   stationInformationUrl: string;
   stationStatusUrl: string;
@@ -29,25 +27,21 @@ const EnvSchema = z.object({
     .optional(),
 });
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): JobConfig {
-  const parsed = EnvSchema.safeParse(env);
+export function loadConfig(): RefreshConfig {
+  const parsed = EnvSchema.safeParse(process.env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
-    throw new RefreshError(
-      RefreshReason.InvalidConfig,
-      `invalid configuration: ${problems.join('; ')}`,
-    );
+    throw new Error(`invalid configuration: ${problems.join('; ')}`);
   }
   try {
     return {
-      database: loadDatabaseSettings(env),
+      database: loadDatabaseSettings(),
       stationInformationUrl: parsed.data.GBFS_STATION_INFORMATION_URL,
       stationStatusUrl: parsed.data.GBFS_STATION_STATUS_URL,
       fetchTimeoutMs: parsed.data.FETCH_TIMEOUT_MS ?? DEFAULT_FETCH_TIMEOUT_MS,
     };
   } catch (error) {
-    throw new RefreshError(
-      RefreshReason.InvalidConfig,
+    throw new Error(
       `invalid configuration: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );

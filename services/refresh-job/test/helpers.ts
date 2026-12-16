@@ -1,16 +1,21 @@
-import type { Snapshot } from '@chidock/shared';
 import { sampleStationInformationFeed, sampleStationStatusFeed } from '@chidock/shared/testing';
+import { vi } from 'vitest';
 
 import { DatabaseAuth } from '@chidock/shared/db';
 
-import type { JobConfig } from '../src/config.js';
-import type { FetchImpl } from '../src/fetchFeeds.js';
-import type { SnapshotWriter } from '../src/writers/types.js';
+import type { RefreshConfig } from '../src/config.js';
 
 export const INFO_URL = 'https://feeds.test/station_information.json';
 export const STATUS_URL = 'https://feeds.test/station_status.json';
 
-export const TEST_CONFIG: JobConfig = {
+/** Feed URLs for stubFetch and a database that refuses connections, so a write fails fast. */
+export const TEST_ENV = {
+  DATABASE_URL: 'postgres://chidock_refresh:dev@127.0.0.1:9/chidock',
+  GBFS_STATION_INFORMATION_URL: INFO_URL,
+  GBFS_STATION_STATUS_URL: STATUS_URL,
+};
+
+export const TEST_CONFIG: RefreshConfig = {
   database: { auth: DatabaseAuth.Password, connectionString: 'postgres://localhost/chidock' },
   stationInformationUrl: INFO_URL,
   stationStatusUrl: STATUS_URL,
@@ -20,18 +25,16 @@ export const TEST_CONFIG: JobConfig = {
 /** What a fake feed URL answers: a JSON value, a raw response, or an error to reject with. */
 export type FeedReply = { json: unknown } | { response: () => Response } | { reject: unknown };
 
-export interface FakeFetch {
-  fetchImpl: FetchImpl;
-  calls: { url: string; init: RequestInit | undefined }[];
-}
+export type FetchCall = { url: string; init: RequestInit | undefined };
 
-export function fakeFetch(replies: { info?: FeedReply; status?: FeedReply } = {}): FakeFetch {
+/** Replaces the global fetch with fake feed replies and returns the calls it receives. */
+export function stubFetch(replies: { info?: FeedReply; status?: FeedReply } = {}): FetchCall[] {
   const byUrl = new Map<string, FeedReply>([
     [INFO_URL, replies.info ?? { json: sampleStationInformationFeed }],
     [STATUS_URL, replies.status ?? { json: sampleStationStatusFeed }],
   ]);
-  const calls: FakeFetch['calls'] = [];
-  const fetchImpl: FetchImpl = async (input, init) => {
+  const calls: FetchCall[] = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input);
     calls.push({ url, init });
     const reply = byUrl.get(url);
@@ -40,27 +43,25 @@ export function fakeFetch(replies: { info?: FeedReply; status?: FeedReply } = {}
     if ('response' in reply) return reply.response();
     return Response.json(reply.json);
   };
-  return { fetchImpl, calls };
+  vi.stubGlobal('fetch', fakeFetch);
+  return calls;
 }
 
-export interface RecordingWriter extends SnapshotWriter {
-  written: Snapshot[];
-  closed: number;
-}
+const REFRESH_ENV_KEYS = [
+  'DATABASE_URL',
+  'DATABASE_INSTANCE',
+  'DATABASE_USER',
+  'DATABASE_NAME',
+  'K_SERVICE',
+  'CLOUD_RUN_JOB',
+  'GBFS_STATION_INFORMATION_URL',
+  'GBFS_STATION_STATUS_URL',
+  'FETCH_TIMEOUT_MS',
+];
 
-export function recordingWriter(options: { failWith?: Error } = {}): RecordingWriter {
-  const writer: RecordingWriter = {
-    written: [],
-    closed: 0,
-    async write(snapshot) {
-      if (options.failWith) throw options.failWith;
-      writer.written.push(snapshot);
-    },
-    async close() {
-      writer.closed += 1;
-    },
-  };
-  return writer;
+/** Sets exactly these refresh settings in process.env, clearing any the shell provides. */
+export function stubEnv(env: Record<string, string | undefined>): void {
+  for (const key of REFRESH_ENV_KEYS) vi.stubEnv(key, env[key]);
 }
 
 export async function captureRejection(promise: Promise<unknown>): Promise<unknown> {
@@ -70,4 +71,22 @@ export async function captureRejection(promise: Promise<unknown>): Promise<unkno
     return error;
   }
   throw new Error('expected the promise to reject');
+}
+
+/** Captures process.stdout until restore() and parses each JSON line. */
+export function captureStdout() {
+  let raw = '';
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+    raw += String(chunk);
+    return true;
+  });
+  return {
+    get lines(): Record<string, unknown>[] {
+      return raw
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    },
+    restore: () => spy.mockRestore(),
+  };
 }

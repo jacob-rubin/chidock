@@ -35,7 +35,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-14](EP-14-review-and-cleanup.md) | Backend review, cleanup, and final acceptance | EP-05, EP-06, EP-07, EP-08, EP-11, EP-12, EP-13 | This plan only during review; afterwards, the files named by owner-accepted findings | Y | done |
 | [EP-15](EP-15-github-actions-delivery.md) | GitHub Actions delivery | EP-13 (merged implementation; its live cutover is superseded), EP-14 | `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (removed), API smoke scripts and `services/api/package.json`, `terraform/ops/**`, the artifact-registry, workload-identity, cloud-build, cloud-deploy, and storage modules, `terraform/dev/**`, `terraform/prod/**`, `terraform/github/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md` | Y | in progress (manual promotion implemented; live adoption pending) |
 | [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | in progress (single-release implementation; Docker replaces Java for integration tests) |
-| [EP-17](EP-17-refresh-service.md) | Refresh as a Cloud Run service | EP-16 | `services/refresh-job/**`, the cloud-run, scheduler, monitoring, and environment modules, `terraform/tests/**`, `terraform/scripts/verify-env.sh` and its test; the refresh step in both deploy workflows and refresh wording in the docs | Y | not started |
+| [EP-17](EP-17-refresh-service.md) | Refresh as a Cloud Run service | EP-16 | `services/refresh-job/**`, the cloud-run, scheduler, monitoring, and environment modules, `terraform/tests/**`, `terraform/scripts/verify-env.sh` and its test; the refresh step in both deploy workflows and refresh wording in the docs | Y | in progress (service implemented; apply, verify, and the one-day cost check remain) |
 
 ## Dependencies
 
@@ -105,6 +105,12 @@ EP-12 can start as soon as EP-11's pull request merges, but its deployed suite r
 ## Refresh service plan added — 2026-12-13
 
 The owner asked to replace the Cloud Run refresh job with a Cloud Run service to cut cost. Jobs bill each run for at least one minute. Measured dev refreshes take 0.5–1.2 seconds, so prod's every-minute job costs about $44 a month and dev's about $10. EP-17 runs the same refresh code behind a private `POST /refresh` endpoint that Cloud Scheduler calls with an identity token. The service uses request-based billing, a single instance, and internal ingress. `verify-env.sh` and the alerts move from job executions to the service's logs and request metrics, and the deploy workflows swap the service's image instead of the job's. The plan is written against `main` at `8426c22`. This revision adds the plan, its index row, and the diagram edge, and changes no other plan's status.
+
+## Refresh service implementation — 2026-12-14
+
+The refresh code, Terraform, workflows, and documents are implemented. The index row is `in progress` because a person still applies dev and prod, deletes the protected prod job, promotes, verifies both environments, and records one day of billable instance time. No other plan's status changes.
+
+Before merge, the owner asked to simplify the refresh service. It now answers only `POST /` through Google's Functions Framework, writes each snapshot in one SQL statement that returns the changed stations, and logs one line per run with a changed-station count. EP-18 rebases onto that statement for its BigQuery history.
 
 ## Delivery and storage plans added — 2026-12-06
 

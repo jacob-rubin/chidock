@@ -2,7 +2,7 @@
 
 The Divvy APIs ChiDock calls, with live-verified requests and responses. Companion to [ARCHITECTURE.md](ARCHITECTURE.md) and [PRODUCT_SPEC.md](PRODUCT_SPEC.md).
 
-ChiDock uses exactly two Divvy endpoints, both GBFS (General Bikeshare Feed Specification) station feeds. Only the **station refresh job** calls them (every minute, from Cloud Run). The API service and the app never call Divvy; Divvy is never on the request path.
+ChiDock uses exactly two Divvy endpoints, both GBFS (General Bikeshare Feed Specification) station feeds. Only the **station refresh service** calls them (every minute in prod and every five minutes in dev, from Cloud Run). The API service and the app never call Divvy; Divvy is never on the request path.
 
 - Public `GET` endpoints: no authentication, API key, query parameters, or request body.
 - Feed version: GBFS **`2.3`**, hosted by Lyft (Divvy's operator) for the Chicago system (`chi`). This is the newest version Divvy publishes, and the only one ChiDock accepts ([TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) TD-21). The shared parsers reject any feed whose `version` is not exactly `"2.3"`.
@@ -208,7 +208,7 @@ The 1.1-only fields `legacy_id` and `eightd_has_available_keys` are not in 2.3.
 }
 ```
 
-## 4. How the refresh job uses them
+## 4. How the refresh service uses them
 
 Each run fetches both feeds, joins them by `station_id`, and writes one compact record per station to `stations/latest` (and a timestamped copy to `snapshots/*`). See [ARCHITECTURE.md](ARCHITECTURE.md) §4 and §6.
 
@@ -223,9 +223,9 @@ Each run fetches both feeds, joins them by `station_id`, and writes one compact 
 | docks | `station_status.num_docks_available` |
 | renting, returning | `station_status.is_renting`, `is_returning` (convert 0/1 to booleans) |
 | lastReported | `station_status.last_reported` |
-| fetchedAt | Job's fetch time, stamped on the whole snapshot |
+| fetchedAt | The service's fetch time, stamped on the whole snapshot |
 
-Observed size: **436,607 bytes** (about 437 KB) for all 2,074 stations in the capture. The refresh job writes these records in one batch to PostgreSQL.
+Observed size: **436,607 bytes** (about 437 KB) for all 2,074 stations in the capture. The refresh service writes these records in one batch to PostgreSQL.
 
 ## 5. Observed data quirks
 

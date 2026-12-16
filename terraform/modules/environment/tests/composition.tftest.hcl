@@ -126,7 +126,7 @@ run "grants_only_the_required_environment_roles" {
       owner_cloudsql_client          = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "user:jacob.rubin18@gmail.com" }
       owner_cloudsql_instance_user   = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "user:jacob.rubin18@gmail.com" }
     }
-    error_message = "Only the API, the refresh job, and jacob.rubin18@gmail.com can connect as IAM database users."
+    error_message = "Only the API, the refresh service, and jacob.rubin18@gmail.com can connect as IAM database users."
   }
   assert {
     condition = {
@@ -185,8 +185,8 @@ run "scopes_runtime_access" {
     error_message = "Only the API reads the Apple Maps secret."
   }
   assert {
-    condition     = module.cloud_run.invokers == { api = "allUsers", refresh_job = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com" }
-    error_message = "Anyone may invoke the API (App Check gates it); only the scheduler runs the refresh job."
+    condition     = module.cloud_run.invokers == { api = "allUsers", refresh = "serviceAccount:chidock-scheduler@chidock-dev-abcd.iam.gserviceaccount.com" }
+    error_message = "Anyone may invoke the API (App Check gates it); only the scheduler invokes the refresh service."
   }
 }
 

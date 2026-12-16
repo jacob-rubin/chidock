@@ -18,5 +18,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     exclude: ['test/integration/**', '**/node_modules/**'],
     environment: 'node',
+    unstubEnvs: true,
+    unstubGlobals: true,
   },
 });

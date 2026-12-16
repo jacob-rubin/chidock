@@ -105,13 +105,13 @@ module "cloud_run" {
     env             = local.api_env
   }
 
-  refresh_job = {
+  refresh = {
     service_account = local.accounts["refresh"]
-    image           = var.job_placeholder_image
+    image           = var.refresh_placeholder_image
     env             = local.refresh_env
   }
 
-  refresh_job_invoker = "serviceAccount:${local.accounts["scheduler"]}"
+  refresh_invoker = "serviceAccount:${local.accounts["scheduler"]}"
 
   depends_on = [
     module.apis,
@@ -139,7 +139,7 @@ module "scheduler" {
   project_id            = var.project_id
   region                = var.region
   interval_minutes      = var.refresh_interval_minutes
-  job_name              = module.cloud_run.refresh_job_name
+  target_url            = module.cloud_run.refresh_url
   service_account_email = local.accounts["scheduler"]
 
   depends_on = [module.apis, module.cloud_run]

@@ -5,6 +5,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '../geo/constants';
 import { OriginKind, useJourney, type JourneyEndpoint } from '../journey/journey';
+import { openResults } from '../journey/openResults';
 import { LocationPermission, useLocationPermission } from '../location/permission';
 import { useCurrentPosition } from '../location/position';
 import { ROW_PADDING, SettingsSection } from '../settings/SettingsSection';
@@ -83,7 +84,7 @@ export function PlanScreen() {
     const destination = next[PlanField.To].endpoint;
     if (purpose === PlanPurpose.Ride && origin && destination) {
       setRequest({ origin: { kind: OriginKind.Place, ...origin }, destination, commuteId: null });
-      router.navigate('/results');
+      openResults();
     }
   };
 

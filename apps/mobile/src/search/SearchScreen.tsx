@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '../geo/constants';
 import { currentLocationOrigin, useJourney, type JourneyEndpoint } from '../journey/journey';
+import { openResults } from '../journey/openResults';
 import { useCurrentPosition } from '../location/position';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SheetBackground } from '../settings/SheetBackground';
@@ -38,7 +39,7 @@ export function SearchScreen() {
       return;
     }
     setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });
-    router.navigate('/results');
+    openResults();
   };
 
   return (

@@ -6,6 +6,7 @@ import { useApi } from '../../src/api/ApiProvider';
 import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
 import type { Place } from '../../src/api/types';
 import { OriginKind, useJourney } from '../../src/journey/journey';
+import { openResults } from '../../src/journey/openResults';
 import { LocationBinder } from '../../src/location/LocationBinder';
 import { resetLocationPermission } from '../../src/location/permission';
 import { resetCurrentPosition } from '../../src/location/position';
@@ -16,7 +17,8 @@ import type { Commute } from '../../src/storage/types';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
+jest.mock('../../src/journey/openResults', () => ({ openResults: jest.fn() }));
 jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
@@ -220,7 +222,7 @@ test('choosing a place starts a journey from the current location', async () => 
     },
     commuteId: null,
   });
-  expect(router.navigate).toHaveBeenCalledWith('/results');
+  expect(openResults).toHaveBeenCalledTimes(1);
 });
 
 test('choosing a saved place uses its label and detail', async () => {
@@ -229,5 +231,5 @@ test('choosing a saved place uses its label and detail', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
 
   expect(useJourney.getState().request?.destination).toEqual(homeToWork.destination);
-  expect(router.navigate).toHaveBeenCalledWith('/results');
+  expect(openResults).toHaveBeenCalledTimes(1);
 });

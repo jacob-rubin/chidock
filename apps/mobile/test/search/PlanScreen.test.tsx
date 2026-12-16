@@ -6,6 +6,7 @@ import { Linking } from 'react-native';
 import { useApi } from '../../src/api/ApiProvider';
 import type { Place } from '../../src/api/types';
 import { OriginKind, useJourney } from '../../src/journey/journey';
+import { openResults } from '../../src/journey/openResults';
 import { LocationBinder } from '../../src/location/LocationBinder';
 import { resetLocationPermission } from '../../src/location/permission';
 import { resetCurrentPosition } from '../../src/location/position';
@@ -18,9 +19,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), navigate: jest.fn() },
+  router: { back: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
+jest.mock('../../src/journey/openResults', () => ({ openResults: jest.fn() }));
 jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const home = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
@@ -168,7 +170,7 @@ describe('Plan a ride', () => {
     await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
     await fireEvent.press(screen.getByRole('button', { name: 'Union Station' }));
     expect(fromField()).toHaveProp('value', 'Union Station');
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(openResults).not.toHaveBeenCalled();
 
     // Nothing focused and From is set, so the saved place fills To.
     await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
@@ -184,7 +186,7 @@ describe('Plan a ride', () => {
       destination: work,
       commuteId: null,
     });
-    expect(router.navigate).toHaveBeenCalledWith('/results');
+    expect(openResults).toHaveBeenCalledTimes(1);
   });
 
   test('a saved place fills From first when nothing is focused', async () => {
@@ -225,7 +227,7 @@ describe('Add commute', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Home' }));
     expect(screen.getByRole('button', { name: 'Save commute' })).toBeDisabled();
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(openResults).not.toHaveBeenCalled();
 
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Work → Home');
     await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));

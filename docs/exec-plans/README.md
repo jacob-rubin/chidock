@@ -36,6 +36,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-15](EP-15-github-actions-delivery.md) | GitHub Actions delivery | EP-13 (merged implementation; its live cutover is superseded), EP-14 | `.github/workflows/**`, `scripts/ci/**`, `deploy/**` (removed), API smoke scripts and `services/api/package.json`, `terraform/ops/**`, the artifact-registry, workload-identity, cloud-build, cloud-deploy, and storage modules, `terraform/dev/**`, `terraform/prod/**`, `terraform/github/**`, `terraform/tests/**`, `terraform/README.md`, `docs/runbooks/apple-maps.md` | Y | in progress (manual promotion implemented; live adoption pending) |
 | [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | in progress (single-release implementation; Docker replaces Java for integration tests) |
 | [EP-17](EP-17-refresh-service.md) | Refresh as a Cloud Run service | EP-16 | `services/refresh-job/**`, the cloud-run, scheduler, monitoring, and environment modules, `terraform/tests/**`, `terraform/scripts/verify-env.sh` and its test; the refresh step in both deploy workflows and refresh wording in the docs | Y | in progress (service implemented; apply, verify, and the one-day cost check remain) |
+| [EP-18](EP-18-bigquery-history.md) | BigQuery station history | EP-17 | `services/refresh-job/**`, `db/**`, the schema integration test, the API station repository and its integration test, the new bigquery module, the environment, cloud-run, and monitoring modules, `terraform/tests/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `terraform/README.md` | Y | not started |
 
 ## Dependencies
 
@@ -59,6 +60,7 @@ flowchart LR
     EP15["EP-15 GitHub Actions delivery"]
     EP16["EP-16 Cloud SQL storage"]
     EP17["EP-17 Refresh service"]
+    EP18["EP-18 BigQuery history"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -91,6 +93,8 @@ flowchart LR
     EP14 --> EP15
     EP15 --> EP16
     EP16 --> EP17
+    EP16 --> EP18
+    EP17 --> EP18
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -100,7 +104,7 @@ flowchart LR
 
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
 
-EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`. EP-15 and then EP-16 run after EP-14, one at a time, because EP-16 owns several paths that EP-15 also edits. EP-17 runs after EP-16.
+EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`. EP-15 and then EP-16 run after EP-14, one at a time, because EP-16 owns several paths that EP-15 also edits. EP-17 runs after EP-16, and EP-18 runs after EP-17 because both own `services/refresh-job/**`.
 
 ## Refresh service plan added — 2026-12-13
 
@@ -111,6 +115,10 @@ The owner asked to replace the Cloud Run refresh job with a Cloud Run service to
 The refresh code, Terraform, workflows, and documents are implemented. The index row is `in progress` because a person still applies dev and prod, deletes the protected prod job, promotes, verifies both environments, and records one day of billable instance time. No other plan's status changes.
 
 Before merge, the owner asked to simplify the refresh service. It now answers only `POST /` through Google's Functions Framework, writes each snapshot in one SQL statement that returns the changed stations, and logs one line per run with a changed-station count. EP-18 rebases onto that statement for its BigQuery history.
+
+## BigQuery history plan added — 2026-12-15
+
+EP-18 moves station history from the Cloud SQL `history` table to the BigQuery table `chidock.history`, which the product spec requires, and orders nearest stations with the GiST `<->` operator. The plan comes from `codex/ep-18-bigquery-history`, where it was first implemented on EP-17's branch before EP-17 was simplified. That code stays on the old branch, and the plan restarts on `codex/ep-18-bigquery-history-v2` from `main`. Its Context and steps must be updated for the simplified refresh service before implementation (EP-18 Decision Log). This revision adds EP-18, its index row, and its diagram edges, and changes no other plan's status.
 
 ## Delivery and storage plans added — 2026-12-06
 

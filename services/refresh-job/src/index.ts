@@ -1,6 +1,6 @@
 import * as functions from '@google-cloud/functions-framework';
+import { Severity, log } from '@chidock/shared/log';
 
-import { Severity, log } from './log.js';
 import { refresh } from './refresh.js';
 
 /** Cloud Scheduler's only call: POST / runs one refresh. The request itself is never logged. */

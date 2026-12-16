@@ -2,10 +2,10 @@ import { performance } from 'node:perf_hooks';
 
 import { mergeFeeds, type MergeStats, type Snapshot } from '@chidock/shared';
 import { createPool } from '@chidock/shared/db';
+import { Severity, log } from '@chidock/shared/log';
 
 import { loadConfig } from './config.js';
 import { fetchFeeds } from './feeds.js';
-import { Severity, log } from './log.js';
 import { writeSnapshot } from './snapshots.js';
 
 /** A run fails when fewer than this share of station_information stations have a status. */

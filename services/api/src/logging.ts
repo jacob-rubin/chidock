@@ -1,18 +1,9 @@
+import { Severity } from '@chidock/shared/log';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 
 import { LogLevel, type ApiConfig } from './config.js';
 
 type LoggerOptions = Exclude<FastifyServerOptions['logger'], boolean | undefined>;
-
-/** Cloud Logging severity names. */
-export enum Severity {
-  Default = 'DEFAULT',
-  Debug = 'DEBUG',
-  Info = 'INFO',
-  Warning = 'WARNING',
-  Error = 'ERROR',
-  Critical = 'CRITICAL',
-}
 
 const SEVERITY: Record<string, Severity> = {
   [LogLevel.Trace]: Severity.Debug,

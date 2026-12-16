@@ -1,9 +1,12 @@
 export enum Severity {
+  Default = 'DEFAULT',
+  Debug = 'DEBUG',
   Info = 'INFO',
+  Warning = 'WARNING',
   Error = 'ERROR',
+  Critical = 'CRITICAL',
 }
 
-/** One JSON line; Cloud Logging reads severity and message from it. */
 export function log(severity: Severity, message: string, fields: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify({ severity, message, ...fields })}\n`);
 }

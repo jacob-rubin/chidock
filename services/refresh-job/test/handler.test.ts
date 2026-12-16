@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/index.js';
 import { refresh } from '../src/refresh.js';
+import { captureStdout } from './helpers.js';
 
 vi.mock('../src/refresh.js', () => ({ refresh: vi.fn() }));
 
 const request = supertest(getTestServer('refresh'));
 
 beforeEach(() => {
-  vi.mocked(refresh).mockReset().mockResolvedValue(true);
+  vi.mocked(refresh).mockReset().mockResolvedValue(undefined);
 });
 
 describe('refresh function', () => {
@@ -21,12 +22,21 @@ describe('refresh function', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('answers 500 with an empty body when the refresh fails', async () => {
-    vi.mocked(refresh).mockResolvedValue(false);
-    const response = await request.post('/');
+  it('answers 500 with an empty body and logs one refresh_failed line when the refresh throws', async () => {
+    vi.mocked(refresh).mockRejectedValue(new Error('station_status returned HTTP 503'));
+    const stdout = captureStdout();
+    let response;
+    try {
+      response = await request.post('/');
+    } finally {
+      stdout.restore();
+    }
     expect(response.status).toBe(500);
     expect(response.text).toBe('');
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(stdout.lines).toEqual([
+      { severity: 'ERROR', message: 'station_status returned HTTP 503', event: 'refresh_failed' },
+    ]);
   });
 
   it('answers 405 with Allow: POST for GET / and does not refresh', async () => {

@@ -24,8 +24,8 @@ async function refreshAndCapture() {
   stubFetch();
   const stdout = captureStdout();
   try {
-    const ok = await refresh();
-    return { ok, lines: stdout.lines };
+    await refresh();
+    return stdout.lines;
   } finally {
     stdout.restore();
   }
@@ -33,9 +33,7 @@ async function refreshAndCapture() {
 
 describe('refresh against PostGIS', () => {
   it('logs one snapshot_written line with the changed-station count', async () => {
-    const first = await refreshAndCapture();
-    expect(first.ok).toBe(true);
-    expect(first.lines).toEqual([
+    expect(await refreshAndCapture()).toEqual([
       {
         severity: 'INFO',
         message: 'snapshot written',
@@ -46,9 +44,9 @@ describe('refresh against PostGIS', () => {
       },
     ]);
 
-    const second = await refreshAndCapture();
-    expect(second.ok).toBe(true);
-    expect(second.lines).toEqual([expect.objectContaining({ stationCount: 6, changedCount: 0 })]);
+    expect(await refreshAndCapture()).toEqual([
+      expect.objectContaining({ stationCount: 6, changedCount: 0 }),
+    ]);
 
     const admin = new pg.Pool({ connectionString: database.adminUrl });
     try {

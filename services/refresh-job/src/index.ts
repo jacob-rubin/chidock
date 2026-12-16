@@ -1,5 +1,6 @@
 import * as functions from '@google-cloud/functions-framework';
 
+import { Severity, log } from './log.js';
 import { refresh } from './refresh.js';
 
 /** Cloud Scheduler's only call: POST / runs one refresh. The request itself is never logged. */
@@ -12,5 +13,16 @@ functions.http('refresh', async (request, response) => {
     response.set('Allow', 'POST').status(405).end();
     return;
   }
-  response.status((await refresh()) ? 204 : 500).end();
+  try {
+    await refresh();
+    response.status(204).end();
+  } catch (error) {
+    log(Severity.Error, error instanceof Error ? error.message : String(error), {
+      event: 'refresh_failed',
+    });
+    response.status(500).end();
+  }
 });
+
+/** `pnpm job:run` starts this file directly for one refresh; a failure goes uncaught and exits nonzero. */
+if (import.meta.main) await refresh();

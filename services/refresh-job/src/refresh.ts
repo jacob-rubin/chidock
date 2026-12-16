@@ -5,20 +5,11 @@ import { createPool } from '@chidock/shared/db';
 
 import { loadConfig } from './config.js';
 import { fetchFeeds } from './feeds.js';
+import { Severity, log } from './log.js';
 import { writeSnapshot } from './snapshots.js';
 
 /** A run fails when fewer than this share of station_information stations have a status. */
 export const MIN_MATCHED_RATIO = 0.5;
-
-enum Severity {
-  Info = 'INFO',
-  Error = 'ERROR',
-}
-
-/** One JSON line; Cloud Logging reads severity and message from it. */
-function log(severity: Severity, message: string, fields: Record<string, unknown>): void {
-  process.stdout.write(`${JSON.stringify({ severity, message, ...fields })}\n`);
-}
 
 /** Throws unless enough stations merged; a bad run must fail before writing so the previous snapshot stays. */
 function checkStationCount(snapshot: Snapshot, stats: MergeStats): void {
@@ -29,34 +20,26 @@ function checkStationCount(snapshot: Snapshot, stats: MergeStats): void {
   }
 }
 
-/** Runs one refresh and logs one line about it; true unless it logged refresh_failed. */
-export async function refresh(): Promise<boolean> {
+/** Runs one refresh and logs snapshot_written; throws if any step fails. */
+export async function refresh(): Promise<void> {
   const started = performance.now();
+  const config = loadConfig();
+  const { info, status } = await fetchFeeds(config);
+  const { snapshot, stats } = mergeFeeds(info, status, new Date());
+  checkStationCount(snapshot, stats);
+
+  const database = await createPool(config.database, { max: 1 });
+  let changed;
   try {
-    const config = loadConfig();
-    const { info, status } = await fetchFeeds(config);
-    const { snapshot, stats } = mergeFeeds(info, status, new Date());
-    checkStationCount(snapshot, stats);
-
-    const database = await createPool(config.database, { max: 1 });
-    let changed;
-    try {
-      changed = await writeSnapshot(database.pool, snapshot);
-    } finally {
-      await database.close().catch(() => undefined);
-    }
-
-    log(Severity.Info, 'snapshot written', {
-      event: 'snapshot_written',
-      stationCount: snapshot.stations.length,
-      changedCount: changed.length,
-      durationMs: Math.round(performance.now() - started),
-    });
-    return true;
-  } catch (error) {
-    log(Severity.Error, error instanceof Error ? error.message : String(error), {
-      event: 'refresh_failed',
-    });
-    return false;
+    changed = await writeSnapshot(database.pool, snapshot);
+  } finally {
+    await database.close().catch(() => undefined);
   }
+
+  log(Severity.Info, 'snapshot written', {
+    event: 'snapshot_written',
+    stationCount: snapshot.stations.length,
+    changedCount: changed.length,
+    durationMs: Math.round(performance.now() - started),
+  });
 }

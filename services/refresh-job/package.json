@@ -8,7 +8,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "start:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/main.ts'",
+    "start:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; node --conditions=@chidock/source --import tsx src/index.ts'",
     "serve:local": "sh -c 'DATABASE_URL=${DATABASE_URL:-postgres://chidock_refresh:dev@localhost:5432/chidock}; export DATABASE_URL; NODE_OPTIONS=\"--conditions=@chidock/source --import tsx\" functions-framework --target=refresh --source=src/index.ts'",
     "start": "functions-framework --target=refresh --source=dist/index.js"
   },

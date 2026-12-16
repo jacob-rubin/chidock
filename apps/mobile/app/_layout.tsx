@@ -28,6 +28,8 @@ const overMap: ScreenOptions = {
 
 const fullScreen: ScreenOptions = { presentation: 'fullScreenModal', animation: 'fade' };
 
+const fitSheet: ScreenOptions = { ...formSheet, sheetAllowedDetents: 'fitToContents' };
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -46,6 +48,7 @@ export default function RootLayout() {
           <Stack.Screen name="plan" options={fullScreen} />
           <Stack.Screen name="settings" options={formSheet} />
           <Stack.Screen name="commute/[id]" options={formSheet} />
+          <Stack.Screen name="save-commute" options={fitSheet} />
         </Stack>
       </ApiProvider>
     </SafeAreaProvider>

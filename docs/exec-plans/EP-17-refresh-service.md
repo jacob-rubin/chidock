@@ -54,6 +54,7 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - The Functions Framework 5.0.5 CLI accepts `--source` (also `FUNCTION_SOURCE`) and imports the file as an ES module because the package has `"type": "module"`. Its catch-all route matches `/`, it answers `/favicon.ico` and `/robots.txt` with `404` itself, and with `NODE_ENV=production` it prints nothing at startup.
 - Without the advisory lock, two identical simultaneous writes collide on the `history` primary key. `ON CONFLICT DO NOTHING` on the history insert lets both succeed with one history row, and the integration test covers it.
 - The shared GBFS parser's errors already name the feed (`station_status feed has unsupported GBFS version 1.1; …`), so the refresh passes them through unchanged.
+- (2026-12-16) The dev apply failed to update `station_stale` with `Error 400: The supplied filter does not specify a valid combination of metric and monitored resource descriptors`. The `snapshot_written` metric has existed since 2026-11-06 and has only counted `cloud_run_job` logs, and `chidock-refresh` still ran the placeholder image, so Monitoring would not accept `resource.type = "cloud_run_revision"`. Dropping the resource type failed too: `must specify a restriction on "resource.type" in the filter`. Evidence: `gcloud logging metrics describe snapshot_written` showed the new filter (updated 2026-12-16 01:18Z), and `gcloud run services describe chidock-refresh` showed `us-docker.pkg.dev/cloudrun/container/hello`.
 
 ## Decision Log
 
@@ -90,6 +91,7 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - Decision: `refresh()` throws on failure and logs only `snapshot_written`. The function in `src/index.ts` wraps the call in a try/catch that logs `refresh_failed` with the error message and answers `500`. `src/main.ts` is gone: `start:local` (and so `pnpm job:run`) runs `src/index.ts`, which calls `refresh()` when `import.meta.main` is true; an uncaught failure exits with code 1 and prints the error and its cause. The Functions Framework imports the file, so `import.meta.main` is false in Cloud Run. `log` and `Severity` move to `src/log.ts` for both files. Rationale: owner request; one entry file and no exit-code bookkeeping. Date: 2026-12-15.
 - Decision: `Severity` (all six Cloud Logging names) and the one-line `log(severity, message, fields)` live in `@chidock/shared/log`, a subpath like `@chidock/shared/db` so the mobile app's imports never reach `process.stdout`. The refresh service and the API's startup errors (`config_invalid`, `startup_failed`) use it, and the API's Fastify logger uses its `Severity`. This edits `packages/shared/**` and `services/api/src/{logging,server}.ts` outside this plan's paths at the owner's request. Nothing larger is shared: Fastify keeps its own request logger, and the e2e reporter and Postman runner print plain text. Date: 2026-12-15.
 - Decision: each feed's fetch, status check, JSON read, and parse share one try/catch, and every failure becomes `could not load <feed>: <reason>` with the original error's message as the reason (for example `HTTP 503`, `fetch failed`, `The operation was aborted due to timeout`, or the parser's own message). The per-step messages, the body cancel on an HTTP error, and the separate text read are gone. A non-JSON body's reason quotes its first few characters; that is public Divvy feed data. Rationale: owner request; one code path is easier to follow than a message per step. Date: 2026-12-15.
+- Decision: keep `resource.type = "cloud_run_revision"` in the stale condition and apply each environment twice: the first apply updates everything but that policy, and a second apply after the deployed service writes its first snapshot updates it. Rejected: dropping the resource type (Monitoring requires it) and renaming the metric to get a fresh descriptor (it would probably work, since the original policy was created before any job had run, but it discards the metric's history for a one-time ordering problem). Date: 2026-12-15.
 
 ## Outcomes & Retrospective
 
@@ -208,16 +210,18 @@ Local run against Docker PostGIS:
 
         terraform/scripts/apply.sh dev
 
-   Review the plan before approving. Expect to create `chidock-refresh` and its invoker binding; to destroy `station-refresh` and its invoker binding; and to update the Scheduler job, the `snapshot_written` metric, and both alert policies.
+   Review the plan before approving. Expect to create `chidock-refresh` and its invoker binding; to destroy `station-refresh` and its invoker binding; and to update the Scheduler job, the `snapshot_written` metric, and both alert policies. The `Station data stale` update then fails with `Error 400: The supplied filter does not specify a valid combination of metric and monitored resource descriptors`, because the metric has not yet counted a log from a Cloud Run service. Everything else applies; leave that policy for step 4.
 
 3. Merge the pull request. In the `Deploy to development` run, "Deploy the refresh service" deploys the image, and smoke and the end-to-end tests pass.
-4. About seven minutes after the deployment finishes, run `terraform/scripts/verify-env.sh dev` and expect four `PASS` lines.
+4. About seven minutes after the deployment finishes, run `terraform/scripts/verify-env.sh dev` and expect four `PASS` lines. Then rerun `terraform/scripts/apply.sh dev`; expect one in-place update to `station_stale` (`cloud_run_job` to `cloud_run_revision`), which now succeeds.
 5. Delete the protected prod job, then apply prod:
 
         gcloud run jobs delete station-refresh --region=us-central1 --project=chidock-prod-ef32 --quiet
         terraform/scripts/apply.sh prod
 
-6. Run **Deploy to production** on `main` from the Actions tab. About three minutes after it finishes, run `terraform/scripts/verify-env.sh prod`.
+   The `Station data stale` update fails with the same `Error 400` as in dev; everything else applies.
+
+6. Run **Deploy to production** on `main` from the Actions tab. About three minutes after it finishes, run `terraform/scripts/verify-env.sh prod`, then rerun `terraform/scripts/apply.sh prod` to update `station_stale`. Until then it still watches the deleted job and may send one `Station data stale` email.
 7. A day later, open Metrics Explorer in `chidock-prod-ef32`. Select `Cloud Run Revision > Container > Billable instance time` and filter to `service_name = chidock-refresh`. Use a 1-day sum and record the value in Artifacts and Notes.
 
 ## Validation and Acceptance

@@ -12,7 +12,6 @@ export interface RefreshConfig {
   stationInformationUrl: string;
   stationStatusUrl: string;
   fetchTimeoutMs: number;
-  /** BigQuery history table as "dataset.table"; history is skipped when unset. */
   historyTable?: string;
 }
 

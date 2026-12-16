@@ -310,19 +310,16 @@ The history insert in `services/refresh-job/src/history.ts`:
 
     import type { HistoryRow } from './snapshots.js';
 
-    /** The one BigQuery table method the refresh uses, so tests can pass a fake. */
     export interface HistoryTable {
       insert(rows: object[]): Promise<unknown>;
     }
 
-    /** Returns the table named by HISTORY_TABLE ("dataset.table"), or undefined when it is unset. */
     export function openHistoryTable(ref: string | undefined): HistoryTable | undefined {
       if (!ref) return undefined;
       const dot = ref.indexOf('.');
       return new BigQuery().dataset(ref.slice(0, dot)).table(ref.slice(dot + 1));
     }
 
-    /** Inserts changed stations once; a failure is logged and never thrown. */
     export async function appendHistory(rows: HistoryRow[], table: HistoryTable | undefined): Promise<void> {
       if (!table || rows.length === 0) return;
       try {

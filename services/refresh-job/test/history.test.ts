@@ -15,7 +15,6 @@ const row = (station_id: string): HistoryRow => ({
   is_returning: false,
 });
 
-/** A table that records each insert, or rejects every insert with `failure`. */
 function fakeTable(failure?: Error) {
   const inserts: object[][] = [];
   const table: HistoryTable = {

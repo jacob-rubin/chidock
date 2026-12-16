@@ -40,6 +40,7 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - [x] (2026-12-16 00:25Z) Owner asked to fold the one-line `src/main.ts` into `src/index.ts` and to replace the exit-code handling with a try/catch around the call. Baseline 27 unit passed. `refresh.test.ts` (expects a throw and no log line) failed 5 of 5 with `expected the promise to reject`, and `handler.test.ts` (a rejecting `refresh` must give an empty `500` and one `refresh_failed` line) failed 3 of 5; the framework's own error path answered `500` with the error message as the body. All 27 passed after the change. `pnpm job:run` exited 1 and printed the error with its cause; the built entrypoint printed nothing at startup and answered a failing `POST /` with an empty `500` and one `refresh_failed` line. Integration tests not run: Docker was not running.
 - [x] (2026-12-16 00:45Z) Owner asked to log `snapshot_written` inside the write's `try` so `changed` is a `const`. 27 unit passed before and after; integration tests not run because Docker was not running.
 - [x] (2026-12-16 01:05Z) Owner asked for a small shared logger. Baseline unit: shared 123, api 253, refresh 27. Moved `Severity` and `log` to `@chidock/shared/log`, moved the API's severity-name test there and added a line-format test; the API's startup `logError` now calls `log`. After: shared 125, api 252, refresh 27; typecheck and build clean. The built refresh entrypoint answered a failing `POST /` with an empty `500` and one `refresh_failed` line.
+- [x] (2026-12-16 01:30Z) Owner asked for one try/catch in `fetchFeeds`. Updated `feeds.test.ts`, `refresh.test.ts`, and `handler.test.ts` to the `could not load <feed>: <reason>` messages; 9 failed against the old code, then all 27 passed.
 - [ ] (Human) Apply dev from the branch, merge, and verify dev.
 - [ ] (Human) Delete the prod job, apply prod, promote, and verify prod.
 - [ ] (Human) After one day, record prod billable instance time and set the index row to `done`.
@@ -88,6 +89,7 @@ To see it working: in dev, the Cloud Run **Services** page lists `chidock-refres
 - Decision (2026-12-14 rework): `src/index.ts` registers the HTTP function inline and calls `refresh()` directly; the one-refresh function is named `refresh`. Tests replace it with `vi.mock`. Rationale: owner request; the injectable handler factory existed only for tests. Date: 2026-12-14.
 - Decision: `refresh()` throws on failure and logs only `snapshot_written`. The function in `src/index.ts` wraps the call in a try/catch that logs `refresh_failed` with the error message and answers `500`. `src/main.ts` is gone: `start:local` (and so `pnpm job:run`) runs `src/index.ts`, which calls `refresh()` when `import.meta.main` is true; an uncaught failure exits with code 1 and prints the error and its cause. The Functions Framework imports the file, so `import.meta.main` is false in Cloud Run. `log` and `Severity` move to `src/log.ts` for both files. Rationale: owner request; one entry file and no exit-code bookkeeping. Date: 2026-12-15.
 - Decision: `Severity` (all six Cloud Logging names) and the one-line `log(severity, message, fields)` live in `@chidock/shared/log`, a subpath like `@chidock/shared/db` so the mobile app's imports never reach `process.stdout`. The refresh service and the API's startup errors (`config_invalid`, `startup_failed`) use it, and the API's Fastify logger uses its `Severity`. This edits `packages/shared/**` and `services/api/src/{logging,server}.ts` outside this plan's paths at the owner's request. Nothing larger is shared: Fastify keeps its own request logger, and the e2e reporter and Postman runner print plain text. Date: 2026-12-15.
+- Decision: each feed's fetch, status check, JSON read, and parse share one try/catch, and every failure becomes `could not load <feed>: <reason>` with the original error's message as the reason (for example `HTTP 503`, `fetch failed`, `The operation was aborted due to timeout`, or the parser's own message). The per-step messages, the body cancel on an HTTP error, and the separate text read are gone. A non-JSON body's reason quotes its first few characters; that is public Divvy feed data. Rationale: owner request; one code path is easier to follow than a message per step. Date: 2026-12-15.
 
 ## Outcomes & Retrospective
 
@@ -228,7 +230,7 @@ Local run against Docker PostGIS:
 - `POST /refresh` answers `404` and does not call `refresh`.
 - `POST /?lat=41.88&q=home` answers `204`, and captured stdout contains neither `41.88` nor `home`.
 
-`services/refresh-job/test/refresh.test.ts` checks that `refresh` throws with the expected message and logs nothing in these cases: the database settings are missing; `station_status` answers HTTP 503 (message `station_status returned HTTP 503`); no station merged; only 3 of 7 stations have a status; and the database refuses connections. The feed and merge failures happen before any write.
+`services/refresh-job/test/refresh.test.ts` checks that `refresh` throws with the expected message and logs nothing in these cases: the database settings are missing; `station_status` answers HTTP 503 (message `could not load station_status: HTTP 503`); no station merged; only 3 of 7 stations have a status; and the database refuses connections. The feed and merge failures happen before any write.
 
 `services/refresh-job/test/integration/snapshots.int.test.ts` checks `writeSnapshot` against PostGIS: the first write returns every station and records each in `history`; unchanged counts at a later fetch return `[]`; one changed count returns one row; a name or capacity change updates the snapshot and returns `[]`; an older fetch changes nothing; a station that leaves the feed keeps its older fetch; a failing statement rolls back both tables; two simultaneous identical writes both succeed with one history row; and every field lands in its own column.
 
@@ -345,7 +347,7 @@ Refresh step in both workflows:
 Each refresh logs exactly one line. The first is from the local run on 2026-12-15 against live Divvy feeds:
 
     {"severity":"INFO","message":"snapshot written","event":"snapshot_written","stationCount":2088,"changedCount":547,"durationMs":713}
-    {"severity":"ERROR","message":"station_status returned HTTP 503","event":"refresh_failed"}
+    {"severity":"ERROR","message":"could not load station_status: HTTP 503","event":"refresh_failed"}
 
 Measurements behind this plan (dev, 2026-12-13): the four successful runs logged `durationMs` 1193, 708, 646, and 503. Their executions took 24–100 seconds from start to completion, mostly before the container started. The container exited about 0.05 seconds after logging `snapshot_written`.
 

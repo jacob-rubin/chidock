@@ -52,7 +52,7 @@ describe('refresh', () => {
     const { message, lines } = await failingRefresh({
       status: { response: () => new Response('', { status: 503 }) },
     });
-    expect(message).toBe('station_status returned HTTP 503');
+    expect(message).toBe('could not load station_status: HTTP 503');
     expect(lines).toEqual([]);
   });
 

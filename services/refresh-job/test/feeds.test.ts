@@ -69,23 +69,25 @@ describe('fetchFeeds', () => {
       });
     });
     const error = await captureRejection(fetchFeeds({ ...TEST_CONFIG, fetchTimeoutMs: 20 }));
-    expect((error as Error).message).toBe('station_information request timed out');
+    expect((error as Error).message).toBe(
+      'could not load station_information: The operation was aborted due to timeout',
+    );
   });
 
   it.each([
     ['info', 'station_information'],
     ['status', 'station_status'],
   ] as const)('names %s when it answers HTTP 500', async (which, feed) => {
-    expect(await failureMessage({ [which]: http(500) })).toBe(`${feed} returned HTTP 500`);
+    expect(await failureMessage({ [which]: http(500) })).toBe(`could not load ${feed}: HTTP 500`);
   });
 
-  it('never puts the response body in the message', async () => {
+  it('never puts an HTTP error body in the message', async () => {
     expect(await failureMessage({ status: http(404) })).not.toContain('oops');
   });
 
   it('reports a rejected fetch', async () => {
     expect(await failureMessage({ info: { reject: new TypeError('fetch failed') } })).toBe(
-      'station_information request failed',
+      'could not load station_information: fetch failed',
     );
   });
 
@@ -96,26 +98,26 @@ describe('fetchFeeds', () => {
       },
     });
     expect(await failureMessage({ info: { response: () => new Response(body) } })).toBe(
-      'station_information request failed',
+      'could not load station_information: terminated',
     );
   });
 
   it('reports a non-JSON body', async () => {
     expect(
       await failureMessage({ status: { response: () => new Response('<html>not json</html>') } }),
-    ).toBe('station_status returned invalid JSON');
+    ).toMatch(/^could not load station_status: .*not valid JSON$/);
   });
 
   it('names the feed when its shape is invalid', async () => {
     expect(await failureMessage({ info: { json: { data: {} } } })).toMatch(
-      /^station_information feed has an invalid/,
+      /^could not load station_information: station_information feed has an invalid/,
     );
   });
 
   it('rejects a non-2.3 feed', async () => {
     const status = { ...structuredClone(sampleStationStatusFeed), version: '1.1' };
     expect(await failureMessage({ status: { json: status } })).toMatch(
-      /^station_status feed has unsupported GBFS version 1\.1/,
+      /^could not load station_status: station_status feed has unsupported GBFS version 1\.1/,
     );
   });
 });

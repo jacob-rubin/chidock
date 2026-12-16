@@ -13,46 +13,26 @@ enum Feed {
   StationStatus = 'station_status',
 }
 
-/** Fetches and parses both feeds in parallel; errors name the feed and never include its body. */
+/** Fetches and parses both feeds in parallel; any failure throws an error naming the feed. */
 export async function fetchFeeds(
   config: RefreshConfig,
 ): Promise<{ info: GbfsFeed<StationInformation>; status: GbfsFeed<StationStatus> }> {
-  const requestFailed = (feed: Feed, error: unknown) => {
-    const timedOut = error instanceof Error && error.name === 'TimeoutError';
-    return new Error(`${feed} request ${timedOut ? 'timed out' : 'failed'}`, { cause: error });
-  };
-
   const fetchFeed = async <T>(
     feed: Feed,
     url: string,
     parse: (json: unknown) => GbfsFeed<T>,
   ): Promise<GbfsFeed<T>> => {
-    let response: Response;
     try {
-      response = await fetch(url, {
+      const response = await fetch(url, {
         signal: AbortSignal.timeout(config.fetchTimeoutMs),
         headers: { accept: 'application/json', 'user-agent': 'chidock-refresh' },
       });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return parse(await response.json());
     } catch (error) {
-      throw requestFailed(feed, error);
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`could not load ${feed}: ${reason}`, { cause: error });
     }
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error(`${feed} returned HTTP ${response.status}`);
-    }
-    let body: string;
-    try {
-      body = await response.text();
-    } catch (error) {
-      throw requestFailed(feed, error);
-    }
-    let json: unknown;
-    try {
-      json = JSON.parse(body);
-    } catch (error) {
-      throw new Error(`${feed} returned invalid JSON`, { cause: error });
-    }
-    return parse(json);
   };
 
   const [info, status] = await Promise.all([

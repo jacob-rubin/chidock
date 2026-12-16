@@ -23,7 +23,7 @@ describe('refresh function', () => {
   });
 
   it('answers 500 with an empty body and logs one refresh_failed line when the refresh throws', async () => {
-    vi.mocked(refresh).mockRejectedValue(new Error('station_status returned HTTP 503'));
+    vi.mocked(refresh).mockRejectedValue(new Error('could not load station_status: HTTP 503'));
     const stdout = captureStdout();
     let response;
     try {
@@ -35,7 +35,11 @@ describe('refresh function', () => {
     expect(response.text).toBe('');
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(stdout.lines).toEqual([
-      { severity: 'ERROR', message: 'station_status returned HTTP 503', event: 'refresh_failed' },
+      {
+        severity: 'ERROR',
+        message: 'could not load station_status: HTTP 503',
+        event: 'refresh_failed',
+      },
     ]);
   });
 

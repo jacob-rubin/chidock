@@ -13,15 +13,7 @@ export function SearchField({ value, onChangeText }: SearchFieldProps) {
   return (
     <GlassSurface
       radius={layout.searchBarHeight / 2}
-      style={{
-        alignItems: 'center',
-        flex: 1,
-        flexDirection: 'row',
-        gap: 10,
-        height: layout.searchBarHeight,
-        paddingLeft: 20,
-        paddingRight: 16,
-      }}
+      className="h-[54px] flex-1 flex-row items-center gap-[10px] pl-[20px] pr-[16px]"
     >
       <Icon name={IconName.Search} color={colors.textSecondary} />
       <TextInput

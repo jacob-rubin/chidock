@@ -71,7 +71,7 @@ export function MapCanvas() {
   }, [camera]);
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View className="absolute inset-0">
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
@@ -109,14 +109,8 @@ export function MapCanvas() {
         ))}
       </MapView>
       {dimmed ? (
-        <View testID="map-dim" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim]} />
+        <View testID="map-dim" pointerEvents="none" className="absolute inset-0 bg-black/40" />
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  dim: {
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-});

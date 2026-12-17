@@ -27,7 +27,7 @@ Read this before writing or editing the iOS app in `app/`. [STYLE.md](STYLE.md),
 
 Do not add a library for something this stack already covers without asking.
 
-NativeWind, `@expo/ui/swift-ui`, `expo-secure-store`, `expo-sqlite/kv-store`, MMKV, `expo-image`, Reanimated, Gesture Handler, FlashList, and Sentry are not installed yet. Saved settings and commutes still persist with AsyncStorage (TD-25). Screens still use `lib/theme` and `StyleSheet`, and TD-23 is still dark-only. Match the neighboring code until a task adopts the row above. Do not install one of these libraries as a side effect of another task.
+NativeWind 4 (Tailwind CSS 3) and Reanimated are installed. Screens use `className`. `@expo/ui/swift-ui`, `expo-secure-store`, `expo-sqlite/kv-store`, MMKV, `expo-image`, Gesture Handler, FlashList, and Sentry are not installed yet. Saved settings and commutes still persist with AsyncStorage (TD-25). TD-23 is still dark-only. Match the neighboring code until a task adopts one of those. Do not install one of these libraries as a side effect of another task.
 
 ## Commands
 

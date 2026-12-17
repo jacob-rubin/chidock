@@ -16,7 +16,7 @@ export function StarButton({ saved, onPress }: StarButtonProps) {
   const color = saved ? colors.accentText : colors.textPrimary;
 
   return (
-    <GlassSurface radius={SIZE / 2} style={{ height: SIZE, width: SIZE }}>
+    <GlassSurface radius={SIZE / 2} className="h-[54px] w-[54px]">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={saved ? 'Saved commute' : 'Save as commute'}

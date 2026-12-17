@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
@@ -12,28 +12,34 @@ export interface StationCountMarkerProps {
 
 const HEIGHT = 32;
 
-const toneStyles: Record<MarkerTone, { foreground: string; fill: string | null }> = {
-  [MarkerTone.Normal]: { foreground: colors.accentText, fill: null },
-  [MarkerTone.Muted]: { foreground: colors.textTertiary, fill: null },
-  [MarkerTone.Low]: { foreground: colors.white, fill: colors.warningMarker },
+const toneStyles: Record<MarkerTone, { foreground: string; filled: boolean }> = {
+  [MarkerTone.Normal]: { foreground: colors.accentText, filled: false },
+  [MarkerTone.Muted]: { foreground: colors.textTertiary, filled: false },
+  [MarkerTone.Low]: { foreground: colors.white, filled: true },
 };
 
 export function StationCountMarker({ count, tone }: StationCountMarkerProps) {
-  const { foreground, fill } = toneStyles[tone];
+  const { foreground, filled } = toneStyles[tone];
   const content = (
     <>
       <Icon name={IconName.Bike} size={16} color={foreground} />
-      <AppText color={foreground} style={styles.count}>
+      <AppText
+        color={foreground}
+        className="text-[15px] font-bold"
+        style={{ fontVariant: ['tabular-nums'] }}
+      >
         {count}
       </AppText>
     </>
   );
 
-  if (fill) {
+  const pillClass = 'h-[32px] flex-row items-center gap-[5px] px-[10px]';
+
+  if (filled) {
     return (
       <View
         testID="station-count-marker"
-        style={[styles.pill, styles.filled, { backgroundColor: fill }]}
+        className={`${pillClass} rounded-full border border-[rgba(255,255,255,0.13)] bg-warningMarker`}
       >
         {content}
       </View>
@@ -41,29 +47,9 @@ export function StationCountMarker({ count, tone }: StationCountMarkerProps) {
   }
   return (
     <GlassSurface radius={HEIGHT / 2}>
-      <View testID="station-count-marker" style={styles.pill}>
+      <View testID="station-count-marker" className={pillClass}>
         {content}
       </View>
     </GlassSurface>
   );
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 5,
-    height: HEIGHT,
-    paddingHorizontal: 10,
-  },
-  filled: {
-    borderColor: 'rgba(255,255,255,0.13)',
-    borderRadius: HEIGHT / 2,
-    borderWidth: 1,
-  },
-  count: {
-    fontSize: 15,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '700',
-  },
-});

@@ -1,20 +1,9 @@
-import { StyleSheet, View, type ViewProps } from 'react-native';
-import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
+import { View, type ViewProps } from 'react-native';
 
-export function Card({ children, style, ...props }: ViewProps) {
+export function Card({ children, className, ...props }: ViewProps) {
   return (
-    <View {...props} style={[styles.card, style]}>
+    <View {...props} className={`rounded-card bg-fillCard px-[14px] py-[12px] ${className ?? ''}`}>
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.fillCard,
-    borderRadius: layout.cardRadius,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-});

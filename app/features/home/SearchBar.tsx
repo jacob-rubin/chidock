@@ -11,10 +11,7 @@ export interface SearchBarProps {
 
 export function SearchBar({ onPress }: SearchBarProps) {
   return (
-    <GlassSurface
-      radius={layout.searchBarHeight / 2}
-      style={{ flex: 1, height: layout.searchBarHeight }}
-    >
+    <GlassSurface radius={layout.searchBarHeight / 2} className="h-[54px] flex-1">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Where to?"

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { glass } from '@/lib/theme/glass';
 import { Icon, IconName } from '@/components/ui/Icon';
@@ -17,7 +17,11 @@ const PILL_SPACE = 190;
 /** Where a saved commute starts when the rider is somewhere else. */
 export function CommuteOriginMarker({ icon = IconName.Home, label }: CommuteOriginMarkerProps) {
   const circle = (
-    <View testID="commute-origin-marker" style={[styles.circle, glass.buttonShadow]}>
+    <View
+      testID="commute-origin-marker"
+      className="h-[32px] w-[32px] items-center justify-center rounded-full border-[3px] border-white bg-accent"
+      style={glass.buttonShadow}
+    >
       <Icon name={icon} size={15} color={colors.white} strokeWidth={2.6} />
     </View>
   );
@@ -25,36 +29,17 @@ export function CommuteOriginMarker({ icon = IconName.Home, label }: CommuteOrig
     return circle;
   }
   return (
-    <View style={styles.frame}>
+    <View
+      className="items-center justify-center"
+      style={{
+        height: Math.max(SIZE, COUNT_PILL_HEIGHT),
+        width: SIZE + 2 * (PILL_GAP + PILL_SPACE),
+      }}
+    >
       {circle}
-      <View style={styles.pillSlot}>
+      <View className="absolute right-0 w-[190px] items-start">
         <CountPill text={label} color={colors.accentText} />
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  circle: {
-    alignItems: 'center',
-    backgroundColor: colors.accent,
-    borderColor: colors.white,
-    borderRadius: SIZE / 2,
-    borderWidth: 3,
-    height: SIZE,
-    justifyContent: 'center',
-    width: SIZE,
-  },
-  frame: {
-    alignItems: 'center',
-    height: Math.max(SIZE, COUNT_PILL_HEIGHT),
-    justifyContent: 'center',
-    width: SIZE + 2 * (PILL_GAP + PILL_SPACE),
-  },
-  pillSlot: {
-    alignItems: 'flex-start',
-    position: 'absolute',
-    right: 0,
-    width: PILL_SPACE,
-  },
-});

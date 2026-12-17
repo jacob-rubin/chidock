@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { ApiFailureKind, type ApiFailure } from '@/lib/api/errors';
 import { colors } from '@/lib/theme/colors';
 import { TextVariant } from '@/lib/theme/type';
@@ -8,7 +8,6 @@ import { GlassSurface } from './GlassSurface';
 import { Icon, IconName } from './Icon';
 
 const CARD_RADIUS = 32;
-const ICON_CIRCLE_SIZE = 64;
 
 export interface FailureCopy {
   title: string;
@@ -52,21 +51,28 @@ export function ServerErrorCard({ failure, onRetry, retrying = false }: ServerEr
   const { title, body } = failureCopy(failure.kind);
 
   return (
-    <GlassSurface radius={CARD_RADIUS} style={styles.card}>
+    <GlassSurface radius={CARD_RADIUS} className="items-center p-[24px]">
       <View
-        style={styles.iconCircle}
+        className="mb-[16px] h-[64px] w-[64px] items-center justify-center rounded-full bg-fillControl"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
         <Icon name={IconName.CloudOff} size={28} color={colors.textMuted} />
       </View>
-      <AppText variant={TextVariant.Headline} style={styles.title}>
+      <AppText
+        variant={TextVariant.Headline}
+        className="mb-[8px] text-center text-[22px] font-bold"
+      >
         {title}
       </AppText>
-      <AppText variant={TextVariant.BodySmall} color={colors.textSecondary} style={styles.body}>
+      <AppText
+        variant={TextVariant.BodySmall}
+        color={colors.textSecondary}
+        className="mb-[20px] text-center leading-[21px]"
+      >
         {body}
       </AppText>
-      <View style={styles.action}>
+      <View className="self-stretch">
         <Button
           label={retrying ? 'Trying…' : 'Try again'}
           icon={IconName.Refresh}
@@ -77,33 +83,3 @@ export function ServerErrorCard({ failure, onRetry, retrying = false }: ServerEr
     </GlassSurface>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    alignItems: 'center',
-    padding: 24,
-  },
-  iconCircle: {
-    alignItems: 'center',
-    backgroundColor: colors.fillControl,
-    borderRadius: ICON_CIRCLE_SIZE / 2,
-    height: ICON_CIRCLE_SIZE,
-    justifyContent: 'center',
-    marginBottom: 16,
-    width: ICON_CIRCLE_SIZE,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  body: {
-    lineHeight: 21,
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  action: {
-    alignSelf: 'stretch',
-  },
-});

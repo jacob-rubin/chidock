@@ -49,13 +49,25 @@ jest.mock(
 );
 
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
-require('react-native-css-interop/dist/runtime/components');
+// Register the views we style. Loading css-interop's full list touches ImageBackground and warns.
+const { cssInterop } = require('nativewind') as typeof import('nativewind');
+const reactNative = require('react-native') as typeof import('react-native');
+cssInterop(reactNative.View, { className: 'style' });
+cssInterop(reactNative.Text, { className: 'style' });
+cssInterop(reactNative.Pressable, { className: 'style' });
+cssInterop(reactNative.Image, { className: 'style' });
+cssInterop(reactNative.ScrollView, {
+  className: 'style',
+  contentContainerClassName: 'contentContainerStyle',
+});
+cssInterop(reactNative.TextInput, {
+  className: { target: 'style', nativeStyleToProp: { textAlign: true } },
+});
 require('../lib/theme/interop');
 const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
-const { cssToReactNativeRuntime } =
-  require('react-native-css-interop/css-to-rn') as {
-    cssToReactNativeRuntime: (css: string, options: Record<string, unknown>) => unknown;
-  };
+const { cssToReactNativeRuntime } = require('react-native-css-interop/css-to-rn') as {
+  cssToReactNativeRuntime: (css: string, options: Record<string, unknown>) => unknown;
+};
 const { injectData } = require('react-native-css-interop/dist/runtime/native/styles') as {
   injectData: (data: unknown) => void;
 };

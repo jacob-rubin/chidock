@@ -65,7 +65,7 @@ export function CommuteEditScreen() {
           <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
             Name
           </AppText>
-          <GlassSurface radius={16} style={{ height: 50, justifyContent: 'center' }}>
+          <GlassSurface radius={16} className="h-[50px] justify-center">
             <TextInput
               accessibilityLabel="Commute name"
               value={draft}

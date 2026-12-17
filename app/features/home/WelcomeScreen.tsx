@@ -14,7 +14,7 @@ import { Icon, IconName } from '@/components/ui/Icon';
 interface Feature {
   icon: IconName;
   iconColor: string;
-  background: string;
+  backgroundClass: string;
   bold: string;
   rest: string;
 }
@@ -23,21 +23,21 @@ const features: readonly Feature[] = [
   {
     icon: IconName.Bike,
     iconColor: colors.accentText,
-    background: 'rgba(26,115,232,0.2)',
+    backgroundClass: 'bg-accent/20',
     bold: 'The nearest station with bikes',
     rest: ', skipping empty or offline ones',
   },
   {
     icon: IconName.Dock,
     iconColor: colors.dropoffText,
-    background: 'rgba(194,65,12,0.2)',
+    backgroundClass: 'bg-dropoff/20',
     bold: 'An open dock',
     rest: " near where you're going",
   },
   {
     icon: IconName.Star,
     iconColor: colors.textPrimary,
-    background: colors.fillControl,
+    backgroundClass: 'bg-fillControl',
     bold: 'One tap',
     rest: ' for the commutes you save',
   },
@@ -86,8 +86,7 @@ export function WelcomeScreen() {
             {features.map((feature) => (
               <View key={feature.bold} className="flex-row items-center gap-[12px]">
                 <View
-                  className="h-[36px] w-[36px] items-center justify-center rounded-[18px]"
-                  style={{ backgroundColor: feature.background }}
+                  className={`h-[36px] w-[36px] items-center justify-center rounded-[18px] ${feature.backgroundClass}`}
                 >
                   <Icon name={feature.icon} size={18} color={feature.iconColor} />
                 </View>

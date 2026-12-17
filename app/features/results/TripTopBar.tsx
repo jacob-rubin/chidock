@@ -27,10 +27,7 @@ export function TripTopBar({ request, onBack }: TripTopBarProps) {
       pointerEvents="box-none"
     >
       <IconButton icon={IconName.Back} size={50} accessibilityLabel="Back" onPress={onBack} />
-      <GlassSurface
-        radius={layout.topBarHeight / 2}
-        style={{ flex: 1, height: layout.topBarHeight, justifyContent: 'center' }}
-      >
+      <GlassSurface radius={layout.topBarHeight / 2} className="h-[50px] flex-1 justify-center">
         <View className="flex-row items-center gap-[8px] px-[18px]">
           {commuteName ? (
             <>

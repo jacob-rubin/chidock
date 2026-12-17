@@ -8,7 +8,7 @@ import type { Summary } from './logic';
 
 export function SummaryPill({ title, subtitle, showClock }: Summary) {
   return (
-    <GlassSurface radius={22} style={{ flexShrink: 1 }}>
+    <GlassSurface radius={22} className="shrink">
       <View accessible className="gap-[3px] px-[16px] py-[11px]">
         <AppText className="font-semibold" numberOfLines={1}>
           {title}

@@ -18,7 +18,7 @@ export function CommuteChips({ commutes, onOpen, onAdd }: CommuteChipsProps) {
   return (
     <View className="flex-row flex-wrap gap-[8px]" pointerEvents="box-none">
       {commutes.map((commute) => {
-        const { icon, background } = commuteIconStyles[commuteIcon(commute.origin.label)];
+        const { icon, backgroundClass } = commuteIconStyles[commuteIcon(commute.origin.label)];
         return (
           <GlassSurface key={commute.id} radius={layout.chipHeight / 2}>
             <Pressable
@@ -28,8 +28,7 @@ export function CommuteChips({ commutes, onOpen, onAdd }: CommuteChipsProps) {
               className="h-[40px] flex-row items-center gap-[8px] pl-[8px] pr-[14px] active:opacity-70"
             >
               <View
-                className="h-[24px] w-[24px] items-center justify-center rounded-[12px]"
-                style={{ backgroundColor: background }}
+                className={`h-[24px] w-[24px] items-center justify-center rounded-[12px] ${backgroundClass}`}
               >
                 <Icon name={icon} size={14} color={colors.white} strokeWidth={2.6} />
               </View>

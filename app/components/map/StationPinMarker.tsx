@@ -1,5 +1,5 @@
 import { StationMode } from '@chidock/shared/mobile';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { formatCount } from '@/lib/format';
 import { colors } from '@/lib/theme/colors';
 import { glass } from '@/lib/theme/glass';
@@ -18,18 +18,16 @@ const PILL_SPACE = 104;
 
 const modeStyles: Record<
   StationMode,
-  { icon: IconName; fill: string; countColor: string; unit: [string, string]; pillOnLeft: boolean }
+  { icon: IconName; countColor: string; unit: [string, string]; pillOnLeft: boolean }
 > = {
   [StationMode.Pickup]: {
     icon: IconName.Bike,
-    fill: colors.accent,
     countColor: colors.accentText,
     unit: ['bike', 'bikes'],
     pillOnLeft: false,
   },
   [StationMode.Dropoff]: {
     icon: IconName.Dock,
-    fill: colors.dropoff,
     countColor: colors.dropoffText,
     unit: ['dock', 'docks'],
     pillOnLeft: true,
@@ -37,13 +35,16 @@ const modeStyles: Record<
 };
 
 export function StationPinMarker({ mode, count }: StationPinMarkerProps) {
-  const { icon, fill, countColor, unit, pillOnLeft } = modeStyles[mode];
+  const { icon, countColor, unit, pillOnLeft } = modeStyles[mode];
 
   return (
-    <View style={styles.frame}>
+    <View
+      className="items-center justify-center"
+      style={{ height: PIN_SIZE, width: PIN_SIZE + 2 * (PILL_GAP + PILL_SPACE) }}
+    >
       <View
         testID="station-pin"
-        className={`h-11 w-11 items-center justify-center rounded-full border-[3px] border-white ${
+        className={`h-[44px] w-[44px] items-center justify-center rounded-full border-[3px] border-white ${
           mode === StationMode.Pickup ? 'bg-accent' : 'bg-dropoff'
         }`}
         style={glass.buttonShadow}
@@ -51,41 +52,12 @@ export function StationPinMarker({ mode, count }: StationPinMarkerProps) {
         <Icon name={icon} size={22} color={colors.white} />
       </View>
       {count === undefined ? null : (
-        <View style={[styles.pillSlot, pillOnLeft ? styles.left : styles.right]}>
+        <View
+          className={`absolute top-[6px] w-[104px] ${pillOnLeft ? 'left-0 items-end' : 'right-0 items-start'}`}
+        >
           <CountPill text={formatCount(count, ...unit)} color={countColor} />
         </View>
       )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  frame: {
-    alignItems: 'center',
-    height: PIN_SIZE,
-    justifyContent: 'center',
-    width: PIN_SIZE + 2 * (PILL_GAP + PILL_SPACE),
-  },
-  pin: {
-    alignItems: 'center',
-    borderColor: colors.white,
-    borderRadius: PIN_SIZE / 2,
-    borderWidth: 3,
-    height: PIN_SIZE,
-    justifyContent: 'center',
-    width: PIN_SIZE,
-  },
-  pillSlot: {
-    position: 'absolute',
-    top: (PIN_SIZE - 32) / 2,
-    width: PILL_SPACE,
-  },
-  left: {
-    alignItems: 'flex-end',
-    left: 0,
-  },
-  right: {
-    alignItems: 'flex-start',
-    right: 0,
-  },
-});

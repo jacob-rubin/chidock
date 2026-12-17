@@ -21,11 +21,11 @@ interface RowProps {
   subtitle: string | null;
   trailing?: string | null;
   icon: IconName;
-  iconBackground: string;
+  iconBackgroundClass: string;
   onPress: () => void;
 }
 
-function Row({ title, subtitle, trailing, icon, iconBackground, onPress }: RowProps) {
+function Row({ title, subtitle, trailing, icon, iconBackgroundClass, onPress }: RowProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,8 +34,7 @@ function Row({ title, subtitle, trailing, icon, iconBackground, onPress }: RowPr
       className="min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px] active:opacity-60"
     >
       <View
-        className="h-[36px] w-[36px] items-center justify-center rounded-[18px]"
-        style={{ backgroundColor: iconBackground }}
+        className={`h-[36px] w-[36px] items-center justify-center rounded-[18px] ${iconBackgroundClass}`}
       >
         <Icon name={icon} size={17} color={colors.white} strokeWidth={2.4} />
       </View>
@@ -62,7 +61,7 @@ export interface SavedPlaceRowProps {
 }
 
 export function SavedPlaceRow({ place, distanceMeters, onPress }: SavedPlaceRowProps) {
-  const { icon, background } = commuteIconStyles[commuteIcon(place.label)];
+  const { icon, backgroundClass } = commuteIconStyles[commuteIcon(place.label)];
   const parts = [place.detail, distanceMeters === null ? null : formatDistance(distanceMeters)];
   const subtitle = parts.filter((part) => part !== null).join(' · ') || null;
 
@@ -71,7 +70,7 @@ export function SavedPlaceRow({ place, distanceMeters, onPress }: SavedPlaceRowP
       title={place.label}
       subtitle={subtitle}
       icon={icon}
-      iconBackground={background}
+      iconBackgroundClass={backgroundClass}
       onPress={onPress}
     />
   );
@@ -90,7 +89,7 @@ export function PlaceRow({ place, distanceMeters, onPress }: PlaceRowProps) {
       subtitle={place.address}
       trailing={distanceMeters === null ? null : formatDistance(distanceMeters)}
       icon={IconName.Pin}
-      iconBackground={colors.danger}
+      iconBackgroundClass="bg-danger"
       onPress={onPress}
     />
   );

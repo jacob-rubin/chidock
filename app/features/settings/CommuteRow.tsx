@@ -13,10 +13,10 @@ const ICON_GAP = 12;
 /** Separator inset that lines up with the row text. */
 export const COMMUTE_ROW_TEXT_INSET = ROW_PADDING + ICON_SIZE + ICON_GAP;
 
-export const commuteIconStyles: Record<CommuteIcon, { icon: IconName; background: string }> = {
-  [CommuteIcon.Home]: { icon: IconName.Home, background: colors.accent },
-  [CommuteIcon.Work]: { icon: IconName.Work, background: colors.dropoff },
-  [CommuteIcon.Place]: { icon: IconName.Pin, background: colors.fillControl },
+export const commuteIconStyles: Record<CommuteIcon, { icon: IconName; backgroundClass: string }> = {
+  [CommuteIcon.Home]: { icon: IconName.Home, backgroundClass: 'bg-accent' },
+  [CommuteIcon.Work]: { icon: IconName.Work, backgroundClass: 'bg-dropoff' },
+  [CommuteIcon.Place]: { icon: IconName.Pin, backgroundClass: 'bg-fillControl' },
 };
 
 const rowClassName = 'min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px]';
@@ -27,7 +27,7 @@ export interface CommuteRowProps {
 }
 
 export function CommuteRow({ commute, onPress }: CommuteRowProps) {
-  const { icon, background } = commuteIconStyles[commuteIcon(commute.origin.label)];
+  const { icon, backgroundClass } = commuteIconStyles[commuteIcon(commute.origin.label)];
   const subtitle = commuteSubtitle(commute);
 
   return (
@@ -39,8 +39,7 @@ export function CommuteRow({ commute, onPress }: CommuteRowProps) {
       className={`${rowClassName} active:opacity-60`}
     >
       <View
-        className="h-[30px] w-[30px] items-center justify-center rounded-[15px]"
-        style={{ backgroundColor: background }}
+        className={`h-[30px] w-[30px] items-center justify-center rounded-[15px] ${backgroundClass}`}
       >
         <Icon name={icon} size={16} color={colors.white} />
       </View>

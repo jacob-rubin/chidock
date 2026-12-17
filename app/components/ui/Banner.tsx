@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { layout } from '@/lib/theme/layout';
 import { TextVariant } from '@/lib/theme/type';
@@ -28,29 +28,29 @@ export interface BannerProps {
 }
 
 interface BannerToneStyle {
-  iconBackground: string;
+  iconBackgroundClass: string;
   iconColor: string;
   surface: 'glass' | 'warning';
 }
 
 const toneStyles: Record<BannerTone, BannerToneStyle> = {
   [BannerTone.Info]: {
-    iconBackground: colors.fillControl,
+    iconBackgroundClass: 'bg-fillControl',
     iconColor: colors.white,
     surface: 'glass',
   },
   [BannerTone.Warning]: {
-    iconBackground: colors.warning,
+    iconBackgroundClass: 'bg-warning',
     iconColor: colors.ink,
     surface: 'warning',
   },
   [BannerTone.Riding]: {
-    iconBackground: colors.riding,
+    iconBackgroundClass: 'bg-riding',
     iconColor: colors.white,
     surface: 'glass',
   },
   [BannerTone.Dropoff]: {
-    iconBackground: colors.dropoff,
+    iconBackgroundClass: 'bg-dropoff',
     iconColor: colors.white,
     surface: 'glass',
   },
@@ -68,13 +68,13 @@ function BannerAction({
         accessibilityRole="button"
         accessibilityLabel={actionLabel}
         onPress={onAction}
-        style={({ pressed }) => [styles.pillAction, pressed && styles.pressed]}
+        className="min-h-[32px] flex-row items-center justify-center gap-[4px] rounded-[16px] bg-fillControl px-[12px] py-[6px] active:opacity-70"
       >
         {actionIcon ? <Icon name={actionIcon} size={16} /> : null}
         <AppText
           variant={TextVariant.Secondary}
           color={colors.textPrimary}
-          style={styles.actionLabel}
+          className="font-semibold"
         >
           {actionLabel}
         </AppText>
@@ -88,7 +88,7 @@ function BannerAction({
         accessibilityRole="button"
         accessibilityLabel={actionAccessibilityLabel}
         onPress={onAction}
-        style={({ pressed }) => [styles.roundAction, pressed && styles.pressed]}
+        className="h-[36px] w-[36px] items-center justify-center rounded-[18px] bg-fillControl active:opacity-70"
       >
         <Icon name={actionIcon} size={20} />
       </Pressable>
@@ -113,12 +113,14 @@ export function Banner({
   const toneStyle = toneStyles[tone];
   const content = (
     <>
-      <View style={styles.row}>
-        <View style={[styles.iconCircle, { backgroundColor: toneStyle.iconBackground }]}>
+      <View className="flex-row items-center gap-[12px]">
+        <View
+          className={`h-[36px] w-[36px] items-center justify-center rounded-[18px] ${toneStyle.iconBackgroundClass}`}
+        >
           <Icon name={icon} size={21} color={toneStyle.iconColor} />
         </View>
-        <View style={styles.copy}>
-          <AppText style={styles.title}>{title}</AppText>
+        <View className="flex-1 gap-[2px]">
+          <AppText className="font-bold">{title}</AppText>
           {body ? (
             <AppText variant={TextVariant.Secondary} color={colors.textMuted}>
               {body}
@@ -133,11 +135,15 @@ export function Banner({
         />
       </View>
       {linkLabel ? (
-        <Pressable accessibilityRole="link" onPress={onLink} style={styles.link}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onLink}
+          className="ml-[48px] min-h-[32px] justify-center self-start"
+        >
           <AppText
             variant={TextVariant.Secondary}
             color={colors.accentText}
-            style={styles.actionLabel}
+            className="font-semibold"
           >
             {linkLabel}
           </AppText>
@@ -148,11 +154,11 @@ export function Banner({
 
   if (toneStyle.surface === 'warning') {
     return (
-      <View style={[styles.surface, styles.warning]}>
+      <View className="gap-[8px] overflow-hidden rounded-card border border-warningBorder px-[14px] py-[12px]">
         <LinearGradient
           pointerEvents="none"
           colors={[colors.warningSurfaceTop, colors.warningSurfaceBottom]}
-          style={StyleSheet.absoluteFill}
+          className="absolute inset-0"
         />
         {content}
       </View>
@@ -160,72 +166,8 @@ export function Banner({
   }
 
   return (
-    <GlassSurface radius={layout.cardRadius} style={styles.surface}>
+    <GlassSurface radius={layout.cardRadius} className="gap-[8px] px-[14px] py-[12px]">
       {content}
     </GlassSurface>
   );
 }
-
-const styles = StyleSheet.create({
-  surface: {
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  warning: {
-    borderColor: colors.warningBorder,
-    borderRadius: layout.cardRadius,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
-  iconCircle: {
-    alignItems: 'center',
-    borderRadius: 18,
-    height: 36,
-    justifyContent: 'center',
-    width: 36,
-  },
-  copy: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontWeight: '700',
-  },
-  pillAction: {
-    alignItems: 'center',
-    backgroundColor: colors.fillControl,
-    borderRadius: 16,
-    flexDirection: 'row',
-    gap: 4,
-    minHeight: 32,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  roundAction: {
-    alignItems: 'center',
-    backgroundColor: colors.fillControl,
-    borderRadius: 18,
-    height: 36,
-    justifyContent: 'center',
-    width: 36,
-  },
-  actionLabel: {
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  link: {
-    alignSelf: 'flex-start',
-    marginLeft: 48,
-    minHeight: 32,
-    justifyContent: 'center',
-  },
-});

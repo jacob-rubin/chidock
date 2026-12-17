@@ -31,6 +31,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [FE-05](FE-05-results-and-route.md) | Results, route, and trip edge cases | FE-04 | `app/(map)/results.tsx`, `app/(map)/route.tsx`, `app/save-commute.tsx`, `features/results/**`, `features/route/**`, `lib/handoff/**`, and their tests | N | in progress |
 | [FE-06](FE-06-trip-mode.md) | Trip mode and arrival | FE-02, FE-05 | `app/(map)/trip.tsx`, `app/(map)/arrived.tsx`, `features/trip/**`, `mobile/scripts/simulate-trip.sh`, and their tests | N | not started |
 | [FE-07](FE-07-device-builds-and-testflight.md) | App Attest, device builds, and TestFlight | FE-06 | `mobile/eas.json`, `mobile/assets/**`, `mobile/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; Terraform Firebase module edits listed in the plan | Y | not started |
+| [FE-08](FE-08-mobile-screens.md) | Rename route UI to `screens/` and lift shared pieces into `components/` | FE-00 | `mobile/features/**` → `mobile/screens/**`, `mobile/components/**`, `mobile/lib/journey/purpose.ts`, `docs/agents/MOBILE.md` | N | not started |
 
 "`app/`", "`features/`", "`components/`", "`lib/`", and "test" paths are under `mobile/`. `app/` is Expo Router's screen directory. Each plan's tests live in `mobile/test/` under the same folder name as its source (for example `lib/api/client.ts` is tested by `test/lib/api/client.test.ts`).
 

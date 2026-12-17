@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocationPermission } from '@/lib/location/permission';
 import { useSettings } from '@/lib/storage/settingsStore';
@@ -10,9 +10,6 @@ import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { Icon, IconName } from '@/components/ui/Icon';
-
-const APP_TILE_SIZE = 72;
-const FEATURE_ICON_SIZE = 36;
 
 interface Feature {
   icon: IconName;
@@ -63,36 +60,39 @@ export function WelcomeScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom + layout.panelInset }]}>
+    <View
+      className="flex-1 justify-end px-[12px]"
+      style={{ paddingBottom: insets.bottom + layout.panelInset }}
+    >
       <GlassSurface radius={layout.panelRadius}>
-        <View style={styles.card}>
-          <View style={[styles.appTile, styles.center]}>
+        <View className="items-stretch gap-[12px] px-[24px] pb-[20px] pt-[32px]">
+          <View className="h-[72px] w-[72px] items-center justify-center self-center rounded-[20px] bg-accent">
             <Icon name={IconName.Bike} size={40} color={colors.white} />
           </View>
-          <AppText accessibilityRole="header" style={styles.title}>
+          <AppText
+            accessibilityRole="header"
+            className="text-center text-[28px] font-bold tracking-[-0.5px]"
+          >
             ChiDock
           </AppText>
           <AppText
             variant={TextVariant.BodySmall}
             color={colors.textSecondary}
-            style={styles.tagline}
+            className="text-center leading-[21px]"
           >
             Find bikes and open docks across Chicago.
           </AppText>
-          <View style={styles.features}>
+          <View className="mb-[8px] mt-[4px] gap-[14px]">
             {features.map((feature) => (
-              <View key={feature.bold} style={styles.feature}>
+              <View key={feature.bold} className="flex-row items-center gap-[12px]">
                 <View
-                  style={[
-                    styles.featureIcon,
-                    styles.center,
-                    { backgroundColor: feature.background },
-                  ]}
+                  className="h-[36px] w-[36px] items-center justify-center rounded-[18px]"
+                  style={{ backgroundColor: feature.background }}
                 >
                   <Icon name={feature.icon} size={18} color={feature.iconColor} />
                 </View>
-                <AppText variant={TextVariant.BodySmall} style={styles.featureText}>
-                  <AppText variant={TextVariant.BodySmall} style={styles.bold}>
+                <AppText variant={TextVariant.BodySmall} className="flex-1 leading-[20px]">
+                  <AppText variant={TextVariant.BodySmall} className="font-bold">
                     {feature.bold}
                   </AppText>
                   {feature.rest}
@@ -110,7 +110,7 @@ export function WelcomeScreen() {
             label="Enter a starting address instead"
             onPress={enterAddress}
           />
-          <AppText variant={TextVariant.Caption} style={styles.caption}>
+          <AppText variant={TextVariant.Caption} className="text-center leading-[17px]">
             Your location is only used to find stations. It&apos;s never stored or logged.
           </AppText>
         </View>
@@ -118,65 +118,3 @@ export function WelcomeScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    paddingHorizontal: 12,
-  },
-  card: {
-    alignItems: 'stretch',
-    gap: 12,
-    paddingBottom: 20,
-    paddingHorizontal: 24,
-    paddingTop: 32,
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  appTile: {
-    alignSelf: 'center',
-    backgroundColor: colors.accent,
-    borderRadius: 20,
-    height: APP_TILE_SIZE,
-    width: APP_TILE_SIZE,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    textAlign: 'center',
-  },
-  tagline: {
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  features: {
-    gap: 14,
-    marginBottom: 8,
-    marginTop: 4,
-  },
-  feature: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
-  featureIcon: {
-    borderRadius: FEATURE_ICON_SIZE / 2,
-    height: FEATURE_ICON_SIZE,
-    width: FEATURE_ICON_SIZE,
-  },
-  featureText: {
-    flex: 1,
-    lineHeight: 20,
-  },
-  bold: {
-    fontWeight: '700',
-  },
-  caption: {
-    lineHeight: 17,
-    textAlign: 'center',
-  },
-});

@@ -1,7 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '@/lib/theme/colors';
+import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { ROW_PADDING } from './SettingsSection';
 
 export interface StepperRowProps {
   label: string;
@@ -28,9 +26,9 @@ export function StepperRow({
   const accessibilityValue = { min, max, now: value, text: String(value) };
 
   return (
-    <View style={styles.row}>
-      <AppText style={styles.label}>{label}</AppText>
-      <View style={styles.stepper}>
+    <View className="min-h-[58px] flex-row items-center gap-[12px] px-[16px] py-[10px]">
+      <AppText className="flex-1 !text-[17px]">{label}</AppText>
+      <View className="h-[36px] flex-row items-center rounded-[18px] bg-fillControl">
         <StepButton
           glyph="−"
           accessibilityLabel={`Decrease ${accessibilityName}`}
@@ -38,7 +36,11 @@ export function StepperRow({
           disabled={value <= min}
           onPress={() => onChange(value - 1)}
         />
-        <AppText color={color} style={styles.value}>
+        <AppText
+          color={color}
+          className="min-w-[24px] text-center !text-[17px] font-bold"
+          style={{ fontVariant: ['tabular-nums'] }}
+        >
           {value}
         </AppText>
         <StepButton
@@ -77,58 +79,9 @@ function StepButton({
       disabled={disabled}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
+      className={`h-[36px] w-[38px] items-center justify-center ${disabled ? 'opacity-30' : 'active:opacity-60'}`}
     >
-      <AppText style={styles.glyph}>{glyph}</AppText>
+      <AppText className="!text-[20px] font-medium">{glyph}</AppText>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    minHeight: 58,
-    paddingHorizontal: ROW_PADDING,
-    paddingVertical: 10,
-  },
-  label: {
-    flex: 1,
-    fontSize: 17,
-  },
-  stepper: {
-    alignItems: 'center',
-    backgroundColor: colors.fillControl,
-    borderRadius: 18,
-    flexDirection: 'row',
-    height: 36,
-  },
-  button: {
-    alignItems: 'center',
-    height: 36,
-    justifyContent: 'center',
-    width: 38,
-  },
-  glyph: {
-    fontSize: 20,
-    fontWeight: '500',
-  },
-  value: {
-    fontSize: 17,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '700',
-    minWidth: 24,
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  disabled: {
-    opacity: 0.3,
-  },
-});

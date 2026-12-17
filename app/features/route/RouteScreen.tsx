@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { LegKind } from '@/lib/api/types';
 import { formatDistance, minutes } from '@/lib/format';
 import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '@/lib/handoff/appleMaps';
@@ -54,12 +54,12 @@ function Route({ selected }: { selected: SelectedTrip }) {
   };
 
   return (
-    <View style={styles.screen} pointerEvents="box-none">
+    <View className="flex-1" pointerEvents="box-none">
       <TripTopBar request={request} onBack={() => router.back()} />
       <Panel>
-        <View style={styles.header}>
-          <AppText style={styles.total}>{`${minutes(trip.totals.durationSeconds)} min`}</AppText>
-          <AppText variant={TextVariant.Secondary} style={styles.arrival}>
+        <View className="flex-row items-baseline gap-[10px] px-[6px] pt-[8px]">
+          <AppText className="!text-[30px] font-bold tracking-[-0.5px]">{`${minutes(trip.totals.durationSeconds)} min`}</AppText>
+          <AppText variant={TextVariant.Secondary} className="flex-1">
             {`arrive ${arrival}`}
           </AppText>
           <AppText variant={TextVariant.Secondary}>
@@ -67,10 +67,10 @@ function Route({ selected }: { selected: SelectedTrip }) {
           </AppText>
         </View>
         <LegList rows={rows} onOpen={locationOff ? openLeg : undefined} />
-        <View style={styles.actions}>
-          <View style={styles.primary}>
+        <View className="mt-[4px] flex-row items-center gap-[10px]">
+          <View className="flex-1 justify-center">
             {locationOff ? (
-              <AppText variant={TextVariant.Secondary} style={styles.notice}>
+              <AppText variant={TextVariant.Secondary} className="pl-[6px]">
                 Trip mode can&apos;t follow you without location.
               </AppText>
             ) : (
@@ -90,37 +90,3 @@ function Route({ selected }: { selected: SelectedTrip }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  header: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 6,
-    paddingTop: 8,
-  },
-  total: {
-    fontSize: 30,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  arrival: {
-    flex: 1,
-  },
-  actions: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  primary: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  notice: {
-    paddingLeft: 6,
-  },
-});

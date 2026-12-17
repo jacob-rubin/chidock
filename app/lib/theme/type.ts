@@ -14,6 +14,19 @@ export enum TextVariant {
   Overline = 'overline',
 }
 
+export const textClass: Record<TextVariant, string> = {
+  [TextVariant.LargeTitle]: 'text-[28px] font-bold tracking-[-0.5px]',
+  [TextVariant.Count]: 'text-[30px] font-bold leading-[30px]',
+  [TextVariant.Maneuver]: 'text-[26px] font-bold tracking-[-0.5px]',
+  [TextVariant.SheetTitle]: 'text-[24px] font-bold tracking-[-0.4px]',
+  [TextVariant.Headline]: 'text-[17px] font-semibold',
+  [TextVariant.Body]: 'text-[16px]',
+  [TextVariant.BodySmall]: 'text-[15px]',
+  [TextVariant.Secondary]: 'text-[14px] text-textSecondary',
+  [TextVariant.Caption]: 'text-[13px] text-textSecondary',
+  [TextVariant.Overline]: 'text-[12px] font-bold tracking-[0.6px]',
+};
+
 export const textStyles: Record<TextVariant, TextStyle> = {
   [TextVariant.LargeTitle]: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
   [TextVariant.Count]: { fontSize: 30, fontWeight: '700', lineHeight: 30 },

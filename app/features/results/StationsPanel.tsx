@@ -1,11 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { SelectionWarning, StationMode, type Station, type Trip } from '@/lib/api/types';
 import { formatClock, formatDistance, formatMinutes } from '@/lib/format';
 import type { JourneyRequest } from '@/lib/journey/journey';
 import { commuteIconStyles } from '@/features/settings/CommuteRow';
 import { commuteIcon } from '@/lib/storage/commuteRules';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
 import { TextVariant } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone } from '@/components/ui/Banner';
@@ -107,8 +106,8 @@ export function StationsPanel({
   return (
     <Panel>
       {plain ? (
-        <View style={styles.header}>
-          <View style={styles.headerText}>
+        <View className="flex-row items-start gap-[12px] px-[6px] pt-[10px]">
+          <View className="flex-1 gap-[2px]">
             <AppText variant={TextVariant.SheetTitle} accessibilityRole="header" numberOfLines={1}>
               {destination.label}
             </AppText>
@@ -121,7 +120,7 @@ export function StationsPanel({
             accessibilityLabel="Close"
             onPress={onClose}
             hitSlop={8}
-            style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+            className="h-[32px] w-[32px] items-center justify-center rounded-[16px] bg-fillControl active:opacity-70"
           >
             <Icon name={IconName.Close} size={16} color={colors.textSecondary} />
           </Pressable>
@@ -167,28 +166,3 @@ export function StationsPanel({
     </Panel>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 6,
-    paddingTop: 10,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  close: {
-    alignItems: 'center',
-    backgroundColor: colors.fillControl,
-    borderRadius: layout.closeButtonSize / 2,
-    height: layout.closeButtonSize,
-    justifyContent: 'center',
-    width: layout.closeButtonSize,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { SheetBackground } from '@/features/settings/SheetBackground';
 import { CommuteNameError, validateName } from '@/lib/storage/commuteRules';
 import {
@@ -11,8 +11,7 @@ import {
 } from '@/lib/storage/commutesStore';
 import { useHydrated } from '@/lib/storage/useHydrated';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
-import { TextVariant, textStyles } from '@/lib/theme/type';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { GlassSurface } from '@/components/ui/GlassSurface';
@@ -58,15 +57,15 @@ export function CommuteEditScreen() {
 
   return (
     <SheetBackground>
-      <View style={styles.content}>
+      <View className="gap-[16px] px-[16px] pt-[28px]">
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
           Edit commute
         </AppText>
-        <View style={styles.field}>
+        <View className="gap-[8px]">
           <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
             Name
           </AppText>
-          <GlassSurface radius={16} style={styles.inputSurface}>
+          <GlassSurface radius={16} style={{ height: 50, justifyContent: 'center' }}>
             <TextInput
               accessibilityLabel="Commute name"
               value={draft}
@@ -77,7 +76,7 @@ export function CommuteEditScreen() {
               keyboardAppearance="dark"
               returnKeyType="done"
               selectionColor={colors.accent}
-              style={styles.input}
+              className="h-full px-[16px] text-[16px] font-normal text-textPrimary"
             />
           </GlassSurface>
           {error ? (
@@ -94,9 +93,9 @@ export function CommuteEditScreen() {
           accessibilityRole="button"
           accessibilityLabel="Delete commute"
           onPress={confirmDelete}
-          style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
+          className="min-h-[44px] items-center justify-center active:opacity-70"
         >
-          <AppText color={colors.danger} style={styles.deleteLabel}>
+          <AppText color={colors.danger} className="font-semibold">
             Delete commute
           </AppText>
         </Pressable>
@@ -104,35 +103,3 @@ export function CommuteEditScreen() {
     </SheetBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    paddingHorizontal: layout.screenMargin,
-    paddingTop: 28,
-  },
-  field: {
-    gap: 8,
-  },
-  inputSurface: {
-    height: 50,
-    justifyContent: 'center',
-  },
-  input: {
-    ...textStyles[TextVariant.Body],
-    color: colors.textPrimary,
-    height: '100%',
-    paddingHorizontal: 16,
-  },
-  delete: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  deleteLabel: {
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
 import { useCommute } from '@/lib/storage/commutesStore';
@@ -21,26 +21,33 @@ export function TripTopBar({ request, onBack }: TripTopBarProps) {
   const commuteName = request.origin.kind === OriginKind.Commute ? commute?.name : undefined;
 
   return (
-    <View style={[styles.top, { paddingTop: insets.top + 4 }]} pointerEvents="box-none">
+    <View
+      className="flex-row gap-[10px] px-[16px]"
+      style={{ paddingTop: insets.top + 4 }}
+      pointerEvents="box-none"
+    >
       <IconButton icon={IconName.Back} size={50} accessibilityLabel="Back" onPress={onBack} />
-      <GlassSurface radius={layout.topBarHeight / 2} style={styles.bar}>
-        <View style={styles.labels}>
+      <GlassSurface
+        radius={layout.topBarHeight / 2}
+        style={{ flex: 1, height: layout.topBarHeight, justifyContent: 'center' }}
+      >
+        <View className="flex-row items-center gap-[8px] px-[18px]">
           {commuteName ? (
             <>
-              <AppText numberOfLines={1} style={styles.strong}>
+              <AppText numberOfLines={1} className="shrink font-semibold">
                 {commuteName}
               </AppText>
-              <AppText color={colors.textSecondary} numberOfLines={1} style={styles.shrink}>
+              <AppText color={colors.textSecondary} numberOfLines={1} className="shrink">
                 · saved commute
               </AppText>
             </>
           ) : (
             <>
-              <AppText color={colors.textSecondary} numberOfLines={1} style={styles.shrink}>
+              <AppText color={colors.textSecondary} numberOfLines={1} className="shrink">
                 {request.origin.label}
               </AppText>
               <Icon name={IconName.ArrowRight} size={14} color={colors.textSecondary} />
-              <AppText numberOfLines={1} style={styles.strong}>
+              <AppText numberOfLines={1} className="shrink font-semibold">
                 {request.destination.label}
               </AppText>
             </>
@@ -50,29 +57,3 @@ export function TripTopBar({ request, onBack }: TripTopBarProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  top: {
-    flexDirection: 'row',
-    gap: layout.controlGap,
-    paddingHorizontal: layout.screenMargin,
-  },
-  bar: {
-    flex: 1,
-    height: layout.topBarHeight,
-    justifyContent: 'center',
-  },
-  labels: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 18,
-  },
-  shrink: {
-    flexShrink: 1,
-  },
-  strong: {
-    flexShrink: 1,
-    fontWeight: '600',
-  },
-});

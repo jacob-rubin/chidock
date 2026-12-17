@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '@/lib/theme/colors';
 import { GlassSurface } from '@/components/ui/GlassSurface';
@@ -16,14 +16,14 @@ export function StarButton({ saved, onPress }: StarButtonProps) {
   const color = saved ? colors.accentText : colors.textPrimary;
 
   return (
-    <GlassSurface radius={SIZE / 2} style={styles.surface}>
+    <GlassSurface radius={SIZE / 2} style={{ height: SIZE, width: SIZE }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={saved ? 'Saved commute' : 'Save as commute'}
         accessibilityState={{ disabled: saved, selected: saved }}
         disabled={saved}
         onPress={onPress}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        className="flex-1 items-center justify-center active:opacity-70"
       >
         <Svg width={22} height={22} viewBox="0 0 24 24">
           <Path
@@ -39,18 +39,3 @@ export function StarButton({ saved, onPress }: StarButtonProps) {
     </GlassSurface>
   );
 }
-
-const styles = StyleSheet.create({
-  surface: {
-    height: SIZE,
-    width: SIZE,
-  },
-  button: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

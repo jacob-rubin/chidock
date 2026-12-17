@@ -47,3 +47,25 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+// Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
+require('react-native-css-interop/dist/runtime/components');
+require('../lib/theme/interop');
+const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
+const { cssToReactNativeRuntime } =
+  require('react-native-css-interop/css-to-rn') as {
+    cssToReactNativeRuntime: (css: string, options: Record<string, unknown>) => unknown;
+  };
+const { injectData } = require('react-native-css-interop/dist/runtime/native/styles') as {
+  injectData: (data: unknown) => void;
+};
+
+const css = execFileSync(process.execPath, [require.resolve('./compile-nativewind.cjs')], {
+  encoding: 'utf8',
+});
+injectData(
+  cssToReactNativeRuntime(css, {
+    ignorePropertyWarningRegex: ['^--tw-'],
+    grouping: ['^group(/.*)?'],
+  }),
+);

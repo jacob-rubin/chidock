@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { layout } from '@/lib/theme/layout';
 import { AppText } from '@/components/ui/AppText';
@@ -11,38 +11,21 @@ export interface SearchBarProps {
 
 export function SearchBar({ onPress }: SearchBarProps) {
   return (
-    <GlassSurface radius={layout.searchBarHeight / 2} style={styles.surface}>
+    <GlassSurface
+      radius={layout.searchBarHeight / 2}
+      style={{ flex: 1, height: layout.searchBarHeight }}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Where to?"
         onPress={onPress}
-        style={({ pressed }) => [styles.bar, pressed && styles.pressed]}
+        className="flex-1 flex-row items-center gap-[10px] px-[20px] active:opacity-70"
       >
         <Icon name={IconName.Search} color={colors.textSecondary} />
-        <AppText color={colors.textSecondary} style={styles.placeholder}>
+        <AppText color={colors.textSecondary} className="text-[17px]">
           Where to?
         </AppText>
       </Pressable>
     </GlassSurface>
   );
 }
-
-const styles = StyleSheet.create({
-  surface: {
-    flex: 1,
-    height: layout.searchBarHeight,
-  },
-  bar: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 20,
-  },
-  placeholder: {
-    fontSize: 17,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

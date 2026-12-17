@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
 import { validateName } from '@/lib/storage/commuteRules';
 import { addCommute, CommuteStoreError } from '@/lib/storage/commutesStore';
 import { colors } from '@/lib/theme/colors';
-import { TextVariant, textStyles } from '@/lib/theme/type';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { Icon, IconName } from '@/components/ui/Icon';
@@ -46,14 +46,14 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
   };
 
   return (
-    <View style={styles.form}>
-      <View style={styles.titleRow}>
+    <View className="gap-[16px]">
+      <View className="flex-row items-center gap-[8px]">
         <Icon name={IconName.Star} size={18} color={colors.accentText} />
         <AppText variant={TextVariant.Headline} accessibilityRole="header">
           Save this trip as a commute
         </AppText>
       </View>
-      <View style={styles.field}>
+      <View className="gap-[8px]">
         <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
           Name
         </AppText>
@@ -69,7 +69,7 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
           value={name}
           onChangeText={setName}
           onSubmitEditing={() => valid && save()}
-          style={styles.input}
+          className="h-[48px] rounded-[14px] bg-fillControl px-[14px] font-normal text-[17px] text-textPrimary"
         />
         <AppText variant={TextVariant.Caption}>
           Saves your start and destination. Stations are picked fresh from live data each time you
@@ -81,37 +81,10 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
           </AppText>
         ) : null}
       </View>
-      <View style={styles.actions}>
+      <View className="mt-[4px] gap-[4px]">
         <Button label="Save commute" disabled={!valid} onPress={save} />
         <Button kind={ButtonKind.Text} label="Not now" onPress={onCancel} />
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: 16,
-  },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-  },
-  field: {
-    gap: 8,
-  },
-  input: {
-    ...textStyles[TextVariant.Body],
-    backgroundColor: colors.fillControl,
-    borderRadius: 14,
-    color: colors.textPrimary,
-    fontSize: 17,
-    height: 48,
-    paddingHorizontal: 14,
-  },
-  actions: {
-    gap: 4,
-    marginTop: 4,
-  },
-});

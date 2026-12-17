@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { Place } from '@/lib/api/types';
 import { formatDistance } from '@/lib/format';
 import { commuteIconStyles } from '@/features/settings/CommuteRow';
@@ -31,12 +31,15 @@ function Row({ title, subtitle, trailing, icon, iconBackground, onPress }: RowPr
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      className="min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px] active:opacity-60"
     >
-      <View style={[styles.icon, { backgroundColor: iconBackground }]}>
+      <View
+        className="h-[36px] w-[36px] items-center justify-center rounded-[18px]"
+        style={{ backgroundColor: iconBackground }}
+      >
         <Icon name={icon} size={17} color={colors.white} strokeWidth={2.4} />
       </View>
-      <View style={styles.text}>
+      <View className="flex-1 gap-[2px]">
         <AppText variant={TextVariant.Headline} numberOfLines={1}>
           {title}
         </AppText>
@@ -95,38 +98,8 @@ export function PlaceRow({ place, distanceMeters, onPress }: PlaceRowProps) {
 
 export function MessageRow({ children }: { children: string }) {
   return (
-    <View style={styles.message}>
+    <View className="gap-[4px] px-[16px] py-[16px]">
       <AppText color={colors.textSecondary}>{children}</AppText>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: ICON_GAP,
-    minHeight: 60,
-    paddingHorizontal: ROW_PADDING,
-    paddingVertical: 10,
-  },
-  icon: {
-    alignItems: 'center',
-    borderRadius: ICON_SIZE / 2,
-    height: ICON_SIZE,
-    justifyContent: 'center',
-    width: ICON_SIZE,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  message: {
-    gap: 4,
-    paddingHorizontal: ROW_PADDING,
-    paddingVertical: 16,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-});

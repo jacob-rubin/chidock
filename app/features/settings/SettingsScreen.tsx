@@ -1,6 +1,6 @@
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView } from 'react-native';
 import { PlanPurpose } from '@/features/search/purpose';
 import { AddCommuteRow } from '@/features/settings/AddCommuteRow';
 import {
@@ -17,7 +17,6 @@ import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
 import { useCommutes } from '@/lib/storage/commutesStore';
 import { useSettings } from '@/lib/storage/settingsStore';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
 
 export function SettingsScreen() {
   const minBikes = useSettings((state) => state.minBikes);
@@ -28,7 +27,7 @@ export function SettingsScreen() {
 
   return (
     <SheetBackground>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerClassName="px-[16px] pb-[40px] pt-[28px]">
         <SettingsHeader onDone={() => router.back()} />
         <SettingsSection
           title="Station selection"
@@ -85,11 +84,3 @@ export function SettingsScreen() {
     </SheetBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    paddingBottom: 40,
-    paddingHorizontal: layout.screenMargin,
-    paddingTop: 28,
-  },
-});

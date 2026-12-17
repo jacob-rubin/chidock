@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { CommuteIcon, commuteIcon, commuteSubtitle } from '@/lib/storage/commuteRules';
 import type { Commute } from '@/lib/storage/types';
 import { colors } from '@/lib/theme/colors';
@@ -19,6 +19,8 @@ export const commuteIconStyles: Record<CommuteIcon, { icon: IconName; background
   [CommuteIcon.Place]: { icon: IconName.Pin, background: colors.fillControl },
 };
 
+const rowClassName = 'min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px]';
+
 export interface CommuteRowProps {
   commute: Commute;
   onPress: () => void;
@@ -34,12 +36,15 @@ export function CommuteRow({ commute, onPress }: CommuteRowProps) {
       accessibilityLabel={commute.name}
       accessibilityValue={{ text: subtitle }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      className={`${rowClassName} active:opacity-60`}
     >
-      <View style={[styles.icon, { backgroundColor: background }]}>
+      <View
+        className="h-[30px] w-[30px] items-center justify-center rounded-[15px]"
+        style={{ backgroundColor: background }}
+      >
         <Icon name={icon} size={16} color={colors.white} />
       </View>
-      <View style={styles.text}>
+      <View className="flex-1 gap-[2px]">
         <AppText variant={TextVariant.Headline} numberOfLines={1}>
           {commute.name}
         </AppText>
@@ -54,38 +59,10 @@ export function CommuteRow({ commute, onPress }: CommuteRowProps) {
 
 export function EmptyCommutesRow() {
   return (
-    <View style={styles.row}>
-      <AppText color={colors.textSecondary} style={styles.empty}>
+    <View className={rowClassName}>
+      <AppText color={colors.textSecondary} className="!text-[17px]">
         No saved commutes yet
       </AppText>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: ICON_GAP,
-    minHeight: 60,
-    paddingHorizontal: ROW_PADDING,
-    paddingVertical: 10,
-  },
-  icon: {
-    alignItems: 'center',
-    borderRadius: ICON_SIZE / 2,
-    height: ICON_SIZE,
-    justifyContent: 'center',
-    width: ICON_SIZE,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  empty: {
-    fontSize: 17,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-});

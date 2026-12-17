@@ -1,10 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { AppText } from '@/components/ui/AppText';
 import { Icon, IconName } from '@/components/ui/Icon';
-import { ROW_PADDING } from './SettingsSection';
-
-const ICON_SLOT = 30;
 
 export interface AddCommuteRowProps {
   disabled: boolean;
@@ -19,38 +16,14 @@ export function AddCommuteRow({ disabled, onPress }: AddCommuteRowProps) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      className={`min-h-[54px] flex-row items-center gap-[12px] px-[16px] ${disabled ? 'opacity-40' : 'active:opacity-60'}`}
     >
-      <View style={styles.icon}>
+      <View className="w-[30px] items-center">
         <Icon name={IconName.Plus} size={22} color={colors.accentText} />
       </View>
-      <AppText color={colors.accentText} style={styles.label}>
+      <AppText color={colors.accentText} className="!text-[17px] font-semibold">
         Add commute
       </AppText>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    minHeight: 54,
-    paddingHorizontal: ROW_PADDING,
-  },
-  icon: {
-    alignItems: 'center',
-    width: ICON_SLOT,
-  },
-  label: {
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-});

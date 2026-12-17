@@ -43,7 +43,10 @@ export function StationPinMarker({ mode, count }: StationPinMarkerProps) {
     <View style={styles.frame}>
       <View
         testID="station-pin"
-        style={[styles.pin, glass.buttonShadow, { backgroundColor: fill }]}
+        className={`h-11 w-11 items-center justify-center rounded-full border-[3px] border-white ${
+          mode === StationMode.Pickup ? 'bg-accent' : 'bg-dropoff'
+        }`}
+        style={glass.buttonShadow}
       >
         <Icon name={icon} size={22} color={colors.white} />
       </View>

@@ -1,3 +1,5 @@
+import '../global.css';
+import '@/lib/theme/interop';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ComponentProps } from 'react';

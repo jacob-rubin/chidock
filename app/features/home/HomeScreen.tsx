@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toApiFailure } from '@/lib/api/errors';
 import { useSnapshotAge } from '@/lib/api/snapshotStatus';
@@ -52,9 +52,13 @@ export function HomeScreen() {
   const refetch = () => void nearby.refetch();
 
   return (
-    <View style={styles.screen} pointerEvents="box-none">
-      <View style={[styles.top, { paddingTop: insets.top + 4 }]} pointerEvents="box-none">
-        <View style={styles.searchRow} pointerEvents="box-none">
+    <View className="flex-1" pointerEvents="box-none">
+      <View
+        className="gap-[10px] px-[16px]"
+        pointerEvents="box-none"
+        style={{ paddingTop: insets.top + 4 }}
+      >
+        <View className="flex-row gap-[10px]" pointerEvents="box-none">
           <SearchBar onPress={openSearch} />
           {failed ? null : (
             <IconButton
@@ -87,7 +91,7 @@ export function HomeScreen() {
       </View>
 
       {failed ? (
-        <View style={styles.center} pointerEvents="box-none">
+        <View className="flex-1 justify-center px-[24px]" pointerEvents="box-none">
           <ServerErrorCard
             failure={toApiFailure({ thrown: nearby.error })}
             onRetry={refetch}
@@ -96,10 +100,11 @@ export function HomeScreen() {
         </View>
       ) : (
         <View
-          style={[styles.bottom, { paddingBottom: insets.bottom + layout.panelInset }]}
+          className="absolute bottom-0 left-0 right-0 flex-row items-end gap-[10px] px-[16px]"
           pointerEvents="box-none"
+          style={{ paddingBottom: insets.bottom + layout.panelInset }}
         >
-          <View style={styles.pillSlot} pointerEvents="box-none">
+          <View className="flex-1 flex-row" pointerEvents="box-none">
             {summary ? <SummaryPill {...summary} /> : null}
           </View>
           {position ? (
@@ -110,36 +115,3 @@ export function HomeScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  top: {
-    gap: layout.controlGap,
-    paddingHorizontal: layout.screenMargin,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    gap: layout.controlGap,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  bottom: {
-    alignItems: 'flex-end',
-    bottom: 0,
-    flexDirection: 'row',
-    gap: layout.controlGap,
-    left: 0,
-    paddingHorizontal: layout.screenMargin,
-    position: 'absolute',
-    right: 0,
-  },
-  pillSlot: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-});

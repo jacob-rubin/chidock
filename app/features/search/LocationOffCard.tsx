@@ -1,4 +1,4 @@
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { LocationPermission } from '@/lib/location/permission';
 import { colors } from '@/lib/theme/colors';
 import { TextVariant } from '@/lib/theme/type';
@@ -19,17 +19,17 @@ export function LocationOffCard({ permission, onRequest }: LocationOffCardProps)
       : { label: 'Turn on location', onPress: onRequest };
 
   return (
-    <Card style={styles.card}>
+    <Card className="flex-row gap-[12px]">
       <Icon name={IconName.LocationOff} size={20} color={colors.textSecondary} />
-      <View style={styles.text}>
+      <View className="flex-1 gap-[4px]">
         <AppText variant={TextVariant.BodySmall}>
-          <AppText variant={TextVariant.BodySmall} style={styles.bold}>
+          <AppText variant={TextVariant.BodySmall} className="font-bold">
             Location is off.
           </AppText>{' '}
           Tell us where you&apos;re starting and we&apos;ll find bikes near there.
         </AppText>
         <Pressable accessibilityRole="link" onPress={link.onPress} hitSlop={8}>
-          <AppText variant={TextVariant.BodySmall} color={colors.accentText} style={styles.bold}>
+          <AppText variant={TextVariant.BodySmall} color={colors.accentText} className="font-bold">
             {link.label}
           </AppText>
         </Pressable>
@@ -37,17 +37,3 @@ export function LocationOffCard({ permission, onRequest }: LocationOffCardProps)
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  text: {
-    flex: 1,
-    gap: 4,
-  },
-  bold: {
-    fontWeight: '700',
-  },
-});

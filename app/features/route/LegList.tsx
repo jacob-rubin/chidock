@@ -8,12 +8,9 @@ import { Card } from '@/components/ui/Card';
 import { Icon, IconName } from '@/components/ui/Icon';
 import type { LegRow } from './legs';
 
-const ICON_SIZE = 34;
-const ICON_GAP = 12;
-
-const kindStyles: Record<LegKind, { icon: IconName; background: string }> = {
-  [LegKind.Walk]: { icon: IconName.Walk, background: colors.fillControl },
-  [LegKind.Ride]: { icon: IconName.Bike, background: colors.accent },
+const kindStyles: Record<LegKind, { icon: IconName; backgroundClass: string }> = {
+  [LegKind.Walk]: { icon: IconName.Walk, backgroundClass: 'bg-fillControl' },
+  [LegKind.Ride]: { icon: IconName.Bike, backgroundClass: 'bg-accent' },
 };
 
 export interface LegListProps {
@@ -23,17 +20,23 @@ export interface LegListProps {
 }
 
 function RowContent({ row }: { row: LegRow }) {
-  const { icon, background } = kindStyles[row.kind];
+  const { icon, backgroundClass } = kindStyles[row.kind];
   return (
     <>
-      <View style={[styles.icon, { backgroundColor: background }]}>
+      <View
+        className={`h-[34px] w-[34px] items-center justify-center rounded-[17px] ${backgroundClass}`}
+      >
         <Icon name={icon} size={18} color={colors.white} />
       </View>
-      <View style={styles.text}>
-        <AppText style={styles.title}>{row.title}</AppText>
+      <View className="flex-1 gap-[2px]">
+        <AppText className="font-semibold">{row.title}</AppText>
         <AppText variant={TextVariant.Secondary}>{row.subtitle}</AppText>
       </View>
-      <AppText variant={TextVariant.Secondary} style={styles.clock}>
+      <AppText
+        variant={TextVariant.Secondary}
+        className="!text-textPrimary"
+        style={{ fontVariant: ['tabular-nums'] }}
+      >
         {row.startsAt}
       </AppText>
     </>
@@ -42,22 +45,24 @@ function RowContent({ row }: { row: LegRow }) {
 
 export function LegList({ rows, onOpen }: LegListProps) {
   return (
-    <Card style={styles.card}>
+    <Card className="!py-[4px]">
       {rows.map((row, index) => (
         <Fragment key={index}>
-          {index > 0 ? <View style={styles.separator} /> : null}
+          {index > 0 ? (
+            <View className="ml-[46px] bg-separator" style={{ height: StyleSheet.hairlineWidth }} />
+          ) : null}
           {onOpen ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={row.title}
               accessibilityHint="Opens this leg in Apple Maps"
               onPress={() => onOpen(row)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              className="flex-row items-center gap-[12px] py-[10px] active:opacity-70"
             >
               <RowContent row={row} />
             </Pressable>
           ) : (
-            <View style={styles.row}>
+            <View className="flex-row items-center gap-[12px] py-[10px]">
               <RowContent row={row} />
             </View>
           )}
@@ -66,41 +71,3 @@ export function LegList({ rows, onOpen }: LegListProps) {
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    paddingVertical: 4,
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: ICON_GAP,
-    paddingVertical: 10,
-  },
-  icon: {
-    alignItems: 'center',
-    borderRadius: ICON_SIZE / 2,
-    height: ICON_SIZE,
-    justifyContent: 'center',
-    width: ICON_SIZE,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontWeight: '600',
-  },
-  clock: {
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  separator: {
-    backgroundColor: colors.separator,
-    height: StyleSheet.hairlineWidth,
-    marginLeft: ICON_SIZE + ICON_GAP,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

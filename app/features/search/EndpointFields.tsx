@@ -1,8 +1,5 @@
 import { StyleSheet, TextInput, View } from 'react-native';
-import { ROW_PADDING } from '@/features/settings/SettingsSection';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
-import { TextVariant, textStyles } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
 
 export enum PlanField {
@@ -10,18 +7,19 @@ export enum PlanField {
   To = 'to',
 }
 
-const MARKER_SIZE = 12;
-
-const fieldStyles: Record<PlanField, { label: string; placeholder: string; marker: object }> = {
+const fieldStyles: Record<
+  PlanField,
+  { label: string; placeholder: string; markerClassName: string }
+> = {
   [PlanField.From]: {
     label: 'From',
     placeholder: 'Starting address',
-    marker: { borderColor: colors.accent, borderRadius: MARKER_SIZE / 2, borderWidth: 2.5 },
+    markerClassName: 'rounded-[6px] border-[2.5px] border-accent',
   },
   [PlanField.To]: {
     label: 'To',
     placeholder: 'Where to?',
-    marker: { backgroundColor: colors.textPrimary, borderRadius: 2 },
+    markerClassName: 'rounded-[2px] bg-textPrimary',
   },
 };
 
@@ -41,18 +39,27 @@ export function EndpointFields({
   onBlur,
 }: EndpointFieldsProps) {
   return (
-    <View style={styles.group}>
+    <View className="rounded-[24px] bg-fillCard py-[4px]">
       {[PlanField.From, PlanField.To].map((field, index) => {
-        const { label, placeholder, marker } = fieldStyles[field];
+        const { label, placeholder, markerClassName } = fieldStyles[field];
         return (
           <View key={field}>
-            {index > 0 ? <View style={styles.separator} /> : null}
-            <View style={styles.row}>
-              <View style={[styles.marker, marker]} />
-              <AppText color={colors.textSecondary} style={styles.label}>
+            {index > 0 ? (
+              <View
+                className="ml-[92px] bg-separator"
+                style={{ height: StyleSheet.hairlineWidth }}
+              />
+            ) : null}
+            <View className="min-h-[54px] flex-row items-center gap-[12px] px-[16px]">
+              <View className={`h-[12px] w-[12px] ${markerClassName}`} />
+              <AppText color={colors.textSecondary} className="w-[40px]">
                 {label}
               </AppText>
-              <View style={[styles.inputWrap, focused === field && styles.focused]}>
+              <View
+                className={`flex-1 border-b-[2px] ${
+                  focused === field ? 'border-b-accent' : 'border-b-transparent'
+                }`}
+              >
                 <TextInput
                   accessibilityLabel={label}
                   autoCorrect={false}
@@ -65,7 +72,7 @@ export function EndpointFields({
                   onChangeText={(text) => onChangeText(field, text)}
                   onFocus={() => onFocus(field)}
                   onBlur={() => onBlur(field)}
-                  style={styles.input}
+                  className="h-[42px] font-normal text-[17px] text-textPrimary"
                 />
               </View>
             </View>
@@ -75,44 +82,3 @@ export function EndpointFields({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  group: {
-    backgroundColor: colors.fillCard,
-    borderRadius: layout.cardRadius,
-    paddingVertical: 4,
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    minHeight: 54,
-    paddingHorizontal: ROW_PADDING,
-  },
-  marker: {
-    height: MARKER_SIZE,
-    width: MARKER_SIZE,
-  },
-  label: {
-    width: 40,
-  },
-  inputWrap: {
-    borderBottomColor: 'transparent',
-    borderBottomWidth: 2,
-    flex: 1,
-  },
-  focused: {
-    borderBottomColor: colors.accent,
-  },
-  input: {
-    ...textStyles[TextVariant.Body],
-    color: colors.textPrimary,
-    fontSize: 17,
-    height: 42,
-  },
-  separator: {
-    backgroundColor: colors.separator,
-    height: StyleSheet.hairlineWidth,
-    marginLeft: ROW_PADDING + MARKER_SIZE + 12 + 40 + 12,
-  },
-});

@@ -1,6 +1,5 @@
 import { Text, type TextProps } from 'react-native';
-import { colors } from '@/lib/theme/colors';
-import { TextVariant, textStyles } from '@/lib/theme/type';
+import { TextVariant, textClass } from '@/lib/theme/type';
 
 export interface AppTextProps extends TextProps {
   variant?: TextVariant;
@@ -13,6 +12,7 @@ export function AppText({
   children,
   maxFontSizeMultiplier = 1.3,
   style,
+  className,
   ...props
 }: AppTextProps) {
   const content =
@@ -23,8 +23,9 @@ export function AppText({
   return (
     <Text
       {...props}
+      className={`text-textPrimary ${textClass[variant]} ${className ?? ''}`}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      style={[{ color: colors.textPrimary }, textStyles[variant], color ? { color } : null, style]}
+      style={[color ? { color } : null, style]}
     >
       {content}
     </Text>

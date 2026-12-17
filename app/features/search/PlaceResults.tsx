@@ -1,8 +1,8 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { Place } from '@/lib/api/types';
-import { ROW_PADDING, SettingsSection } from '@/features/settings/SettingsSection';
+import { SettingsSection } from '@/features/settings/SettingsSection';
 import { colors } from '@/lib/theme/colors';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
@@ -26,9 +26,9 @@ export function PlaceResults({ places, from, onChoose }: PlaceResultsProps) {
       separatorInset={PLACE_ROW_TEXT_INSET}
     >
       {places.isError ? (
-        <View style={styles.failure}>
+        <View className="px-[16px] pt-[16px]">
           <AppText color={colors.textSecondary}>Search isn&apos;t available right now.</AppText>
-          <View style={styles.retry}>
+          <View className="items-start">
             <Button
               kind={ButtonKind.Text}
               label="Try again"
@@ -53,13 +53,3 @@ export function PlaceResults({ places, from, onChoose }: PlaceResultsProps) {
     </SettingsSection>
   );
 }
-
-const styles = StyleSheet.create({
-  failure: {
-    paddingHorizontal: ROW_PADDING,
-    paddingTop: 16,
-  },
-  retry: {
-    alignItems: 'flex-start',
-  },
-});

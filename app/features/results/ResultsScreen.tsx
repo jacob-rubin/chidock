@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { ApiFailureKind, toApiFailure } from '@/lib/api/errors';
 import { useSnapshotAge } from '@/lib/api/snapshotStatus';
 import type { Trip } from '@/lib/api/types';
@@ -17,7 +17,6 @@ import { useCurrentPosition } from '@/lib/location/position';
 import { useSelectedTrip } from '@/lib/journey/selectedTrip';
 import { useSettings } from '@/lib/storage/settingsStore';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { IconName } from '@/components/ui/Icon';
@@ -180,7 +179,7 @@ function Results({ request }: ResultsProps) {
     );
   } else if (failure) {
     content = (
-      <View style={styles.center} pointerEvents="box-none">
+      <View className="flex-1 justify-center px-[24px]" pointerEvents="box-none">
         <ServerErrorCard failure={failure} onRetry={refetch} retrying={plan.isFetching} />
       </View>
     );
@@ -189,7 +188,7 @@ function Results({ request }: ResultsProps) {
   } else {
     content = (
       <Panel>
-        <View style={styles.loading}>
+        <View className="flex-row items-center justify-center gap-[10px] py-[18px]">
           <ActivityIndicator color={colors.textSecondary} />
           <AppText color={colors.textSecondary}>Finding stations…</AppText>
         </View>
@@ -198,11 +197,11 @@ function Results({ request }: ResultsProps) {
   }
 
   return (
-    <View style={styles.screen} pointerEvents="box-none">
-      <View style={styles.top} pointerEvents="box-none">
+    <View className="flex-1" pointerEvents="box-none">
+      <View className="gap-[10px]" pointerEvents="box-none">
         <TripTopBar request={request} onBack={() => router.back()} />
         {stale && snapshotAge ? (
-          <View style={styles.banner} pointerEvents="box-none">
+          <View className="px-[16px]" pointerEvents="box-none">
             <Banner
               tone={BannerTone.Warning}
               icon={IconName.Clock}
@@ -219,27 +218,3 @@ function Results({ request }: ResultsProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  top: {
-    gap: layout.controlGap,
-  },
-  banner: {
-    paddingHorizontal: layout.screenMargin,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  loading: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'center',
-    paddingVertical: 18,
-  },
-});

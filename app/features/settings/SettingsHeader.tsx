@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { colors } from '@/lib/theme/colors';
 import { TextVariant } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -9,7 +9,7 @@ export interface SettingsHeaderProps {
 
 export function SettingsHeader({ onDone }: SettingsHeaderProps) {
   return (
-    <View style={styles.header}>
+    <View className="flex-row items-center justify-between">
       <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
         Settings
       </AppText>
@@ -17,33 +17,12 @@ export function SettingsHeader({ onDone }: SettingsHeaderProps) {
         accessibilityRole="button"
         accessibilityLabel="Done"
         onPress={onDone}
-        style={({ pressed }) => [styles.done, pressed && styles.pressed]}
+        className="h-[36px] justify-center rounded-[18px] bg-accent px-[18px] active:opacity-80"
       >
-        <AppText color={colors.white} style={styles.doneLabel}>
+        <AppText color={colors.white} className="font-semibold">
           Done
         </AppText>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  done: {
-    backgroundColor: colors.accent,
-    borderRadius: 18,
-    height: 36,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-  },
-  doneLabel: {
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-});

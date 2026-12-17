@@ -1,19 +1,18 @@
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/lib/geo/constants';
 import { OriginKind, useJourney, type JourneyEndpoint } from '@/lib/journey/journey';
 import { LocationPermission, useLocationPermission } from '@/lib/location/permission';
 import { useCurrentPosition } from '@/lib/location/position';
-import { ROW_PADDING, SettingsSection } from '@/features/settings/SettingsSection';
+import { SettingsSection } from '@/features/settings/SettingsSection';
 import { SheetBackground } from '@/features/settings/SheetBackground';
 import { savedPlaces, validateName } from '@/lib/storage/commuteRules';
 import { addCommute, CommuteStoreError, useCommutes } from '@/lib/storage/commutesStore';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
-import { TextVariant, textStyles } from '@/lib/theme/type';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { EndpointFields, PlanField } from './EndpointFields';
@@ -111,17 +110,15 @@ export function PlanScreen() {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 },
-        ]}
+        contentContainerClassName="gap-[14px] px-[16px]"
+        contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }}
       >
-        <View style={styles.header}>
+        <View className="mb-[4px] flex-row items-center justify-between">
           <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
             {title}
           </AppText>
           <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
-            <AppText color={colors.accentText} style={styles.cancel}>
+            <AppText color={colors.accentText} className="text-[17px]">
               Cancel
             </AppText>
           </Pressable>
@@ -178,22 +175,22 @@ export function PlanScreen() {
                 selectionColor={colors.accent}
                 value={name}
                 onChangeText={setName}
-                style={styles.nameInput}
+                className="h-[52px] px-[16px] font-normal text-[17px] text-textPrimary"
               />
             </SettingsSection>
             {limitReached ? (
-              <AppText variant={TextVariant.Caption} color={colors.danger} style={styles.notice}>
+              <AppText variant={TextVariant.Caption} color={colors.danger} className="mx-[16px]">
                 You can save up to 10 commutes.
               </AppText>
             ) : null}
-            <View style={styles.save}>
+            <View className="mt-[8px]">
               <Button label="Save commute" disabled={!canSave} onPress={save} />
             </View>
           </>
         ) : null}
 
         {locationOff ? (
-          <AppText variant={TextVariant.Caption} style={styles.notice}>
+          <AppText variant={TextVariant.Caption} className="mx-[16px]">
             Trip mode can&apos;t follow you without location. You&apos;ll still get the stations and
             route.
           </AppText>
@@ -202,32 +199,3 @@ export function PlanScreen() {
     </SheetBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    gap: 14,
-    paddingHorizontal: layout.screenMargin,
-  },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  cancel: {
-    fontSize: 17,
-  },
-  nameInput: {
-    ...textStyles[TextVariant.Body],
-    color: colors.textPrimary,
-    fontSize: 17,
-    height: 52,
-    paddingHorizontal: ROW_PADDING,
-  },
-  notice: {
-    marginHorizontal: ROW_PADDING,
-  },
-  save: {
-    marginTop: 8,
-  },
-});

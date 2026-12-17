@@ -1,7 +1,7 @@
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/lib/geo/constants';
 import { currentLocationOrigin, useJourney, type JourneyEndpoint } from '@/lib/journey/journey';
@@ -11,7 +11,6 @@ import { SheetBackground } from '@/features/settings/SheetBackground';
 import { savedPlaces } from '@/lib/storage/commuteRules';
 import { useCommutes } from '@/lib/storage/commutesStore';
 import { colors } from '@/lib/theme/colors';
-import { layout } from '@/lib/theme/layout';
 import { AppText } from '@/components/ui/AppText';
 import { matchSavedPlaces, MIN_QUERY_LENGTH } from './logic';
 import { PlaceResults } from './PlaceResults';
@@ -43,10 +42,13 @@ export function SearchScreen() {
 
   return (
     <SheetBackground>
-      <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
+      <View
+        className="flex-row items-center gap-[14px] px-[16px]"
+        style={{ paddingTop: insets.top + 4 }}
+      >
         <SearchField value={text} onChangeText={setText} />
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
-          <AppText color={colors.accentText} style={styles.cancel}>
+          <AppText color={colors.accentText} className="text-[17px]">
             Cancel
           </AppText>
         </Pressable>
@@ -54,7 +56,8 @@ export function SearchScreen() {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        contentContainerClassName="px-[16px]"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
         {saved.length > 0 ? (
           <SettingsSection title="Saved" separatorInset={PLACE_ROW_TEXT_INSET}>
@@ -81,18 +84,3 @@ export function SearchScreen() {
     </SheetBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  top: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 14,
-    paddingHorizontal: layout.screenMargin,
-  },
-  cancel: {
-    fontSize: 17,
-  },
-  content: {
-    paddingHorizontal: layout.screenMargin,
-  },
-});

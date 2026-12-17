@@ -63,10 +63,12 @@ run "detects_absent_snapshot_writes" {
       google_monitoring_alert_policy.station_stale.display_name == "Station data stale" &&
       try(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).filter == "metric.type = \"logging.googleapis.com/user/snapshot_written\" AND resource.type = \"cloud_run_revision\"" &&
         one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).alignment_period == "60s" &&
-      one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).per_series_aligner == "ALIGN_SUM", false) &&
+        one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).per_series_aligner == "ALIGN_SUM" &&
+        one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).cross_series_reducer == "REDUCE_SUM" &&
+      one(one(one(google_monitoring_alert_policy.station_stale.conditions).condition_absent).aggregations).group_by_fields == tolist(["resource.label.service_name"]), false) &&
       output.windows.station_stale == "300s"
     )
-    error_message = "Alert after the stale threshold without snapshot-written events."
+    error_message = "Alert after the stale threshold without snapshot-written events from any chidock-refresh revision."
   }
 }
 

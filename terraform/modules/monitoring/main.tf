@@ -62,8 +62,10 @@ resource "google_monitoring_alert_policy" "station_stale" {
       duration = "${var.snapshot_stale_after_seconds}s"
 
       aggregations {
-        alignment_period   = "60s"
-        per_series_aligner = "ALIGN_SUM"
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["resource.label.service_name"]
       }
     }
   }

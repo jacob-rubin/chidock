@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import SettingsScreen from '@/routes/settings';
+import SettingsScreen from '@/app/settings';
 import { useCommutesStore } from '@/lib/storage/commutesStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/lib/storage/settingsStore';
 import type { Commute } from '@/lib/storage/types';

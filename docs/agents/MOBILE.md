@@ -1,6 +1,6 @@
 # Mobile
 
-Read this before writing or editing the iOS app in `app/`. [STYLE.md](STYLE.md), [TESTING.md](TESTING.md), and [GUARDRAILS.md](GUARDRAILS.md) still apply. Paths below are inside `app/` unless they start with `docs/` or a root command.
+Read this before writing or editing the iOS app in `mobile/`. [STYLE.md](STYLE.md), [TESTING.md](TESTING.md), and [GUARDRAILS.md](GUARDRAILS.md) still apply. Paths below are inside `mobile/` unless they start with `docs/` or a root command.
 
 ## Project
 
@@ -53,7 +53,7 @@ Install Expo and React Native packages with `expo install`, never `npm install` 
 
 ## Project structure
 
-- `routes/` — screens. Each file is a screen. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen; it does not hold the screen body. Expo Router is pointed at this folder with `root: 'routes'` in `app.config.ts`, because the project folder is already named `app`.
+- `app/` — screens. Each file is a screen. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen; it does not hold the screen body. This is Expo Router's default directory. The project folder is `mobile/` so the route folder can keep that name.
 - `features/` — one folder per product area (`home`, `search`, `results`, `route`, `settings`, `trip`). A screen's pieces stay here.
 - `components/` — visuals used by more than one feature. `components/map` is the map. `components/ui` is the existing design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`). Do not add new wrappers around `Text`, `View`, or `Pressable`. New inputs, steppers, and settings groups use SwiftUI from `@expo/ui/swift-ui`.
 - `lib/` — code that is not a component: the API client, stores, theme tokens, location, and session state (`lib/journey`).

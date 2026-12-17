@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
-- **Owns:** `app/routes/(map)/trip.tsx` (replacing FE-05's placeholder), `app/routes/(map)/arrived.tsx`, `app/features/trip/**`, `app/scripts/simulate-trip.sh`, `app/test/features/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/lib/api/schema.d.ts` (regenerate), `app/lib/api/client.ts` and `app/test/lib/api/client.test.ts` (add `directions`); `app/lib/handoff/**` and `app/test/lib/handoff/**` (add the Divvy link); `app/routes/_layout.tsx` (resume an active trip at launch)
+- **Owns:** `mobile/app/(map)/trip.tsx` (replacing FE-05's placeholder), `mobile/app/(map)/arrived.tsx`, `mobile/features/trip/**`, `mobile/scripts/simulate-trip.sh`, `mobile/test/features/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `mobile/lib/api/schema.d.ts` (regenerate), `mobile/lib/api/client.ts` and `mobile/test/lib/api/client.test.ts` (add `directions`); `mobile/lib/handoff/**` and `mobile/test/lib/handoff/**` (add the Divvy link); `mobile/app/_layout.tsx` (resume an active trip at launch)
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -18,7 +18,7 @@ After this plan, "Start trip" opens trip mode: one screen that follows the rider
 - Arrival shows "You've arrived" with the elapsed time and the save-as-commute form.
 - A trip survives the app being closed by iOS while the rider is in another app.
 
-To see it working: start a trip in the simulator, then run `app/scripts/simulate-trip.sh` with the trip's points; the screen moves through all three legs and ends on "You've arrived".
+To see it working: start a trip in the simulator, then run `mobile/scripts/simulate-trip.sh` with the trip's points; the screen moves through all three legs and ends on "You've arrived".
 
 ## Progress
 
@@ -134,7 +134,7 @@ Notice copy (`noticeCopy(notice, trip)`):
 
 **Arrival** (`app/(map)/arrived.tsx`). Map: the whole route in `accentText` at 55% opacity and an `accent` check marker at the destination. Panel: a 52-point `accent` circle with `check`, "You've arrived", "<formatMinutes(arrivedAt − startedAt)> · <total distance> · arrived <clock>"; when the journey has no `commuteId`, a `Card` with `SaveCommuteForm` (saving or "Not now" ends the trip and goes home); otherwise a Primary "Done" that ends the trip.
 
-**Simulation script** (`app/scripts/simulate-trip.sh`). Takes two or more `lat,lng` waypoints as arguments and runs `xcrun simctl location booted start --speed=<m/s>` with them; the speed comes from `SIMULATE_SPEED` (default 6 m/s, about cycling speed). It prints nothing but errors and never writes waypoints to a file. `xcrun simctl location booted clear` stops it.
+**Simulation script** (`mobile/scripts/simulate-trip.sh`). Takes two or more `lat,lng` waypoints as arguments and runs `xcrun simctl location booted start --speed=<m/s>` with them; the speed comes from `SIMULATE_SPEED` (default 6 m/s, about cycling speed). It prints nothing but errors and never writes waypoints to a file. `xcrun simctl location booted clear` stops it.
 
 **Red-green increments.** Every rule in the reducer list has a test in `test/trip/machine.test.ts` written first against a stub reducer that returns the input trip and no effects, failing on assertions. Progress, steps, effects (with a fake API whose station, nearby, and directions calls return canned data and record calls), notice copy, persistence (AsyncStorage mock; 3-hour expiry with a fixed clock), and the UI (render tests for each phase's overline, subtitle, buttons, and banners; pressing "Unlock in Divvy" dispatches the handoff and opens the link) follow the same pattern. Fixtures use public station names and the Loop / Navy Pier coordinates.
 
@@ -157,7 +157,7 @@ xcrun simctl location booted set 41.8781,-87.6298
 API_BASE_URL=http://localhost:8080 pnpm mobile   # with the development build installed
 # In the app: search "Navy Pier", See route, Start trip. Read the pickup and dropoff
 # positions from the local API's /v1/trip response in a terminal (not committed), then:
-bash app/scripts/simulate-trip.sh <origin> <pickup> <dropoff> <destination>
+bash mobile/scripts/simulate-trip.sh <origin> <pickup> <dropoff> <destination>
 ```
 
 For a dropoff replacement, after the ride starts set the chosen dropoff's `docks` to 0 in the temporary snapshot file and background then reopen the app.
@@ -190,7 +190,7 @@ Record screenshots, the simulated walkthrough timings, and any instruction phras
 - `src/trip/steps.ts`: `maneuverIcon`, `displaySteps`, `stepWindow`, `StepRowState`.
 - `src/trip/effects.ts`: `runEffect`. `src/trip/storage.ts`: `saveActiveTrip`, `loadActiveTrip`, `clearActiveTrip` (key `chidock.activeTrip.v1`). `src/trip/useTripController.ts`.
 - `src/handoff/divvy.ts`: `DIVVY_UNLOCK_URL`, `openDivvy`. `ApiClient.directions`.
-- `app/scripts/simulate-trip.sh`.
+- `mobile/scripts/simulate-trip.sh`.
 - API: `GET /v1/directions` and `steps[].pathIndex` from FE-02; `GET /v1/stations/{id}` and `/v1/stations/nearby`.
 - No new libraries.
 

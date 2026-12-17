@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, type AlertButton } from 'react-native';
-import CommuteEditScreen from '@/routes/commute/[id]';
+import CommuteEditScreen from '@/app/commute/[id]';
 import { useCommutesStore } from '@/lib/storage/commutesStore';
 import type { Commute } from '@/lib/storage/types';
 

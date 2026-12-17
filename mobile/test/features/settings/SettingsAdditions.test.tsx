@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import SettingsScreen from '@/routes/settings';
+import SettingsScreen from '@/app/settings';
 import { useSnapshotAge } from '@/lib/api/snapshotStatus';
 import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
 import { useCommutesStore } from '@/lib/storage/commutesStore';

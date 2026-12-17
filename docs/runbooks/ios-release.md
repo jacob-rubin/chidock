@@ -8,7 +8,7 @@ ChiDock builds and uploads iOS TestFlight releases through **Codemagic** ([codem
 | --- | --- | --- | --- |
 | `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
 | `promote-prod.yml` | GitHub Actions | Manual `workflow_dispatch` | Promotes verified backend images to Cloud Run prod |
-| `ios-testflight` | Codemagic | Push changing `app/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md` and `app/test/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
+| `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md` and `mobile/test/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
 
 ## Prerequisites
 
@@ -59,19 +59,19 @@ Never commit secrets, `.p8` keys, `terraform.tfvars`, or real `GoogleService-Inf
 
 ### 4. Download the production Firebase iOS config
 
-Download the production plist locally (gitignored under `app/firebase/prod/`):
+Download the production plist locally (gitignored under `mobile/firebase/prod/`):
 
 ```sh
-mkdir -p app/firebase/prod
+mkdir -p mobile/firebase/prod
 pnpm dlx firebase-tools apps:sdkconfig IOS 1:651685054198:ios:e7ce4d5b1c7b482f26ced7 \
   --project chidock-prod-ef32 \
-  --out app/firebase/prod/GoogleService-Info.plist
+  --out mobile/firebase/prod/GoogleService-Info.plist
 ```
 
 Base64-encode it onto your clipboard for Codemagic:
 
 ```sh
-base64 -i app/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
+base64 -i mobile/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 ```
 
 ### 5. Codemagic: connect repository, App Store Connect, and secrets
@@ -88,9 +88,9 @@ base64 -i app/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 
 ## Routine releases
 
-- **Automatic builds:** Any push or merged PR to `main` touching `app/**`, `packages/shared/**`, or `codemagic.yaml` (outside `**/*.md` and `app/test/**`) automatically builds and uploads a new TestFlight build with an incremented build number.
+- **Automatic builds:** Any push or merged PR to `main` touching `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (outside `**/*.md` and `mobile/test/**`) automatically builds and uploads a new TestFlight build with an incremented build number.
 - **Manual builds:** Start `ios-testflight` on `main` from the Codemagic UI at any time (manual runs ignore `when.changeset` filters).
-- **Marketing version (`0.1.0`):** Edit `version` in [app/app.config.ts](../../app/app.config.ts) when starting a new version train; build numbers auto-increment from the latest TestFlight build via `app-store-connect get-latest-testflight-build-number`.
+- **Marketing version (`0.1.0`):** Edit `version` in [mobile/app.config.ts](../../mobile/app.config.ts) when starting a new version train; build numbers auto-increment from the latest TestFlight build via `app-store-connect get-latest-testflight-build-number`.
 
 ## Troubleshooting
 
@@ -101,7 +101,7 @@ base64 -i app/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
   4. Firebase App Check in the `chidock-prod-ef32` console shows **App Attest** registered for `1:651685054198:ios:e7ce4d5b1c7b482f26ced7`.
   5. `GOOGLE_SERVICE_INFO_PLIST_BASE64` in Codemagic belongs to `chidock-prod-ef32` (not dev or placeholder).
 - **Build fails on `GOOGLE_SERVICE_INFO_PLIST_BASE64` or `APP_STORE_APPLE_ID`:** Verify the `chidock_ios_prod` environment group exists in Codemagic and both variables are spelled exactly as in `codemagic.yaml`.
-- **No build triggered on push to `main`:** Confirm the commit modified at least one non-Markdown, non-test file under `app/**`, `packages/shared/**`, or `codemagic.yaml`. (Backend-only pushes intentionally skip Codemagic.)
+- **No build triggered on push to `main`:** Confirm the commit modified at least one non-Markdown, non-test file under `mobile/**`, `packages/shared/**`, or `codemagic.yaml`. (Backend-only pushes intentionally skip Codemagic.)
 
 ## Before a public App Store release
 

@@ -23,8 +23,8 @@ describe('Expo app config', () => {
     ]);
   });
 
-  test('keeps Expo Router screens in routes/', () => {
-    expect(config.plugins ?? []).toContainEqual(['expo-router', { root: 'routes' }]);
+  test('uses the default Expo Router screen directory', () => {
+    expect(config.plugins ?? []).toContain('expo-router');
   });
 
   test('registers the React Native Firebase config plugins', () => {

@@ -3,7 +3,7 @@
 - **Depends on:** FE-00. The app already lives in `mobile/`, with Expo Router routes in `mobile/app/`.
 - **Branch:** the frontend cleanup branch already in progress. Do not open a separate `codex/fe-08` branch.
 - **Owns:** `mobile/features/**` (renamed to `mobile/screens/**`), `mobile/test/features/**` (renamed to `mobile/test/screens/**`), `mobile/components/**`, `mobile/lib/journey/purpose.ts`, `docs/agents/MOBILE.md`, this plan, and this plan's row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** living path lines in `docs/exec-plans/frontend/README.md` and the **Owns** / **May also edit** lines of `docs/exec-plans/frontend/FE-06-trip-mode.md` that still say `features/`. Import sites in `mobile/app/**` that point at `@/features/`.
+- **May also edit:** living path lines in `docs/exec-plans/frontend/README.md` and the **Owns** line of `docs/exec-plans/frontend/FE-06-trip-mode.md`. Import sites in `mobile/app/**`.
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -15,10 +15,10 @@ To see it: `mobile/app/(map)/index.tsx` still re-exports `HomeScreen`, and that 
 ## Progress
 
 - [x] (2026-12-17 17:20Z) Decided the folder name: `screens`, with no parallel `features/` layer. Recorded in the Decision Log.
-- [ ] Rename `mobile/features/` to `mobile/screens/` and `mobile/test/features/` to `mobile/test/screens/`. Rewrite `@/features/` imports to `@/screens/`.
-- [ ] Move the cross-screen pieces listed in Plan of Work into `mobile/components/` or `mobile/lib/journey/`, and point every importer at the new path.
-- [ ] Update the structure section of `docs/agents/MOBILE.md` and the living `features/` paths in the frontend index and FE-06.
-- [ ] Run the mobile typecheck and the mobile Jest suite. Record the result in Artifacts and Notes.
+- [x] (2026-12-17 17:27Z) Rename `mobile/features/` to `mobile/screens/` and `mobile/test/features/` to `mobile/test/screens/`. Rewrite `@/features/` imports to `@/screens/`.
+- [x] (2026-12-17 17:27Z) Move the cross-screen pieces listed in Plan of Work into `mobile/components/` or `mobile/lib/journey/`, and point every importer at the new path.
+- [x] (2026-12-17 17:27Z) Update the structure section of `docs/agents/MOBILE.md` and the living `features/` paths in the frontend index and FE-06.
+- [x] (2026-12-17 17:27Z) Run the mobile typecheck and the mobile Jest suite. Record the result in Artifacts and Notes.
 
 ## Surprises & Discoveries
 
@@ -31,7 +31,7 @@ None yet.
 
 ## Outcomes & Retrospective
 
-Not started.
+The route UI now lives in `mobile/screens/`. Pieces used by more than one screen live in `mobile/components/`, and `PlanPurpose` lives in `mobile/lib/journey/purpose.ts`. `mobile/features/` is gone. The typecheck and the existing 342 tests passed with no behavior change. `COMMUTE_ROW_TEXT_INSET` stayed on `CommuteRow` because only the settings screen uses it.
 
 ## Context and Orientation
 
@@ -121,7 +121,18 @@ mobile/lib/journey/purpose.ts       PlanPurpose
 mobile/test/screens/                tests mirroring screens/
 ```
 
-None of the validation commands have been run yet. Paste their output here when the move is done.
+Validation on 2026-12-17 17:27Z, from the repo root:
+
+```text
+CI=true pnpm --filter @chidock/mobile typecheck
+# tsc -p tsconfig.json --noEmit (exit 0)
+
+CI=true pnpm --filter @chidock/mobile exec jest --watchman=false --ci --no-coverage
+# Test Suites: 50 passed, 50 total
+# Tests:       342 passed, 342 total
+```
+
+`rg "features/" mobile docs/agents/MOBILE.md docs/exec-plans/frontend/README.md docs/exec-plans/frontend/FE-06-trip-mode.md` prints nothing. `mobile/screens/home/HomeScreen.tsx` exists.
 
 ## Interfaces and Dependencies
 

@@ -1,3 +1,3 @@
-import { RouteScreen } from '@/features/route/RouteScreen';
+import { RouteScreen } from '@/screens/route/RouteScreen';
 
 export default RouteScreen;

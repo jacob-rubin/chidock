@@ -71,7 +71,7 @@ Use an Expo development build in **Debug** configuration and keep Metro running.
 ### Verify Fast Refresh works
 
 1. Confirm the Metro terminal shows its `Waiting on http://localhost:8081` address and does **not** say `Metro is running in CI mode, reloads are disabled`.
-2. With the app visible in the simulator, open `mobile/features/home/WelcomeScreen.tsx` and temporarily change the visible text `ChiDock` to `ChiDock Reloaded`.
+2. With the app visible in the simulator, open `mobile/screens/home/WelcomeScreen.tsx` and temporarily change the visible text `ChiDock` to `ChiDock Reloaded`.
 3. Save the file. The simulator should update automatically without an Xcode rebuild. Undo the edit and save again; the original text should return.
 
 If the text does not update, focus the simulator and press **⌘R** to request a reload, or **⌘D** to open the development menu and choose **Reload**. Then check the troubleshooting steps below.

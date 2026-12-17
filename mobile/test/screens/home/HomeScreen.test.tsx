@@ -1,0 +1,311 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Location from 'expo-location';
+import { router } from 'expo-router';
+import { useApi } from '@/lib/api/ApiProvider';
+import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
+import { useSnapshotAge } from '@/lib/api/snapshotStatus';
+import type { Station } from '@/lib/api/types';
+import { HomeScreen } from '@/screens/home/HomeScreen';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { OriginKind, useJourney } from '@/lib/journey/journey';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition } from '@/lib/location/position';
+import {
+  CameraKind,
+  EMPTY_SCENE,
+  MarkerKind,
+  MarkerTone,
+  useMapScene,
+} from '@/components/map/scene';
+import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import { DEFAULT_SETTINGS, useSettings } from '@/lib/storage/settingsStore';
+import type { Commute } from '@/lib/storage/types';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useIsFocused: jest.fn(() => true),
+}));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/snapshotStatus', () => ({ useSnapshotAge: jest.fn() }));
+
+const LOOP = { lat: 41.8781, lng: -87.6298 };
+const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
+
+const homeToWork: Commute = {
+  id: 'c1',
+  name: 'Home → Work',
+  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
+  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
+  createdAt: '2026-11-27T12:00:00.000Z',
+};
+
+function station(id: string, bikes: number, step: number): Station {
+  return {
+    id,
+    name: `Station ${id}`,
+    lat: LOOP.lat + 0.0005 * step,
+    lng: LOOP.lng,
+    capacity: 20,
+    bikes,
+    ebikes: 0,
+    docks: 20 - bikes,
+    renting: true,
+    returning: true,
+    lastReportedAt: '2026-11-27T12:00:00Z',
+  };
+}
+
+const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, i));
+const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
+const nearbyStations = jest.fn();
+let client: QueryClient;
+
+function grantLocation(at: typeof LOOP | null) {
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(
+    at && {
+      coords: {
+        latitude: at.lat,
+        longitude: at.lng,
+        altitude: null,
+        accuracy: 10,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      },
+      timestamp: 0,
+    },
+  );
+}
+
+function denyLocation() {
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
+}
+
+async function renderHome() {
+  return render(
+    <QueryClientProvider client={client}>
+      <LocationBinder />
+      <HomeScreen />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  nearbyStations.mockResolvedValue({ stations, snapshot });
+  jest.mocked(useApi).mockReturnValue({ nearbyStations } as unknown as ReturnType<typeof useApi>);
+  jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 43, stale: false });
+  resetLocationPermission();
+  resetCurrentPosition();
+  useMapScene.setState(EMPTY_SCENE);
+  useJourney.getState().clear();
+  useSettings.setState(DEFAULT_SETTINGS);
+  useCommutesStore.setState({ commutes: [] });
+});
+
+afterEach(() => client.clear());
+
+describe('commute chips', () => {
+  test('render saved commutes and open results for one', async () => {
+    grantLocation(LOOP);
+    useCommutesStore.setState({ commutes: [homeToWork] });
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
+
+    expect(useJourney.getState().request).toEqual({
+      origin: { kind: OriginKind.Commute, ...homeToWork.origin },
+      destination: homeToWork.destination,
+      commuteId: 'c1',
+    });
+    expect(router.push).toHaveBeenCalledWith('/results');
+  });
+
+  test('"+" adds a commute until the limit', async () => {
+    await renderHome();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add commute' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/plan', params: { purpose: 'commute' } });
+
+    await act(async () =>
+      useCommutesStore.setState({
+        commutes: Array.from({ length: MAX_COMMUTES }, (_, i) => ({
+          ...homeToWork,
+          id: `c${i}`,
+          name: `Commute ${i}`,
+        })),
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Add commute' })).toBeNull();
+  });
+});
+
+describe('search bar', () => {
+  test('opens search when location is granted', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Locate me' })).toBeOnTheScreen(),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Where to?' }));
+    expect(router.push).toHaveBeenCalledWith('/search');
+  });
+
+  test('opens Plan a ride without location', async () => {
+    denyLocation();
+    await renderHome();
+    await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Where to?' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('the sliders button opens Settings', async () => {
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    expect(router.push).toHaveBeenCalledWith('/settings');
+  });
+});
+
+describe('map scene and summary', () => {
+  test('shows nearby counts, the summary pill, and centers on the rider', async () => {
+    grantLocation(LOOP);
+    useSettings.setState({ minBikes: 3 });
+    await renderHome();
+
+    await waitFor(() => expect(screen.getByText('5 stations with bikes nearby')).toBeOnTheScreen());
+    expect(screen.getByText('Within a 5-min walk · updated 40 s ago')).toBeOnTheScreen();
+    const { markers, camera, dimmed } = useMapScene.getState();
+    expect(markers).toHaveLength(6);
+    expect(markers[0]).toEqual({
+      kind: MarkerKind.NearbyStation,
+      id: 's0',
+      at: { lat: stations[0]!.lat, lng: stations[0]!.lng },
+      count: 2,
+      tone: MarkerTone.Muted,
+    });
+    expect(markers[1]?.tone).toBe(MarkerTone.Normal);
+    expect(camera).toEqual({ kind: CameraKind.Center, at: LOOP, spanMeters: 1200 });
+    expect(dimmed).toBe(false);
+  });
+
+  test('without location, centers on the Loop and hides the pill and locate button', async () => {
+    denyLocation();
+    await renderHome();
+
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    expect(useMapScene.getState().camera).toEqual({
+      kind: CameraKind.Center,
+      at: LOOP,
+      spanMeters: 1200,
+    });
+    expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Locate me' })).toBeNull();
+  });
+
+  test('leaving home clears the scene', async () => {
+    grantLocation(LOOP);
+    const view = await renderHome();
+
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => view.unmount());
+
+    expect(useMapScene.getState()).toMatchObject(EMPTY_SCENE);
+  });
+
+  test('a later position fix keeps the markers and the camera', async () => {
+    let report: Location.LocationCallback = () => undefined;
+    jest.mocked(Location.watchPositionAsync).mockImplementation(async (_options, callback) => {
+      report = callback;
+      return { remove: jest.fn() };
+    });
+    grantLocation(LOOP);
+    await renderHome();
+
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    const camera = useMapScene.getState().camera;
+
+    await act(async () => {
+      report({
+        coords: {
+          latitude: LOOP.lat + 0.0002,
+          longitude: LOOP.lng,
+          altitude: null,
+          accuracy: 10,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+        },
+        timestamp: 1,
+      });
+    });
+
+    expect(useMapScene.getState().markers).toHaveLength(6);
+    expect(useMapScene.getState().camera).toBe(camera);
+  });
+
+  test('the locate button recenters on the rider', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Locate me' })).toBeOnTheScreen(),
+    );
+    const before = useMapScene.getState().camera;
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Locate me' }));
+
+    const after = useMapScene.getState().camera;
+    expect(after).toEqual({ kind: CameraKind.Center, at: LOOP, spanMeters: 1200 });
+    expect(after).not.toBe(before);
+  });
+});
+
+describe('edge states', () => {
+  test('stale data shows the banner, gray counts, and the gray pill; refresh refetches', async () => {
+    grantLocation(LOOP);
+    jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 840, stale: true });
+    await renderHome();
+
+    await waitFor(() => expect(screen.getByText('Counts shown in gray')).toBeOnTheScreen());
+    expect(screen.getByText('Data may be outdated')).toBeOnTheScreen();
+    expect(screen.getByText('Station counts last updated 14 min ago')).toBeOnTheScreen();
+    expect(screen.getByText('Check the dock before you rely on them')).toBeOnTheScreen();
+    expect(useMapScene.getState().markers.every((m) => m.tone === MarkerTone.Muted)).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Refresh station data' }));
+    await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(2));
+  });
+
+  test('an unreachable API dims the map and offers to try again', async () => {
+    grantLocation(LOOP);
+    useCommutesStore.setState({ commutes: [homeToWork] });
+    nearbyStations.mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
+    await renderHome();
+
+    await waitFor(() => expect(screen.getByText("Can't reach ChiDock")).toBeOnTheScreen());
+    expect(screen.queryByRole('button', { name: 'Home → Work' })).toBeNull();
+    expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
+    expect(useMapScene.getState()).toMatchObject({ markers: [], dimmed: true });
+    expect(screen.getByRole('button', { name: 'Where to?' })).toBeOnTheScreen();
+
+    nearbyStations.mockResolvedValue({ stations, snapshot });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(screen.queryByText("Can't reach ChiDock")).toBeNull());
+    expect(nearbyStations).toHaveBeenCalledTimes(2);
+    expect(useMapScene.getState()).toMatchObject({ dimmed: false });
+    expect(useMapScene.getState().markers).toHaveLength(6);
+  });
+});

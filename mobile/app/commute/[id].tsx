@@ -1,3 +1,3 @@
-import { CommuteEditScreen } from '@/features/settings/CommuteEditScreen';
+import { CommuteEditScreen } from '@/screens/settings/CommuteEditScreen';
 
 export default CommuteEditScreen;

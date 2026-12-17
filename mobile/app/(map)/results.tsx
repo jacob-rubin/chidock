@@ -1,3 +1,3 @@
-import { ResultsScreen } from '@/features/results/ResultsScreen';
+import { ResultsScreen } from '@/screens/results/ResultsScreen';
 
 export default ResultsScreen;

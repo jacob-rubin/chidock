@@ -2,7 +2,7 @@
 
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
-- **Owns:** `mobile/app/(map)/trip.tsx` (replacing FE-05's placeholder), `mobile/app/(map)/arrived.tsx`, `mobile/features/trip/**`, `mobile/scripts/simulate-trip.sh`, `mobile/test/features/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **Owns:** `mobile/app/(map)/trip.tsx` (replacing FE-05's placeholder), `mobile/app/(map)/arrived.tsx`, `mobile/screens/trip/**`, `mobile/scripts/simulate-trip.sh`, `mobile/test/screens/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
 - **May also edit:** `mobile/lib/api/schema.d.ts` (regenerate), `mobile/lib/api/client.ts` and `mobile/test/lib/api/client.test.ts` (add `directions`); `mobile/lib/handoff/**` and `mobile/test/lib/handoff/**` (add the Divvy link); `mobile/app/_layout.tsx` (resume an active trip at launch)
 - **Human steps:** No
 

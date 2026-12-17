@@ -1,3 +1,3 @@
-import { TripScreen } from '@/features/trip/TripScreen';
+import { TripScreen } from '@/screens/trip/TripScreen';
 
 export default TripScreen;

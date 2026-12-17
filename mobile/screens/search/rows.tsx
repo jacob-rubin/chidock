@@ -1,0 +1,104 @@
+import { Pressable, View } from 'react-native';
+import type { Place } from '@/lib/api/types';
+import { formatDistance } from '@/lib/format';
+import { commuteIconStyles } from '@/components/commute/iconStyles';
+import { ROW_PADDING } from '@/components/ui/SettingsSection';
+import { commuteIcon } from '@/lib/storage/commuteRules';
+import type { SavedPlace } from '@/lib/storage/types';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Icon, IconName } from '@/components/ui/Icon';
+
+const ICON_SIZE = 36;
+const ICON_GAP = 12;
+
+/** Separator inset that lines up with the row text. */
+export const PLACE_ROW_TEXT_INSET = ROW_PADDING + ICON_SIZE + ICON_GAP;
+
+interface RowProps {
+  title: string;
+  subtitle: string | null;
+  trailing?: string | null;
+  icon: IconName;
+  iconBackgroundClass: string;
+  onPress: () => void;
+}
+
+function Row({ title, subtitle, trailing, icon, iconBackgroundClass, onPress }: RowProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      className="min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px] active:opacity-60"
+    >
+      <View
+        className={`h-[36px] w-[36px] items-center justify-center rounded-[18px] ${iconBackgroundClass}`}
+      >
+        <Icon name={icon} size={17} color={colors.white} strokeWidth={2.4} />
+      </View>
+      <View className="flex-1 gap-[2px]">
+        <AppText variant={TextVariant.Headline} numberOfLines={1}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant={TextVariant.Secondary} numberOfLines={1}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      {trailing ? <AppText variant={TextVariant.Secondary}>{trailing}</AppText> : null}
+    </Pressable>
+  );
+}
+
+export interface SavedPlaceRowProps {
+  place: SavedPlace;
+  /** Straight-line meters from the rider, when known. */
+  distanceMeters: number | null;
+  onPress: () => void;
+}
+
+export function SavedPlaceRow({ place, distanceMeters, onPress }: SavedPlaceRowProps) {
+  const { icon, backgroundClass } = commuteIconStyles[commuteIcon(place.label)];
+  const parts = [place.detail, distanceMeters === null ? null : formatDistance(distanceMeters)];
+  const subtitle = parts.filter((part) => part !== null).join(' · ') || null;
+
+  return (
+    <Row
+      title={place.label}
+      subtitle={subtitle}
+      icon={icon}
+      iconBackgroundClass={backgroundClass}
+      onPress={onPress}
+    />
+  );
+}
+
+export interface PlaceRowProps {
+  place: Place;
+  distanceMeters: number | null;
+  onPress: () => void;
+}
+
+export function PlaceRow({ place, distanceMeters, onPress }: PlaceRowProps) {
+  return (
+    <Row
+      title={place.name}
+      subtitle={place.address}
+      trailing={distanceMeters === null ? null : formatDistance(distanceMeters)}
+      icon={IconName.Pin}
+      iconBackgroundClass="bg-danger"
+      onPress={onPress}
+    />
+  );
+}
+
+export function MessageRow({ children }: { children: string }) {
+  return (
+    <View className="gap-[4px] px-[16px] py-[16px]">
+      <AppText color={colors.textSecondary}>{children}</AppText>
+    </View>
+  );
+}

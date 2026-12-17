@@ -1,3 +1,3 @@
-import { PlanScreen } from '@/features/search/PlanScreen';
+import { PlanScreen } from '@/screens/search/PlanScreen';
 
 export default PlanScreen;

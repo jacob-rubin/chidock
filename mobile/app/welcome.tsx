@@ -1,3 +1,3 @@
-import { WelcomeScreen } from '@/features/home/WelcomeScreen';
+import { WelcomeScreen } from '@/screens/home/WelcomeScreen';
 
 export default WelcomeScreen;

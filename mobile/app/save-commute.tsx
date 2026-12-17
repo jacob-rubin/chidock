@@ -1,3 +1,3 @@
-import { SaveCommuteSheet } from '@/features/route/SaveCommuteSheet';
+import { SaveCommuteSheet } from '@/screens/route/SaveCommuteSheet';
 
 export default SaveCommuteSheet;

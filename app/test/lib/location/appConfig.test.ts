@@ -1,4 +1,4 @@
-import { createAppConfig } from '../../app.config';
+import { createAppConfig } from '@/app.config';
 
 const config = createAppConfig({}, () => false);
 

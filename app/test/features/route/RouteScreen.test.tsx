@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
-import { OriginKind, useJourney, type JourneyRequest } from '../../src/journey/journey';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission } from '../../src/location/permission';
-import { resetCurrentPosition } from '../../src/location/position';
+import { OriginKind, useJourney, type JourneyRequest } from '@/lib/journey/journey';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition } from '@/lib/location/position';
 import {
   CameraKind,
   EMPTY_SCENE,
@@ -13,11 +13,11 @@ import {
   RouteState,
   RouteStyle,
   useMapScene,
-} from '../../src/map/scene';
-import { RouteScreen } from '../../src/route/RouteScreen';
-import { useSelectedTrip } from '../../src/route/selectedTrip';
-import { useCommutesStore } from '../../src/storage/commutesStore';
-import { IconName } from '../../src/ui/Icon';
+} from '@/components/map/scene';
+import { RouteScreen } from '@/features/route/RouteScreen';
+import { useSelectedTrip } from '@/lib/journey/selectedTrip';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import { IconName } from '@/components/ui/Icon';
 import {
   DROPOFF_AT,
   fromMyLocation,
@@ -26,8 +26,8 @@ import {
   NAVY_PIER,
   okTrip,
   PICKUP_AT,
-} from '../results/fixtures';
-import { denyLocation, grantLocation } from '../results/location';
+} from '@/test/features/results/fixtures';
+import { denyLocation, grantLocation } from '@/test/features/results/location';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

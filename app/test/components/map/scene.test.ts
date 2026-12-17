@@ -1,4 +1,4 @@
-import { midpoint, regionFor } from '../../src/map/camera';
+import { midpoint, regionFor } from '@/components/map/camera';
 import {
   CameraKind,
   EMPTY_SCENE,
@@ -6,7 +6,7 @@ import {
   RouteState,
   RouteStyle,
   useMapScene,
-} from '../../src/map/scene';
+} from '@/components/map/scene';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 

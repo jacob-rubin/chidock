@@ -1,5 +1,5 @@
-import { StationMode, type Station } from '../api/types';
-import { formatAge } from '../format';
+import { StationMode, type Station } from '@/lib/api/types';
+import { formatAge } from '@/lib/format';
 
 export interface StationCardLines {
   count: number;

@@ -1,11 +1,11 @@
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { LegKind } from '../api/types';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Card } from '../ui/Card';
-import { Icon, IconName } from '../ui/Icon';
+import { LegKind } from '@/lib/api/types';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { Icon, IconName } from '@/components/ui/Icon';
 import type { LegRow } from './legs';
 
 const ICON_SIZE = 34;

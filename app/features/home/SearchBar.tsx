@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 export interface SearchBarProps {
   onPress: () => void;

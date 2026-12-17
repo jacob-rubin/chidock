@@ -1,5 +1,5 @@
 import { Linking } from 'react-native';
-import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '../../src/handoff/appleMaps';
+import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '@/lib/handoff/appleMaps';
 
 const NAVY_PIER = { lat: 41.8916, lng: -87.6094 };
 const LOOP = { lat: 41.8781, lng: -87.6298 };

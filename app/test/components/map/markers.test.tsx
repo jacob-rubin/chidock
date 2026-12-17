@@ -1,13 +1,13 @@
 import { StationMode } from '@chidock/shared/mobile';
 import { render, screen } from '@testing-library/react-native';
-import { CommuteOriginMarker } from '../../src/map/CommuteOriginMarker';
-import { DestinationMarker } from '../../src/map/DestinationMarker';
-import { LegTimeLabel } from '../../src/map/LegTimeLabel';
-import { MarkerTone } from '../../src/map/scene';
-import { StationCountMarker } from '../../src/map/StationCountMarker';
-import { StationPinMarker } from '../../src/map/StationPinMarker';
-import { colors } from '../../src/theme/colors';
-import { IconName } from '../../src/ui/Icon';
+import { CommuteOriginMarker } from '@/components/map/CommuteOriginMarker';
+import { DestinationMarker } from '@/components/map/DestinationMarker';
+import { LegTimeLabel } from '@/components/map/LegTimeLabel';
+import { MarkerTone } from '@/components/map/scene';
+import { StationCountMarker } from '@/components/map/StationCountMarker';
+import { StationPinMarker } from '@/components/map/StationPinMarker';
+import { colors } from '@/lib/theme/colors';
+import { IconName } from '@/components/ui/Icon';
 
 describe('StationCountMarker', () => {
   test.each([

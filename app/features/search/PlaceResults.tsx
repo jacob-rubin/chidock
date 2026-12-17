@@ -1,11 +1,11 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { StyleSheet, View } from 'react-native';
-import type { Place } from '../api/types';
-import { ROW_PADDING, SettingsSection } from '../settings/SettingsSection';
-import { colors } from '../theme/colors';
-import { AppText } from '../ui/AppText';
-import { Button, ButtonKind } from '../ui/Button';
+import type { Place } from '@/lib/api/types';
+import { ROW_PADDING, SettingsSection } from '@/features/settings/SettingsSection';
+import { colors } from '@/lib/theme/colors';
+import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind } from '@/components/ui/Button';
 import { MessageRow, PLACE_ROW_TEXT_INSET, PlaceRow } from './rows';
 
 export interface PlaceResultsProps {

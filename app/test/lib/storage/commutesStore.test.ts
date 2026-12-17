@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CommuteNameError } from '../../src/storage/commuteRules';
+import { CommuteNameError } from '@/lib/storage/commuteRules';
 import {
   COMMUTES_KEY,
   createCommutesStore,
   CommuteStoreError,
   type CommuteResult,
-} from '../../src/storage/commutesStore';
-import type { Commute, NewCommute } from '../../src/storage/types';
+} from '@/lib/storage/commutesStore';
+import type { Commute, NewCommute } from '@/lib/storage/types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

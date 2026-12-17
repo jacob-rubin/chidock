@@ -1,12 +1,12 @@
-import { LegKind, type Trip, type TripLeg } from '../api/types';
+import { LegKind, type Trip, type TripLeg } from '@/lib/api/types';
 import {
   formatClock,
   formatCount,
   formatDistance,
   formatMinutes,
   type FormatClockOptions,
-} from '../format';
-import type { JourneyRequest } from '../journey/journey';
+} from '@/lib/format';
+import type { JourneyRequest } from '@/lib/journey/journey';
 
 export interface LegRow {
   kind: LegKind;

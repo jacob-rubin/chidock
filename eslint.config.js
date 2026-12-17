@@ -14,7 +14,7 @@ export default tseslint.config(
       'app/ios/**',
       'app/.expo/**',
       'app/expo-env.d.ts',
-      'app/src/api/schema.d.ts',
+      'app/lib/api/schema.d.ts',
     ],
   },
   js.configs.recommended,

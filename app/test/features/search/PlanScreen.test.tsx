@@ -3,16 +3,16 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking } from 'react-native';
-import { useApi } from '../../src/api/ApiProvider';
-import type { Place } from '../../src/api/types';
-import { OriginKind, useJourney } from '../../src/journey/journey';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission } from '../../src/location/permission';
-import { resetCurrentPosition } from '../../src/location/position';
-import { PlanScreen } from '../../src/search/PlanScreen';
-import { MAX_COMMUTES } from '../../src/storage/commuteRules';
-import { useCommutesStore } from '../../src/storage/commutesStore';
-import type { Commute } from '../../src/storage/types';
+import { useApi } from '@/lib/api/ApiProvider';
+import type { Place } from '@/lib/api/types';
+import { OriginKind, useJourney } from '@/lib/journey/journey';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition } from '@/lib/location/position';
+import { PlanScreen } from '@/features/search/PlanScreen';
+import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import type { Commute } from '@/lib/storage/types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -21,7 +21,7 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
-jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const home = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
 const work = { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 };

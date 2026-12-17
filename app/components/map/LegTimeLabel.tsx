@@ -1,5 +1,5 @@
-import { colors } from '../theme/colors';
-import type { IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import type { IconName } from '@/components/ui/Icon';
 import { CountPill } from './CountPill';
 
 export interface LegTimeLabelProps {

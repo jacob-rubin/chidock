@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, type IconName } from '../ui/Icon';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export const COUNT_PILL_HEIGHT = 32;
 

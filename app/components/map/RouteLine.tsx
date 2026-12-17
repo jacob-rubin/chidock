@@ -1,5 +1,5 @@
 import { Polyline } from 'react-native-maps';
-import { colors } from '../theme/colors';
+import { colors } from '@/lib/theme/colors';
 import { toMapLatLng } from './camera';
 import { withAlpha } from './color';
 import { RouteState, RouteStyle, type SceneRoute } from './scene';

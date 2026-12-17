@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { MarkerTone } from './scene';
 
 export interface StationCountMarkerProps {

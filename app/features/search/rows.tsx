@@ -1,14 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { Place } from '../api/types';
-import { formatDistance } from '../format';
-import { commuteIconStyles } from '../settings/CommuteRow';
-import { ROW_PADDING } from '../settings/SettingsSection';
-import { commuteIcon } from '../storage/commuteRules';
-import type { SavedPlace } from '../storage/types';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Icon, IconName } from '../ui/Icon';
+import type { Place } from '@/lib/api/types';
+import { formatDistance } from '@/lib/format';
+import { commuteIconStyles } from '@/features/settings/CommuteRow';
+import { ROW_PADDING } from '@/features/settings/SettingsSection';
+import { commuteIcon } from '@/lib/storage/commuteRules';
+import type { SavedPlace } from '@/lib/storage/types';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 const ICON_SIZE = 36;
 const ICON_GAP = 12;

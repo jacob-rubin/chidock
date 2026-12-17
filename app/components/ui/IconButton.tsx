@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { colors } from '../theme/colors';
+import { colors } from '@/lib/theme/colors';
 import { GlassSurface } from './GlassSurface';
 import { Icon, type IconName } from './Icon';
 

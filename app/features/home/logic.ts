@@ -1,12 +1,12 @@
 import { haversineMeters, NEAR_RADIUS_METERS, type LatLng } from '@chidock/shared/mobile';
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useApi } from '../api/ApiProvider';
-import type { SnapshotAge } from '../api/snapshotStatus';
-import { StationMode, type Station } from '../api/types';
-import { formatAge } from '../format';
-import { roundLatLng } from '../location/round';
-import { MarkerTone } from '../map/scene';
+import { useApi } from '@/lib/api/ApiProvider';
+import type { SnapshotAge } from '@/lib/api/snapshotStatus';
+import { StationMode, type Station } from '@/lib/api/types';
+import { formatAge } from '@/lib/format';
+import { roundLatLng } from '@/lib/location/round';
+import { MarkerTone } from '@/components/map/scene';
 
 const REFRESH_MS = 60_000;
 const NEARBY_LIMIT = 20;

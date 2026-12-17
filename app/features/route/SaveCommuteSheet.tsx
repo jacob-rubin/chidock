@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useJourney } from '../journey/journey';
-import { SheetBackground } from '../settings/SheetBackground';
-import { layout } from '../theme/layout';
+import { useJourney } from '@/lib/journey/journey';
+import { SheetBackground } from '@/features/settings/SheetBackground';
+import { layout } from '@/lib/theme/layout';
 import { SaveCommuteForm } from './SaveCommuteForm';
 
 /** The sheet the route star opens. Saving marks the journey as a commute so the star fills. */

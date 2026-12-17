@@ -1,4 +1,4 @@
-import { AppEnv, type AppConfig } from '../../src/config/env';
+import { AppEnv, type AppConfig } from '@/lib/config/env';
 
 const mockApp = { name: '[DEFAULT]' };
 const mockInstance = { app: mockApp };
@@ -16,7 +16,7 @@ jest.mock('@react-native-firebase/app-check', () => ({
   getToken: (...args: unknown[]) => mockGetToken(...args),
 }));
 
-type AppCheckModule = typeof import('../../src/appcheck/appCheck');
+type AppCheckModule = typeof import('@/lib/app-check/appCheck');
 
 const DEV: AppConfig = {
   appEnv: AppEnv.Development,
@@ -34,7 +34,7 @@ let appCheck: AppCheckModule;
 beforeEach(() => {
   jest.clearAllMocks();
   jest.isolateModules(() => {
-    appCheck = jest.requireActual<AppCheckModule>('../../src/appcheck/appCheck');
+    appCheck = jest.requireActual<AppCheckModule>('@/lib/app-check/appCheck');
   });
 });
 

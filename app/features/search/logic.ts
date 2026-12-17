@@ -1,4 +1,4 @@
-import type { SavedPlace } from '../storage/types';
+import type { SavedPlace } from '@/lib/storage/types';
 
 /** The API accepts 2 to 100 characters. */
 export const MIN_QUERY_LENGTH = 2;

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import config, { createAppConfig, resolveExtra, resolveGoogleServicesFile } from '../../app.config';
+import config, { createAppConfig, resolveExtra, resolveGoogleServicesFile } from '@/app.config';
 
 const DEV_API_URL = 'https://chidock-api-3ywymqha3a-uc.a.run.app';
 const PROD_API_URL = 'https://chidock-api-ir3vkikfoq-uc.a.run.app';
@@ -23,6 +23,10 @@ describe('Expo app config', () => {
     ]);
   });
 
+  test('keeps Expo Router screens in routes/', () => {
+    expect(config.plugins ?? []).toContainEqual(['expo-router', { root: 'routes' }]);
+  });
+
   test('registers the React Native Firebase config plugins', () => {
     expect(config.plugins ?? []).toEqual(
       expect.arrayContaining(['@react-native-firebase/app', '@react-native-firebase/app-check']),
@@ -31,16 +35,16 @@ describe('Expo app config', () => {
 
   test('sets the app icon and splash screen assets', () => {
     expect(config.icon).toBe('./assets/icon.png');
-    expect(existsSync(path.resolve(__dirname, '../..', 'assets/icon.png'))).toBe(true);
+    expect(existsSync(path.resolve(__dirname, '../../..', 'assets/icon.png'))).toBe(true);
     expect(config.plugins ?? []).toContainEqual([
       'expo-splash-screen',
       { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },
     ]);
-    expect(existsSync(path.resolve(__dirname, '../..', 'assets/splash-icon.png'))).toBe(true);
+    expect(existsSync(path.resolve(__dirname, '../../..', 'assets/splash-icon.png'))).toBe(true);
   });
 
   test('points at a Google services file for this bundle identifier', () => {
-    const file = path.resolve(__dirname, '../..', config.ios?.googleServicesFile ?? '');
+    const file = path.resolve(__dirname, '../../..', config.ios?.googleServicesFile ?? '');
     expect(existsSync(file)).toBe(true);
     expect(readFileSync(file, 'utf8')).toMatch(
       /<key>BUNDLE_ID<\/key>\s*<string>com\.jacobrubin\.chidock<\/string>/,

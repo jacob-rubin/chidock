@@ -1,4 +1,4 @@
-import { formatDistance } from '../../src/format';
+import { formatDistance } from '@/lib/format';
 
 test.each([
   [207, '210 m'],

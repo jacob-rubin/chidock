@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
-import { colors } from '../theme/colors';
-import { glass } from '../theme/glass';
-import { layout } from '../theme/layout';
-import { TextVariant } from '../theme/type';
+import { colors } from '@/lib/theme/colors';
+import { glass } from '@/lib/theme/glass';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 

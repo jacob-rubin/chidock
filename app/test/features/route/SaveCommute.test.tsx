@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { OriginKind, useJourney } from '../../src/journey/journey';
-import { SaveCommuteForm } from '../../src/route/SaveCommuteForm';
-import { SaveCommuteSheet } from '../../src/route/SaveCommuteSheet';
-import { MAX_COMMUTES } from '../../src/storage/commuteRules';
-import { useCommutesStore } from '../../src/storage/commutesStore';
-import type { Commute } from '../../src/storage/types';
-import { fromMyLocation, LOOP, NAVY_PIER } from '../results/fixtures';
+import { OriginKind, useJourney } from '@/lib/journey/journey';
+import { SaveCommuteForm } from '@/features/route/SaveCommuteForm';
+import { SaveCommuteSheet } from '@/features/route/SaveCommuteSheet';
+import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import type { Commute } from '@/lib/storage/types';
+import { fromMyLocation, LOOP, NAVY_PIER } from '@/test/features/results/fixtures';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

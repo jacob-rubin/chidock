@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { StationMode } from '../api/types';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Card } from '../ui/Card';
-import { Icon, IconName } from '../ui/Icon';
+import { StationMode } from '@/lib/api/types';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 const ICON_SIZE = 42;
 

@@ -3,7 +3,7 @@
 - **Depends on:** FE-00
 - **Branch:** `codex/fe-01-api-client-and-app-check`
 - **Owns:** `app/src/api/**`, `app/src/appcheck/**`, `app/src/config/**`, `app/src/ui/ServerErrorCard.tsx`, `app/firebase/**`, `app/.env.example`, `app/test/api/**`, `app/test/appcheck/**`, `app/test/config/env.test.ts`, `app/test/ui/ServerErrorCard.test.tsx`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/package.json` (dependencies and an `api:types` script); `app/app.config.ts` (Firebase plugins, `ios.googleServicesFile`, `extra`, development-only local networking, `useFrameworks`); `app/app/_layout.tsx` (initialize App Check and add the API provider); `app/app/index.tsx` (FE-00's placeholder: a connection status line); `app/test/config/appConfig.test.ts`; `.gitignore`, `.prettierignore`, and `eslint.config.js` (ignore rules for the generated schema, local Firebase files, and `app/.env`)
+- **May also edit:** `app/package.json` (dependencies and an `api:types` script); `app/app.config.ts` (Firebase plugins, `ios.googleServicesFile`, `extra`, development-only local networking, `useFrameworks`); `app/routes/_layout.tsx` (initialize App Check and add the API provider); `app/routes/index.tsx` (FE-00's placeholder: a connection status line); `app/test/config/appConfig.test.ts`; `.gitignore`, `.prettierignore`, and `eslint.config.js` (ignore rules for the generated schema, local Firebase files, and `app/.env`)
 - **Human steps:** Yes. A person downloads the dev Firebase config file and registers an App Check debug token for the simulator.
 
 ## Purpose / Big Picture

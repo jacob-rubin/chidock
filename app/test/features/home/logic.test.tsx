@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useIsFocused } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { useApi } from '../../src/api/ApiProvider';
-import { StationMode } from '../../src/api/types';
-import { markerTone, summaryFor, useNearbyStations } from '../../src/home/logic';
-import { MarkerTone } from '../../src/map/scene';
+import { useApi } from '@/lib/api/ApiProvider';
+import { StationMode } from '@/lib/api/types';
+import { markerTone, summaryFor, useNearbyStations } from '@/features/home/logic';
+import { MarkerTone } from '@/components/map/scene';
 
-jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 jest.mock('expo-router', () => ({ useIsFocused: jest.fn(() => true) }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };

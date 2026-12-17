@@ -79,7 +79,7 @@ ChiDock helps Chicago commuters find a Divvy bike near them and an open dock nea
 **Terms.**
 
 - **Expo** is a framework and toolchain for React Native. An Expo **SDK** version pins compatible versions of React Native and Expo's native libraries.
-- **Expo Router** maps files under `app/app/` to screens: `app/index.tsx` is the first screen, `app/_layout.tsx` wraps every screen.
+- **Expo Router** maps files under `app/routes/` to screens: `app/index.tsx` is the first screen, `app/_layout.tsx` wraps every screen.
 - **Continuous Native Generation (CNG)**: `expo prebuild` writes the Xcode project into `app/ios/` from `app.config.ts`; the folder is disposable and gitignored.
 - **Development build**: an app binary containing `expo-dev-client` that loads JavaScript from the Metro bundler (`expo start`). Expo Go is not used because later plans add native modules (maps, Firebase).
 - **Metro**: React Native's JavaScript bundler.

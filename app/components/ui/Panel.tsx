@@ -1,6 +1,6 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { layout } from '../theme/layout';
+import { layout } from '@/lib/theme/layout';
 import { GlassSurface } from './GlassSurface';
 
 export function Panel({ children, style, ...props }: ViewProps) {

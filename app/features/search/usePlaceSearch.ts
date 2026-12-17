@@ -1,7 +1,7 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useApi } from '../api/ApiProvider';
-import { roundLatLng } from '../location/round';
+import { useApi } from '@/lib/api/ApiProvider';
+import { roundLatLng } from '@/lib/location/round';
 import { MIN_QUERY_LENGTH } from './logic';
 
 const PLACE_CACHE_MS = 5 * 60_000;

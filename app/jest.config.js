@@ -3,6 +3,7 @@ module.exports = {
   testMatch: ['<rootDir>/test/**/*.test.ts?(x)'],
   setupFiles: ['<rootDir>/test/setup.ts'],
   moduleNameMapper: {
+    '^@/(.*)$': '<rootDir>/$1',
     '^@chidock/shared/mobile$': '<rootDir>/../packages/shared/src/mobile.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },

@@ -1,20 +1,20 @@
 import { Redirect, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { LegKind } from '../api/types';
-import { formatDistance, minutes } from '../format';
-import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '../handoff/appleMaps';
-import { OriginKind, useJourney } from '../journey/journey';
-import { LocationPermission, useLocationPermission } from '../location/permission';
-import { TripTopBar } from '../results/TripTopBar';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Button } from '../ui/Button';
-import { IconName } from '../ui/Icon';
-import { Panel } from '../ui/Panel';
+import { LegKind } from '@/lib/api/types';
+import { formatDistance, minutes } from '@/lib/format';
+import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '@/lib/handoff/appleMaps';
+import { OriginKind, useJourney } from '@/lib/journey/journey';
+import { LocationPermission, useLocationPermission } from '@/lib/location/permission';
+import { TripTopBar } from '@/features/results/TripTopBar';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { IconName } from '@/components/ui/Icon';
+import { Panel } from '@/components/ui/Panel';
 import { LegList } from './LegList';
 import { legRows, type LegRow } from './legs';
 import { useRouteScene } from './scene';
-import { useSelectedTrip, type SelectedTrip } from './selectedTrip';
+import { useSelectedTrip, type SelectedTrip } from '@/lib/journey/selectedTrip';
 import { StarButton } from './StarButton';
 
 const travelModes: Record<LegKind, TravelMode> = {

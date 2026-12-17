@@ -1,5 +1,5 @@
-import { LOOP } from '../../src/geo/constants';
-import { CompassDirection, compassDirection } from '../../src/geo/direction';
+import { LOOP } from '@/lib/geo/constants';
+import { CompassDirection, compassDirection } from '@/lib/geo/direction';
 
 test('a point three kilometres due south is south of the origin', () => {
   expect(compassDirection(LOOP, { lat: LOOP.lat - 0.027, lng: LOOP.lng })).toBe(

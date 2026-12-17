@@ -5,8 +5,8 @@ import {
   RequestTimeoutError,
   isRetryable,
   toApiFailure,
-} from '../../src/api/errors';
-import { ApiErrorCode } from '../../src/api/types';
+} from '@/lib/api/errors';
+import { ApiErrorCode } from '@/lib/api/types';
 
 function errorBody(code: string, message = 'details') {
   return { error: { code, message } };

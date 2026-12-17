@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { colors } from '../theme/colors';
-import { GlassSurface } from '../ui/GlassSurface';
+import { colors } from '@/lib/theme/colors';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 
 const SIZE = 54;
 const STAR_PATH = 'M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z';

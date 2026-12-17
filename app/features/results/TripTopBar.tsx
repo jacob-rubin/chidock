@@ -1,13 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { OriginKind, type JourneyRequest } from '../journey/journey';
-import { useCommute } from '../storage/commutesStore';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
-import { IconButton } from '../ui/IconButton';
+import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
+import { useCommute } from '@/lib/storage/commutesStore';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 
 export interface TripTopBarProps {
   request: JourneyRequest;

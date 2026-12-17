@@ -3,7 +3,7 @@ import {
   OriginKind,
   useJourney,
   type JourneyRequest,
-} from '../../src/journey/journey';
+} from '@/lib/journey/journey';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 

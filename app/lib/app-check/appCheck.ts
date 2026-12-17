@@ -5,8 +5,8 @@ import {
   ReactNativeFirebaseAppCheckProvider,
   type AppCheck,
 } from '@react-native-firebase/app-check';
-import { AppCheckTokenError } from '../api/errors';
-import { AppEnv, type AppConfig } from '../config/env';
+import { AppCheckTokenError } from '@/lib/api/errors';
+import { AppEnv, type AppConfig } from '@/lib/config/env';
 
 export enum AppleAppCheckProvider {
   Debug = 'debug',

@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { useApi } from '../../src/api/ApiProvider';
-import { matchSavedPlaces } from '../../src/search/logic';
-import { useDebouncedValue } from '../../src/search/useDebouncedValue';
-import { usePlaceSearch } from '../../src/search/usePlaceSearch';
-import type { SavedPlace } from '../../src/storage/types';
+import { useApi } from '@/lib/api/ApiProvider';
+import { matchSavedPlaces } from '@/features/search/logic';
+import { useDebouncedValue } from '@/features/search/useDebouncedValue';
+import { usePlaceSearch } from '@/features/search/usePlaceSearch';
+import type { SavedPlace } from '@/lib/storage/types';
 
-jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 

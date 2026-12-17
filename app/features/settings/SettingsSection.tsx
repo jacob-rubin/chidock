@@ -1,9 +1,9 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
 
 export const ROW_PADDING = 16;
 

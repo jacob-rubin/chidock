@@ -1,6 +1,6 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
 
 export function Card({ children, style, ...props }: ViewProps) {
   return (

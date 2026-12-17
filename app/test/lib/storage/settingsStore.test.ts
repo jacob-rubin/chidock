@@ -1,9 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  createSettingsStore,
-  DEFAULT_SETTINGS,
-  SETTINGS_KEY,
-} from '../../src/storage/settingsStore';
+import { createSettingsStore, DEFAULT_SETTINGS, SETTINGS_KEY } from '@/lib/storage/settingsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

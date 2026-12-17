@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Banner, BannerTone } from '../../src/ui/Banner';
-import { IconName } from '../../src/ui/Icon';
+import { Banner, BannerTone } from '@/components/ui/Banner';
+import { IconName } from '@/components/ui/Icon';
 
 test('Banner renders its title, body, and action', async () => {
   await render(

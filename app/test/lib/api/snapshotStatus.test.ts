@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { createSnapshotStore, recordSnapshot, useSnapshotAge } from '../../src/api/snapshotStatus';
-import type { SnapshotMeta } from '../../src/api/types';
+import { createSnapshotStore, recordSnapshot, useSnapshotAge } from '@/lib/api/snapshotStatus';
+import type { SnapshotMeta } from '@/lib/api/types';
 
 const RECEIVED_AT = new Date('2026-11-27T12:00:00Z');
 

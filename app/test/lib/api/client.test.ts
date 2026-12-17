@@ -1,9 +1,9 @@
-import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
-import { createApiClient } from '../../src/api/client';
-import { recordSnapshot } from '../../src/api/snapshotStatus';
-import { StationMode, type SnapshotMeta, type Station } from '../../src/api/types';
+import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
+import { createApiClient } from '@/lib/api/client';
+import { recordSnapshot } from '@/lib/api/snapshotStatus';
+import { StationMode, type SnapshotMeta, type Station } from '@/lib/api/types';
 
-jest.mock('../../src/api/snapshotStatus', () => ({ recordSnapshot: jest.fn() }));
+jest.mock('@/lib/api/snapshotStatus', () => ({ recordSnapshot: jest.fn() }));
 
 const BASE_URL = 'https://api.example.test';
 const NOW = new Date('2026-11-27T12:00:00Z');

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { AppText } from '../ui/AppText';
+import { colors } from '@/lib/theme/colors';
+import { AppText } from '@/components/ui/AppText';
 import { ROW_PADDING } from './SettingsSection';
 
 export interface StepperRowProps {

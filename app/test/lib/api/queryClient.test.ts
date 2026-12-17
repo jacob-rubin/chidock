@@ -1,5 +1,5 @@
-import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
-import { createQueryClient } from '../../src/api/queryClient';
+import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
+import { createQueryClient } from '@/lib/api/queryClient';
 
 type RetryFn = (failureCount: number, error: unknown) => boolean;
 

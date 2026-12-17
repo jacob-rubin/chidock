@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { TextVariant } from '../theme/type';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from './AppText';
 import { GlassSurface } from './GlassSurface';
 import { Icon, IconName } from './Icon';

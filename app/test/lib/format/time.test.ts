@@ -1,4 +1,4 @@
-import { formatAge, formatClock, formatMinutes, minutes } from '../../src/format';
+import { formatAge, formatClock, formatMinutes, minutes } from '@/lib/format';
 
 test.each([
   [0, '1 min'],

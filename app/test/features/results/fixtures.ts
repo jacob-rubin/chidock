@@ -1,6 +1,6 @@
-import type { Station, Trip, TripLeg } from '../../src/api/types';
-import { TripOutcome } from '../../src/api/types';
-import { OriginKind, type JourneyRequest } from '../../src/journey/journey';
+import type { Station, Trip, TripLeg } from '@/lib/api/types';
+import { TripOutcome } from '@/lib/api/types';
+import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
 
 export const LOOP = { lat: 41.8781, lng: -87.6298 };
 export const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };

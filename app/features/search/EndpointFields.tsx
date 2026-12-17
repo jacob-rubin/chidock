@@ -1,9 +1,9 @@
 import { StyleSheet, TextInput, View } from 'react-native';
-import { ROW_PADDING } from '../settings/SettingsSection';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { TextVariant, textStyles } from '../theme/type';
-import { AppText } from '../ui/AppText';
+import { ROW_PADDING } from '@/features/settings/SettingsSection';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant, textStyles } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
 
 export enum PlanField {
   From = 'from',

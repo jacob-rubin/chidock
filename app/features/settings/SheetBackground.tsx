@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { glass } from '../theme/glass';
+import { colors } from '@/lib/theme/colors';
+import { glass } from '@/lib/theme/glass';
 
 /** The glass gradient over the map color, as the design's sheets show. */
 export function SheetBackground({ children }: PropsWithChildren) {

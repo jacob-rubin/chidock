@@ -4,7 +4,7 @@ import type { ExpoConfig } from 'expo/config';
 
 type BuildEnv = Record<string, string | undefined>;
 
-// Mirrors AppEnv in src/config/env.ts; kept separate because this file imports node built-ins and must stay out of the app bundle.
+// Mirrors AppEnv in lib/config/env.ts; kept separate because this file imports node built-ins and must stay out of the app bundle.
 enum BuildAppEnv {
   Development = 'development',
   Production = 'production',
@@ -106,7 +106,7 @@ export function createAppConfig(
       },
     },
     plugins: [
-      'expo-router',
+      ['expo-router', { root: 'routes' }],
       [
         'expo-splash-screen',
         { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },

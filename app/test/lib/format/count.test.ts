@@ -1,4 +1,4 @@
-import { formatCount } from '../../src/format';
+import { formatCount } from '@/lib/format';
 
 test('formatCount uses the singular noun only for one', () => {
   expect(formatCount(1, 'bike', 'bikes')).toBe('1 bike');

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Trip } from '../api/types';
-import type { JourneyRequest } from '../journey/journey';
+import type { Trip } from '@/lib/api/types';
+import type { JourneyRequest } from '@/lib/journey/journey';
 
 export interface SelectedTrip {
   request: JourneyRequest;

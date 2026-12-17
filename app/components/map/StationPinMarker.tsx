@@ -1,9 +1,9 @@
 import { StationMode } from '@chidock/shared/mobile';
 import { StyleSheet, View } from 'react-native';
-import { formatCount } from '../format';
-import { colors } from '../theme/colors';
-import { glass } from '../theme/glass';
-import { Icon, IconName } from '../ui/Icon';
+import { formatCount } from '@/lib/format';
+import { colors } from '@/lib/theme/colors';
+import { glass } from '@/lib/theme/glass';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { CountPill } from './CountPill';
 
 export interface StationPinMarkerProps {

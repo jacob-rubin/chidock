@@ -1,12 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { commuteIconStyles } from '../settings/CommuteRow';
-import { commuteIcon, MAX_COMMUTES } from '../storage/commuteRules';
-import type { Commute } from '../storage/types';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
+import { commuteIconStyles } from '@/features/settings/CommuteRow';
+import { commuteIcon, MAX_COMMUTES } from '@/lib/storage/commuteRules';
+import type { Commute } from '@/lib/storage/types';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 const ICON_SIZE = 24;
 

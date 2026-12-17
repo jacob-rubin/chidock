@@ -2,22 +2,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useApi } from '../../src/api/ApiProvider';
-import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
-import type { Place } from '../../src/api/types';
-import { OriginKind, useJourney } from '../../src/journey/journey';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission } from '../../src/location/permission';
-import { resetCurrentPosition } from '../../src/location/position';
-import { SearchScreen } from '../../src/search/SearchScreen';
-import { useCommutesStore } from '../../src/storage/commutesStore';
-import type { Commute } from '../../src/storage/types';
+import { useApi } from '@/lib/api/ApiProvider';
+import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
+import type { Place } from '@/lib/api/types';
+import { OriginKind, useJourney } from '@/lib/journey/journey';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition } from '@/lib/location/position';
+import { SearchScreen } from '@/features/search/SearchScreen';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import type { Commute } from '@/lib/storage/types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn() } }));
-jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 

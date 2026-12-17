@@ -1,6 +1,6 @@
-import { LegKind } from '../../src/api/types';
-import { legRows } from '../../src/route/legs';
-import { fromMyLocation, okTrip } from '../results/fixtures';
+import { LegKind } from '@/lib/api/types';
+import { legRows } from '@/features/route/legs';
+import { fromMyLocation, okTrip } from '@/test/features/results/fixtures';
 
 const clock = { locale: 'en-US', timeZone: 'America/Chicago' };
 const plannedAt = new Date('2026-11-26T14:32:00Z');

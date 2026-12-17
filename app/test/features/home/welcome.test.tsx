@@ -3,11 +3,11 @@ import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library
 import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { shouldShowWelcome, useLaunchRouting } from '../../src/home/launch';
-import { WelcomeScreen } from '../../src/home/WelcomeScreen';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { LocationPermission, resetLocationPermission } from '../../src/location/permission';
-import { DEFAULT_SETTINGS, useSettings } from '../../src/storage/settingsStore';
+import { shouldShowWelcome, useLaunchRouting } from '@/features/home/launch';
+import { WelcomeScreen } from '@/features/home/WelcomeScreen';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { LocationPermission, resetLocationPermission } from '@/lib/location/permission';
+import { DEFAULT_SETTINGS, useSettings } from '@/lib/storage/settingsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

@@ -1,21 +1,25 @@
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
-import { PlanPurpose } from '../src/search/purpose';
-import { AddCommuteRow } from '../src/settings/AddCommuteRow';
-import { COMMUTE_ROW_TEXT_INSET, CommuteRow, EmptyCommutesRow } from '../src/settings/CommuteRow';
-import { SettingsHeader } from '../src/settings/SettingsHeader';
-import { SettingsSection } from '../src/settings/SettingsSection';
-import { SheetBackground } from '../src/settings/SheetBackground';
-import { StationDataRow } from '../src/settings/StationDataRow';
-import { StepperRow } from '../src/settings/StepperRow';
-import { MAX_COMMUTES } from '../src/storage/commuteRules';
-import { useCommutes } from '../src/storage/commutesStore';
-import { useSettings } from '../src/storage/settingsStore';
-import { colors } from '../src/theme/colors';
-import { layout } from '../src/theme/layout';
+import { PlanPurpose } from '@/features/search/purpose';
+import { AddCommuteRow } from '@/features/settings/AddCommuteRow';
+import {
+  COMMUTE_ROW_TEXT_INSET,
+  CommuteRow,
+  EmptyCommutesRow,
+} from '@/features/settings/CommuteRow';
+import { SettingsHeader } from '@/features/settings/SettingsHeader';
+import { SettingsSection } from '@/features/settings/SettingsSection';
+import { SheetBackground } from '@/features/settings/SheetBackground';
+import { StationDataRow } from '@/features/settings/StationDataRow';
+import { StepperRow } from '@/features/settings/StepperRow';
+import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
+import { useCommutes } from '@/lib/storage/commutesStore';
+import { useSettings } from '@/lib/storage/settingsStore';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
 
-export default function SettingsScreen() {
+export function SettingsScreen() {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
   const setMinBikes = useSettings((state) => state.setMinBikes);

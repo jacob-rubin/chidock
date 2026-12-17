@@ -1,5 +1,5 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors } from '../theme/colors';
+import { colors } from '@/lib/theme/colors';
 
 export enum IconName {
   Bike = 'bike',

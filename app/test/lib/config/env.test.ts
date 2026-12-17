@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { AppEnv, getAppConfig } from '../../src/config/env';
+import { AppEnv, getAppConfig } from '@/lib/config/env';
 
 const mockExtra: { current: Record<string, unknown> | undefined } = { current: undefined };
 
@@ -66,7 +66,7 @@ test('production never uses a debug token', () => {
 });
 
 test('does not reference EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN in bundle code', () => {
-  const source = readFileSync(path.resolve(__dirname, '../../src/config/env.ts'), 'utf8');
+  const source = readFileSync(path.resolve(__dirname, '../../../lib/config/env.ts'), 'utf8');
   expect(source).not.toContain('EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN');
 });
 

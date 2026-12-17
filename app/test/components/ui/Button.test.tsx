@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Button } from '../../src/ui/Button';
+import { Button } from '@/components/ui/Button';
 
 test('Button calls onPress once when pressed', async () => {
   const onPress = jest.fn();

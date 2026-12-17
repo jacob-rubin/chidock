@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { createElement, Fragment, type ReactNode } from 'react';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission } from '../../src/location/permission';
-import { resetCurrentPosition, useCurrentPosition } from '../../src/location/position';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition, useCurrentPosition } from '@/lib/location/position';
 
 function bindLocation({ children }: { children: ReactNode }) {
   return createElement(Fragment, null, createElement(LocationBinder), children);

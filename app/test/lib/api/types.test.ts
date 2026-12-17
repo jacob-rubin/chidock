@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  ApiErrorCode,
-  LegKind,
-  SelectionWarning,
-  StationMode,
-  TripOutcome,
-} from '../../src/api/types';
+import { ApiErrorCode, LegKind, SelectionWarning, StationMode, TripOutcome } from '@/lib/api/types';
 
 interface EnumSchema {
   enum: string[];
 }
 
 const doc = JSON.parse(
-  readFileSync(path.resolve(__dirname, '../../../docs/api/openapi.json'), 'utf8'),
+  readFileSync(path.resolve(__dirname, '../../../../docs/api/openapi.json'), 'utf8'),
 );
 const schemas = doc.components.schemas;
 

@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission } from '../../src/location/permission';
-import { MapCanvas } from '../../src/map/MapCanvas';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission } from '@/lib/location/permission';
+import { MapCanvas } from '@/components/map/MapCanvas';
 import {
   CameraKind,
   EMPTY_SCENE,
@@ -11,7 +11,7 @@ import {
   RouteState,
   RouteStyle,
   useMapScene,
-} from '../../src/map/scene';
+} from '@/components/map/scene';
 
 interface MockMap {
   animateToRegion: jest.Mock;

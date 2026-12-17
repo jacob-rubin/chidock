@@ -1,8 +1,8 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useApi } from '../api/ApiProvider';
-import type { Trip } from '../api/types';
-import type { JourneyRequest } from '../journey/journey';
+import { useApi } from '@/lib/api/ApiProvider';
+import type { Trip } from '@/lib/api/types';
+import type { JourneyRequest } from '@/lib/journey/journey';
 
 const STALE_TIME_MS = 60_000;
 

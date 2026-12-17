@@ -1,9 +1,9 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { useEffect, useMemo } from 'react';
 import type { EdgePadding } from 'react-native-maps';
-import { LegKind, type Trip } from '../api/types';
-import { formatMinutes } from '../format';
-import type { JourneyRequest } from '../journey/journey';
+import { LegKind, type Trip } from '@/lib/api/types';
+import { formatMinutes } from '@/lib/format';
+import type { JourneyRequest } from '@/lib/journey/journey';
 import {
   CameraKind,
   MarkerKind,
@@ -12,9 +12,9 @@ import {
   useMapScene,
   type SceneMarker,
   type SceneRoute,
-} from '../map/scene';
-import { usePublishedScene } from '../map/usePublishedScene';
-import { destinationMarker, originMarker, polylinePoints } from '../results/scene';
+} from '@/components/map/scene';
+import { usePublishedScene } from '@/components/map/usePublishedScene';
+import { destinationMarker, originMarker, polylinePoints } from '@/features/results/scene';
 
 // Room for the top bar above and the route panel below.
 const FIT_PADDING: EdgePadding = { top: 140, right: 70, bottom: 400, left: 70 };

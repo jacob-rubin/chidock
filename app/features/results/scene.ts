@@ -1,11 +1,11 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { useEffect, useMemo } from 'react';
 import type { EdgePadding } from 'react-native-maps';
-import { LegKind, SelectionWarning, type Trip, type TripLeg } from '../api/types';
-import { formatDistance } from '../format';
-import { CompassDirection } from '../geo/direction';
-import { OriginKind, type JourneyRequest } from '../journey/journey';
-import { DEFAULT_SPAN_METERS } from '../map/MapCanvas';
+import { LegKind, SelectionWarning, type Trip, type TripLeg } from '@/lib/api/types';
+import { formatDistance } from '@/lib/format';
+import { CompassDirection } from '@/lib/geo/direction';
+import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
+import { DEFAULT_SPAN_METERS } from '@/components/map/MapCanvas';
 import {
   CameraKind,
   MarkerKind,
@@ -16,11 +16,11 @@ import {
   type SceneCamera,
   type SceneMarker,
   type SceneRoute,
-} from '../map/scene';
-import { usePublishedScene } from '../map/usePublishedScene';
-import { commuteIconStyles } from '../settings/CommuteRow';
-import { CommuteIcon, commuteIcon } from '../storage/commuteRules';
-import { IconName } from '../ui/Icon';
+} from '@/components/map/scene';
+import { usePublishedScene } from '@/components/map/usePublishedScene';
+import { commuteIconStyles } from '@/features/settings/CommuteRow';
+import { CommuteIcon, commuteIcon } from '@/lib/storage/commuteRules';
+import { IconName } from '@/components/ui/Icon';
 import { ResultViewKind, type CommuteAway, type ResultView } from './view';
 
 // Room for the top bar above and the results panel below.

@@ -1,7 +1,7 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import type { EdgePadding } from 'react-native-maps';
 import { create } from 'zustand';
-import type { IconName } from '../ui/Icon';
+import type { IconName } from '@/components/ui/Icon';
 
 export enum MarkerKind {
   NearbyStation = 'nearby_station',

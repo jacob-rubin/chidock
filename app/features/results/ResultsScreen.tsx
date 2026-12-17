@@ -1,28 +1,28 @@
 import { Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { ApiFailureKind, toApiFailure } from '../api/errors';
-import { useSnapshotAge } from '../api/snapshotStatus';
-import type { Trip } from '../api/types';
-import { formatAge, formatClock, formatDistance, formatMinutes } from '../format';
-import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '../handoff/appleMaps';
+import { ApiFailureKind, toApiFailure } from '@/lib/api/errors';
+import { useSnapshotAge } from '@/lib/api/snapshotStatus';
+import type { Trip } from '@/lib/api/types';
+import { formatAge, formatClock, formatDistance, formatMinutes } from '@/lib/format';
+import { appleMapsDirectionsUrl, openAppleMaps, TravelMode } from '@/lib/handoff/appleMaps';
 import {
   currentLocationOrigin,
   OriginKind,
   useJourney,
   type JourneyRequest,
-} from '../journey/journey';
-import { LocationPermission, useLocationPermission } from '../location/permission';
-import { useCurrentPosition } from '../location/position';
-import { useSelectedTrip } from '../route/selectedTrip';
-import { useSettings } from '../storage/settingsStore';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { AppText } from '../ui/AppText';
-import { Banner, BannerTone } from '../ui/Banner';
-import { IconName } from '../ui/Icon';
-import { Panel } from '../ui/Panel';
-import { ServerErrorCard } from '../ui/ServerErrorCard';
+} from '@/lib/journey/journey';
+import { LocationPermission, useLocationPermission } from '@/lib/location/permission';
+import { useCurrentPosition } from '@/lib/location/position';
+import { useSelectedTrip } from '@/lib/journey/selectedTrip';
+import { useSettings } from '@/lib/storage/settingsStore';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { AppText } from '@/components/ui/AppText';
+import { Banner, BannerTone } from '@/components/ui/Banner';
+import { IconName } from '@/components/ui/Icon';
+import { Panel } from '@/components/ui/Panel';
+import { ServerErrorCard } from '@/components/ui/ServerErrorCard';
 import { NoticePanel } from './NoticePanel';
 import { useResultsScene } from './scene';
 import { StationsPanel } from './StationsPanel';

@@ -1,10 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CommuteIcon, commuteIcon, commuteSubtitle } from '../storage/commuteRules';
-import type { Commute } from '../storage/types';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Icon, IconName } from '../ui/Icon';
+import { CommuteIcon, commuteIcon, commuteSubtitle } from '@/lib/storage/commuteRules';
+import type { Commute } from '@/lib/storage/types';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { ROW_PADDING } from './SettingsSection';
 
 const ICON_SIZE = 30;

@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocationPermission } from '../location/permission';
-import { useSettings } from '../storage/settingsStore';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Button, ButtonKind } from '../ui/Button';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
+import { useLocationPermission } from '@/lib/location/permission';
+import { useSettings } from '@/lib/storage/settingsStore';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind } from '@/components/ui/Button';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 const APP_TILE_SIZE = 72;
 const FEATURE_ICON_SIZE = 36;

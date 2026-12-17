@@ -1,7 +1,7 @@
 import { haversineMeters, NEAR_RADIUS_METERS, type LatLng } from '@chidock/shared/mobile';
-import { SelectionWarning, TripOutcome, type Trip } from '../api/types';
-import { compassDirection, type CompassDirection } from '../geo/direction';
-import { OriginKind, type JourneyRequest } from '../journey/journey';
+import { SelectionWarning, TripOutcome, type Trip } from '@/lib/api/types';
+import { compassDirection, type CompassDirection } from '@/lib/geo/direction';
+import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
 
 export enum ResultViewKind {
   Ready = 'ready',

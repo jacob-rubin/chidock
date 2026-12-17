@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
-import { RouteLine } from '../../src/map/RouteLine';
-import { RouteState, RouteStyle } from '../../src/map/scene';
-import { colors } from '../../src/theme/colors';
+import { RouteLine } from '@/components/map/RouteLine';
+import { RouteState, RouteStyle } from '@/components/map/scene';
+import { colors } from '@/lib/theme/colors';
 
 const points = [
   { lat: 41.8781, lng: -87.6298 },

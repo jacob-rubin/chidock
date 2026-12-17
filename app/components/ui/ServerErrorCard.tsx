@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { ApiFailureKind, type ApiFailure } from '../api/errors';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
+import { ApiFailureKind, type ApiFailure } from '@/lib/api/errors';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { GlassSurface } from './GlassSurface';

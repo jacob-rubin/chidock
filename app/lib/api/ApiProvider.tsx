@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
-import { getAppCheckToken } from '../appcheck/appCheck';
-import { getAppConfig } from '../config/env';
+import { getAppCheckToken } from '@/lib/app-check/appCheck';
+import { getAppConfig } from '@/lib/config/env';
 import { createApiClient, type ApiClient } from './client';
 import { createQueryClient, watchAppFocus } from './queryClient';
 

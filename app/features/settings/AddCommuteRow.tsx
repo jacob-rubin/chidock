@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { AppText } from '../ui/AppText';
-import { Icon, IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { AppText } from '@/components/ui/AppText';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { ROW_PADDING } from './SettingsSection';
 
 const ICON_SLOT = 30;

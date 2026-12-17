@@ -1,5 +1,5 @@
-import { StationMode } from '../../src/api/types';
-import { stationCardLines } from '../../src/results/format';
+import { StationMode } from '@/lib/api/types';
+import { stationCardLines } from '@/features/results/format';
 import { dropoffStation, pickupStation } from './fixtures';
 
 const reportedAt = new Date('2026-11-26T14:31:20Z');

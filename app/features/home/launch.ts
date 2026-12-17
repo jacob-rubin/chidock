@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { LocationPermission, useLocationPermission } from '../location/permission';
-import { useSettings } from '../storage/settingsStore';
-import { useHydrated } from '../storage/useHydrated';
+import { LocationPermission, useLocationPermission } from '@/lib/location/permission';
+import { useSettings } from '@/lib/storage/settingsStore';
+import { useHydrated } from '@/lib/storage/useHydrated';
 
 export interface LaunchState {
   settingsLoaded: boolean;

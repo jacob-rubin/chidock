@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { GlassSurface } from '../ui/GlassSurface';
-import { Icon, IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Icon, IconName } from '@/components/ui/Icon';
 import type { Summary } from './logic';
 
 export function SummaryPill({ title, subtitle, showClock }: Summary) {

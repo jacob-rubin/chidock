@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { glass } from '../theme/glass';
+import { glass } from '@/lib/theme/glass';
 
 export interface GlassSurfaceProps extends PropsWithChildren {
   radius: number;

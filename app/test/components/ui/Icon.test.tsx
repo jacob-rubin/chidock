@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react-native';
-import { Icon, IconName } from '../../src/ui/Icon';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 test.each([
   [IconName.Bike, 3],

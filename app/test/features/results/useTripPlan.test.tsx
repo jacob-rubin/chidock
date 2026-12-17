@@ -1,13 +1,13 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { useApi } from '../../src/api/ApiProvider';
-import type { JourneyRequest } from '../../src/journey/journey';
-import { useTripPlan } from '../../src/results/useTripPlan';
-import { useSelectedTrip } from '../../src/route/selectedTrip';
+import { useApi } from '@/lib/api/ApiProvider';
+import type { JourneyRequest } from '@/lib/journey/journey';
+import { useTripPlan } from '@/features/results/useTripPlan';
+import { useSelectedTrip } from '@/lib/journey/selectedTrip';
 import { fromMyLocation, NAVY_PIER, okTrip } from './fixtures';
 
-jest.mock('../../src/api/ApiProvider', () => ({ useApi: jest.fn() }));
+jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const trip = jest.fn();
 let client: QueryClient;

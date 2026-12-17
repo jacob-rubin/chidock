@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { useSnapshotAge } from '../api/snapshotStatus';
-import { formatAge } from '../format';
-import { colors } from '../theme/colors';
-import { AppText } from '../ui/AppText';
-import { Icon, IconName } from '../ui/Icon';
+import { useSnapshotAge } from '@/lib/api/snapshotStatus';
+import { formatAge } from '@/lib/format';
+import { colors } from '@/lib/theme/colors';
+import { AppText } from '@/components/ui/AppText';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { ROW_PADDING } from './SettingsSection';
 
 export function StationDataRow() {

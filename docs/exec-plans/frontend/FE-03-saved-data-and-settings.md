@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-00
 - **Branch:** `codex/fe-03-saved-data-and-settings`
-- **Owns:** `app/src/storage/**`, `app/src/settings/**`, `app/app/settings.tsx`, `app/app/commute/**`, `app/test/storage/**`, `app/test/settings/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/package.json` (dependencies); `app/app/_layout.tsx` (register the `settings` and `commute/[id]` sheets); `app/app/index.tsx` (FE-00's placeholder: one settings button)
+- **Owns:** `app/src/storage/**`, `app/src/settings/**`, `app/routes/settings.tsx`, `app/routes/commute/**`, `app/test/storage/**`, `app/test/settings/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/package.json` (dependencies); `app/routes/_layout.tsx` (register the `settings` and `commute/[id]` sheets); `app/routes/index.tsx` (FE-00's placeholder: one settings button)
 - **Human steps:** No
 
 ## Purpose / Big Picture

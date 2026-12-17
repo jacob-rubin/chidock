@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ApiFailure, ApiFailureKind } from '../../src/api/errors';
-import { failureCopy, ServerErrorCard } from '../../src/ui/ServerErrorCard';
+import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
+import { failureCopy, ServerErrorCard } from '@/components/ui/ServerErrorCard';
 
 const unreachable = {
   title: "Can't reach ChiDock",

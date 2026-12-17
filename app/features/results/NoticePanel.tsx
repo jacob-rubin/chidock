@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Button, ButtonKind } from '../ui/Button';
-import { Icon, type IconName } from '../ui/Icon';
-import { Panel } from '../ui/Panel';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind } from '@/components/ui/Button';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { Panel } from '@/components/ui/Panel';
 
 const ICON_SIZE = 52;
 

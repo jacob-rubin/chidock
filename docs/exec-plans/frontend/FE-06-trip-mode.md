@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
-- **Owns:** `app/app/(map)/trip.tsx` (replacing FE-05's placeholder), `app/app/(map)/arrived.tsx`, `app/src/trip/**`, `app/scripts/simulate-trip.sh`, `app/test/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/src/api/schema.d.ts` (regenerate), `app/src/api/client.ts` and `app/test/api/client.test.ts` (add `directions`); `app/src/handoff/**` and `app/test/handoff/**` (add the Divvy link); `app/app/_layout.tsx` (resume an active trip at launch)
+- **Owns:** `app/routes/(map)/trip.tsx` (replacing FE-05's placeholder), `app/routes/(map)/arrived.tsx`, `app/features/trip/**`, `app/scripts/simulate-trip.sh`, `app/test/features/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/lib/api/schema.d.ts` (regenerate), `app/lib/api/client.ts` and `app/test/lib/api/client.test.ts` (add `directions`); `app/lib/handoff/**` and `app/test/lib/handoff/**` (add the Divvy link); `app/routes/_layout.tsx` (resume an active trip at launch)
 - **Human steps:** No
 
 ## Purpose / Big Picture

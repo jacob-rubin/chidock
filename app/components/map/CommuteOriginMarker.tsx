@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { glass } from '../theme/glass';
-import { Icon, IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { glass } from '@/lib/theme/glass';
+import { Icon, IconName } from '@/components/ui/Icon';
 import { COUNT_PILL_HEIGHT, CountPill } from './CountPill';
 
 export interface CommuteOriginMarkerProps {

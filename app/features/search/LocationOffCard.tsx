@@ -1,10 +1,10 @@
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { LocationPermission } from '../location/permission';
-import { colors } from '../theme/colors';
-import { TextVariant } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Card } from '../ui/Card';
-import { Icon, IconName } from '../ui/Icon';
+import { LocationPermission } from '@/lib/location/permission';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 export interface LocationOffCardProps {
   permission: LocationPermission.Denied | LocationPermission.Undetermined;

@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { AppState, Text, type AppStateStatus } from 'react-native';
-import { LocationBinder } from '../../src/location/LocationBinder';
-import { resetLocationPermission, useLocationPermission } from '../../src/location/permission';
-import { resetCurrentPosition, useCurrentPosition } from '../../src/location/position';
+import { LocationBinder } from '@/lib/location/LocationBinder';
+import { resetLocationPermission, useLocationPermission } from '@/lib/location/permission';
+import { resetCurrentPosition, useCurrentPosition } from '@/lib/location/position';
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
 const watchPosition = jest.mocked(Location.watchPositionAsync);

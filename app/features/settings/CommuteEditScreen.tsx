@@ -1,28 +1,28 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SheetBackground } from '../../src/settings/SheetBackground';
-import { CommuteNameError, validateName } from '../../src/storage/commuteRules';
+import { SheetBackground } from '@/features/settings/SheetBackground';
+import { CommuteNameError, validateName } from '@/lib/storage/commuteRules';
 import {
   deleteCommute,
   renameCommute,
   useCommute,
   useCommutesStore,
-} from '../../src/storage/commutesStore';
-import { useHydrated } from '../../src/storage/useHydrated';
-import { colors } from '../../src/theme/colors';
-import { layout } from '../../src/theme/layout';
-import { TextVariant, textStyles } from '../../src/theme/type';
-import { AppText } from '../../src/ui/AppText';
-import { Button } from '../../src/ui/Button';
-import { GlassSurface } from '../../src/ui/GlassSurface';
+} from '@/lib/storage/commutesStore';
+import { useHydrated } from '@/lib/storage/useHydrated';
+import { colors } from '@/lib/theme/colors';
+import { layout } from '@/lib/theme/layout';
+import { TextVariant, textStyles } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 
 const nameErrorCopy: Record<CommuteNameError, string> = {
   [CommuteNameError.Empty]: 'Enter a name',
   [CommuteNameError.TooLong]: 'Use 40 characters or fewer',
 };
 
-export default function CommuteEditScreen() {
+export function CommuteEditScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const commute = useCommute(id);
   const hydrated = useHydrated(useCommutesStore);

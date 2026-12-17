@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { OriginKind, type JourneyRequest } from '../journey/journey';
-import { validateName } from '../storage/commuteRules';
-import { addCommute, CommuteStoreError } from '../storage/commutesStore';
-import { colors } from '../theme/colors';
-import { TextVariant, textStyles } from '../theme/type';
-import { AppText } from '../ui/AppText';
-import { Button, ButtonKind } from '../ui/Button';
-import { Icon, IconName } from '../ui/Icon';
+import { OriginKind, type JourneyRequest } from '@/lib/journey/journey';
+import { validateName } from '@/lib/storage/commuteRules';
+import { addCommute, CommuteStoreError } from '@/lib/storage/commutesStore';
+import { colors } from '@/lib/theme/colors';
+import { TextVariant, textStyles } from '@/lib/theme/type';
+import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind } from '@/components/ui/Button';
+import { Icon, IconName } from '@/components/ui/Icon';
 
 export interface SaveCommuteFormProps {
   request: JourneyRequest;

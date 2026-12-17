@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const appRoot = path.resolve(__dirname, '../..');
+const appRoot = path.resolve(__dirname, '../../..');
 
-test('src/api/schema.d.ts is generated from docs/api/openapi.json', () => {
+test('lib/api/schema.d.ts is generated from docs/api/openapi.json', () => {
   const scratch = mkdtempSync(path.join(tmpdir(), 'chidock-schema-'));
   try {
     const generatedPath = path.join(scratch, 'schema.d.ts');
@@ -15,11 +15,11 @@ test('src/api/schema.d.ts is generated from docs/api/openapi.json', () => {
       { cwd: appRoot, stdio: 'pipe' },
     );
     const generated = readFileSync(generatedPath, 'utf8');
-    const committed = readFileSync(path.join(appRoot, 'src/api/schema.d.ts'), 'utf8');
+    const committed = readFileSync(path.join(appRoot, 'lib/api/schema.d.ts'), 'utf8');
 
     if (committed !== generated) {
       throw new Error(
-        'src/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types',
+        'lib/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types',
       );
     }
   } finally {

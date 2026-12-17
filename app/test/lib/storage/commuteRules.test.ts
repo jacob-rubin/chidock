@@ -9,8 +9,8 @@ import {
   MAX_NAME_LENGTH,
   savedPlaces,
   validateName,
-} from '../../src/storage/commuteRules';
-import type { Commute, SavedPlace } from '../../src/storage/types';
+} from '@/lib/storage/commuteRules';
+import type { Commute, SavedPlace } from '@/lib/storage/types';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };

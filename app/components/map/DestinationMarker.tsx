@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { glass } from '../theme/glass';
-import { Icon, type IconName } from '../ui/Icon';
+import { colors } from '@/lib/theme/colors';
+import { glass } from '@/lib/theme/glass';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 export interface DestinationMarkerProps {
   icon?: IconName;

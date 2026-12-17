@@ -1,16 +1,16 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { Station } from '../api/types';
-import { LOOP } from '../geo/constants';
-import { DEFAULT_SPAN_METERS } from '../map/MapCanvas';
+import type { Station } from '@/lib/api/types';
+import { LOOP } from '@/lib/geo/constants';
+import { DEFAULT_SPAN_METERS } from '@/components/map/MapCanvas';
 import {
   CameraKind,
   MarkerKind,
   useMapScene,
   type SceneMarker,
   type SceneRoute,
-} from '../map/scene';
-import { usePublishedScene } from '../map/usePublishedScene';
+} from '@/components/map/scene';
+import { usePublishedScene } from '@/components/map/usePublishedScene';
 import { markerTone } from './logic';
 
 export interface HomeSceneInput {

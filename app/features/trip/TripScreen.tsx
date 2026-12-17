@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { layout } from '../../src/theme/layout';
-import { AppText } from '../../src/ui/AppText';
-import { IconName } from '../../src/ui/Icon';
-import { IconButton } from '../../src/ui/IconButton';
-import { Panel } from '../../src/ui/Panel';
+import { layout } from '@/lib/theme/layout';
+import { AppText } from '@/components/ui/AppText';
+import { IconName } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
+import { Panel } from '@/components/ui/Panel';
 
 // Placeholder until FE-06 builds trip mode.
-export default function TripScreen() {
+export function TripScreen() {
   const insets = useSafeAreaInsets();
 
   return (

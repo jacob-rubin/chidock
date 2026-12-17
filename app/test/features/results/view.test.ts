@@ -1,7 +1,7 @@
 import { haversineMeters } from '@chidock/shared/mobile';
-import { SelectionWarning, TripOutcome } from '../../src/api/types';
-import { CompassDirection } from '../../src/geo/direction';
-import { ResultViewKind, resultViewFor, warningCopy } from '../../src/results/view';
+import { SelectionWarning, TripOutcome } from '@/lib/api/types';
+import { CompassDirection } from '@/lib/geo/direction';
+import { ResultViewKind, resultViewFor, warningCopy } from '@/features/results/view';
 import {
   fromMyLocation,
   homeToWorkCommute,

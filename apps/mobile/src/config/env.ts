@@ -19,8 +19,7 @@ export function getAppConfig(): AppConfig {
     throw new Error('app.config.ts must set extra.appEnv and extra.apiBaseUrl');
   }
 
-  // Expo inlines EXPO_PUBLIC_ variables only for this exact member access.
-  const debugToken = process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN;
+  const debugToken = typeof extra.appCheckDebugToken === 'string' ? extra.appCheckDebugToken : '';
   return {
     appEnv,
     apiBaseUrl,

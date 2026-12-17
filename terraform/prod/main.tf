@@ -54,6 +54,7 @@ module "environment" {
   snapshot_stale_after_seconds    = 300
   refresh_failure_window_seconds  = 300
   maps_provider                   = var.maps_provider
+  apple_team_id                   = var.apple_team_id
   apple_maps_team_id              = var.apple_maps_team_id
   apple_maps_key_id               = var.apple_maps_key_id
   apple_maps_private_key_file = abspath(

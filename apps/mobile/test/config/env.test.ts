@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { AppEnv, getAppConfig } from '../../src/config/env';
 
 const mockExtra: { current: Record<string, unknown> | undefined } = { current: undefined };
@@ -15,12 +17,14 @@ const DEV_API_URL = 'https://chidock-api-3ywymqha3a-uc.a.run.app';
 
 afterEach(() => {
   mockExtra.current = undefined;
-  delete process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN;
 });
 
 test('reads the environment, API URL, and debug token in development', () => {
-  mockExtra.current = { appEnv: 'development', apiBaseUrl: DEV_API_URL };
-  process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN = 'debug-token';
+  mockExtra.current = {
+    appEnv: 'development',
+    apiBaseUrl: DEV_API_URL,
+    appCheckDebugToken: 'debug-token',
+  };
 
   expect(getAppConfig()).toEqual({
     appEnv: AppEnv.Development,
@@ -29,22 +33,41 @@ test('reads the environment, API URL, and debug token in development', () => {
   });
 });
 
-test('treats an empty debug token as missing', () => {
-  mockExtra.current = { appEnv: 'development', apiBaseUrl: DEV_API_URL };
-  process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN = '';
+test('treats an empty or missing debug token as null', () => {
+  mockExtra.current = {
+    appEnv: 'development',
+    apiBaseUrl: DEV_API_URL,
+    appCheckDebugToken: '',
+  };
+
+  expect(getAppConfig().appCheckDebugToken).toBeNull();
+
+  mockExtra.current = {
+    appEnv: 'development',
+    apiBaseUrl: DEV_API_URL,
+    appCheckDebugToken: null,
+  };
 
   expect(getAppConfig().appCheckDebugToken).toBeNull();
 });
 
 test('production never uses a debug token', () => {
-  mockExtra.current = { appEnv: 'production', apiBaseUrl: 'https://api.example.test' };
-  process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN = 'debug-token';
+  mockExtra.current = {
+    appEnv: 'production',
+    apiBaseUrl: 'https://api.example.test',
+    appCheckDebugToken: 'debug-token',
+  };
 
   expect(getAppConfig()).toEqual({
     appEnv: AppEnv.Production,
     apiBaseUrl: 'https://api.example.test',
     appCheckDebugToken: null,
   });
+});
+
+test('does not reference EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN in bundle code', () => {
+  const source = readFileSync(path.resolve(__dirname, '../../src/config/env.ts'), 'utf8');
+  expect(source).not.toContain('EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN');
 });
 
 test('fails when the build did not set extra', () => {

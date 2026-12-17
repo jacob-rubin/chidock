@@ -1,6 +1,7 @@
 billing_account_id         = "000000-000000-000000"
 alert_email                = "alerts@example.com"
 appcheck_smoke_owner_email = "owner@example.com"
+apple_team_id              = "ABCDE12345"
 
 maps_provider               = "fake"
 apple_maps_team_id          = ""

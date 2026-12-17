@@ -12,6 +12,7 @@ exclude = [
   "/.git/",
   "/.github/",
   "/apps/",
+  "/codemagic.yaml",
   "/deploy/",
   "/docs/",
   "/e2e/",

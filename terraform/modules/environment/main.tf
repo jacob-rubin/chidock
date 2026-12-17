@@ -71,6 +71,7 @@ module "firebase" {
   project_id    = var.project_id
   env           = var.env
   ios_bundle_id = var.ios_bundle_id
+  apple_team_id = var.apple_team_id
 
   depends_on = [module.apis]
 }

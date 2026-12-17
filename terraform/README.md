@@ -138,6 +138,8 @@ Both roots use `terraform/modules/environment`. Each creates a Cloud SQL for Pos
 
 The default `google` and `google-beta` providers use each environment as their quota project, matching where Cloud SQL, Cloud Run, Scheduler, Secret Manager, Monitoring, Logging, and Firebase are enabled. A separate `google.ops` provider alias uses ops for Billing Budgets and Artifact Registry IAM.
 
+Each environment also registers the iOS app in Firebase with `apple_team_id` and enables Firebase App Check via Apple App Attest (`token_ttl = "3600s"`).
+
 ### Human steps
 
 Run these commands from the repository root after preparing `terraform/ops/terraform.tfvars` as described under Ops; the wrapper applies ops first. Use your own Google credentials and keep the edited `terraform.tfvars` files local; they are ignored by Git. Both environment backends declare the existing bucket `chidock-tfstate-ef32`, with separate `envs/dev` and `envs/prod` prefixes. The bucket name lives in each root's `backend.tf`. Apply ops before dev and prod so the deployer accounts exist before the grants that name them.
@@ -145,7 +147,7 @@ Run these commands from the repository root after preparing `terraform/ops/terra
 ```sh
 cp -n terraform/dev/terraform.tfvars.example terraform/dev/terraform.tfvars
 cp -n terraform/prod/terraform.tfvars.example terraform/prod/terraform.tfvars
-# Edit both terraform.tfvars files: billing_account_id, alert_email, and the required apple_maps_private_key_file.
+# Edit both terraform.tfvars files: billing_account_id, alert_email, apple_team_id, and the required apple_maps_private_key_file.
 # Leave maps_provider="fake" until the Apple Maps runbook.
 
 terraform/scripts/apply.sh
@@ -268,12 +270,14 @@ Image builds, dev deployment, dev verification, and prod promotion run in GitHub
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` | Push to `main` | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. |
+| `deploy-dev.yml` | Push to `main` (backend/shared paths) | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. Frontend-only changes deploy via `codemagic.yaml` instead. |
 | `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, deploys the refresh service image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
 
 Smoke and dev e2e use the existing snapshot and require station data no more than ten minutes old. If the first deployment against an empty database reaches smoke before the scheduler has populated it, wait for the first successful scheduled refresh and rerun the workflow.
 
 `terraform/github` owns the `development` and `production` environments and allows only `main` in both. It sets the repository variables `GCP_REGION` and `AR_REPO` and, in each environment, `GCP_PROJECT_ID`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`, `WIF_PROVIDER`, and `DEPLOYER_SA`. These are public configuration values written as locals in `terraform/github/main.tf`, with no tfvars file or remote state. If one of the matching ops, dev, or prod outputs changes, update the local and apply this root. A private repository needs a GitHub plan that supports environment branch policies.
+
+Each environment also registers the iOS app in Firebase with `apple_team_id` and enables Firebase App Check via Apple App Attest (`token_ttl = "3600s"`).
 
 ### Human steps for adopting the GitHub settings
 

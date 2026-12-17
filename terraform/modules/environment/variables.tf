@@ -114,6 +114,15 @@ variable "ios_bundle_id" {
   default     = "com.jacobrubin.chidock"
 }
 
+variable "apple_team_id" {
+  description = "Ten-character Apple Developer Team ID for Firebase App Attest."
+  type        = string
+  validation {
+    condition     = can(regex("^[A-Z0-9]{10}$", var.apple_team_id))
+    error_message = "apple_team_id must be 10 uppercase letters or digits."
+  }
+}
+
 variable "api_placeholder_image" {
   description = "Initial API image; subsequent image changes belong to CI/CD."
   type        = string

@@ -241,6 +241,7 @@ class StateMovesTest(unittest.TestCase):
               variables {{
                 deployer_service_account_email = "github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com"
                 database_deletion_protection   = false
+                apple_team_id                  = "ABCDE12345"
               }}
             }}
         """)
@@ -393,6 +394,9 @@ class DeliveryRemovalTest(unittest.TestCase):
                       module {{
                         source = "../new/terraform/{env}"
                       }}
+                      variables {{
+                        apple_team_id = "ABCDE12345"
+                      }}
                     }}
                 """)
                 actions = changes_by_action(changes)
@@ -400,6 +404,7 @@ class DeliveryRemovalTest(unittest.TestCase):
                 created = actions.pop(("create",), set())
                 self.assertEqual(actions.pop(("update",), set()), {
                     "module.environment.module.cloud_run.google_cloud_run_v2_service.api",
+                    "module.environment.module.firebase.google_firebase_apple_app.ios",
                     "module.environment.module.scheduler.google_cloud_scheduler_job.refresh",
                     "module.environment.module.monitoring.google_logging_metric.snapshot_written",
                     "module.environment.module.monitoring.google_monitoring_alert_policy.refresh_failed",
@@ -422,6 +427,7 @@ class DeliveryRemovalTest(unittest.TestCase):
                     "module.environment.module.bigquery.google_bigquery_dataset.history",
                     "module.environment.module.bigquery.google_bigquery_table.history",
                     "module.environment.module.bigquery.google_bigquery_dataset_iam_member.writer",
+                    "module.environment.module.firebase.google_firebase_app_check_app_attest_config.ios",
                 })
 
 

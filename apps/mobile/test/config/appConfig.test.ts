@@ -3,6 +3,7 @@ import path from 'node:path';
 import config, { createAppConfig, resolveExtra, resolveGoogleServicesFile } from '../../app.config';
 
 const DEV_API_URL = 'https://chidock-api-3ywymqha3a-uc.a.run.app';
+const PROD_API_URL = 'https://chidock-api-ir3vkikfoq-uc.a.run.app';
 const noFiles = () => false;
 
 describe('Expo app config', () => {
@@ -28,6 +29,16 @@ describe('Expo app config', () => {
     );
   });
 
+  test('sets the app icon and splash screen assets', () => {
+    expect(config.icon).toBe('./assets/icon.png');
+    expect(existsSync(path.resolve(__dirname, '../..', 'assets/icon.png'))).toBe(true);
+    expect(config.plugins ?? []).toContainEqual([
+      'expo-splash-screen',
+      { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },
+    ]);
+    expect(existsSync(path.resolve(__dirname, '../..', 'assets/splash-icon.png'))).toBe(true);
+  });
+
   test('points at a Google services file for this bundle identifier', () => {
     const file = path.resolve(__dirname, '../..', config.ios?.googleServicesFile ?? '');
     expect(existsSync(file)).toBe(true);
@@ -39,23 +50,60 @@ describe('Expo app config', () => {
 
 describe('resolveExtra', () => {
   test('defaults to development against the dev API', () => {
-    expect(resolveExtra({})).toEqual({ appEnv: 'development', apiBaseUrl: DEV_API_URL });
+    expect(resolveExtra({})).toEqual({
+      appEnv: 'development',
+      apiBaseUrl: DEV_API_URL,
+      appCheckDebugToken: null,
+    });
   });
 
   test('uses API_BASE_URL when set', () => {
     expect(resolveExtra({ API_BASE_URL: 'http://localhost:8080' })).toEqual({
       appEnv: 'development',
       apiBaseUrl: 'http://localhost:8080',
+      appCheckDebugToken: null,
     });
   });
 
-  test('requires API_BASE_URL for production builds', () => {
-    expect(() => resolveExtra({ APP_ENV: 'production' })).toThrow(
-      'API_BASE_URL is required for production builds',
-    );
+  test('includes the debug token only in development builds', () => {
+    expect(resolveExtra({ EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN: 'dev-token' })).toEqual({
+      appEnv: 'development',
+      apiBaseUrl: DEV_API_URL,
+      appCheckDebugToken: 'dev-token',
+    });
+    expect(resolveExtra({ EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN: '' })).toEqual({
+      appEnv: 'development',
+      apiBaseUrl: DEV_API_URL,
+      appCheckDebugToken: null,
+    });
+    expect(
+      resolveExtra({ APP_ENV: 'production', EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN: 'dev-token' }),
+    ).toEqual({
+      appEnv: 'production',
+      apiBaseUrl: PROD_API_URL,
+      appCheckDebugToken: null,
+    });
+  });
+
+  test('defaults to the production API and allows overriding API_BASE_URL', () => {
+    expect(resolveExtra({ APP_ENV: 'production' })).toEqual({
+      appEnv: 'production',
+      apiBaseUrl: PROD_API_URL,
+      appCheckDebugToken: null,
+    });
     expect(
       resolveExtra({ APP_ENV: 'production', API_BASE_URL: 'https://api.example.test' }),
-    ).toEqual({ appEnv: 'production', apiBaseUrl: 'https://api.example.test' });
+    ).toEqual({
+      appEnv: 'production',
+      apiBaseUrl: 'https://api.example.test',
+      appCheckDebugToken: null,
+    });
+  });
+
+  test('requires a non-empty API_BASE_URL when explicitly set to empty', () => {
+    expect(() => resolveExtra({ APP_ENV: 'production', API_BASE_URL: '' })).toThrow(
+      'API_BASE_URL is required for production builds',
+    );
   });
 
   test('rejects an unknown APP_ENV', () => {
@@ -89,16 +137,43 @@ describe('createAppConfig', () => {
   test('development builds may call a local API and carry the resolved extra', () => {
     const dev = createAppConfig({}, noFiles);
     expect(dev.ios?.infoPlist?.NSAppTransportSecurity).toEqual({ NSAllowsLocalNetworking: true });
-    expect(dev.extra).toEqual({ appEnv: 'development', apiBaseUrl: DEV_API_URL });
+    expect(dev.ios?.buildNumber).toBe('1');
+    expect(dev.ios?.entitlements).toEqual({
+      'com.apple.developer.devicecheck.appattest-environment': 'development',
+    });
+    expect(dev.extra).toEqual({
+      appEnv: 'development',
+      apiBaseUrl: DEV_API_URL,
+      appCheckDebugToken: null,
+    });
     expect(dev.ios?.googleServicesFile).toBe('./firebase/placeholder/GoogleService-Info.plist');
   });
 
-  test('production builds do not allow local networking', () => {
+  test('production builds disallow local networking and use the production App Attest entitlement', () => {
     const prod = createAppConfig(
-      { APP_ENV: 'production', API_BASE_URL: 'https://x.test' },
+      { APP_ENV: 'production', API_BASE_URL: 'https://x.test', IOS_BUILD_NUMBER: '42' },
       noFiles,
     );
     expect(prod.ios?.infoPlist?.NSAppTransportSecurity).toBeUndefined();
-    expect(prod.extra).toEqual({ appEnv: 'production', apiBaseUrl: 'https://x.test' });
+    expect(prod.ios?.buildNumber).toBe('42');
+    expect(prod.ios?.entitlements).toEqual({
+      'com.apple.developer.devicecheck.appattest-environment': 'production',
+    });
+    expect(prod.ios?.privacyManifests).toEqual({
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+        },
+      ],
+    });
+    expect(prod.extra).toEqual({
+      appEnv: 'production',
+      apiBaseUrl: 'https://x.test',
+      appCheckDebugToken: null,
+    });
   });
 });

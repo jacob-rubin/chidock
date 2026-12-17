@@ -239,6 +239,16 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertNotIn("EP09_SYNTHETIC_KEY_PAYLOAD", json.dumps(state))
                 self.assertEqual(settings["APPLE_MAPS_KEY_SECRET"], version["name"])
 
+    def test_firebase_app_attest_is_configured(self):
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                ios_app = state["module.environment.module.firebase.google_firebase_apple_app.ios"]
+                app_attest = state["module.environment.module.firebase.google_firebase_app_check_app_attest_config.ios"]
+                self.assertEqual(ios_app["team_id"], "ABCDE12345")
+                self.assertEqual(app_attest["project"], f"chidock-{env}-ef32")
+                self.assertEqual(app_attest["app_id"], ios_app["app_id"])
+                self.assertEqual(app_attest["token_ttl"], "3600s")
+
     def test_all_outputs(self):
         for (env, run), (state, outputs) in self.scenarios.items():
             with self.subTest(env=env, run=run):

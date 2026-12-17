@@ -13,6 +13,11 @@ variable "appcheck_smoke_owner_email" {
   type        = string
 }
 
+variable "apple_team_id" {
+  description = "Ten-character Apple Developer Team ID for Firebase App Attest."
+  type        = string
+}
+
 variable "maps_provider" {
   description = "Maps implementation: fake initially, apple after EP-09 setup."
   type        = string

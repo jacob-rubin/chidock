@@ -11,7 +11,7 @@ test('src/api/schema.d.ts is generated from docs/api/openapi.json', () => {
     const generatedPath = path.join(scratch, 'schema.d.ts');
     execFileSync(
       path.join(appRoot, 'node_modules/.bin/openapi-typescript'),
-      ['../../docs/api/openapi.json', '-o', generatedPath],
+      ['../docs/api/openapi.json', '-o', generatedPath],
       { cwd: appRoot, stdio: 'pipe' },
     );
     const generated = readFileSync(generatedPath, 'utf8');

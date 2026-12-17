@@ -13,7 +13,7 @@ interface EnumSchema {
 }
 
 const doc = JSON.parse(
-  readFileSync(path.resolve(__dirname, '../../../../docs/api/openapi.json'), 'utf8'),
+  readFileSync(path.resolve(__dirname, '../../../docs/api/openapi.json'), 'utf8'),
 );
 const schemas = doc.components.schemas;
 

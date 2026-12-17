@@ -32,7 +32,7 @@ for (const p of expectedDevPaths) {
   assert.ok(devPaths.includes(p), `deploy-dev.yml paths must include ${p}`);
 }
 
-const forbiddenDevPaths = ["apps/mobile/**", "codemagic.yaml", "docs/**", "terraform/**", "pnpm-lock.yaml"];
+const forbiddenDevPaths = ["app/**", "codemagic.yaml", "docs/**", "terraform/**", "pnpm-lock.yaml"];
 for (const p of forbiddenDevPaths) {
   assert.ok(!devPaths.includes(p), `deploy-dev.yml paths must not include ${p}`);
 }
@@ -51,7 +51,7 @@ assert.match(codemagic, /submit_to_app_store:\s*false/);
 const cmIncludesMatch = codemagic.match(/changeset:\s*\n\s+includes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmIncludesMatch, "codemagic.yaml must define when.changeset.includes");
 const cmIncludes = [...cmIncludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
-for (const p of ["apps/mobile/**", "packages/shared/**", "codemagic.yaml"]) {
+for (const p of ["app/**", "packages/shared/**", "codemagic.yaml"]) {
   assert.ok(cmIncludes.includes(p), `codemagic.yaml changeset.includes must include ${p}`);
 }
 for (const p of ["services/**", "terraform/**", "db/**", "e2e/**"]) {
@@ -61,7 +61,7 @@ for (const p of ["services/**", "terraform/**", "db/**", "e2e/**"]) {
 const cmExcludesMatch = codemagic.match(/excludes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmExcludesMatch, "codemagic.yaml must define when.changeset.excludes");
 const cmExcludes = [...cmExcludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
-for (const p of ["**/*.md", "apps/mobile/test/**"]) {
+for (const p of ["**/*.md", "app/test/**"]) {
   assert.ok(cmExcludes.includes(p), `codemagic.yaml changeset.excludes must include ${p}`);
 }
 

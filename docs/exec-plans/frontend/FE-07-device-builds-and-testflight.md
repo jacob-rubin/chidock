@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-06; the API changes from FE-02 promoted to prod with a version tag
 - **Branch:** `codex/fe-07-device-builds-and-testflight`
-- **Owns:** `apps/mobile/eas.json`, `apps/mobile/assets/**`, `apps/mobile/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `apps/mobile/app.config.ts` and `apps/mobile/test/config/appConfig.test.ts` (production API URL, App Attest entitlement, icon, splash, privacy manifest, EAS project ID); `apps/mobile/package.json` (`expo-splash-screen`); `terraform/modules/firebase/main.tf`, `variables.tf`, `outputs.tf`, `tests/firebase.tftest.hcl`; `terraform/modules/environment/variables.tf` and `main.tf` (pass `apple_team_id` through); `terraform/dev/variables.tf`, `terraform/dev/main.tf`, `terraform/dev/terraform.tfvars.example` and the same three files in `terraform/prod/`; root-wiring tests under `terraform/tests/` if they enumerate root variables; the Firebase section of `terraform/README.md`
+- **Owns:** `app/eas.json`, `app/assets/**`, `app/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/app.config.ts` and `app/test/config/appConfig.test.ts` (production API URL, App Attest entitlement, icon, splash, privacy manifest, EAS project ID); `app/package.json` (`expo-splash-screen`); `terraform/modules/firebase/main.tf`, `variables.tf`, `outputs.tf`, `tests/firebase.tftest.hcl`; `terraform/modules/environment/variables.tf` and `main.tf` (pass `apple_team_id` through); `terraform/dev/variables.tf`, `terraform/dev/main.tf`, `terraform/dev/terraform.tfvars.example` and the same three files in `terraform/prod/`; root-wiring tests under `terraform/tests/` if they enumerate root variables; the Firebase section of `terraform/README.md`
 - **Human steps:** Yes. Apple Developer and App Store Connect setup, Terraform applies, Firebase config download, EAS setup and builds, TestFlight submission, and testing on a physical iPhone.
 
 ## Purpose / Big Picture
@@ -15,7 +15,7 @@ Concretely:
 - Terraform registers the Apple Team ID on each environment's Firebase iOS app and configures App Attest as its App Check provider (`google_firebase_app_check_app_attest_config`).
 - Release builds point at the prod API, carry the App Attest entitlement, use the App Attest provider, and contain no debug token.
 - The app has its icon (the white bike on the blue tile from `00-first-launch.png`) and a dark launch screen.
-- `apps/mobile/eas.json` defines development (device and simulator) and production profiles; EAS Build signs and builds, EAS Submit uploads to TestFlight.
+- `app/eas.json` defines development (device and simulator) and production profiles; EAS Build signs and builds, EAS Submit uploads to TestFlight.
 - `docs/runbooks/ios-release.md` explains how to cut and ship the next build.
 
 To see it working: install the TestFlight build on an iPhone running iOS 18.4 or later, allow location, search a destination, and get a result. A rejected App Check token would show "Can't verify this app" instead.
@@ -53,7 +53,7 @@ Not started.
 
 ## Context and Orientation
 
-**App state.** `apps/mobile` is a complete Expo SDK 58 app (FE-00 to FE-06). `app.config.ts` resolves `APP_ENV` (`development` or `production`) and `API_BASE_URL` through `resolveExtra`, which throws for `production` without a URL; `ios.googleServicesFile` comes from `GOOGLE_SERVICE_INFO_PLIST`, else `firebase/<dev|prod>/GoogleService-Info.plist`, else a committed placeholder. `src/appcheck/appCheck.ts` selects the debug provider for development and `appAttest` for production (`appleProviderFor`) and passes `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` only to the debug provider. The bundle ID is `com.jacobrubin.chidock` and the minimum iOS version is 18.4.
+**App state.** `app` is a complete Expo SDK 58 app (FE-00 to FE-06). `app.config.ts` resolves `APP_ENV` (`development` or `production`) and `API_BASE_URL` through `resolveExtra`, which throws for `production` without a URL; `ios.googleServicesFile` comes from `GOOGLE_SERVICE_INFO_PLIST`, else `firebase/<dev|prod>/GoogleService-Info.plist`, else a committed placeholder. `src/appcheck/appCheck.ts` selects the debug provider for development and `appAttest` for production (`appleProviderFor`) and passes `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` only to the debug provider. The bundle ID is `com.jacobrubin.chidock` and the minimum iOS version is 18.4.
 
 **App Attest** is Apple's service for proving that requests come from a genuine, unmodified install of an app on a real device. Firebase App Check exchanges an App Attest attestation for a Firebase token, which the API verifies (TD-14). It needs: the App Attest capability on the Apple App ID, the `com.apple.developer.devicecheck.appattest-environment` entitlement in the app, the Apple Team ID on the Firebase iOS app, and App Attest registered as the app's App Check provider. Known risk: a React Native Firebase issue (#9116) reported release builds installing the debug provider; acceptance checks this on a device.
 
@@ -80,9 +80,9 @@ Add an output `ios_app_id` if the module does not already expose it to the roots
 
 **Production config.** In `app.config.ts`: set the `production` default of `API_BASE_URL` to the prod URL read above; add `ios.entitlements['com.apple.developer.devicecheck.appattest-environment']` (`production` for `APP_ENV=production`, `development` otherwise); set `ios.privacyManifests` with the required-reason API entries Expo's privacy manifest guide lists for SDK 58 and the libraries in use (at least `NSPrivacyAccessedAPICategoryUserDefaults` with reason `CA92.1`), and `NSPrivacyCollectedDataTypes` empty because no data is stored off the device. Tests in `appConfig.test.ts` (red first): production resolves the prod URL and the `production` entitlement; development resolves the dev URL and `development`; the privacy manifest lists UserDefaults with `CA92.1`.
 
-**Icon and splash.** `apps/mobile/assets/icon.svg`: a 1024 × 1024 full-bleed `#1A73E8` square with the design's bike icon in white, centered, about 560 points wide, stroke scaled from 2.3 at 24 points. `apps/mobile/scripts/render-icon.sh` renders it to `assets/icon.png` with headless Chrome at 1024 × 1024 and removes the alpha channel; `sips -g hasAlpha assets/icon.png` must print `hasAlpha: no`. Add `expo-splash-screen` (`expo install`) with background `#1C1F25` and the bike glyph (`assets/splash-icon.png`, rendered the same way at 400 × 400). Set `icon: './assets/icon.png'`.
+**Icon and splash.** `app/assets/icon.svg`: a 1024 × 1024 full-bleed `#1A73E8` square with the design's bike icon in white, centered, about 560 points wide, stroke scaled from 2.3 at 24 points. `app/scripts/render-icon.sh` renders it to `assets/icon.png` with headless Chrome at 1024 × 1024 and removes the alpha channel; `sips -g hasAlpha assets/icon.png` must print `hasAlpha: no`. Add `expo-splash-screen` (`expo install`) with background `#1C1F25` and the bike glyph (`assets/splash-icon.png`, rendered the same way at 400 × 400). Set `icon: './assets/icon.png'`.
 
-**EAS profiles** (`apps/mobile/eas.json`):
+**EAS profiles** (`app/eas.json`):
 
 ```json
 {
@@ -118,7 +118,7 @@ git switch main && git pull --ff-only && git switch -c codex/fe-07-device-builds
 terraform -chdir=terraform/modules/firebase init -backend=false && terraform -chdir=terraform/modules/firebase test   # red, then green
 terraform fmt -check -recursive terraform && sh scripts/ci/terraform-check.sh
 pnpm --filter @chidock/mobile test                    # config tests red, then green
-bash apps/mobile/scripts/render-icon.sh && sips -g hasAlpha apps/mobile/assets/icon.png
+bash app/scripts/render-icon.sh && sips -g hasAlpha app/assets/icon.png
 pnpm lint && pnpm typecheck && pnpm test
 pnpm --filter @chidock/mobile run ios:check           # outside the sandbox
 ```
@@ -127,8 +127,8 @@ pnpm --filter @chidock/mobile run ios:check           # outside the sandbox
 
 1. Apple Developer: create the App ID `com.jacobrubin.chidock` with the **App Attest** capability; note the Team ID (Membership details). App Store Connect: create the app "ChiDock" with that bundle ID (if the name is taken, record the fallback from the product spec: ChiStation, ChiPedal, ChiSpot).
 2. Add `apple_team_id = "<Team ID>"` to `terraform/dev/terraform.tfvars` and `terraform/prod/terraform.tfvars`; run `terraform/scripts/apply.sh dev`, then `terraform/scripts/apply.sh prod`; confirm the plans add one App Attest config and update `team_id` on the iOS app in each.
-3. Download the prod Firebase file into `apps/mobile/firebase/prod/GoogleService-Info.plist` (`pnpm exec firebase apps:sdkconfig IOS <prod app id> --project <prod project> --out …`).
-4. `cd apps/mobile && pnpm dlx eas-cli@latest login && pnpm dlx eas-cli@latest init`; add the printed `projectId` (and `owner`) to `app.config.ts` under `extra.eas` and commit it on this branch (record in the Decision Log).
+3. Download the prod Firebase file into `app/firebase/prod/GoogleService-Info.plist` (`pnpm exec firebase apps:sdkconfig IOS <prod app id> --project <prod project> --out …`).
+4. `cd app && pnpm dlx eas-cli@latest login && pnpm dlx eas-cli@latest init`; add the printed `projectId` (and `owner`) to `app.config.ts` under `extra.eas` and commit it on this branch (record in the Decision Log).
 5. Create the file variables: `pnpm dlx eas-cli@latest env:create --name GOOGLE_SERVICE_INFO_PLIST --type file --value ./firebase/prod/GoogleService-Info.plist --environment production --visibility secret` and the same with the dev file for `--environment development`.
 6. Development build on the iPhone: `pnpm dlx eas-cli@latest device:create`, then `pnpm dlx eas-cli@latest build --platform ios --profile development`; install it and run `pnpm mobile`. App Attest works on the device; confirm the app reaches dev without a debug token.
 7. Production: `pnpm dlx eas-cli@latest build --platform ios --profile production`, then `pnpm dlx eas-cli@latest submit --platform ios --latest`; add yourself as an internal tester in App Store Connect; answer App Privacy ("Data Not Collected" if the owner agrees that location and destinations are used only to answer each request, per `docs/PRODUCT_SPEC.md`).
@@ -140,7 +140,7 @@ Agent checks:
 
 1. Terraform module tests, `terraform fmt -check`, `scripts/ci/terraform-check.sh`, and root tests pass; the red run failed on the `token_ttl` assertion.
 2. `pnpm lint`, `pnpm typecheck`, `pnpm test` pass; `ios:check` prints `PASS ios build`.
-3. `sips -g hasAlpha apps/mobile/assets/icon.png` prints `hasAlpha: no`; the icon matches the first-launch tile.
+3. `sips -g hasAlpha app/assets/icon.png` prints `hasAlpha: no`; the icon matches the first-launch tile.
 4. The production export contains no debug token.
 
 Human checks on an iPhone with iOS 18.4 or later, from the TestFlight build (record pass or fail for each):
@@ -164,9 +164,9 @@ Record: the prod project ID, API URL, and Firebase iOS app ID; Terraform plan su
 ## Interfaces and Dependencies
 
 - Terraform: `var.apple_team_id` in the Firebase module, the environment module, and both roots; `google_firebase_app_check_app_attest_config.ios` (`token_ttl = "3600s"`); `google_firebase_apple_app.ios.team_id`.
-- `apps/mobile/eas.json` profiles `development`, `development-simulator`, `production`; EAS environments `development` and `production` with the file variable `GOOGLE_SERVICE_INFO_PLIST`.
+- `app/eas.json` profiles `development`, `development-simulator`, `production`; EAS environments `development` and `production` with the file variable `GOOGLE_SERVICE_INFO_PLIST`.
 - `app.config.ts`: production API URL default, App Attest entitlement, privacy manifest, icon, splash, `extra.eas.projectId`.
-- `apps/mobile/assets/icon.svg`, `icon.png`, `splash-icon.png`; `apps/mobile/scripts/render-icon.sh`.
+- `app/assets/icon.svg`, `icon.png`, `splash-icon.png`; `app/scripts/render-icon.sh`.
 - `docs/runbooks/ios-release.md`.
 - Libraries: `expo-splash-screen` (Expo-matched); the EAS CLI through `pnpm dlx`.
 - Depends on FE-01's config and App Check code, FE-02 in prod, and the whole app from FE-03 to FE-06.

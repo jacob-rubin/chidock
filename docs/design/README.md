@@ -36,7 +36,7 @@ The board labels every screen "dark". There is no light design, so the app ships
 
 ## Colors
 
-Values are taken from the board's markup. FE-00 puts them in `apps/mobile/src/theme/colors.ts` under these names.
+Values are taken from the board's markup. FE-00 puts them in `app/src/theme/colors.ts` under these names.
 
 | Name | Value | Used for |
 | --- | --- | --- |

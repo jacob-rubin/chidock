@@ -1,6 +1,6 @@
 # Frontend ExecPlan Index
 
-Implementation plans for the ChiDock iOS app, a React Native (Expo) app in `apps/mobile`. The format and rules are the same as the backend plans: read [../PLANS.md](../PLANS.md) in full before implementing or editing a plan. Frontend plans are numbered `FE-NN`, their branches are `codex/fe-NN-<slug>`, and they start from [../TEMPLATE.md](../TEMPLATE.md) with `FE` in place of `EP`.
+Implementation plans for the ChiDock iOS app, a React Native (Expo) app in `app`. The format and rules are the same as the backend plans: read [../PLANS.md](../PLANS.md) in full before implementing or editing a plan. Frontend plans are numbered `FE-NN`, their branches are `codex/fe-NN-<slug>`, and they start from [../TEMPLATE.md](../TEMPLATE.md) with `FE` in place of `EP`.
 
 Sources every frontend plan relies on:
 
@@ -23,16 +23,16 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 
 | FE | Title | Depends on | Owned paths | Human steps | Status |
 | --- | --- | --- | --- | --- | --- |
-| [FE-00](FE-00-mobile-foundation.md) | Mobile app foundation | EP-14 | `apps/mobile/**` except the paths owned by FE-01 and FE-03 to FE-07 below | Y | done |
-| [FE-01](FE-01-api-client-and-app-check.md) | API client, App Check, and error states | FE-00 | `apps/mobile/src/api/**`, `src/appcheck/**`, `src/config/**`, `src/ui/ServerErrorCard.tsx`, `apps/mobile/firebase/**`, and their tests | Y | in progress |
+| [FE-00](FE-00-mobile-foundation.md) | Mobile app foundation | EP-14 | `app/**` except the paths owned by FE-01 and FE-03 to FE-07 below | Y | done |
+| [FE-01](FE-01-api-client-and-app-check.md) | API client, App Check, and error states | FE-00 | `app/src/api/**`, `src/appcheck/**`, `src/config/**`, `src/ui/ServerErrorCard.tsx`, `app/firebase/**`, and their tests | Y | in progress |
 | [FE-02](FE-02-directions-and-step-positions.md) | Backend: directions endpoint and step positions | EP-14 | `services/api/src/routes/v1/directions.ts`, `services/api/src/services/directionsService.ts`, `services/api/test/directions/**` | N | in progress |
-| [FE-03](FE-03-saved-data-and-settings.md) | On-device settings, saved commutes, and Settings screen | FE-00 | `apps/mobile/src/storage/**`, `src/settings/**`, `app/settings.tsx`, `app/commute/**`, and their tests (FE-04 adds the "Add commute" and "Station data" rows) | N | done |
+| [FE-03](FE-03-saved-data-and-settings.md) | On-device settings, saved commutes, and Settings screen | FE-00 | `app/src/storage/**`, `src/settings/**`, `app/settings.tsx`, `app/commute/**`, and their tests (FE-04 adds the "Add commute" and "Station data" rows) | N | done |
 | [FE-04](FE-04-home-search-and-location.md) | Home map, location, and search | FE-01, FE-03 | `app/(map)/_layout.tsx`, `app/(map)/index.tsx`, `app/welcome.tsx`, `app/search.tsx`, `app/plan.tsx`, `src/home/**`, `src/search/**`, `src/location/**`, `src/map/**`, `src/journey/**`, `test/setup.ts`, and their tests | N | in progress |
 | [FE-05](FE-05-results-and-route.md) | Results, route, and trip edge cases | FE-04 | `app/(map)/results.tsx`, `app/(map)/route.tsx`, `app/save-commute.tsx`, `src/results/**`, `src/route/**`, `src/handoff/**`, and their tests | N | in progress |
-| [FE-06](FE-06-trip-mode.md) | Trip mode and arrival | FE-02, FE-05 | `app/(map)/trip.tsx`, `app/(map)/arrived.tsx`, `src/trip/**`, `apps/mobile/scripts/simulate-trip.sh`, and their tests | N | not started |
-| [FE-07](FE-07-device-builds-and-testflight.md) | App Attest, device builds, and TestFlight | FE-06 | `apps/mobile/eas.json`, `apps/mobile/assets/**`, `apps/mobile/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; Terraform Firebase module edits listed in the plan | Y | not started |
+| [FE-06](FE-06-trip-mode.md) | Trip mode and arrival | FE-02, FE-05 | `app/(map)/trip.tsx`, `app/(map)/arrived.tsx`, `src/trip/**`, `app/scripts/simulate-trip.sh`, and their tests | N | not started |
+| [FE-07](FE-07-device-builds-and-testflight.md) | App Attest, device builds, and TestFlight | FE-06 | `app/eas.json`, `app/assets/**`, `app/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; Terraform Firebase module edits listed in the plan | Y | not started |
 
-"`src/`", "`app/`", and "test" paths are under `apps/mobile/`. Each plan's tests live in `apps/mobile/test/` under the same folder name as its source (for example `src/api/client.ts` is tested by `test/api/client.test.ts`).
+"`src/`", "`app/`", and "test" paths are under `app/`. Each plan's tests live in `app/test/` under the same folder name as its source (for example `src/api/client.ts` is tested by `test/api/client.test.ts`).
 
 ## Dependencies
 
@@ -67,7 +67,7 @@ flowchart LR
 
 FE-06 joins both tracks. FE-07 runs last because release builds and TestFlight need every screen.
 
-**Shared files.** FE-01 and FE-03 both add a provider to `apps/mobile/app/_layout.tsx`, and later plans register routes there. Every such edit is listed under **May also edit**; resolve merge conflicts there by keeping both changes.
+**Shared files.** FE-01 and FE-03 both add a provider to `app/app/_layout.tsx`, and later plans register routes there. Every such edit is listed under **May also edit**; resolve merge conflicts there by keeping both changes.
 
 ## Prerequisites on the developer machine
 

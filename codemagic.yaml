@@ -16,12 +16,12 @@ workflows:
     when:
       changeset:
         includes:
-          - 'apps/mobile/**'
+          - 'app/**'
           - 'packages/shared/**'
           - 'codemagic.yaml'
         excludes:
           - '**/*.md'
-          - 'apps/mobile/test/**'
+          - 'app/test/**'
     environment:
       ios_signing:
         distribution_type: app_store
@@ -31,8 +31,8 @@ workflows:
       vars:
         APP_ENV: production
         BUNDLE_ID: com.jacobrubin.chidock
-        XCODE_PROJECT: apps/mobile/ios/ChiDock.xcodeproj
-        XCODE_WORKSPACE: apps/mobile/ios/ChiDock.xcworkspace
+        XCODE_PROJECT: app/ios/ChiDock.xcodeproj
+        XCODE_WORKSPACE: app/ios/ChiDock.xcworkspace
         XCODE_SCHEME: ChiDock
       node: 24.22.2
       xcode: latest
@@ -54,7 +54,7 @@ workflows:
             echo "GOOGLE_SERVICE_INFO_PLIST_BASE64 is required in the chidock_ios_prod group" >&2
             exit 1
           fi
-          PLIST_PATH="$CM_BUILD_DIR/apps/mobile/firebase/prod/GoogleService-Info.plist"
+          PLIST_PATH="$CM_BUILD_DIR/app/firebase/prod/GoogleService-Info.plist"
           mkdir -p "$(dirname "$PLIST_PATH")"
           printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > "$PLIST_PATH"
           if [ ! -s "$PLIST_PATH" ]; then
@@ -85,7 +85,7 @@ workflows:
         script: |
           set -euo pipefail
           pnpm --filter @chidock/mobile exec expo prebuild --platform ios --clean
-          echo "export NODE_BINARY=$(command -v node)" > "$CM_BUILD_DIR/apps/mobile/ios/.xcode.env.local"
+          echo "export NODE_BINARY=$(command -v node)" > "$CM_BUILD_DIR/app/ios/.xcode.env.local"
       - name: Configure Xcode code signing profiles
         script: |
           set -euo pipefail

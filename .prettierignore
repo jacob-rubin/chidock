@@ -3,6 +3,6 @@ pnpm-lock.yaml
 **/coverage
 docs/api
 terraform/**/.terraform
-apps/mobile/ios/
-apps/mobile/.expo/
-apps/mobile/src/api/schema.d.ts
+app/ios/
+app/.expo/
+app/src/api/schema.d.ts

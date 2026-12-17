@@ -29,16 +29,16 @@ ui-debug.log
 gha-creds-*.json
 
 # Expo and generated native projects
-apps/mobile/ios/
-apps/mobile/.expo/
-apps/mobile/expo-env.d.ts
+app/ios/
+app/.expo/
+app/expo-env.d.ts
 *.ipa
 
 # Firebase config files and local app settings (FE-01); the placeholder plist and .env.example are committed
-apps/mobile/firebase/dev/
-apps/mobile/firebase/prod/
-apps/mobile/.env
-!apps/mobile/.env.example
+app/firebase/dev/
+app/firebase/prod/
+app/.env
+!app/.env.example
 
 # macOS
 .DS_Store

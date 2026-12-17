@@ -11,10 +11,10 @@ export default tseslint.config(
       '**/node_modules/**',
       'terraform/**',
       'docs/**',
-      'apps/mobile/ios/**',
-      'apps/mobile/.expo/**',
-      'apps/mobile/expo-env.d.ts',
-      'apps/mobile/src/api/schema.d.ts',
+      'app/ios/**',
+      'app/.expo/**',
+      'app/expo-env.d.ts',
+      'app/src/api/schema.d.ts',
     ],
   },
   js.configs.recommended,
@@ -33,14 +33,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/mobile/**/*.{ts,tsx}'],
+    files: ['app/**/*.{ts,tsx}'],
     plugins: {
       'react-hooks': reactHooks,
     },
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['apps/mobile/*.js'],
+    files: ['app/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {

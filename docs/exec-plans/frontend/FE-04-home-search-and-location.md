@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-01, FE-03
 - **Branch:** `codex/fe-04-home-search-and-location`
-- **Owns:** `apps/mobile/app/(map)/_layout.tsx`, `apps/mobile/app/(map)/index.tsx`, `apps/mobile/app/welcome.tsx`, `apps/mobile/app/search.tsx`, `apps/mobile/app/plan.tsx`, `apps/mobile/src/home/**`, `apps/mobile/src/search/**`, `apps/mobile/src/location/**`, `apps/mobile/src/map/**`, `apps/mobile/src/journey/**`, `apps/mobile/test/setup.ts`, and tests under `apps/mobile/test/{home,search,location,map,journey}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `apps/mobile/package.json` (dependencies); `apps/mobile/app.config.ts` (location permission text); `apps/mobile/jest.config.js` (`setupFiles`); `apps/mobile/app/_layout.tsx` (register `welcome`, `search`, `plan`; launch routing); delete `apps/mobile/app/index.tsx` (FE-00's placeholder); create a placeholder `apps/mobile/app/(map)/results.tsx` that FE-05 replaces; `apps/mobile/app/settings.tsx` and `apps/mobile/src/settings/**` (add the "Add commute" row and the "Station data" section)
+- **Owns:** `app/routes/(map)/_layout.tsx`, `app/routes/(map)/index.tsx`, `app/routes/welcome.tsx`, `app/routes/search.tsx`, `app/routes/plan.tsx`, `app/src/home/**`, `app/src/search/**`, `app/src/location/**`, `app/src/map/**`, `app/src/journey/**`, `app/test/setup.ts`, and tests under `app/test/{home,search,location,map,journey}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/package.json` (dependencies); `app/app.config.ts` (location permission text); `app/jest.config.js` (`setupFiles`); `app/routes/_layout.tsx` (register `welcome`, `search`, `plan`; launch routing); delete `app/routes/index.tsx` (FE-00's placeholder); create a placeholder `app/routes/(map)/results.tsx` that FE-05 replaces; `app/routes/settings.tsx` and `app/src/settings/**` (add the "Add commute" row and the "Station data" section)
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -79,7 +79,7 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Context and Orientation
 
-Earlier frontend plans provide, inside `apps/mobile`:
+Earlier frontend plans provide, inside `app`:
 
 - FE-00: Expo SDK 58 app with Expo Router; `src/theme` (`colors`, `TextVariant`, `layout`); `src/ui` (`AppText`, `Icon`/`IconName`, `GlassSurface`, `Button`, `IconButton`, `Card`, `Panel`, `Banner`/`BannerTone` with `actionIcon`); `@chidock/shared/mobile` (`LatLng`, `haversineMeters`, `NEAR_RADIUS_METERS`) and `src/geo` (`LOOP`); `src/format` (`formatDistance`, `formatAge`, `formatCount`); `ios:check`.
 - FE-01: `useApi()` returning `ApiClient` (`nearbyStations`, `searchPlaces`, `trip`, `station`); `ApiFailure` with `kind`; `ServerErrorCard`; `useSnapshotAge()`; enums `StationMode` and types `Station`, `Place`.
@@ -138,7 +138,7 @@ Earlier frontend plans provide, inside `apps/mobile`:
 
 ```sh
 git switch main && git pull --ff-only && git switch -c codex/fe-04-home-search-and-location
-cd apps/mobile && pnpm exec expo install react-native-maps expo-location && cd ../..
+cd app && pnpm exec expo install react-native-maps expo-location && cd ../..
 pnpm --filter @chidock/mobile test             # red, then green per increment
 pnpm lint && pnpm typecheck && pnpm test
 pnpm --filter @chidock/mobile run ios:check    # outside the sandbox
@@ -210,7 +210,7 @@ Review follow-up (2026-11-28), `pnpm --filter @chidock/mobile exec jest <path>` 
 
 Afterward: those suites pass, and `pnpm --filter @chidock/mobile exec jest --no-coverage` is 42 suites / 279 tests. `pnpm typecheck` and `pnpm lint` pass. `scripts/ci/check.sh` was not re-run.
 
-Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, `xcrun simctl location booted set 41.8781,-87.6298`; screenshots were kept locally under the git-ignored `apps/mobile/.expo/fe04/`):
+Simulator walkthrough, part 1 (iPhone 18 Pro, iOS 27.0, `xcrun simctl location booted set 41.8781,-87.6298`; screenshots were kept locally under the git-ignored `app/.expo/fe04/`):
 
 | State | How | Compared with | Result |
 | --- | --- | --- | --- |

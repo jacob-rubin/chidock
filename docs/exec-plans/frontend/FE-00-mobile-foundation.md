@@ -2,13 +2,13 @@
 
 - **Depends on:** EP-14 (backend MVP complete; EP-09 may still be `blocked`)
 - **Branch:** `codex/fe-00-mobile-foundation`
-- **Owns:** `apps/mobile/**` except the paths the frontend index assigns to FE-01 and FE-03 to FE-07; `docs/exec-plans/frontend/FE-00-mobile-foundation.md`; this plan's row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `pnpm-workspace.yaml` (add `apps/*` to `packages`; add `allowBuilds` entries that `pnpm install` asks for); root `package.json` (Prettier globs gain `tsx`, scripts `mobile` and `ios`, dev dependency `eslint-plugin-react-hooks`); `eslint.config.js` (ignores and one block for the app); `.gitignore`; `.prettierignore`; the commands table in `AGENTS.md`
+- **Owns:** `app/**` except the paths the frontend index assigns to FE-01 and FE-03 to FE-07; `docs/exec-plans/frontend/FE-00-mobile-foundation.md`; this plan's row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `pnpm-workspace.yaml` (add `app` to `packages`; add `allowBuilds` entries that `pnpm install` asks for); root `package.json` (Prettier globs gain `tsx`, scripts `mobile` and `ios`, dev dependency `eslint-plugin-react-hooks`); `eslint.config.js` (ignores and one block for the app); `.gitignore`; `.prettierignore`; the commands table in `AGENTS.md`
 - **Human steps:** Yes. A person runs the one-time machine setup in [README.md](README.md#prerequisites-on-the-developer-machine) (select Xcode, install CocoaPods) before the native build checks.
 
 ## Purpose / Big Picture
 
-After this plan, the repo contains a React Native app in `apps/mobile` that builds and runs in the iOS simulator. It does nothing useful yet: it shows a placeholder screen on the design's dark background with a glass "Where to?" bar and a blue "Use my location" button, built from the same pieces every later screen uses. The foundation every later frontend plan builds on is in place:
+After this plan, the repo contains a React Native app in `app` that builds and runs in the iOS simulator. It does nothing useful yet: it shows a placeholder screen on the design's dark background with a glass "Where to?" bar and a blue "Use my location" button, built from the same pieces every later screen uses. The foundation every later frontend plan builds on is in place:
 
 - One workspace package, `@chidock/mobile`, that `pnpm install`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` cover from the repo root, so the existing PR checks (`scripts/ci/check.sh`) check the app without changes.
 - The design's colors, type styles, sizes, and icons as code (`src/theme`, `src/ui`), matching [docs/design/README.md](../../design/README.md).
@@ -62,7 +62,7 @@ To see it working: `pnpm ios` opens the simulator with the placeholder screen, a
 - Decision: Allow `@parcel/watcher`'s install script in `allowBuilds`. Rationale: the package needs its install step to select or build its native file-watching binding; all other blocked build policies remain unchanged. Date: 2026-11-27.
 - Decision: Keep the pnpm-generated `minimumReleaseAgeExclude` entries for the Expo packages installed inside the repository's minimum-release-age window. Rationale: `expo install` added the exact versions automatically and a clean frozen-lockfile install must resolve the same SDK-matched versions. Date: 2026-11-27.
 - Decision: Add `expo-doctor` as an app dev dependency and use `expo@~58.1.0`. Rationale: the checked-in `doctor` script needs its executable, and Doctor identifies 58.1.0 as the compatible SDK 58 patch release; all 20 checks then pass. Date: 2026-11-27.
-- Decision: Add `apps/mobile/README.md` and link it from the root `README.md`, which is outside the plan's original integration list. Rationale: the owner asked for local Xcode simulator instructions during implementation and then requested explicit Fast Refresh guidance; the guide covers terminal and manual Xcode workflows, watch mode, and a concrete reload verification. Date: 2026-11-27.
+- Decision: Add `app/README.md` and link it from the root `README.md`, which is outside the plan's original integration list. Rationale: the owner asked for local Xcode simulator instructions during implementation and then requested explicit Fast Refresh guidance; the guide covers terminal and manual Xcode workflows, watch mode, and a concrete reload verification. Date: 2026-11-27.
 
 ## Outcomes & Retrospective
 
@@ -79,8 +79,8 @@ ChiDock helps Chicago commuters find a Divvy bike near them and an open dock nea
 **Terms.**
 
 - **Expo** is a framework and toolchain for React Native. An Expo **SDK** version pins compatible versions of React Native and Expo's native libraries.
-- **Expo Router** maps files under `apps/mobile/app/` to screens: `app/index.tsx` is the first screen, `app/_layout.tsx` wraps every screen.
-- **Continuous Native Generation (CNG)**: `expo prebuild` writes the Xcode project into `apps/mobile/ios/` from `app.config.ts`; the folder is disposable and gitignored.
+- **Expo Router** maps files under `app/routes/` to screens: `app/index.tsx` is the first screen, `app/_layout.tsx` wraps every screen.
+- **Continuous Native Generation (CNG)**: `expo prebuild` writes the Xcode project into `app/ios/` from `app.config.ts`; the folder is disposable and gitignored.
 - **Development build**: an app binary containing `expo-dev-client` that loads JavaScript from the Metro bundler (`expo start`). Expo Go is not used because later plans add native modules (maps, Firebase).
 - **Metro**: React Native's JavaScript bundler.
 - **Jest / jest-expo / React Native Testing Library**: the app's unit test runner, its Expo preset, and helpers for rendering components in tests without a simulator.
@@ -91,7 +91,7 @@ ChiDock helps Chicago commuters find a Divvy bike near them and an open dock nea
 
 ## Plan of Work
 
-**Workspace.** Add `apps/*` to `packages` in `pnpm-workspace.yaml`. Create `apps/mobile/package.json` with `"name": "@chidock/mobile"`, `"private": true`, `"main": "expo-router/entry"`, and scripts:
+**Workspace.** Add `app` to `packages` in `pnpm-workspace.yaml`. Create `app/package.json` with `"name": "@chidock/mobile"`, `"private": true`, `"main": "expo-router/entry"`, and scripts:
 
 | Script | Command |
 | --- | --- |
@@ -104,11 +104,11 @@ ChiDock helps Chicago commuters find a Divvy bike near them and an open dock nea
 
 Install `expo@~58` with `pnpm --filter @chidock/mobile add expo@~58`, then the rest through `expo install` so versions match the SDK: `expo-router`, `expo-dev-client`, `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-system-ui`, `expo-build-properties`, `expo-blur`, `expo-linear-gradient`, `react`, `react-native`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`; dev dependencies `jest-expo`, `jest`, `@types/jest`, `@testing-library/react-native`, `typescript`, `@types/react`, and `expo-doctor` (the last installed with `pnpm add -D` because it is a standalone development tool). If pnpm 11 reports blocked build scripts, add each named package to `allowBuilds` in `pnpm-workspace.yaml` with `true` only if the package needs its script to work (record each in the Decision Log), otherwise `false`.
 
-Expo SDK 52 and later configure Metro for monorepos automatically. Add `apps/mobile/metro.config.js` (from `expo/metro-config`'s `getDefaultConfig`) only if bundling fails to resolve a workspace or pnpm path, and record why. If a native module fails to autolink because pnpm did not hoist it, add it as a direct dependency of `@chidock/mobile`; do not switch the whole workspace to a hoisted `node-linker`.
+Expo SDK 52 and later configure Metro for monorepos automatically. Add `app/metro.config.js` (from `expo/metro-config`'s `getDefaultConfig`) only if bundling fails to resolve a workspace or pnpm path, and record why. If a native module fails to autolink because pnpm did not hoist it, add it as a direct dependency of `@chidock/mobile`; do not switch the whole workspace to a hoisted `node-linker`.
 
-**TypeScript and Jest.** `apps/mobile/tsconfig.json` extends `expo/tsconfig.base` and sets `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, and `customConditions` (`@chidock/source`, `react-native`); it includes `**/*.ts`, `**/*.tsx`, `.expo/types/**/*.ts`, and `expo-env.d.ts`. `apps/mobile/jest.config.js` uses `preset: 'jest-expo'`, `testMatch: ['<rootDir>/test/**/*.test.ts?(x)']`, a `moduleNameMapper` that maps `@chidock/shared/mobile` to `packages/shared/src/mobile.ts` and relative `.js` imports to extensionless ones, and the pnpm-aware `transformIgnorePatterns` from Artifacts and Notes. `apps/mobile/metro.config.js` adds the `@chidock/source` export condition and rewrites `.js`→`.ts` for imports originating inside `packages/shared`.
+**TypeScript and Jest.** `app/tsconfig.json` extends `expo/tsconfig.base` and sets `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, and `customConditions` (`@chidock/source`, `react-native`); it includes `**/*.ts`, `**/*.tsx`, `.expo/types/**/*.ts`, and `expo-env.d.ts`. `app/jest.config.js` uses `preset: 'jest-expo'`, `testMatch: ['<rootDir>/test/**/*.test.ts?(x)']`, a `moduleNameMapper` that maps `@chidock/shared/mobile` to `packages/shared/src/mobile.ts` and relative `.js` imports to extensionless ones, and the pnpm-aware `transformIgnorePatterns` from Artifacts and Notes. `app/metro.config.js` adds the `@chidock/source` export condition and rewrites `.js`→`.ts` for imports originating inside `packages/shared`.
 
-**App config** (`apps/mobile/app.config.ts`, typed `ExpoConfig`): `name: 'ChiDock'`, `slug: 'chidock'`, `scheme: 'chidock'`, `version: '0.1.0'`, `orientation: 'portrait'`, `userInterfaceStyle: 'dark'`, `backgroundColor: '#1C1F25'`, `platforms: ['ios']`, `ios.bundleIdentifier: 'com.jacobrubin.chidock'` (the bundle ID Terraform registers with Firebase, `terraform/modules/environment/variables.tf`), `ios.supportsTablet: false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`, plugins `expo-router` and `['expo-build-properties', { ios: { deploymentTarget: '18.4' } }]`, and `experiments.typedRoutes: true`. Later plans add plugins and fields to this file.
+**App config** (`app/app.config.ts`, typed `ExpoConfig`): `name: 'ChiDock'`, `slug: 'chidock'`, `scheme: 'chidock'`, `version: '0.1.0'`, `orientation: 'portrait'`, `userInterfaceStyle: 'dark'`, `backgroundColor: '#1C1F25'`, `platforms: ['ios']`, `ios.bundleIdentifier: 'com.jacobrubin.chidock'` (the bundle ID Terraform registers with Firebase, `terraform/modules/environment/variables.tf`), `ios.supportsTablet: false`, `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`, plugins `expo-router` and `['expo-build-properties', { ios: { deploymentTarget: '18.4' } }]`, and `experiments.typedRoutes: true`. Later plans add plugins and fields to this file.
 
 **Constants and geo** (`src/geo/` plus `@chidock/shared/mobile`):
 
@@ -142,9 +142,9 @@ Expo SDK 52 and later configure Metro for monorepos automatically. Add `apps/mob
 
 **Router shell and placeholder.** `app/_layout.tsx` wraps the app in `SafeAreaProvider`, sets a light status bar, and renders an Expo Router `Stack` with `headerShown: false` and `contentStyle: { backgroundColor: colors.mapBase }`. `app/index.tsx` is a placeholder that FE-04 deletes: on `mapBase`, a `GlassSurface` "Where to?" bar with the `search` icon (not pressable), the app name in `SheetTitle`, and a Primary `Button` "Use my location" with the `locate` icon that does nothing.
 
-**Native build check** (`apps/mobile/scripts/ios-build-check.sh`): runs `pnpm exec expo prebuild --platform ios --clean`, then `xcodebuild -workspace ios/ChiDock.xcworkspace -scheme ChiDock -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build`, then prints `PASS ios build`; it exits non-zero on any failure. It changes directory to `"$(dirname "$0")/.."` first. Every later frontend plan runs it.
+**Native build check** (`app/scripts/ios-build-check.sh`): runs `pnpm exec expo prebuild --platform ios --clean`, then `xcodebuild -workspace ios/ChiDock.xcworkspace -scheme ChiDock -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build`, then prints `PASS ios build`; it exits non-zero on any failure. It changes directory to `"$(dirname "$0")/.."` first. Every later frontend plan runs it.
 
-**Root integration.** In root `package.json`, change both Prettier globs to `"**/*.{ts,tsx,js,mjs,json,yaml,yml}"` and add `"mobile": "pnpm --filter @chidock/mobile run start"` and `"ios": "pnpm --filter @chidock/mobile run ios"`. Add `eslint-plugin-react-hooks@^7` as a root dev dependency. In `eslint.config.js`, add `apps/mobile/ios/**`, `apps/mobile/.expo/**`, and `apps/mobile/expo-env.d.ts` to `ignores`; add a block for `apps/mobile/**/*.{ts,tsx}` that applies the React Hooks recommended rules; add a block for `apps/mobile/*.js` with `sourceType: 'commonjs'` and Node globals (`module`, `require`, `__dirname`). Add `apps/mobile/ios/`, `apps/mobile/.expo/`, `apps/mobile/expo-env.d.ts`, and `*.ipa` to `.gitignore`, and the first two to `.prettierignore`. Add rows for `pnpm mobile` ("Start Metro for the iOS development build") and `pnpm ios` ("Build and run the app in the iOS simulator") to the `AGENTS.md` commands table.
+**Root integration.** In root `package.json`, change both Prettier globs to `"**/*.{ts,tsx,js,mjs,json,yaml,yml}"` and add `"mobile": "pnpm --filter @chidock/mobile run start"` and `"ios": "pnpm --filter @chidock/mobile run ios"`. Add `eslint-plugin-react-hooks@^7` as a root dev dependency. In `eslint.config.js`, add `app/ios/**`, `app/.expo/**`, and `app/expo-env.d.ts` to `ignores`; add a block for `app/**/*.{ts,tsx}` that applies the React Hooks recommended rules; add a block for `app/*.js` with `sourceType: 'commonjs'` and Node globals (`module`, `require`, `__dirname`). Add `app/ios/`, `app/.expo/`, `app/expo-env.d.ts`, and `*.ipa` to `.gitignore`, and the first two to `.prettierignore`. Add rows for `pnpm mobile` ("Start Metro for the iOS development build") and `pnpm ios` ("Build and run the app in the iOS simulator") to the `AGENTS.md` commands table.
 
 **Red-green increments.** (1) `test/config/appConfig.test.ts` imports `app.config.ts` and asserts the bundle ID, dark appearance, iOS-only platform, and the `deploymentTarget: '18.4'` plugin entry; red against a stub exporting `{ name: 'ChiDock', slug: 'chidock' }`. (2) `test/format/*.test.ts` asserts every example in the Formatting table; red against stubs that return `''`, so each test fails on an assertion (`Expected: "210 m" Received: ""`) rather than on a thrown error, which `docs/agents/TESTING.md` does not count as red. (3) `test/geo/*.test.ts`: `compassDirection` returns `South` for a point 3 km due south and handles each intercardinal sector; `shared.test.ts` resolves `@chidock/shared/mobile` and checks `NEAR_RADIUS_METERS` and `haversineMeters`. The code-review pass deleted the `distance.test.ts` and `constants.test.ts` parity tests because the app now imports the canonical helpers directly, so drift is a type error rather than a test failure. (4) `test/ui/*.test.tsx`: `Button` calls `onPress` once when pressed and never when disabled; `Icon` renders the expected number of SVG children for `IconName.Bike` (3) and `IconName.Locate` (1); `Banner` renders its title, body, and action, and calls `onAction`; `AppText` with `Overline` renders uppercase. Red against components that render `null`.
 
@@ -155,8 +155,8 @@ Run from the repo root unless noted.
 ```sh
 git switch main && git pull --ff-only && git switch -c codex/fe-00-mobile-foundation
 bash scripts/ci/check.sh                       # baseline, expect exit 0
-pnpm --filter @chidock/mobile add expo@~58     # after creating apps/mobile/package.json
-cd apps/mobile
+pnpm --filter @chidock/mobile add expo@~58     # after creating app/package.json
+cd app
 pnpm exec expo install expo-router expo-dev-client expo-constants expo-linking expo-status-bar expo-system-ui expo-build-properties expo-blur expo-linear-gradient react react-native react-native-safe-area-context react-native-screens react-native-svg
 pnpm exec expo install jest-expo jest @types/jest @testing-library/react-native typescript @types/react -- -D
 cd ../..
@@ -178,17 +178,17 @@ xcrun simctl io booted screenshot /tmp/fe-00-placeholder.png
 ## Validation and Acceptance
 
 1. `pnpm install --frozen-lockfile` succeeds from a clean clone.
-2. `pnpm lint`, `pnpm typecheck`, and `pnpm test` exit 0; `pnpm test` output includes the app's Jest summary with every test in `apps/mobile/test` passing, and the backend suites unchanged.
+2. `pnpm lint`, `pnpm typecheck`, and `pnpm test` exit 0; `pnpm test` output includes the app's Jest summary with every test in `app/test` passing, and the backend suites unchanged.
 3. `bash scripts/ci/check.sh` exits 0 (it runs integration tests too; Java 21 is required, as before).
 4. `pnpm --filter @chidock/mobile run doctor` prints no failed checks (it fetches Expo's compatibility data, so it needs network access).
 5. `pnpm --filter @chidock/mobile run ios:check` prints `PASS ios build`.
 6. `pnpm ios` launches the app in an iOS 18.4+ simulator; the screenshot shows the dark background, a glass "Where to?" bar, and a blue "Use my location" button whose color, height, and corner radius match `docs/design/screens/00-first-launch.png`. Record the screenshot path and a one-line comparison in Artifacts and Notes.
 7. Red and green evidence for each increment in Plan of Work is recorded in Progress and Artifacts and Notes.
-8. `git status --ignored` shows `apps/mobile/ios/` and `apps/mobile/.expo/` as ignored, never as untracked.
+8. `git status --ignored` shows `app/ios/` and `app/.expo/` as ignored, never as untracked.
 
 ## Idempotence and Recovery
 
-Every step is repeatable. `expo prebuild --clean` deletes and regenerates `apps/mobile/ios/`, so a broken native project is fixed by rerunning `ios:check`. If `pnpm install` leaves the lockfile in a bad state, restore it from `main` and rerun `pnpm install` (rule 10). If a simulator misbehaves, `xcrun simctl shutdown all && xcrun simctl erase all` resets it. Nothing in this plan touches cloud resources.
+Every step is repeatable. `expo prebuild --clean` deletes and regenerates `app/ios/`, so a broken native project is fixed by rerunning `ios:check`. If `pnpm install` leaves the lockfile in a bad state, restore it from `main` and rerun `pnpm install` (rule 10). If a simulator misbehaves, `xcrun simctl shutdown all && xcrun simctl erase all` resets it. Nothing in this plan touches cloud resources.
 
 ## Artifacts and Notes
 
@@ -222,7 +222,7 @@ Code-review Metro proof: with a temporary `import { NEAR_RADIUS_METERS } from '@
 
 `expo prebuild --platform ios --clean --no-install` generated the native project successfully. The generated project contains `PRODUCT_BUNDLE_IDENTIFIER = "com.jacobrubin.chidock"`, target-level `IPHONEOS_DEPLOYMENT_TARGET = 18.4`, `UIUserInterfaceStyle = Dark`, and `ITSAppUsesNonExemptEncryption = false`. `expo export --platform ios` bundled 1,255 modules successfully. Offline Metro startup reached `Waiting on http://localhost:8099` before the expected `simctl` failure from the unselected Xcode installation.
 
-`git status --short --ignored apps/mobile` showed `!! apps/mobile/ios/`, `!! apps/mobile/.expo/`, `!! apps/mobile/dist/`, and `!! apps/mobile/expo-env.d.ts`.
+`git status --short --ignored app` showed `!! app/ios/`, `!! app/.expo/`, `!! app/dist/`, and `!! app/expo-env.d.ts`.
 
 A clean clone of the branch completed `pnpm install --frozen-lockfile` in 4.9 seconds; the app then passed all 12 suites / 39 tests and typecheck in that clone.
 
@@ -236,13 +236,13 @@ Pull request: [#31](https://github.com/jacob-rubin/chidock/pull/31).
 
 At completion these exist and later plans rely on them:
 
-- Package `@chidock/mobile` at `apps/mobile`, scripts `start`, `ios`, `ios:check`, `typecheck`, `test`, `doctor`; root scripts `mobile` and `ios`.
-- `apps/mobile/app.config.ts` (default export `ExpoConfig`) with bundle ID `com.jacobrubin.chidock`, scheme `chidock`, iOS deployment target 18.4, dark only.
+- Package `@chidock/mobile` at `app`, scripts `start`, `ios`, `ios:check`, `typecheck`, `test`, `doctor`; root scripts `mobile` and `ios`.
+- `app/app.config.ts` (default export `ExpoConfig`) with bundle ID `com.jacobrubin.chidock`, scheme `chidock`, iOS deployment target 18.4, dark only.
 - `@chidock/shared/mobile`: `haversineMeters`, `LatLng`, `NEAR_RADIUS_METERS`, `SERVICE_AREA_RADIUS_METERS`, `DEFAULT_THRESHOLD`, `MIN_THRESHOLD`, `MAX_THRESHOLD`, `STALE_SNAPSHOT_SECONDS`. `src/geo/constants.ts`: `LOOP`. `src/geo/direction.ts`: `CompassDirection`, `compassDirection`.
 - `src/format/index.ts` re-exporting `formatDistance`, `formatMinutes`, `minutes`, `formatClock`, `formatAge`, `formatCount`.
 - `src/theme/`: `colors`, `TextVariant`, `textStyles`, `layout`, `glass`.
 - `src/ui/`: `AppText`, `Icon` and `IconName`, `GlassSurface`, `Button` and `ButtonKind`, `IconButton`, `Card`, `Panel`, `Banner` and `BannerTone`.
-- `apps/mobile/scripts/ios-build-check.sh` printing `PASS ios build`.
+- `app/scripts/ios-build-check.sh` printing `PASS ios build`.
 - Libraries: `expo@~58` and the SDK-matched packages listed in Plan of Work; dev: `jest-expo`, `jest`, `@testing-library/react-native`, `expo-doctor`; root dev: `eslint-plugin-react-hooks@^7`.
 - Depends on EP-14 only for sequencing (owner requirement 1); this plan calls no API.
 

@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-04
 - **Branch:** `codex/fe-05-results-and-route`
-- **Owns:** `apps/mobile/app/(map)/results.tsx` (replacing FE-04's placeholder), `apps/mobile/app/(map)/route.tsx`, `apps/mobile/app/save-commute.tsx`, `apps/mobile/src/results/**`, `apps/mobile/src/route/**`, `apps/mobile/src/handoff/**`, and tests under `apps/mobile/test/{results,route,handoff}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `apps/mobile/app/_layout.tsx` (register the `save-commute` sheet); create a placeholder `apps/mobile/app/(map)/trip.tsx` that FE-06 replaces
+- **Owns:** `app/routes/(map)/results.tsx` (replacing FE-04's placeholder), `app/routes/(map)/route.tsx`, `app/routes/save-commute.tsx`, `app/src/results/**`, `app/src/route/**`, `app/src/handoff/**`, and tests under `app/test/{results,route,handoff}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/routes/_layout.tsx` (register the `save-commute` sheet); create a placeholder `app/routes/(map)/trip.tsx` that FE-06 replaces
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -37,8 +37,8 @@ To see it working: in the simulator at the Loop, search for "Navy Pier", and the
 
 - jest-expo's native mock makes `expo-crypto`'s `randomUUID` return `undefined`, so a saved commute had no `id` and the form test's `onSaved(commute?.id)` assertion passed as `undefined === undefined`. The save tests now mock `randomUUID` with Node's, as FE-03's store tests do, and assert the ID is a string.
 - ESLint's `react-hooks/refs` rule rejects reading `ref.current` during render. The results screen keeps its last request with the derived-state pattern (`useState` plus a conditional `setState` during render) instead.
-- The git-ignored `.expo/types/router.d.ts` (typed routes) rejected `/route`, `/trip`, and `/save-commute` until regenerated. It can be regenerated without starting Metro: `EXPO_ROUTER_APP_ROOT="$PWD/app" node -e "require('<path to @expo/router-server>/build/typed-routes/index.js').regenerateDeclarations('.expo/types', {})"` from `apps/mobile` (`@expo/router-server` is not resolvable from the app under pnpm, so use its `node_modules/.pnpm` path). CI has no such file and is unaffected.
-- Watchman cannot write its state directory inside the agent sandbox, so `pnpm --filter @chidock/mobile test` stops at a Watchman error there; `pnpm exec jest --watchman=false` from `apps/mobile` runs the same suite.
+- The git-ignored `.expo/types/router.d.ts` (typed routes) rejected `/route`, `/trip`, and `/save-commute` until regenerated. It can be regenerated without starting Metro: `EXPO_ROUTER_APP_ROOT="$PWD/app" node -e "require('<path to @expo/router-server>/build/typed-routes/index.js').regenerateDeclarations('.expo/types', {})"` from `app` (`@expo/router-server` is not resolvable from the app under pnpm, so use its `node_modules/.pnpm` path). CI has no such file and is unaffected.
+- Watchman cannot write its state directory inside the agent sandbox, so `pnpm --filter @chidock/mobile test` stops at a Watchman error there; `pnpm exec jest --watchman=false` from `app` runs the same suite.
 
 ## Decision Log
 
@@ -71,7 +71,7 @@ To see it working: in the simulator at the Loop, search for "Navy Pier", and the
 
 ## Context and Orientation
 
-Earlier frontend plans provide, inside `apps/mobile`:
+Earlier frontend plans provide, inside `app`:
 
 - FE-00: theme and UI (`Panel`, `Card`, `Banner`, `Button` with `icon` and `trailingIcon`, `IconButton`, `AppText`, `Icon`); `src/format` (`formatDistance`, `formatMinutes`, `minutes`, `formatClock`, `formatAge`, `formatCount`); `@chidock/shared/mobile` (`haversineMeters`, `NEAR_RADIUS_METERS`) and `src/geo` (`compassDirection`).
 - FE-01: `useApi().trip(...)` returning `Trip` (`outcome`, `pickup`, `dropoff`, `legs` with `kind`, `distanceMeters`, `durationSeconds`, `polyline` as `[lat, lng][]`, `steps`; `totals`; `warnings`; `snapshot`); enums `TripOutcome`, `SelectionWarning`, `LegKind`; `ApiFailure` / `ApiFailureKind`; `ServerErrorCard`.
@@ -147,7 +147,7 @@ To reach the edge cases against the local API (fake maps provider, live snapshot
 4. On an iOS 18.4+ simulator, "Walk with Apple Maps" opens Apple Maps with walking directions, and a ride row in the no-location route opens cycling directions. If either opens in the wrong mode, record it in Surprises & Discoveries with the URL form that worked.
 5. Saving "Home → Work" from the route star fills the star, and the home screen shows a "Home → Work" chip with the home icon.
 
-**Remaining for a person** (2026-11-29). Items 1 and 2 pass. Items 3 to 5 need someone at the simulator: this Xcode install has no Simulator app for taps or typing, and the agent's approval review rejected opening Apple Maps links headless. Run from `apps/mobile` outside the sandbox, with the local API (`pnpm dev:api`) or dev:
+**Remaining for a person** (2026-11-29). Items 1 and 2 pass. Items 3 to 5 need someone at the simulator: this Xcode install has no Simulator app for taps or typing, and the agent's approval review rejected opening Apple Maps links headless. Run from `app` outside the sandbox, with the local API (`pnpm dev:api`) or dev:
 
 ```sh
 xcrun simctl location booted set 41.8781,-87.6298
@@ -174,7 +174,7 @@ Record the screenshot comparisons and the Apple Maps handoff results.
 
 **Evidence (2026-11-29).**
 
-- Red, then green, per increment (`pnpm exec jest --watchman=false <path>` from `apps/mobile`): links 4 failed → 4 passed; trip query and store 4 failed → 4 passed; view model 10 failed / 3 passed → 13 passed; formatting 4 failed → 4 passed; results screen 17 failed / 1 passed → 18 passed; route screen 6 failed / 2 passed → 9 passed (with the legs and formatting tests); save form and sheet 7 failed → 7 passed. Every red failure was a missing element, a missing value, or an empty stub result.
+- Red, then green, per increment (`pnpm exec jest --watchman=false <path>` from `app`): links 4 failed → 4 passed; trip query and store 4 failed → 4 passed; view model 10 failed / 3 passed → 13 passed; formatting 4 failed → 4 passed; results screen 17 failed / 1 passed → 18 passed; route screen 6 failed / 2 passed → 9 passed (with the legs and formatting tests); save form and sheet 7 failed → 7 passed. Every red failure was a missing element, a missing value, or an empty stub result.
 - `pnpm lint`: ESLint clean; "All matched files use Prettier code style!". `pnpm typecheck`: every package "Done".
 - `pnpm test` (outside the sandbox): shared 156, e2e 81, refresh job 64, API 275, app 50 suites / 337 tests, all passed.
 - `pnpm --filter @chidock/mobile run ios:check`: `PASS ios build`, exit 0.

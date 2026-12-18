@@ -11,10 +11,10 @@ export default tseslint.config(
       '**/node_modules/**',
       'terraform/**',
       'docs/**',
-      'apps/mobile/ios/**',
-      'apps/mobile/.expo/**',
-      'apps/mobile/expo-env.d.ts',
-      'apps/mobile/src/api/schema.d.ts',
+      'mobile/ios/**',
+      'mobile/.expo/**',
+      'mobile/expo-env.d.ts',
+      'mobile/lib/api/schema.d.ts',
     ],
   },
   js.configs.recommended,
@@ -33,14 +33,34 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/mobile/**/*.{ts,tsx}'],
+    files: ['mobile/**/*.{ts,tsx}'],
     plugins: {
       'react-hooks': reactHooks,
     },
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['apps/mobile/*.js'],
+    files: [
+      'mobile/test/setup.ts',
+      'mobile/test/matchers.ts',
+      'mobile/test/compile-nativewind.cjs',
+    ],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        module: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+        __dirname: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
+    files: ['mobile/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {

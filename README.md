@@ -6,4 +6,4 @@ chidock is a small project for checking Divvy bike-share dock availability in Ch
 
 ## iOS app
 
-After the one-time Xcode and CocoaPods setup, run `pnpm install` and `pnpm ios` from the repository root to build and launch the app in the iOS simulator. See [the mobile app guide](apps/mobile/README.md) for setup, daily Xcode simulator development, Fast Refresh verification, and troubleshooting.
+After the one-time Xcode and CocoaPods setup, run `pnpm install` and `pnpm ios` from the repository root to build and launch the app in the iOS simulator. See [the mobile app guide](app/README.md) for setup, daily Xcode simulator development, Fast Refresh verification, and troubleshooting.

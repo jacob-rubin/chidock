@@ -21,7 +21,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 - [x] (2026-11-27 22:45Z) `pathIndex` in the Apple client: new `appleClient.test.ts` cases red (no `pathIndex` property), then green.
 - [x] (2026-11-27 22:48Z) `pathIndex` in the fake provider and the step schema: `fake.test.ts` and `trip/routes.test.ts` expectations updated, red, then green.
 - [x] (2026-11-27 22:52Z) Directions service and route: `test/directions/routes.test.ts` red (404 for the unregistered route), then green.
-- [x] (2026-11-27 22:55Z) Regenerated `docs/api/openapi.json` (and `apps/mobile/src/api/schema.d.ts`, see Decision Log); `openapi.test.ts` green.
+- [x] (2026-11-27 22:55Z) Regenerated `docs/api/openapi.json` (and `app/src/api/schema.d.ts`, see Decision Log); `openapi.test.ts` green.
 - [x] (2026-11-27 23:01Z) Updated the `docs/ARCHITECTURE.md` endpoint table.
 - [x] (2026-11-27 23:01Z) Ran every local check in Validation and Acceptance, recorded evidence, and updated the index.
 - [x] (2026-11-27 23:10Z) Opened the pull request: https://github.com/jacob-rubin/chidock/pull/33.
@@ -31,7 +31,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 
 - The route test stayed red after the fake provider added `pathIndex` and before `LegSchema` had the field: the Zod response serializer drops unknown keys. Evidence: `expected { kind: 'walk', …(6) } to match object …` with `- "pathIndex": 0` missing from the received step. So `routes.test.ts` itself was the red check for the schema change, and the `openapi.test.ts` fallback in increment 2 was not needed.
 - `test/openapi.test.ts` asserts the exact list of documented paths, so it fails on any new route (`expected [ '/health', '/v1/directions', …(4) ] to deeply equal [ Array(5) ]`), not only on a stale `docs/api/openapi.json`.
-- `apps/mobile/test/api/schema.test.ts` (FE-01) fails whenever `docs/api/openapi.json` changes until `apps/mobile/src/api/schema.d.ts` is regenerated (`src/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types`), so `pnpm test` cannot pass after regenerating the OpenAPI document unless the app's types are regenerated too.
+- `app/test/api/schema.test.ts` (FE-01) fails whenever `docs/api/openapi.json` changes until `app/src/api/schema.d.ts` is regenerated (`src/api/schema.d.ts is out of date: run pnpm --filter @chidock/mobile run api:types`), so `pnpm test` cannot pass after regenerating the OpenAPI document unless the app's types are regenerated too.
 
 ## Decision Log
 
@@ -40,7 +40,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 - Decision: `pathIndex` is the index of the step's first point in the leg's polyline after duplicate joins are removed; a step with an empty path gets the index of the polyline's current last point (0 when the polyline is empty). Rationale: it lets the app map a position on the polyline to a step without a second geometry array, and it is always a valid index when the polyline is non-empty. Date: 2026-11-26.
 - Decision: `walk_instead` trips keep null stations. Rationale: EP-12's e2e suite asserts null stations for that outcome; FE-05 words the "Just walk" screen without the station name instead. Date: 2026-11-26.
 - Decision: Edited `services/api/test/openapi.test.ts`, which is not listed under Owns or May also edit: added `/v1/directions` to the exact path list and its 200/400/401/429/502 statuses, plus a case that checks the `from`, `to`, and `mode` parameters and `pathIndex` in the `TripLeg` step. Rationale: the plan requires `openapi.test.ts` to pass, and its exact path list cannot pass with a new route; this is the smallest change that keeps the plan's intent (PLANS.md "Decisions are already made"). Date: 2026-11-27.
-- Decision: Regenerated `apps/mobile/src/api/schema.d.ts` (owned by FE-01) with `pnpm --filter @chidock/mobile run api:types`, with no hand edits. Rationale: FE-01's `schema.test.ts` fails whenever `docs/api/openapi.json` changes, and Validation requires `pnpm test` to pass. The change only adds types (the `/v1/directions` operation and `pathIndex`); FE-06 still adds `ApiClient.directions`. Date: 2026-11-27.
+- Decision: Regenerated `app/src/api/schema.d.ts` (owned by FE-01) with `pnpm --filter @chidock/mobile run api:types`, with no hand edits. Rationale: FE-01's `schema.test.ts` fails whenever `docs/api/openapi.json` changes, and Validation requires `pnpm test` to pass. The change only adds types (the `/v1/directions` operation and `pathIndex`); FE-06 still adds `ApiClient.directions`. Date: 2026-11-27.
 - Decision: `test/directions/routes.test.ts` also checks that 24 km apart is accepted, that the 30 km case never calls the maps provider, that `from` out of range and a missing `to` give 400, and that a 502 logs no coordinates. Rationale: these pin down the 25 km limit and the privacy rule at low cost. Date: 2026-11-27.
 - Decision: The Postman collection, smoke checks, and e2e suite are unchanged. Rationale: the e2e shape checks do not inspect step fields, and the new endpoint is covered by route tests with the fake provider; adding it to the deployed suites can be an EP-14-style follow-up if the owner wants it. Date: 2026-11-26.
 
@@ -48,7 +48,7 @@ To see it working: with the local API running, `curl -s -H 'X-Firebase-AppCheck:
 
 Code complete locally (2026-11-27). `GET /v1/directions` returns one `TripLeg` for `walk` or `ride`, rejects points more than 25 km apart with 400 `VALIDATION_ERROR`, and turns maps failures into 502 `MAPS_UPSTREAM_ERROR`. Every step from `/v1/trip` and `/v1/directions` carries `pathIndex`. `docs/api/openapi.json`, the app's generated `schema.d.ts`, and the `docs/ARCHITECTURE.md` endpoint table match. Lint, typecheck, `pnpm test`, and `scripts/ci/check.sh` pass. Pull request: https://github.com/jacob-rubin/chidock/pull/33. What remains: the post-merge dev rollout verification (acceptance 5), after which the index row can move to `done`.
 
-Lesson: any API contract change now also touches the mobile app's generated types, because FE-01's `schema.test.ts` compares them with `docs/api/openapi.json`. Future backend plans that change the contract should list `apps/mobile/src/api/schema.d.ts` under May also edit.
+Lesson: any API contract change now also touches the mobile app's generated types, because FE-01's `schema.test.ts` compares them with `docs/api/openapi.json`. Future backend plans that change the contract should list `app/src/api/schema.d.ts` under May also edit.
 
 ## Context and Orientation
 

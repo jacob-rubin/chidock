@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-00
 - **Branch:** `codex/fe-03-saved-data-and-settings`
-- **Owns:** `apps/mobile/src/storage/**`, `apps/mobile/src/settings/**`, `apps/mobile/app/settings.tsx`, `apps/mobile/app/commute/**`, `apps/mobile/test/storage/**`, `apps/mobile/test/settings/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `apps/mobile/package.json` (dependencies); `apps/mobile/app/_layout.tsx` (register the `settings` and `commute/[id]` sheets); `apps/mobile/app/index.tsx` (FE-00's placeholder: one settings button)
+- **Owns:** `app/src/storage/**`, `app/src/settings/**`, `app/routes/settings.tsx`, `app/routes/commute/**`, `app/test/storage/**`, `app/test/settings/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `app/package.json` (dependencies); `app/routes/_layout.tsx` (register the `settings` and `commute/[id]` sheets); `app/routes/index.tsx` (FE-00's placeholder: one settings button)
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -63,7 +63,7 @@ Lessons: write the persist stubs with a no-op storage from the start, so a red r
 
 ## Context and Orientation
 
-FE-00 created `@chidock/mobile` (Expo SDK 58, Expo Router, Jest tests under `apps/mobile/test/`), theme tokens (`src/theme`), UI primitives (`src/ui`: `AppText`, `Button`, `IconButton`, `Card`, `Icon` with `IconName`), geo helpers (`@chidock/shared/mobile`: `LatLng`, `haversineMeters`, `MIN_THRESHOLD` 1, `MAX_THRESHOLD` 20, `DEFAULT_THRESHOLD` 2), and a placeholder home screen at `app/index.tsx`. `app/_layout.tsx` renders an Expo Router `Stack`.
+FE-00 created `@chidock/mobile` (Expo SDK 58, Expo Router, Jest tests under `app/test/`), theme tokens (`src/theme`), UI primitives (`src/ui`: `AppText`, `Button`, `IconButton`, `Card`, `Icon` with `IconName`), geo helpers (`@chidock/shared/mobile`: `LatLng`, `haversineMeters`, `MIN_THRESHOLD` 1, `MAX_THRESHOLD` 20, `DEFAULT_THRESHOLD` 2), and a placeholder home screen at `app/index.tsx`. `app/_layout.tsx` renders an Expo Router `Stack`.
 
 **Terms.** **AsyncStorage** is React Native's on-device key-value store; it persists across launches and is removed when the app is deleted. **Zustand** is a small state library; its `persist` middleware saves a store to AsyncStorage. A **form sheet** is an iOS sheet presentation that slides up over the current screen with a grabber.
 
@@ -113,7 +113,7 @@ Section headers are 13 / 600 uppercase `textSecondary`; grouped rows sit in one 
 
 ```sh
 git switch main && git pull --ff-only && git switch -c codex/fe-03-saved-data-and-settings
-cd apps/mobile
+cd app
 pnpm exec expo install @react-native-async-storage/async-storage expo-crypto
 pnpm add zustand@^5 zod@^4
 cd ../..

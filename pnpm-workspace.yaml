@@ -1,5 +1,5 @@
 packages:
-  - apps/*
+  - mobile
   - packages/*
   - services/*
   - e2e

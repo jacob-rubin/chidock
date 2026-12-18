@@ -63,7 +63,7 @@ cssInterop(reactNative.ScrollView, {
 cssInterop(reactNative.TextInput, {
   className: { target: 'style', nativeStyleToProp: { textAlign: true } },
 });
-require('../lib/theme/interop');
+require('../src/theme/interop');
 const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
 const { cssToReactNativeRuntime } = require('react-native-css-interop/css-to-rn') as {
   cssToReactNativeRuntime: (css: string, options: Record<string, unknown>) => unknown;

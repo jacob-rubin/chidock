@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-01, FE-03
 - **Branch:** `codex/fe-04-home-search-and-location`
-- **Owns:** `app/routes/(map)/_layout.tsx`, `app/routes/(map)/index.tsx`, `app/routes/welcome.tsx`, `app/routes/search.tsx`, `app/routes/plan.tsx`, `app/src/home/**`, `app/src/search/**`, `app/src/location/**`, `app/src/map/**`, `app/src/journey/**`, `app/test/setup.ts`, and tests under `app/test/{home,search,location,map,journey}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/package.json` (dependencies); `app/app.config.ts` (location permission text); `app/jest.config.js` (`setupFiles`); `app/routes/_layout.tsx` (register `welcome`, `search`, `plan`; launch routing); delete `app/routes/index.tsx` (FE-00's placeholder); create a placeholder `app/routes/(map)/results.tsx` that FE-05 replaces; `app/routes/settings.tsx` and `app/src/settings/**` (add the "Add commute" row and the "Station data" section)
+- **Owns:** `mobile/src/app/(map)/{_layout,index}.tsx`, `mobile/src/app/{welcome,search,plan}.tsx`, `mobile/src/screens/{home,search}/**`, `mobile/src/services/locationService.ts`, `mobile/src/components/map/**`, `mobile/src/stores/{location,journey,map}Store.ts`, `mobile/test/setup.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `mobile/package.json`; `mobile/app.config.ts`; `mobile/jest.config.js`; `mobile/src/app/_layout.tsx`; `mobile/src/app/(map)/results.tsx`; Settings files for the "Add commute" and "Station data" rows
 - **Human steps:** No
 
 ## Purpose / Big Picture

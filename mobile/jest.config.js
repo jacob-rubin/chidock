@@ -4,7 +4,9 @@ module.exports = {
   setupFiles: ['<rootDir>/test/setup.ts'],
   setupFilesAfterEnv: ['<rootDir>/test/matchers.ts'],
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/$1',
+    '^@/app.config$': '<rootDir>/app.config.ts',
+    '^@/test/(.*)$': '<rootDir>/test/$1',
+    '^@/(.*)$': '<rootDir>/src/$1',
     '^@chidock/shared/mobile$': '<rootDir>/../packages/shared/src/mobile.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },

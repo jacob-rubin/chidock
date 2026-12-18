@@ -4,7 +4,7 @@ import type { ExpoConfig } from 'expo/config';
 
 type BuildEnv = Record<string, string | undefined>;
 
-// Mirrors AppEnv in lib/config/env.ts; kept separate because this file imports node built-ins and must stay out of the app bundle.
+// Mirrors AppEnv in src/config/runtimeConfig.ts; kept separate because this file imports node built-ins and must stay out of the app bundle.
 enum BuildAppEnv {
   Development = 'development',
   Production = 'production',

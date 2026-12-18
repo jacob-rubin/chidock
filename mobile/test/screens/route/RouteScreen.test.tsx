@@ -1,22 +1,16 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
-import { OriginKind, useJourney, type JourneyRequest } from '@/lib/journey/journey';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { resetLocationPermission } from '@/lib/location/permission';
-import { resetCurrentPosition } from '@/lib/location/position';
-import {
-  CameraKind,
-  EMPTY_SCENE,
-  MarkerKind,
-  RouteState,
-  RouteStyle,
-  useMapScene,
-} from '@/components/map/scene';
+import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
+import { useJourney } from '@/stores/journeyStore';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+
+import { CameraKind, MarkerKind, RouteState, RouteStyle } from '@/types/mapTypes';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { RouteScreen } from '@/screens/route/RouteScreen';
-import { useSelectedTrip } from '@/lib/journey/selectedTrip';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
+import { useCommutesStore } from '@/stores/commutesStore';
 import { IconName } from '@/components/ui/Icon';
 import {
   DROPOFF_AT,
@@ -26,14 +20,15 @@ import {
   NAVY_PIER,
   okTrip,
   PICKUP_AT,
-} from '@/test/screens/results/fixtures';
-import { denyLocation, grantLocation } from '@/test/screens/results/location';
+} from '@/test/fixtures/trip';
+import { denyLocation, grantLocation } from '@/test/helpers/location';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   router: { back: jest.fn(), push: jest.fn() },
   Redirect: ({ href }: { href: string }) => {
     mockRedirect(href);
@@ -46,9 +41,7 @@ const plannedAt = new Date('2026-11-26T14:32:00Z');
 async function renderRoute(request: JourneyRequest | null = fromMyLocation()) {
   if (request) {
     useJourney.getState().setRequest(request);
-    useSelectedTrip
-      .getState()
-      .select({ request, trip: okTrip(), minBikes: 2, minDocks: 2, plannedAt });
+    useJourney.getState().selectTrip({ trip: okTrip(), minBikes: 2, minDocks: 2, plannedAt });
   }
   return render(
     <>
@@ -61,12 +54,10 @@ async function renderRoute(request: JourneyRequest | null = fromMyLocation()) {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  resetLocationPermission();
-  resetCurrentPosition();
+  useLocationStore.setState(useLocationStore.getInitialState());
   grantLocation(LOOP);
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
-  useSelectedTrip.getState().clear();
   useCommutesStore.setState({ commutes: [] });
 });
 
@@ -155,7 +146,7 @@ test('the star fills once the journey is saved as a commute', async () => {
   await renderRoute();
   expect(screen.getByRole('button', { name: 'Save as commute' })).toBeEnabled();
 
-  await act(async () => useJourney.getState().setRequest({ ...fromMyLocation(), commuteId: 'c9' }));
+  await act(async () => useJourney.getState().associateCommute('c9'));
 
   expect(screen.getByRole('button', { name: 'Saved commute' })).toBeDisabled();
 });

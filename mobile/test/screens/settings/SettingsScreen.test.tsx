@@ -2,9 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import SettingsScreen from '@/app/settings';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/lib/storage/settingsStore';
-import type { Commute } from '@/lib/storage/types';
+import { useCommutesStore } from '@/stores/commutesStore';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
+import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

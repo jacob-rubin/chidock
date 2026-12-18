@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-04
 - **Branch:** `codex/fe-05-results-and-route`
-- **Owns:** `app/routes/(map)/results.tsx` (replacing FE-04's placeholder), `app/routes/(map)/route.tsx`, `app/routes/save-commute.tsx`, `app/src/results/**`, `app/src/route/**`, `app/src/handoff/**`, and tests under `app/test/{results,route,handoff}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/routes/_layout.tsx` (register the `save-commute` sheet); create a placeholder `app/routes/(map)/trip.tsx` that FE-06 replaces
+- **Owns:** `mobile/src/app/(map)/{results,route}.tsx`, `mobile/src/app/save-commute.tsx`, `mobile/src/screens/{results,route}/**`, `mobile/src/services/appleMapsService.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `mobile/src/app/_layout.tsx`; `mobile/src/app/(map)/trip.tsx`
 - **Human steps:** No
 
 ## Purpose / Big Picture

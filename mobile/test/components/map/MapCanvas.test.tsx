@@ -1,17 +1,11 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { resetLocationPermission } from '@/lib/location/permission';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+
 import { MapCanvas } from '@/components/map/MapCanvas';
-import {
-  CameraKind,
-  EMPTY_SCENE,
-  MarkerKind,
-  MarkerTone,
-  RouteState,
-  RouteStyle,
-  useMapScene,
-} from '@/components/map/scene';
+import { CameraKind, MarkerKind, MarkerTone, RouteState, RouteStyle } from '@/types/mapTypes';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 
 interface MockMap {
   animateToRegion: jest.Mock;
@@ -25,7 +19,7 @@ const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
 beforeEach(() => {
   jest.clearAllMocks();
-  resetLocationPermission();
+  useLocationStore.setState(useLocationStore.getInitialState());
   useMapScene.setState(EMPTY_SCENE);
 });
 

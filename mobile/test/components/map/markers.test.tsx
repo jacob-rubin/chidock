@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react-native';
 import { CommuteOriginMarker } from '@/components/map/CommuteOriginMarker';
 import { DestinationMarker } from '@/components/map/DestinationMarker';
 import { LegTimeLabel } from '@/components/map/LegTimeLabel';
-import { MarkerTone } from '@/components/map/scene';
+import { MarkerTone } from '@/types/mapTypes';
 import { StationCountMarker } from '@/components/map/StationCountMarker';
 import { StationPinMarker } from '@/components/map/StationPinMarker';
-import { colors } from '@/lib/theme/colors';
+import { colors } from '@/theme/colors';
 import { IconName } from '@/components/ui/Icon';
 
 describe('StationCountMarker', () => {

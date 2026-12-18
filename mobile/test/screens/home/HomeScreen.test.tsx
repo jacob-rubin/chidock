@@ -1,27 +1,23 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useApi } from '@/lib/api/ApiProvider';
-import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
-import { useSnapshotAge } from '@/lib/api/snapshotStatus';
-import type { Station } from '@/lib/api/types';
+import { useApi } from '@/hooks/useApi';
+import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
+import { useSnapshotAge } from '@/hooks/useSnapshotAge';
+import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { OriginKind, useJourney } from '@/lib/journey/journey';
-import { resetLocationPermission } from '@/lib/location/permission';
-import { resetCurrentPosition } from '@/lib/location/position';
-import {
-  CameraKind,
-  EMPTY_SCENE,
-  MarkerKind,
-  MarkerTone,
-  useMapScene,
-} from '@/components/map/scene';
-import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import { DEFAULT_SETTINGS, useSettings } from '@/lib/storage/settingsStore';
-import type { Commute } from '@/lib/storage/types';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+import { OriginKind } from '@/types/journeyTypes';
+import { useJourney } from '@/stores/journeyStore';
+
+import { CameraKind, MarkerKind, MarkerTone } from '@/types/mapTypes';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { useCommutesStore } from '@/stores/commutesStore';
+import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
+import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -30,8 +26,8 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useIsFocused: jest.fn(() => true),
 }));
-jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
-jest.mock('@/lib/api/snapshotStatus', () => ({ useSnapshotAge: jest.fn() }));
+jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
+jest.mock('@/hooks/useSnapshotAge', () => ({ useSnapshotAge: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
@@ -106,8 +102,7 @@ beforeEach(() => {
   nearbyStations.mockResolvedValue({ stations, snapshot });
   jest.mocked(useApi).mockReturnValue({ nearbyStations } as unknown as ReturnType<typeof useApi>);
   jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 43, stale: false });
-  resetLocationPermission();
-  resetCurrentPosition();
+  useLocationStore.setState(useLocationStore.getInitialState());
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);

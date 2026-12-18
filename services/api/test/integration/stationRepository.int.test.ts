@@ -216,6 +216,16 @@ describe('PostgresStationRepository', () => {
     });
   });
 
+  it('reads the same station fields by ID as from a nearby search', async () => {
+    await load(testSnapshot());
+    await repository.read(async (reader) => {
+      const query = { point: LOOP, mode: StationMode.Pickup, min: 1, limit: 1, now: FIXTURE_NOW };
+      const [nearest] = await reader.nearby(query);
+      expect(nearest).toBeDefined();
+      expect(await reader.byId(nearest!.station.id)).toEqual(nearest!.station);
+    });
+  });
+
   it('returns the low-availability candidate even when a qualifying station is near', async () => {
     await load(testSnapshot());
     const query = { point: LOOP, mode: StationMode.Dropoff, min: 2, now: FIXTURE_NOW };

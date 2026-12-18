@@ -62,9 +62,10 @@ interface StationRow {
 
 const STATION_COLUMNS = `
   station_id, name, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
-  capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported,
-  ST_Distance(location, ST_MakePoint($1, $2)::geography) AS meters
+  capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported
 `;
+
+const DISTANCE_COLUMN = 'ST_Distance(location, ST_MakePoint($1, $2)::geography) AS meters';
 
 const MODE_COLUMNS = {
   [StationMode.Pickup]: { open: 'is_renting', count: 'bikes' },
@@ -138,7 +139,7 @@ export class PostgresStationRepository implements StationRepository {
       const columns = MODE_COLUMNS[query.mode];
       const result = await runQuery<NearbyRow>(
         client,
-        `SELECT ${STATION_COLUMNS} FROM snapshots
+        `SELECT ${STATION_COLUMNS}, ${DISTANCE_COLUMN} FROM snapshots
          WHERE fetched_at = $3 AND ${columns.open} AND ${columns.count} >= $4
            AND last_reported >= $5
          ORDER BY meters, station_id COLLATE "C"
@@ -155,7 +156,7 @@ export class PostgresStationRepository implements StationRepository {
         const columns = MODE_COLUMNS[query.mode];
         const fallback = await runQuery<NearbyRow>(
           client,
-          `SELECT ${STATION_COLUMNS} FROM snapshots
+          `SELECT ${STATION_COLUMNS}, ${DISTANCE_COLUMN} FROM snapshots
            WHERE fetched_at = $3 AND ${columns.open} AND ${columns.count} >= 1
              AND last_reported >= $4
              AND ST_DWithin(location, ST_MakePoint($1, $2)::geography, $5)
@@ -186,10 +187,7 @@ export class PostgresStationRepository implements StationRepository {
       async byId(id) {
         const result = await runQuery<StationRow>(
           client,
-          `SELECT station_id, name, ST_Y(location::geometry) AS lat,
-             ST_X(location::geometry) AS lng, capacity, bikes, ebikes, docks,
-             is_renting, is_returning, last_reported
-           FROM snapshots WHERE station_id = $1 AND fetched_at = $2`,
+          `SELECT ${STATION_COLUMNS} FROM snapshots WHERE station_id = $1 AND fetched_at = $2`,
           [id, fetchedAt],
         );
         return result.rows[0] ? toStation(result.rows[0]) : null;

@@ -11,10 +11,10 @@ export default tseslint.config(
       '**/node_modules/**',
       'terraform/**',
       'docs/**',
-      'app/ios/**',
-      'app/.expo/**',
-      'app/expo-env.d.ts',
-      'app/lib/api/schema.d.ts',
+      'mobile/ios/**',
+      'mobile/.expo/**',
+      'mobile/expo-env.d.ts',
+      'mobile/lib/api/schema.d.ts',
     ],
   },
   js.configs.recommended,
@@ -33,14 +33,18 @@ export default tseslint.config(
     },
   },
   {
-    files: ['app/**/*.{ts,tsx}'],
+    files: ['mobile/**/*.{ts,tsx}'],
     plugins: {
       'react-hooks': reactHooks,
     },
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['app/test/setup.ts', 'app/test/matchers.ts', 'app/test/compile-nativewind.cjs'],
+    files: [
+      'mobile/test/setup.ts',
+      'mobile/test/matchers.ts',
+      'mobile/test/compile-nativewind.cjs',
+    ],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {
@@ -56,7 +60,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['app/*.js'],
+    files: ['mobile/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {

@@ -1,0 +1,120 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import SettingsScreen from '@/app/settings';
+import { useCommutesStore } from '@/lib/storage/commutesStore';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/lib/storage/settingsStore';
+import type { Commute } from '@/lib/storage/types';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+
+const LOOP = { lat: 41.8781, lng: -87.6298 };
+const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
+
+const homeToWork: Commute = {
+  id: 'c1',
+  name: 'Home → Work',
+  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
+  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
+  createdAt: '2026-11-27T12:00:00.000Z',
+};
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await AsyncStorage.clear();
+  useSettings.setState(DEFAULT_SETTINGS);
+  useCommutesStore.setState({ commutes: [] });
+});
+
+test('shows the title, both minimums, and the design copy', async () => {
+  useSettings.setState({ minBikes: 4, minDocks: 7 });
+  await render(<SettingsScreen />);
+
+  expect(screen.getByText('Settings')).toBeOnTheScreen();
+  expect(screen.getByText('Station selection')).toBeOnTheScreen();
+  expect(screen.getByText('Minimum bikes at pickup')).toBeOnTheScreen();
+  expect(screen.getByText('Minimum open docks at dropoff')).toBeOnTheScreen();
+  expect(screen.getByText('4')).toBeOnTheScreen();
+  expect(screen.getByText('7')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toHaveAccessibilityValue({
+    now: 4,
+    text: '4',
+  });
+  expect(screen.getByRole('button', { name: 'Decrease minimum docks' })).toHaveAccessibilityValue({
+    now: 7,
+    text: '7',
+  });
+  expect(
+    screen.getByText(
+      "Counts classic bikes and e-bikes. Stations that aren't renting or returning, or haven't reported in 60 minutes, are always skipped.",
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('Saved commutes')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "Saved on this iPhone only. Pickup is always chosen near the commute's start.",
+    ),
+  ).toBeOnTheScreen();
+});
+
+test('"+" raises minimum bikes to 3 and persists it', async () => {
+  await render(<SettingsScreen />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Increase minimum bikes' }));
+
+  expect(useSettings.getState().minBikes).toBe(3);
+  expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toHaveAccessibilityValue({
+    now: 3,
+  });
+  const stored = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? 'null');
+  expect(stored.state.minBikes).toBe(3);
+});
+
+test('"−" lowers minimum docks and is disabled at 1', async () => {
+  await render(<SettingsScreen />);
+  const decrease = screen.getByRole('button', { name: 'Decrease minimum docks' });
+
+  expect(decrease).toBeEnabled();
+  await fireEvent.press(decrease);
+  expect(useSettings.getState().minDocks).toBe(1);
+  expect(screen.getByRole('button', { name: 'Decrease minimum docks' })).toBeDisabled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Decrease minimum docks' }));
+  expect(useSettings.getState().minDocks).toBe(1);
+});
+
+test('"+" is disabled at 20', async () => {
+  useSettings.setState({ minBikes: 20 });
+  await render(<SettingsScreen />);
+
+  expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Decrease minimum bikes' })).toBeEnabled();
+});
+
+test('lists saved commutes with their subtitle and opens one on press', async () => {
+  useCommutesStore.setState({ commutes: [homeToWork] });
+  await render(<SettingsScreen />);
+
+  expect(screen.getByText('Home → Work')).toBeOnTheScreen();
+  expect(screen.getByText('West Loop to River North')).toBeOnTheScreen();
+  expect(screen.queryByText('No saved commutes yet')).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/commute/[id]', params: { id: 'c1' } });
+});
+
+test('shows an empty row with no saved commutes', async () => {
+  await render(<SettingsScreen />);
+
+  expect(screen.getByText('No saved commutes yet')).toBeOnTheScreen();
+});
+
+test('Done closes the sheet', async () => {
+  await render(<SettingsScreen />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+});

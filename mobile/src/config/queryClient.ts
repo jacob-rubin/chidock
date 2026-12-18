@@ -1,6 +1,5 @@
-import { focusManager, QueryClient } from '@tanstack/react-query';
-import { AppState } from 'react-native';
-import { ApiFailure, ApiFailureKind, isRetryable } from './errors';
+import { QueryClient } from '@tanstack/react-query';
+import { ApiFailure, ApiFailureKind, isRetryable } from '@/services/api/errors';
 
 const MAX_RETRIES = 2;
 const STALE_TIME_MS = 30_000;
@@ -25,12 +24,4 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
-}
-
-/** Lets TanStack Query refetch stale queries when the app returns to the foreground. */
-export function watchAppFocus(): () => void {
-  const subscription = AppState.addEventListener('change', (status) => {
-    focusManager.setFocused(status === 'active');
-  });
-  return () => subscription.remove();
 }

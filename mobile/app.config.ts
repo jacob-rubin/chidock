@@ -107,6 +107,7 @@ export function createAppConfig(
     },
     plugins: [
       'expo-router',
+      'expo-status-bar',
       [
         'expo-splash-screen',
         { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },

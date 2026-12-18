@@ -2,40 +2,33 @@ import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { newCommute } from '@/utils/commutes/newCommute';
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
-import { useCurrentPosition } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SheetBackground } from '@/components/ui/SheetBackground';
-import { savedPlaces } from '@/utils/commutes/savedPlaces';
 import { validateName } from '@/utils/commutes/commuteName';
-import { addCommute, CommuteStoreError, useCommutes } from '@/stores/commutesStore';
+import { addCommute, CommuteStoreError } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { EndpointFields, PlanField } from '@/components/search/EndpointFields';
+import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
-import { MIN_QUERY_LENGTH } from '@/utils/search/searchLogic';
 import { PlaceResults } from '@/components/search/PlaceResults';
-import { PlanPurpose } from '@/types/planPurpose';
+import { PlanField, PlanPurpose } from '@/types/planTypes';
 import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
 import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
+import { usePlaceSuggestions } from '@/hooks/usePlaceSuggestions';
 
 const purposeCopy: Record<PlanPurpose, { title: string; savedTitle: string }> = {
   [PlanPurpose.Ride]: { title: 'Plan a ride', savedTitle: 'Start from a saved place' },
   [PlanPurpose.Commute]: { title: 'Add commute', savedTitle: 'Saved places' },
 };
-
-const DEBOUNCE_MS = 300;
 
 interface FieldState {
   text: string;
@@ -54,8 +47,6 @@ export function PlanScreen() {
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
   const { title, savedTitle } = purposeCopy[purpose];
   const { status, request } = useLocationPermission();
-  const position = useCurrentPosition();
-  const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
@@ -66,10 +57,8 @@ export function PlanScreen() {
   const [name, setName] = useState('');
   const [limitReached, setLimitReached] = useState(false);
 
-  const searching = focused && !fields[focused].endpoint ? fields[focused].text.trim() : '';
-  const query = useDebouncedValue(searching, DEBOUNCE_MS);
-  const places = usePlaceSearch(query, position ?? LOOP);
-  const saved = useMemo(() => savedPlaces(commutes), [commutes]);
+  const searching = focused && !fields[focused].endpoint ? fields[focused].text : '';
+  const { places, position, saved } = usePlaceSuggestions(searching);
 
   const locationOff =
     purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
@@ -140,7 +129,7 @@ export function PlanScreen() {
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        {focused && query.length >= MIN_QUERY_LENGTH ? (
+        {focused && places ? (
           <PlaceResults
             places={places}
             from={position}

@@ -19,7 +19,38 @@ test('allows a component to import a utility', () => {
   expect(result.status).toBe(0);
 });
 
+test('allows a store to import a service', () => {
+  const result = lint("import '@/services/locationService';\n", 'mobile/src/stores/sample.ts');
+  expect(result.status).toBe(0);
+});
+
+test('allows the storage adapter to use Zustand persistence types', () => {
+  const result = lint(
+    "import type { PersistStorage } from 'zustand/middleware'; export type Storage = PersistStorage<string>;",
+    'mobile/src/services/storage/sample.ts',
+  );
+  expect(result.status).toBe(0);
+});
+
 test.each([
+  ['a store importing a hook', "import '@/hooks/useSnapshotAge';\n", 'mobile/src/stores/sample.ts'],
+  ['a service importing navigation', "import 'expo-router';\n", 'mobile/src/services/example.ts'],
+  [
+    'an API service importing a store',
+    "import '@/stores/snapshotStore';\n",
+    'mobile/src/services/api/sample.ts',
+  ],
+  ['a service creating Zustand state', "import 'zustand';\n", 'mobile/src/services/api/sample.ts'],
+  [
+    'a utility importing a store through a relative path',
+    "import '../../stores/journeyStore';\n",
+    'mobile/src/utils/map/sample.ts',
+  ],
+  [
+    'deeply nested source importing a test',
+    "import '../../../../test/fixtures/trip';\n",
+    'mobile/src/services/api/nested/sample.ts',
+  ],
   [
     'a component importing a screen through a nested relative path',
     "import '../../screens/home/HomeScreen';\n",

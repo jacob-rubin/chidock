@@ -2,15 +2,10 @@ import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import {
-  endLabels,
-  labelsFromName,
-  type CommuteNameError,
-  validateName,
-} from '@/utils/commutes/commuteName';
+import { endLabels, labelsFromName, validateName } from '@/utils/commutes/commuteName';
 import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
-import type { Commute, NewCommute } from '@/types/commuteTypes';
+import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
 
 export const COMMUTES_KEY = 'chidock.commutes.v1';
 

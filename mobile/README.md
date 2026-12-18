@@ -6,7 +6,9 @@ The app is an Expo development build (`@chidock/mobile`), not an Expo Go app. Th
 
 Application code lives in `src/`. Expo Router routes in `src/app/` only re-export screens from `src/screens/`; visual pieces live in `src/components/`. Queries, map scenes and complex screen coordination live in `src/hooks/`. Zustand stores, external services, pure utilities, shared types and constants have separate top-level folders. Tests mirror this layout under `test/`.
 
-Use `@/` imports from `src/`. Components and hooks cannot import screens or routes; stores, services and utilities cannot import UI or navigation; application source cannot import tests. See [the mobile agent guide](../docs/agents/MOBILE.md) for the complete conventions and examples.
+For station freshness, start at `src/hooks/useSnapshotAge.ts`. Home, Results and Settings share one timer. `ApiProvider` connects successful API responses to `src/stores/snapshotStore.ts`, which tracks the newest snapshot metadata and timing. TanStack Query caches the responses using defaults in `src/config/queryClient.ts`.
+
+Use `@/` imports from `src/`. Components and hooks cannot import screens or routes. Stores, services and utilities cannot import UI, navigation or app hooks. Services and utilities cannot import stores. Application source cannot import tests. See [the mobile agent guide](../docs/agents/MOBILE.md) for the complete conventions and examples.
 
 ## One-time Mac setup
 

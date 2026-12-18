@@ -8,6 +8,7 @@ import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import { useSnapshotAge } from '@/hooks/useSnapshotAge';
 import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
+import { denyLocation, grantLocation } from '@/test/helpers/location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
@@ -60,32 +61,6 @@ const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, 
 const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
 const nearbyStations = jest.fn();
 let client: QueryClient;
-
-function grantLocation(at: typeof LOOP | null) {
-  jest
-    .mocked(Location.getForegroundPermissionsAsync)
-    .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(
-    at && {
-      coords: {
-        latitude: at.lat,
-        longitude: at.lng,
-        altitude: null,
-        accuracy: 10,
-        altitudeAccuracy: null,
-        heading: null,
-        speed: null,
-      },
-      timestamp: 0,
-    },
-  );
-}
-
-function denyLocation() {
-  jest
-    .mocked(Location.getForegroundPermissionsAsync)
-    .mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
-}
 
 async function renderHome() {
   return render(

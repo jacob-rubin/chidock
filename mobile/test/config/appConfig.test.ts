@@ -27,6 +27,10 @@ describe('Expo app config', () => {
     expect(config.plugins ?? []).toContain('expo-router');
   });
 
+  test('registers the Expo status bar plugin', () => {
+    expect(config.plugins ?? []).toContain('expo-status-bar');
+  });
+
   test('registers the React Native Firebase config plugins', () => {
     expect(config.plugins ?? []).toEqual(
       expect.arrayContaining(['@react-native-firebase/app', '@react-native-firebase/app-check']),

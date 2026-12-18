@@ -2,7 +2,6 @@ import type { LatLng } from '@chidock/shared/mobile';
 import createClient from 'openapi-fetch';
 import { AppCheckTokenError, RequestTimeoutError, toApiFailure } from './errors';
 import type { paths } from './schema';
-import { recordSnapshot } from './snapshotStatus';
 import type { Place, SnapshotMeta, Station, StationMode, Trip } from './types';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -11,6 +10,7 @@ const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
 export interface ApiClientDeps {
   baseUrl: string;
   getAppCheckToken: () => Promise<string>;
+  onSnapshot: (meta: SnapshotMeta, receivedAt: Date) => void;
   fetch?: typeof fetch;
   timeoutMs?: number;
   now?: () => Date;
@@ -53,6 +53,7 @@ function latLngParam({ lat, lng }: LatLng): string {
 export function createApiClient({
   baseUrl,
   getAppCheckToken,
+  onSnapshot,
   fetch: fetchImpl,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = () => new Date(),
@@ -93,7 +94,7 @@ export function createApiClient({
   }
 
   function withSnapshot<T extends { snapshot: SnapshotMeta }>(data: T): T {
-    recordSnapshot(data.snapshot, now());
+    onSnapshot(data.snapshot, now());
     return data;
   }
 

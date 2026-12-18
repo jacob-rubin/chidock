@@ -1,5 +1,5 @@
 import { haversineMeters, NEAR_RADIUS_METERS, type LatLng } from '@chidock/shared/mobile';
-import type { SnapshotAge } from '@/services/api/snapshotStatus';
+import type { SnapshotAge } from '@/types/snapshotTypes';
 import type { Station } from '@/services/api/types';
 import { formatAge } from '@/utils/format';
 import { MarkerTone } from '@/types/mapTypes';

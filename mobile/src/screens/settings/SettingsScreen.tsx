@@ -1,7 +1,7 @@
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { ScrollView } from 'react-native';
-import { PlanPurpose } from '@/types/planPurpose';
+import { PlanPurpose } from '@/types/planTypes';
 import { AddCommuteRow } from '@/components/settings/AddCommuteRow';
 import {
   COMMUTE_ROW_TEXT_INSET,

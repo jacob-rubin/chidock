@@ -1,5 +1,16 @@
 import type { LatLng } from '@chidock/shared/mobile';
 
+export enum CommuteNameError {
+  Empty = 'empty',
+  TooLong = 'too_long',
+}
+
+export enum CommuteIcon {
+  Home = 'home',
+  Work = 'work',
+  Place = 'place',
+}
+
 export interface SavedPlace extends LatLng {
   label: string;
   detail: string | null;

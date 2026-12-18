@@ -1,14 +1,12 @@
 import {
   commuteIcon,
-  CommuteIcon,
-  CommuteNameError,
   commuteSubtitle,
   endLabels,
   labelsFromName,
   validateName,
 } from '@/utils/commutes/commuteName';
 import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
-import type { SavedPlace } from '@/types/commuteTypes';
+import { CommuteIcon, CommuteNameError, type SavedPlace } from '@/types/commuteTypes';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };

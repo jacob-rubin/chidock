@@ -1,16 +1,5 @@
 import { MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
-import type { Commute, NewCommute } from '@/types/commuteTypes';
-
-export enum CommuteNameError {
-  Empty = 'empty',
-  TooLong = 'too_long',
-}
-
-export enum CommuteIcon {
-  Home = 'home',
-  Work = 'work',
-  Place = 'place',
-}
+import { CommuteIcon, CommuteNameError, type Commute, type NewCommute } from '@/types/commuteTypes';
 
 interface EndLabels {
   origin: string;

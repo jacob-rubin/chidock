@@ -1,11 +1,7 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
-
-export enum PlanField {
-  From = 'from',
-  To = 'to',
-}
+import { PlanField } from '@/types/planTypes';
 
 const fieldStyles: Record<
   PlanField,

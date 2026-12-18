@@ -1,6 +1,6 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import type { EdgePadding } from 'react-native-maps';
-import type { CommuteIcon } from '@/utils/commutes/commuteName';
+import type { CommuteIcon } from '@/types/commuteTypes';
 
 export enum MarkerKind {
   NearbyStation = 'nearby_station',

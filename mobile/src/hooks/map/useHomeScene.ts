@@ -1,8 +1,7 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import { useMemo, useState } from 'react';
 import type { Station } from '@/services/api/types';
-import { LOOP } from '@/constants/mapCenter';
-import { DEFAULT_SPAN_METERS } from '@/constants/mapCenter';
+import { DEFAULT_SPAN_METERS, LOOP } from '@/constants/mapCenter';
 import {
   CameraKind,
   MarkerKind,

@@ -2,7 +2,7 @@
 
 - **Depends on:** FE-00
 - **Branch:** `codex/fe-01-api-client-and-app-check`
-- **Owns:** `mobile/src/services/{api,app-check}/**`, `mobile/src/config/**`, `mobile/src/components/{providers,ui}/**`, `mobile/firebase/**`, `mobile/.env.example`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **Owns:** `mobile/src/services/{api,app-check}/**`, `mobile/src/config/**`, `mobile/src/stores/snapshotStore.ts`, `mobile/src/hooks/{useApi,useSnapshotAge}.ts`, `mobile/src/types/snapshotTypes.ts`, `mobile/src/utils/stations/snapshotAge.ts`, `mobile/src/components/{providers,ui}/**`, `mobile/firebase/**`, `mobile/.env.example`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
 - **May also edit:** `mobile/package.json` (dependencies and an `api:types` script); `mobile/app.config.ts`; `mobile/src/app/_layout.tsx`; `.gitignore`, `.prettierignore`, and `eslint.config.js`
 - **Human steps:** Yes. A person downloads the dev Firebase config file and registers an App Check debug token for the simulator.
 

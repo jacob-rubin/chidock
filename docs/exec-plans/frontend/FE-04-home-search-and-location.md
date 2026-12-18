@@ -2,7 +2,7 @@
 
 - **Depends on:** FE-01, FE-03
 - **Branch:** `codex/fe-04-home-search-and-location`
-- **Owns:** `mobile/src/app/(map)/{_layout,index}.tsx`, `mobile/src/app/{welcome,search,plan}.tsx`, `mobile/src/screens/{home,search}/**`, `mobile/src/services/locationService.ts`, `mobile/src/components/map/**`, `mobile/src/stores/{location,journey,map}Store.ts`, `mobile/test/setup.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **Owns:** `mobile/src/app/(map)/{_layout,index}.tsx`, `mobile/src/app/{welcome,search,plan}.tsx`, `mobile/src/screens/{home,search}/**`, `mobile/src/hooks/screens/useHomeScreen.ts`, `mobile/src/hooks/usePlaceSuggestions.ts`, `mobile/src/services/locationService.ts`, `mobile/src/components/map/**`, `mobile/src/stores/{location,journey,map}Store.ts`, `mobile/test/setup.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
 - **May also edit:** `mobile/package.json`; `mobile/app.config.ts`; `mobile/jest.config.js`; `mobile/src/app/_layout.tsx`; `mobile/src/app/(map)/results.tsx`; Settings files for the "Add commute" and "Station data" rows
 - **Human steps:** No
 

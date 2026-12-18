@@ -1,9 +1,8 @@
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import { createApiClient } from '@/services/api/client';
-import { recordSnapshot } from '@/services/api/snapshotStatus';
 import { StationMode, type SnapshotMeta, type Station } from '@/services/api/types';
 
-jest.mock('@/services/api/snapshotStatus', () => ({ recordSnapshot: jest.fn() }));
+const recordSnapshot = jest.fn();
 
 const BASE_URL = 'https://api.example.test';
 const NOW = new Date('2026-11-27T12:00:00Z');
@@ -46,6 +45,7 @@ function setup(respond: (request: Request) => Promise<Response> | Response) {
     getAppCheckToken,
     fetch: fetch as unknown as typeof globalThis.fetch,
     now: () => NOW,
+    onSnapshot: recordSnapshot,
   });
   return { api, requests, fetch, getAppCheckToken };
 }
@@ -67,7 +67,7 @@ async function failureOf(promise: Promise<unknown>): Promise<ApiFailure> {
 }
 
 beforeEach(() => {
-  jest.mocked(recordSnapshot).mockClear();
+  recordSnapshot.mockClear();
 });
 
 describe('requests', () => {

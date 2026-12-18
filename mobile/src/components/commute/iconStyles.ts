@@ -1,4 +1,4 @@
-import { CommuteIcon } from '@/utils/commutes/commuteName';
+import { CommuteIcon } from '@/types/commuteTypes';
 import { IconName } from '@/components/ui/Icon';
 
 export const commuteIconStyles: Record<CommuteIcon, { icon: IconName; backgroundClass: string }> = {

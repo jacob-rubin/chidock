@@ -8,6 +8,7 @@ import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import type { Place } from '@/services/api/types';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
+import { grantLocation } from '@/test/helpers/location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { SearchScreen } from '@/screens/search/SearchScreen';
@@ -65,21 +66,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   searchPlaces.mockResolvedValue([unionStation, unionPark]);
   jest.mocked(useApi).mockReturnValue({ searchPlaces } as unknown as ReturnType<typeof useApi>);
-  jest
-    .mocked(Location.getForegroundPermissionsAsync)
-    .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue({
-    coords: {
-      latitude: LOOP.lat,
-      longitude: LOOP.lng,
-      altitude: null,
-      accuracy: 10,
-      altitudeAccuracy: null,
-      heading: null,
-      speed: null,
-    },
-    timestamp: 0,
-  });
+  grantLocation(LOOP);
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
   useCommutesStore.setState({ commutes: [homeToWork] });

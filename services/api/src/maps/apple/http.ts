@@ -6,7 +6,6 @@ export const APPLE_MAPS_BASE_URL = 'https://maps-api.apple.com';
 export const DEFAULT_TIMEOUT_MS = 5000;
 
 export interface AppleRequest {
-  fetchImpl: typeof fetch;
   path: string;
   params?: Record<string, string>;
   bearer: string;
@@ -17,7 +16,6 @@ export interface AppleRequest {
 
 /** Network failures and timeouts become MapsUpstreamError without the URL or the cause. */
 export async function appleGet({
-  fetchImpl,
   path,
   params,
   bearer,
@@ -27,7 +25,7 @@ export async function appleGet({
   const url = new URL(path, APPLE_MAPS_BASE_URL);
   for (const [name, value] of Object.entries(params ?? {})) url.searchParams.set(name, value);
   try {
-    return await fetchImpl(url, {
+    return await fetch(url, {
       method: 'GET',
       headers: { authorization: `Bearer ${bearer}` },
       signal: AbortSignal.timeout(timeoutMs),

@@ -10,14 +10,15 @@ const TOKEN = 'TOKEN-SENTINEL-1234';
 type Handler = (url: URL, init: RequestInit) => Promise<Response>;
 
 function client(handler: Handler) {
-  const fetch = vi.fn((input: string | URL | Request, init?: RequestInit) =>
+  const fetchMock = vi.fn((input: string | URL | Request, init?: RequestInit) =>
     handler(new URL(String(input)), init ?? {}),
   );
+  vi.stubGlobal('fetch', fetchMock);
   const appCheckToken = vi.fn(async () => TOKEN);
   return {
-    fetch,
+    fetch: fetchMock,
     appCheckToken,
-    api: createApiClient({ baseUrl: BASE_URL, fetch, appCheckToken }),
+    api: createApiClient({ baseUrl: BASE_URL, appCheckToken }),
   };
 }
 

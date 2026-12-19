@@ -23,7 +23,6 @@ export interface AccessTokenSource {
 export interface AppleMapsProviderOptions {
   tokens: AccessTokenSource;
   log: FastifyBaseLogger;
-  fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
 
@@ -68,11 +67,9 @@ const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 /** Apple Maps Server API client. Docs: https://developer.apple.com/documentation/applemapsserverapi */
 export class AppleMapsProvider implements MapsProvider {
   readonly name = MapsProviderKind.Apple;
-  private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
   constructor(private readonly options: AppleMapsProviderOptions) {
-    this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
@@ -118,7 +115,6 @@ export class AppleMapsProvider implements MapsProvider {
     const { tokens } = this.options;
     const send = async () =>
       appleGet({
-        fetchImpl: this.fetchImpl,
         path,
         params,
         bearer: await tokens.getAccessToken(),

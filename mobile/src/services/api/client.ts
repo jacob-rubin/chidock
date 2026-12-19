@@ -11,7 +11,6 @@ export interface ApiClientDeps {
   baseUrl: string;
   getAppCheckToken: () => Promise<string>;
   onSnapshot: (meta: SnapshotMeta, receivedAt: Date) => void;
-  fetch?: typeof fetch;
   timeoutMs?: number;
   now?: () => Date;
 }
@@ -54,14 +53,10 @@ export function createApiClient({
   baseUrl,
   getAppCheckToken,
   onSnapshot,
-  fetch: fetchImpl,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = () => new Date(),
 }: ApiClientDeps): ApiClient {
-  const http = createClient<paths>({
-    baseUrl,
-    fetch: (request) => (fetchImpl ?? globalThis.fetch)(request),
-  });
+  const http = createClient<paths>({ baseUrl });
 
   async function send<T>(call: (init: SendInit) => Promise<RawResult<T>>): Promise<T> {
     let token: string;

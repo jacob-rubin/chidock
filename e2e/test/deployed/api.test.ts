@@ -25,7 +25,6 @@ beforeAll(() => {
   config = loadDeployedConfig(process.env);
   api = createApiClient({
     baseUrl: config.apiUrl,
-    fetch,
     appCheckToken: createAppCheckTokenProvider(config.appCheck),
   });
 });

@@ -22,7 +22,6 @@ export interface ApiClient {
 
 export interface ApiClientOptions {
   baseUrl: URL;
-  fetch: typeof fetch;
   appCheckToken: () => Promise<string>;
 }
 
@@ -31,7 +30,7 @@ function isTimeout(error: unknown): boolean {
 }
 
 /** Errors carry only a static code: fetch errors can include the URL, query, or headers. */
-export function createApiClient({ baseUrl, fetch, appCheckToken }: ApiClientOptions): ApiClient {
+export function createApiClient({ baseUrl, appCheckToken }: ApiClientOptions): ApiClient {
   return {
     async get(path, { query = {}, appCheck = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
       const url = new URL(path, baseUrl);

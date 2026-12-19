@@ -13,22 +13,22 @@ async function setup(expiresInSeconds = 1800) {
   const { privatePem } = await testKeys();
   let clock = START;
   let issued = 0;
-  const fetchImpl = vi.fn((_url: string | URL | Request, _init?: RequestInit) => {
+  const fetchMock = vi.fn((_url: string | URL | Request, _init?: RequestInit) => {
     issued += 1;
     return Promise.resolve(jsonResponse({ accessToken: `access-${issued}`, expiresInSeconds }));
   });
+  vi.stubGlobal('fetch', fetchMock);
   const loadPrivateKey = vi.fn(() => Promise.resolve(privatePem));
   const tokens = new AppleTokenManager({
     teamId: TEAM_ID,
     keyId: KEY_ID,
     loadPrivateKey,
-    fetchImpl: fetchImpl as unknown as typeof fetch,
     now: () => clock,
   });
   const advance = (seconds: number) => {
     clock = new Date(clock.getTime() + seconds * 1000);
   };
-  return { tokens, fetchImpl, loadPrivateKey, advance };
+  return { tokens, fetchMock, loadPrivateKey, advance };
 }
 
 function bearer(init: RequestInit | undefined): string {
@@ -39,10 +39,10 @@ function bearer(init: RequestInit | undefined): string {
 
 describe('AppleTokenManager', () => {
   it('exchanges an ES256 JWT signed with the private key at /v1/token', async () => {
-    const { tokens, fetchImpl } = await setup();
+    const { tokens, fetchMock } = await setup();
     expect(await tokens.getAccessToken()).toBe('access-1');
 
-    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe('https://maps-api.apple.com/v1/token');
     expect(init?.method ?? 'GET').toBe('GET');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
@@ -57,41 +57,41 @@ describe('AppleTokenManager', () => {
   });
 
   it('reuses the access token for sequential calls', async () => {
-    const { tokens, fetchImpl } = await setup();
+    const { tokens, fetchMock } = await setup();
     await tokens.getAccessToken();
     expect(await tokens.getAccessToken()).toBe('access-1');
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('shares one in-flight request between concurrent callers', async () => {
-    const { tokens, fetchImpl } = await setup();
+    const { tokens, fetchMock } = await setup();
     const results = await Promise.all([tokens.getAccessToken(), tokens.getAccessToken()]);
     expect(results).toEqual(['access-1', 'access-1']);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes 60 seconds before the token expires', async () => {
-    const { tokens, fetchImpl, loadPrivateKey, advance } = await setup(1800);
+    const { tokens, fetchMock, loadPrivateKey, advance } = await setup(1800);
     await tokens.getAccessToken();
     advance(1739);
     expect(await tokens.getAccessToken()).toBe('access-1');
     advance(1);
     expect(await tokens.getAccessToken()).toBe('access-2');
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(loadPrivateKey).toHaveBeenCalledTimes(1);
   });
 
   it('fetches a new token after invalidate()', async () => {
-    const { tokens, fetchImpl } = await setup();
+    const { tokens, fetchMock } = await setup();
     await tokens.getAccessToken();
     tokens.invalidate();
     expect(await tokens.getAccessToken()).toBe('access-2');
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('throws MapsUpstreamError on a non-2xx response and retries on the next call', async () => {
-    const { tokens, fetchImpl } = await setup();
-    fetchImpl.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, 401));
+    const { tokens, fetchMock } = await setup();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, 401));
     const error = await tokens.getAccessToken().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(MapsUpstreamError);
     expect((error as Error).message).toBe('Apple Maps token request failed (status 401)');
@@ -99,12 +99,12 @@ describe('AppleTokenManager', () => {
   });
 
   it('throws MapsUpstreamError on a network failure or malformed body', async () => {
-    const { tokens, fetchImpl } = await setup();
-    fetchImpl.mockRejectedValueOnce(new TypeError('fetch failed'));
+    const { tokens, fetchMock } = await setup();
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(tokens.getAccessToken()).rejects.toThrow(
       new MapsUpstreamError('Apple Maps token request failed'),
     );
-    fetchImpl.mockResolvedValueOnce(jsonResponse({ token: 'x' }));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ token: 'x' }));
     await expect(tokens.getAccessToken()).rejects.toBeInstanceOf(MapsUpstreamError);
   });
 

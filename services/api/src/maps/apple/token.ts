@@ -18,7 +18,6 @@ export interface AppleTokenManagerOptions {
   teamId: string;
   keyId: string;
   loadPrivateKey: () => Promise<string>;
-  fetchImpl?: typeof fetch;
   now?: () => Date;
   timeoutMs?: number;
 }
@@ -30,7 +29,6 @@ interface CachedToken {
 
 /** Signs a developer JWT with the .p8 key and exchanges it for a Maps access token. */
 export class AppleTokenManager {
-  private readonly fetchImpl: typeof fetch;
   private readonly now: () => Date;
   private readonly timeoutMs: number;
   private cached: CachedToken | undefined;
@@ -38,7 +36,6 @@ export class AppleTokenManager {
   private key: Promise<CryptoKey> | undefined;
 
   constructor(private readonly options: AppleTokenManagerOptions) {
-    this.fetchImpl = options.fetchImpl ?? fetch;
     this.now = options.now ?? (() => new Date());
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
@@ -68,7 +65,6 @@ export class AppleTokenManager {
       .sign(await this.privateKey());
 
     const response = await appleGet({
-      fetchImpl: this.fetchImpl,
       path: '/v1/token',
       bearer: jwt,
       timeoutMs: this.timeoutMs,

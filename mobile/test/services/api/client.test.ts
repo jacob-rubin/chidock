@@ -35,7 +35,8 @@ function json(body: unknown, status = 200): Response {
 
 function setup(respond: (request: Request) => Promise<Response> | Response) {
   const requests: Request[] = [];
-  const fetch = jest.fn(async (request: Request) => {
+  const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const request = input as Request;
     requests.push(request);
     return respond(request);
   });
@@ -43,7 +44,6 @@ function setup(respond: (request: Request) => Promise<Response> | Response) {
   const api = createApiClient({
     baseUrl: BASE_URL,
     getAppCheckToken,
-    fetch: fetch as unknown as typeof globalThis.fetch,
     now: () => NOW,
     onSnapshot: recordSnapshot,
   });
@@ -68,6 +68,10 @@ async function failureOf(promise: Promise<unknown>): Promise<ApiFailure> {
 
 beforeEach(() => {
   recordSnapshot.mockClear();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 describe('requests', () => {

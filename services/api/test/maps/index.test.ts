@@ -28,15 +28,15 @@ describe('createMapsProvider', () => {
       APPLE_MAPS_KEY_ID: 'KEY',
       APPLE_MAPS_KEY_SECRET: 'projects/p/secrets/apple-maps-private-key/versions/latest',
     });
-    const fetchImpl = vi.fn();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
     const createSecretClient = vi.fn();
     const maps = createMapsProvider(config, captureLogger().log, {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
       createSecretClient,
     });
     expect(maps.name).toBe(MapsProviderKind.Apple);
     expect(createSecretClient).not.toHaveBeenCalled();
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('loads the Apple key from the configured secret on first use', async () => {
@@ -47,9 +47,9 @@ describe('createMapsProvider', () => {
       APPLE_MAPS_KEY_ID: 'KEY',
       APPLE_MAPS_KEY_SECRET: 'projects/p/secrets/apple-maps-private-key/versions/latest',
     });
+    vi.stubGlobal('fetch', vi.fn());
     const accessSecretVersion = vi.fn(() => Promise.reject(new Error('PERMISSION_DENIED')));
     const maps = createMapsProvider(config, captureLogger().log, {
-      fetchImpl: vi.fn() as unknown as typeof fetch,
       createSecretClient: () => ({ accessSecretVersion }),
     });
     await expect(maps.search('navy', LOOP)).rejects.toThrow('Apple Maps private key unavailable');

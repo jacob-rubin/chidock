@@ -5,4 +5,4 @@ docs/api
 terraform/**/.terraform
 mobile/ios/
 mobile/.expo/
-mobile/lib/api/schema.d.ts
+mobile/src/services/api/schema.d.ts

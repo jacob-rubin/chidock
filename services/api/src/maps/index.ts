@@ -18,7 +18,6 @@ export {
 } from './types.js';
 
 export interface MapsProviderDeps {
-  fetchImpl?: typeof fetch;
   createSecretClient?: () => SecretAccessClient;
 }
 
@@ -35,8 +34,7 @@ export function createMapsProvider(
     teamId: config.APPLE_MAPS_TEAM_ID,
     keyId: config.APPLE_MAPS_KEY_ID,
     loadPrivateKey: createSecretTextLoader(config.APPLE_MAPS_KEY_SECRET, deps.createSecretClient),
-    fetchImpl: deps.fetchImpl,
   });
-  const apple = new AppleMapsProvider({ tokens, log, fetchImpl: deps.fetchImpl });
+  const apple = new AppleMapsProvider({ tokens, log });
   return withSearchCache(apple, DEFAULT_SEARCH_CACHE);
 }

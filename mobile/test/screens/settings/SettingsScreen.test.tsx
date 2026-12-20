@@ -1,15 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import SettingsScreen from '@/app/settings';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/lib/storage/settingsStore';
-import type { Commute } from '@/lib/storage/types';
+import { api } from '@/services/api/client';
+import { useCommutesStore } from '@/stores/commutesStore';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
+import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn() },
+  useIsFocused: () => true,
+}));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
@@ -22,16 +27,33 @@ const homeToWork: Commute = {
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
+let client: QueryClient;
+
+function renderSettings() {
+  return render(
+    <QueryClientProvider client={client}>
+      <SettingsScreen />
+    </QueryClientProvider>,
+  );
+}
+
 beforeEach(async () => {
   jest.clearAllMocks();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  jest.spyOn(api, 'nearbyStations').mockImplementation(() => new Promise(() => undefined));
   await AsyncStorage.clear();
   useSettings.setState(DEFAULT_SETTINGS);
   useCommutesStore.setState({ commutes: [] });
 });
 
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
+
 test('shows the title, both minimums, and the design copy', async () => {
   useSettings.setState({ minBikes: 4, minDocks: 7 });
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   expect(screen.getByText('Settings')).toBeOnTheScreen();
   expect(screen.getByText('Station selection')).toBeOnTheScreen();
@@ -61,7 +83,7 @@ test('shows the title, both minimums, and the design copy', async () => {
 });
 
 test('"+" raises minimum bikes to 3 and persists it', async () => {
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Increase minimum bikes' }));
 
@@ -74,7 +96,7 @@ test('"+" raises minimum bikes to 3 and persists it', async () => {
 });
 
 test('"−" lowers minimum docks and is disabled at 1', async () => {
-  await render(<SettingsScreen />);
+  await renderSettings();
   const decrease = screen.getByRole('button', { name: 'Decrease minimum docks' });
 
   expect(decrease).toBeEnabled();
@@ -88,7 +110,7 @@ test('"−" lowers minimum docks and is disabled at 1', async () => {
 
 test('"+" is disabled at 20', async () => {
   useSettings.setState({ minBikes: 20 });
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Decrease minimum bikes' })).toBeEnabled();
@@ -96,7 +118,7 @@ test('"+" is disabled at 20', async () => {
 
 test('lists saved commutes with their subtitle and opens one on press', async () => {
   useCommutesStore.setState({ commutes: [homeToWork] });
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   expect(screen.getByText('Home → Work')).toBeOnTheScreen();
   expect(screen.getByText('West Loop to River North')).toBeOnTheScreen();
@@ -107,13 +129,13 @@ test('lists saved commutes with their subtitle and opens one on press', async ()
 });
 
 test('shows an empty row with no saved commutes', async () => {
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   expect(screen.getByText('No saved commutes yet')).toBeOnTheScreen();
 });
 
 test('Done closes the sheet', async () => {
-  await render(<SettingsScreen />);
+  await renderSettings();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(router.back).toHaveBeenCalledTimes(1);

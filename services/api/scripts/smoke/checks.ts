@@ -15,7 +15,6 @@ export enum SmokeCheck {
 }
 
 export interface SmokeDeps {
-  fetch: typeof fetch;
   /** Called only when App Check is expected. */
   mintAppCheckToken: (config: AppCheckMintConfig) => Promise<string>;
   write: (line: string) => void;
@@ -81,7 +80,7 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
     const headers: Record<string, string> = token ? { [APP_CHECK_HEADER_NAME]: token } : {};
     let response: Response;
     try {
-      response = await deps.fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       if (isTimeout(error)) throw new CheckFailure('request timed out');
       throw new CheckFailure(

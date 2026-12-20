@@ -1,28 +1,20 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
-import { useApi } from '@/lib/api/ApiProvider';
-import { ApiErrorCode, SelectionWarning, TripOutcome, type Trip } from '@/lib/api/types';
-import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
-import { useSnapshotAge } from '@/lib/api/snapshotStatus';
-import { OriginKind, useJourney, type JourneyRequest } from '@/lib/journey/journey';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { resetLocationPermission } from '@/lib/location/permission';
-import { resetCurrentPosition } from '@/lib/location/position';
-import {
-  CameraKind,
-  EMPTY_SCENE,
-  MarkerKind,
-  MarkerTone,
-  RouteState,
-  RouteStyle,
-  useMapScene,
-} from '@/components/map/scene';
+import { api } from '@/services/api/client';
+import { ApiErrorCode, SelectionWarning, TripOutcome, type Trip } from '@/services/api/types';
+import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
+import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
+import { useJourney } from '@/stores/journeyStore';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+
+import { CameraKind, MarkerKind, MarkerTone, RouteState, RouteStyle } from '@/types/mapTypes';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { ResultsScreen } from '@/screens/results/ResultsScreen';
-import { useSelectedTrip } from '@/lib/journey/selectedTrip';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import { DEFAULT_SETTINGS, useSettings } from '@/lib/storage/settingsStore';
+import { useCommutesStore } from '@/stores/commutesStore';
+import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
 import { IconName } from '@/components/ui/Icon';
 import {
   dropoffStation,
@@ -37,24 +29,23 @@ import {
   pickupStation,
   reportedBefore,
   walkInsteadTrip,
-} from './fixtures';
-import { denyLocation, grantLocation } from './location';
+} from '@/test/fixtures/trip';
+import { denyLocation, grantLocation } from '@/test/helpers/location';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   router: { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() },
   Redirect: ({ href }: { href: string }) => {
     mockRedirect(href);
     return null;
   },
 }));
-jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
-jest.mock('@/lib/api/snapshotStatus', () => ({ useSnapshotAge: jest.fn() }));
 
-const trip = jest.fn();
+let trip: jest.SpiedFunction<typeof api.trip>;
 let client: QueryClient;
 
 /** The design's trip with stations that reported 40 s and 1 min ago. */
@@ -82,21 +73,20 @@ async function renderResults(request: JourneyRequest | null) {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  trip.mockResolvedValue(liveTrip());
-  jest.mocked(useApi).mockReturnValue({ trip } as unknown as ReturnType<typeof useApi>);
-  jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 40, stale: false });
+  trip = jest.spyOn(api, 'trip').mockResolvedValue(liveTrip());
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  resetLocationPermission();
-  resetCurrentPosition();
+  useLocationStore.setState(useLocationStore.getInitialState());
   grantLocation(LOOP);
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
-  useSelectedTrip.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
   useCommutesStore.setState({ commutes: [] });
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 test('without a trip request it returns home', async () => {
   await renderResults(null);
@@ -158,14 +148,19 @@ describe('ready', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'See route' }));
 
-    expect(useSelectedTrip.getState().selected).toEqual({
-      request: fromMyLocation(),
+    expect(useJourney.getState().selectedTrip).toEqual({
       trip: answer,
       minBikes: 2,
       minDocks: 2,
       plannedAt: expect.any(Date),
     });
     expect(router.push).toHaveBeenCalledWith('/route');
+    const selected = useJourney.getState().selectedTrip;
+    await act(async () => {
+      client.setQueriesData({ queryKey: ['trip'] }, walkInsteadTrip());
+    });
+    await waitFor(() => expect(screen.getByText(/Just walk/)).toBeOnTheScreen());
+    expect(useJourney.getState().selectedTrip).toBe(selected);
   });
 
   test('close clears the trip and goes home; back goes back', async () => {
@@ -175,13 +170,20 @@ describe('ready', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(router.back).toHaveBeenCalled();
 
+    await fireEvent.press(screen.getByRole('button', { name: 'See route' }));
+    expect(useJourney.getState().selectedTrip).not.toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(router.dismissTo).toHaveBeenCalledWith('/');
     expect(useJourney.getState().request).toBeNull();
+    expect(useJourney.getState().selectedTrip).toBeNull();
   });
 
   test('stale data grays the counts and shows the outdated banner', async () => {
-    jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 840, stale: true });
+    trip.mockResolvedValue(
+      liveTrip({
+        snapshot: { fetchedAt: '2026-11-26T14:17:20Z', ageSeconds: 840, stale: true },
+      }),
+    );
     await renderResults(fromMyLocation());
 
     await waitFor(() => expect(screen.getByText('Data may be outdated')).toBeOnTheScreen());

@@ -1,6 +1,6 @@
 # Mobile
 
-Read this before writing or editing the iOS app in `mobile/`. [STYLE.md](STYLE.md), [TESTING.md](TESTING.md), and [GUARDRAILS.md](GUARDRAILS.md) still apply. Paths below are inside `mobile/` unless they start with `docs/` or a root command.
+Read this before writing or editing the iOS app in `mobile/`. [STYLE.md](STYLE.md), [TESTING.md](TESTING.md), and [GUARDRAILS.md](GUARDRAILS.md) still apply. Application paths below are inside `mobile/src/` unless they start with `mobile/`, `docs/`, or a root command.
 
 ## Project
 
@@ -10,20 +10,20 @@ Read this before writing or editing the iOS app in `mobile/`. [STYLE.md](STYLE.m
 
 ## Stack
 
-| Need | Use |
-| --- | --- |
-| Routing | Expo Router (file-based, `app/` folder) |
-| Layout and styling | NativeWind (Tailwind CSS classes via `className`; use the Tailwind major version NativeWind's docs require) |
-| Native controls | `@expo/ui/swift-ui` inside a `Host` (pickers, toggles, sheets, menus) |
-| Server data | TanStack Query |
-| App state | Zustand |
-| Tokens and secrets | `expo-secure-store` |
-| Small key-value storage | `expo-sqlite/kv-store` or MMKV |
-| Images | `expo-image` |
-| Animations and gestures | `react-native-reanimated` + `react-native-gesture-handler` |
-| Long lists | FlashList |
-| Crash reporting | `@sentry/react-native` |
-| Tests | `jest-expo` + React Native Testing Library |
+| Need                    | Use                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Routing                 | Expo Router (file-based, `app/` folder)                                                                     |
+| Layout and styling      | NativeWind (Tailwind CSS classes via `className`; use the Tailwind major version NativeWind's docs require) |
+| Native controls         | `@expo/ui/swift-ui` inside a `Host` (pickers, toggles, sheets, menus)                                       |
+| Server data             | TanStack Query                                                                                              |
+| App state               | Zustand                                                                                                     |
+| Tokens and secrets      | `expo-secure-store`                                                                                         |
+| Small key-value storage | `expo-sqlite/kv-store` or MMKV                                                                              |
+| Images                  | `expo-image`                                                                                                |
+| Animations and gestures | `react-native-reanimated` + `react-native-gesture-handler`                                                  |
+| Long lists              | FlashList                                                                                                   |
+| Crash reporting         | `@sentry/react-native`                                                                                      |
+| Tests                   | `jest-expo` + React Native Testing Library                                                                  |
 
 Do not add a library for something this stack already covers without asking.
 
@@ -33,19 +33,19 @@ NativeWind 4 (Tailwind CSS 3) and Reanimated are installed. Screens use `classNa
 
 Run these from the repo root.
 
-| Task | Command |
-| --- | --- |
-| Start the dev server | `pnpm mobile` |
-| Build and run the dev client in the simulator | `pnpm ios` |
-| Build and run on a physical iPhone | `pnpm --filter @chidock/mobile exec expo run:ios -- --device` |
-| Install a package | `pnpm --filter @chidock/mobile exec expo install <pkg>` |
-| Fix package versions after an SDK upgrade | `pnpm --filter @chidock/mobile exec expo install --fix` |
-| Check project health | `pnpm --filter @chidock/mobile run doctor` |
-| Lint | `pnpm lint` |
-| Type-check | `pnpm --filter @chidock/mobile typecheck` |
-| Test | `pnpm --filter @chidock/mobile test` |
-| Store build | `pnpm --filter @chidock/mobile exec eas build --profile development\|preview\|production --platform ios` |
-| OTA update (JS-only) | `pnpm --filter @chidock/mobile exec eas update --branch production` |
+| Task                                          | Command                                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Start the dev server                          | `pnpm mobile`                                                                                            |
+| Build and run the dev client in the simulator | `pnpm ios`                                                                                               |
+| Build and run on a physical iPhone            | `pnpm --filter @chidock/mobile exec expo run:ios -- --device`                                            |
+| Install a package                             | `pnpm --filter @chidock/mobile exec expo install <pkg>`                                                  |
+| Fix package versions after an SDK upgrade     | `pnpm --filter @chidock/mobile exec expo install --fix`                                                  |
+| Check project health                          | `pnpm --filter @chidock/mobile run doctor`                                                               |
+| Lint                                          | `pnpm lint`                                                                                              |
+| Type-check                                    | `pnpm --filter @chidock/mobile typecheck`                                                                |
+| Test                                          | `pnpm --filter @chidock/mobile test`                                                                     |
+| Store build                                   | `pnpm --filter @chidock/mobile exec eas build --profile development\|preview\|production --platform ios` |
+| OTA update (JS-only)                          | `pnpm --filter @chidock/mobile exec eas update --branch production`                                      |
 
 Install Expo and React Native packages with `expo install`, never `npm install` or a plain `pnpm add`. `expo install` picks the version that matches the SDK. `pnpm lint` is the repo's ESLint and Prettier check; there is no separate `expo lint` script.
 
@@ -53,12 +53,46 @@ Install Expo and React Native packages with `expo install`, never `npm install` 
 
 ## Project structure
 
-- `app/` — Expo Router routes. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen; it does not hold the screen body. This is Expo Router's default directory. The project folder is `mobile/` so the route folder can keep that name.
-- `screens/<name>/` — one route's screen and the pieces only that screen uses (`home`, `search`, `results`, `route`, `settings`, `trip`). Do not add a second top-level folder for product actions.
-- `components/` — visuals used by more than one screen. `components/map` is the map. `components/ui` is the design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`, `SheetBackground`, `SettingsSection`). Do not add new wrappers around `Text`, `View`, or `Pressable`. New inputs, steppers, and settings groups use SwiftUI from `@expo/ui/swift-ui`.
-- `lib/` — code that is not a component: the API client, stores, theme tokens, location, and session state (`lib/journey`).
-- `ios/` is generated by `pnpm exec expo prebuild` and gitignored. Never edit it by hand. Change native config through `app.config.ts` or a config plugin.
-- Import with the `@/` alias, not long relative paths. A same-folder `./` import is fine.
+Application source lives in `mobile/src/`. Build configuration, assets, scripts, and the generated `ios/` directory stay at the `mobile/` root. `ios/` is generated by `pnpm exec expo prebuild` and gitignored. Never edit it by hand. Change native config through `mobile/app.config.ts` or a config plugin.
+
+- `app/` holds Expo Router routes and layouts. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen and does not hold the screen body.
+- `screens/<area>/` holds full screens and routed sheets only, grouped by rider flow (`home`, `search`, `results`, `route`, `settings`, `trip`).
+- `components/<area>/` holds every other visual component, including one used by only one screen. `components/ui` is the design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`, `SheetBackground`, `SettingsSection`). `components/map` renders the persistent map. Do not add new wrappers around `Text`, `View`, or `Pressable`. New inputs, steppers, and settings groups use SwiftUI from `@expo/ui/swift-ui`.
+- `hooks/queries/` holds one TanStack Query hook per API endpoint and cache policy (`useNearbyStations`, `usePlaceSearch`, `useTripPlan`). `hooks/map/` describes one screen's map scene. App lifecycle hooks (`useLocationTracking`, `useLaunchRouting`, `useHydrated`) stay directly in `hooks/`.
+- `stores/` holds one Zustand store per responsibility. `journeyStore` holds the current request and the selected itinerary together. `mapStore` holds the shared map scene. Settings and commutes persist. Journey, location and map stay in memory.
+- `services/` talks to external systems and keeps helpers private to that integration. `services/api` is the HTTP client. `services/locationService.ts` talks to Expo Location. `services/appleMapsService.ts` opens Apple Maps. `services/storage/validatedStorage.ts` reads and writes device storage.
+- `utils/` holds calculations that do not own state or perform I/O, grouped by subject.
+- `types/` and `constants/` hold declarations shared by more than one file, grouped by subject. Keep component props, internal store types, and a value used by one file with that file. Reuse `@chidock/shared/mobile` and generated API types before adding a local one.
+- `theme/` holds colors, type, layout, glass, and NativeWind interop.
+- `config/runtimeConfig.ts` reads runtime values from Expo. `config/queryClient.ts` defines cache and retry defaults. Build-time values stay in `mobile/app.config.ts`.
+
+There is no `features/` or `lib/` directory. Create a subject subfolder when it has code. Do not create an empty folder to match this list.
+
+### Names
+
+Match a component or screen filename to its PascalCase export, such as `ResultsScreen.tsx`. Use descriptive camelCase for other TypeScript files, such as `useTripPlan.ts`, `journeyStore.ts`, `commuteTypes.ts`, and `commuteLimits.ts`. Keep Expo Router filenames. A test mirrors its source name under `mobile/test/`.
+
+### Imports
+
+Import with the `@/` alias. A same-folder `./` import is fine. Components and hooks do not import `screens/` or `app/`. Stores, services, and utilities do not import UI, navigation or app hooks. Services and utilities cannot import stores or create Zustand state. A provider or hook connects them. Application source does not import `mobile/test`. ESLint checks these paths. It does not prove the whole dependency graph, so use judgment for a new boundary.
+
+A screen calls its store selectors, query hook and map scene hook directly. Do not wrap them in a single-caller screen hook that hands the same values back. For example, `HomeScreen` reads the location and settings stores, calls `useNearbyStations` and passes the result to `useHomeScene`. Search and Plan each call `usePlaceSearch`, which waits 300 ms after typing stops so callers cannot send an undebounced place search.
+
+A store exports selector hooks for reading, such as `useCommutes()` and `useLocationPermission()`. Outside render, call an action through the store's `getState()`, as in `useCommutesStore.getState().addCommute(input)` or `useLocationStore.getState().request()`. Do not export plain functions that only forward to a store action.
+
+### State
+
+TanStack Query owns server responses. Zustand owns shared app state. `useState` owns temporary input and view state. Preserve the current refresh windows. Nearby stations poll every minute while focused, place search stays fresh for five minutes, and a trip plan stays fresh for one minute without refreshing on focus.
+
+Query hooks import the `api` client from `services/api/client.ts`. It builds the HTTP client from runtime config on the first request, and tests replace a method with `jest.spyOn(api, ...)`. `createApiClient` stays exported for the client's own tests. `QueryProvider` supplies `QueryClientProvider` and forwards foreground changes to TanStack Query. Station lists, trip responses and their `snapshot` freshness metadata stay in TanStack Query; Home and Settings read `nearby.data.snapshot`, and Results reads `trip.snapshot`.
+
+`setRequest` replaces the journey and clears the selected itinerary. `selectTrip` captures the itinerary the rider chose. `associateCommute` records a saved commute without changing that itinerary. `clear` removes both. A cache refresh cannot change the route the rider is reading.
+
+The `(map)` layout keeps one `MapCanvas` mounted. Each map screen publishes its markers, lines, and camera through its own hook. `usePublishedScene` gives that screen an owner. Only the current owner can clear the scene when it leaves.
+
+### Tests
+
+Tests live in `mobile/test/` and mirror `mobile/src/`. Shared examples live in `mobile/test/fixtures/`. Shared test helpers live in `mobile/test/helpers/`. Setup stays in `mobile/test/setup.ts`.
 
 ## Code conventions
 

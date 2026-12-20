@@ -14,11 +14,12 @@ type FetchArgs = [input: string | URL | Request, init?: RequestInit];
 
 function setup(...responses: Array<Response | Error>) {
   const queue = [...responses];
-  const fetchImpl = vi.fn((..._args: FetchArgs) => {
+  const fetchMock = vi.fn((..._args: FetchArgs) => {
     const next = queue.shift();
     if (next === undefined) throw new Error('unexpected fetch');
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   });
+  vi.stubGlobal('fetch', fetchMock);
   let issued = 0;
   const tokens = {
     getAccessToken: vi.fn(() => Promise.resolve(`access-${issued}`)),
@@ -30,13 +31,12 @@ function setup(...responses: Array<Response | Error>) {
   const maps = new AppleMapsProvider({
     tokens,
     log,
-    fetchImpl: fetchImpl as unknown as typeof fetch,
   });
-  return { maps, fetchImpl, tokens, logs };
+  return { maps, fetchMock, tokens, logs };
 }
 
-function requestOf(fetchImpl: ReturnType<typeof setup>['fetchImpl'], call = 0) {
-  const [input, init] = fetchImpl.mock.calls[call] ?? [];
+function requestOf(fetchMock: ReturnType<typeof setup>['fetchMock'], call = 0) {
+  const [input, init] = fetchMock.mock.calls[call] ?? [];
   const url = new URL(String(input));
   return {
     url,
@@ -107,9 +107,9 @@ function expectScrubbed(error: unknown): void {
 
 describe('AppleMapsProvider.search', () => {
   it('calls /v1/search biased to the point and limited to the US', async () => {
-    const { maps, fetchImpl } = setup(jsonResponse({ results: [] }));
+    const { maps, fetchMock } = setup(jsonResponse({ results: [] }));
     await maps.search('navy pier', LOOP);
-    const request = requestOf(fetchImpl);
+    const request = requestOf(fetchMock);
     expect(request.url.origin + request.url.pathname).toBe('https://maps-api.apple.com/v1/search');
     expect(request.params).toEqual({
       q: 'navy pier',
@@ -150,9 +150,9 @@ describe('AppleMapsProvider.search', () => {
 
 describe('AppleMapsProvider.directions', () => {
   it('calls /v1/directions with the transport type', async () => {
-    const { maps, fetchImpl } = setup(jsonResponse(DIRECTIONS_BODY));
+    const { maps, fetchMock } = setup(jsonResponse(DIRECTIONS_BODY));
     await maps.directions(LOOP, NAVY_PIER, TransportType.Cycling);
-    const request = requestOf(fetchImpl);
+    const request = requestOf(fetchMock);
     expect(request.url.pathname).toBe('/v1/directions');
     expect(request.params).toEqual({
       origin: `${LOOP.lat},${LOOP.lng}`,
@@ -236,24 +236,24 @@ describe('AppleMapsProvider.directions', () => {
 
 describe('AppleMapsProvider errors', () => {
   it('refreshes the token once and retries after a 401', async () => {
-    const { maps, fetchImpl, tokens } = setup(
+    const { maps, fetchMock, tokens } = setup(
       jsonResponse({ error: { message: 'Not Authorized' } }, 401),
       jsonResponse(DIRECTIONS_BODY),
     );
     const result = await maps.directions(LOOP, NAVY_PIER, TransportType.Walking);
     expect(result.distanceMeters).toBe(3120);
     expect(tokens.invalidate).toHaveBeenCalledTimes(1);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(requestOf(fetchImpl, 1).authorization).toBe('Bearer access-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestOf(fetchMock, 1).authorization).toBe('Bearer access-1');
   });
 
   it('gives up after a second 401', async () => {
-    const { maps, fetchImpl, tokens } = setup(jsonResponse({}, 401), jsonResponse({}, 401));
+    const { maps, fetchMock, tokens } = setup(jsonResponse({}, 401), jsonResponse({}, 401));
     const error = await maps.search('navy', LOOP).catch((e: unknown) => e);
     expectScrubbed(error);
     expect((error as Error).message).toBe('Apple Maps search request failed (status 401)');
     expect(tokens.invalidate).toHaveBeenCalledTimes(1);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('throws a scrubbed MapsUpstreamError on a 500', async () => {
@@ -273,17 +273,19 @@ describe('AppleMapsProvider errors', () => {
   });
 
   it('times out slow requests', async () => {
-    const fetchImpl = vi.fn(
-      (_input: string | URL | Request, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
-        }),
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+          }),
+      ),
     );
     const tokens = { getAccessToken: () => Promise.resolve('t'), invalidate: () => {} };
     const maps = new AppleMapsProvider({
       tokens,
       log: captureLogger().log,
-      fetchImpl: fetchImpl as unknown as typeof fetch,
       timeoutMs: 20,
     });
     const error = await maps.search('navy', LOOP).catch((e: unknown) => e);
@@ -316,30 +318,29 @@ describe('Apple provider with the real token manager', () => {
         { payload: { data: Buffer } },
       ]),
     );
-    const fetchImpl = vi.fn((input: string | URL | Request) =>
+    const fetchMock = vi.fn((input: string | URL | Request) =>
       Promise.resolve(
         new URL(String(input)).pathname === '/v1/token'
           ? jsonResponse({ accessToken: 'access', expiresInSeconds: 1800 })
           : jsonResponse({ results: [] }),
       ),
     );
+    vi.stubGlobal('fetch', fetchMock);
     const tokens = new AppleTokenManager({
       teamId: 'TEAM',
       keyId: 'KEY',
       loadPrivateKey: createSecretTextLoader('projects/p/secrets/s/versions/latest', () => ({
         accessSecretVersion,
       })),
-      fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     const maps = new AppleMapsProvider({
       tokens,
       log: captureLogger().log,
-      fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     await Promise.all([maps.search('a', LOOP), maps.search('b', LOOP)]);
     tokens.invalidate();
     await maps.search('c', LOOP);
     expect(accessSecretVersion).toHaveBeenCalledTimes(1);
-    expect(fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/token'))).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/v1/token'))).toHaveLength(2);
   });
 });

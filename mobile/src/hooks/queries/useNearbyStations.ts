@@ -1,0 +1,22 @@
+import { useQuery } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
+import type { LatLng } from '@chidock/shared/mobile';
+import { api } from '@/services/api/client';
+import { StationMode } from '@/services/api/types';
+import { roundLatLng } from '@/utils/geo/roundLatLng';
+
+const REFRESH_MS = 60_000;
+const NEARBY_LIMIT = 20;
+
+export function useNearbyStations(center: LatLng) {
+  const focused = useIsFocused();
+  const at = roundLatLng(center);
+
+  return useQuery({
+    queryKey: ['nearby', at.lat, at.lng],
+    queryFn: () =>
+      api.nearbyStations({ at, mode: StationMode.Pickup, min: 0, limit: NEARBY_LIMIT }),
+    refetchInterval: focused ? REFRESH_MS : false,
+    refetchOnWindowFocus: 'always',
+  });
+}

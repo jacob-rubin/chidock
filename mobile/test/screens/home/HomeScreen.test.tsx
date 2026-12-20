@@ -1,27 +1,23 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useApi } from '@/lib/api/ApiProvider';
-import { ApiFailure, ApiFailureKind } from '@/lib/api/errors';
-import { useSnapshotAge } from '@/lib/api/snapshotStatus';
-import type { Station } from '@/lib/api/types';
+import { api } from '@/services/api/client';
+import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
+import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { OriginKind, useJourney } from '@/lib/journey/journey';
-import { resetLocationPermission } from '@/lib/location/permission';
-import { resetCurrentPosition } from '@/lib/location/position';
-import {
-  CameraKind,
-  EMPTY_SCENE,
-  MarkerKind,
-  MarkerTone,
-  useMapScene,
-} from '@/components/map/scene';
-import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import { DEFAULT_SETTINGS, useSettings } from '@/lib/storage/settingsStore';
-import type { Commute } from '@/lib/storage/types';
+import { denyLocation, grantLocation } from '@/test/helpers/location';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+import { OriginKind } from '@/types/journeyTypes';
+import { useJourney } from '@/stores/journeyStore';
+
+import { CameraKind, MarkerKind, MarkerTone } from '@/types/mapTypes';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { useCommutesStore } from '@/stores/commutesStore';
+import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
+import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -30,8 +26,6 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useIsFocused: jest.fn(() => true),
 }));
-jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
-jest.mock('@/lib/api/snapshotStatus', () => ({ useSnapshotAge: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
@@ -62,34 +56,8 @@ function station(id: string, bikes: number, step: number): Station {
 
 const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, i));
 const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
-const nearbyStations = jest.fn();
+let nearbyStations: jest.SpiedFunction<typeof api.nearbyStations>;
 let client: QueryClient;
-
-function grantLocation(at: typeof LOOP | null) {
-  jest
-    .mocked(Location.getForegroundPermissionsAsync)
-    .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(
-    at && {
-      coords: {
-        latitude: at.lat,
-        longitude: at.lng,
-        altitude: null,
-        accuracy: 10,
-        altitudeAccuracy: null,
-        heading: null,
-        speed: null,
-      },
-      timestamp: 0,
-    },
-  );
-}
-
-function denyLocation() {
-  jest
-    .mocked(Location.getForegroundPermissionsAsync)
-    .mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
-}
 
 async function renderHome() {
   return render(
@@ -103,18 +71,18 @@ async function renderHome() {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  nearbyStations.mockResolvedValue({ stations, snapshot });
-  jest.mocked(useApi).mockReturnValue({ nearbyStations } as unknown as ReturnType<typeof useApi>);
-  jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 43, stale: false });
-  resetLocationPermission();
-  resetCurrentPosition();
+  nearbyStations = jest.spyOn(api, 'nearbyStations').mockResolvedValue({ stations, snapshot });
+  useLocationStore.setState(useLocationStore.getInitialState());
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
   useCommutesStore.setState({ commutes: [] });
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 describe('commute chips', () => {
   test('render saved commutes and open results for one', async () => {
@@ -275,7 +243,10 @@ describe('map scene and summary', () => {
 describe('edge states', () => {
   test('stale data shows the banner, gray counts, and the gray pill; refresh refetches', async () => {
     grantLocation(LOOP);
-    jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 840, stale: true });
+    nearbyStations.mockResolvedValue({
+      stations,
+      snapshot: { ...snapshot, ageSeconds: 840, stale: true },
+    });
     await renderHome();
 
     await waitFor(() => expect(screen.getByText('Counts shown in gray')).toBeOnTheScreen());

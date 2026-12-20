@@ -104,7 +104,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; glass count pill "8 bikes" in `accentText` |
 | Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText` |
 | Destination | 32-point `textPrimary` circle with a 3-point `inkRaised` border and a small icon (home, briefcase, or none) |
-| Nearby station (home map) | Glass pill with a bike icon and the count in `accentText`; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup |
+| Nearby station (home map) | Glass pill with a bike icon and the count in `accentText`; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a `textTertiary` "0", even when data is stale |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |
 | Walking legs | `textMuted` dots: line 5 wide, dash pattern 0 / 9, round caps |
 | Route stop rings | 10-point circles: pickup ring `accentText` on `#2C2C2E`, dropoff ring `dropoffRoute` |

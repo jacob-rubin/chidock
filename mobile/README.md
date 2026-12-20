@@ -2,6 +2,14 @@
 
 The app is an Expo development build (`@chidock/mobile`), not an Expo Go app. The `ios/` directory is generated and ignored; native settings belong in `app.config.ts`, not in manual Xcode edits.
 
+## Source layout
+
+Application code lives in `src/`. Expo Router routes in `src/app/` only re-export screens from `src/screens/`; visual pieces live in `src/components/`. Query hooks, map scenes and app lifecycle hooks live in `src/hooks/`; screens call them directly. Zustand stores, external services, pure utilities, shared types and constants have separate top-level folders. Tests mirror this layout under `test/`.
+
+TanStack Query caches server responses—including station lists, trip plans and their `snapshot` freshness metadata—using defaults in `src/config/queryClient.ts`.
+
+Use `@/` imports from `src/`. Components and hooks cannot import screens or routes. Stores, services and utilities cannot import UI, navigation or app hooks. Services and utilities cannot import stores. Application source cannot import tests. See [the mobile agent guide](../docs/agents/MOBILE.md) for the complete conventions and examples.
+
 ## One-time Mac setup
 
 Install Node 24 or newer and pnpm, then install Xcode with an iOS 18.4 or newer simulator runtime. Select Xcode and install CocoaPods and Watchman:
@@ -24,7 +32,7 @@ pnpm install
 pnpm ios
 ```
 
-`pnpm ios` generates the native project, installs CocoaPods dependencies, builds the app, installs it in an iOS simulator, and launches it. The placeholder screen has a dark background, a glass **Where to?** bar, and a **Use my location** button.
+`pnpm ios` generates the native project, installs CocoaPods dependencies, builds the app, installs it in an iOS simulator, and launches it. Home shows a dark map with nearby station counts, a glass **Where to?** bar, saved commutes, and location and settings controls.
 
 To check only that the native project builds, without launching a simulator:
 
@@ -44,14 +52,16 @@ Use an Expo development build in **Debug** configuration and keep Metro running.
    pnpm mobile
    ```
 
-   This runs `expo start --dev-client` on port 8081. **Do not set `CI=1` or `CI=true`** in this terminal: Expo's CI mode disables watch mode and reloads. If your environment sets `CI` globally, start it with:
+   This runs `expo start --dev-client --ios` on port 8081 and opens the installed development build in the iOS Simulator. From `mobile/`, `pnpm run start` does the same thing. **Do not set `CI=1` or `CI=true`** in this terminal: Expo's CI mode disables watch mode and reloads. If your environment sets `CI` globally, start it with:
 
    ```sh
    unset CI
    pnpm mobile
    ```
 
-2. In a second terminal, open the generated workspace from the repository root:
+   To browse the app source, press `m` in the Metro terminal with the app connected, then choose **Tools → Source code explorer** and search for `HomeScreen.tsx`.
+
+2. To build or debug in Xcode, open the generated workspace from the repository root in a second terminal:
 
    ```sh
    open mobile/ios/ChiDock.xcworkspace
@@ -71,7 +81,7 @@ Use an Expo development build in **Debug** configuration and keep Metro running.
 ### Verify Fast Refresh works
 
 1. Confirm the Metro terminal shows its `Waiting on http://localhost:8081` address and does **not** say `Metro is running in CI mode, reloads are disabled`.
-2. With the app visible in the simulator, open `mobile/screens/home/WelcomeScreen.tsx` and temporarily change the visible text `ChiDock` to `ChiDock Reloaded`.
+2. With the app visible in the simulator, open `mobile/src/screens/home/WelcomeScreen.tsx` and temporarily change the visible text `ChiDock` to `ChiDock Reloaded`.
 3. Save the file. The simulator should update automatically without an Xcode rebuild. Undo the edit and save again; the original text should return.
 
 If the text does not update, focus the simulator and press **⌘R** to request a reload, or **⌘D** to open the development menu and choose **Reload**. Then check the troubleshooting steps below.

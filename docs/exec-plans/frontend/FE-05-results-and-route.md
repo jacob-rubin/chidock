@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-04
 - **Branch:** `codex/fe-05-results-and-route`
-- **Owns:** `app/routes/(map)/results.tsx` (replacing FE-04's placeholder), `app/routes/(map)/route.tsx`, `app/routes/save-commute.tsx`, `app/src/results/**`, `app/src/route/**`, `app/src/handoff/**`, and tests under `app/test/{results,route,handoff}/`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `app/routes/_layout.tsx` (register the `save-commute` sheet); create a placeholder `app/routes/(map)/trip.tsx` that FE-06 replaces
+- **Owns:** `mobile/src/app/(map)/{results,route}.tsx`, `mobile/src/app/save-commute.tsx`, `mobile/src/screens/{results,route}/**`, `mobile/src/services/appleMapsService.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `mobile/src/app/_layout.tsx`; `mobile/src/app/(map)/trip.tsx`
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -74,7 +74,7 @@ To see it working: in the simulator at the Loop, search for "Navy Pier", and the
 Earlier frontend plans provide, inside `app`:
 
 - FE-00: theme and UI (`Panel`, `Card`, `Banner`, `Button` with `icon` and `trailingIcon`, `IconButton`, `AppText`, `Icon`); `src/format` (`formatDistance`, `formatMinutes`, `minutes`, `formatClock`, `formatAge`, `formatCount`); `@chidock/shared/mobile` (`haversineMeters`, `NEAR_RADIUS_METERS`) and `src/geo` (`compassDirection`).
-- FE-01: `useApi().trip(...)` returning `Trip` (`outcome`, `pickup`, `dropoff`, `legs` with `kind`, `distanceMeters`, `durationSeconds`, `polyline` as `[lat, lng][]`, `steps`; `totals`; `warnings`; `snapshot`); enums `TripOutcome`, `SelectionWarning`, `LegKind`; `ApiFailure` / `ApiFailureKind`; `ServerErrorCard`.
+- FE-01: `api.trip(...)` from `services/api/client.ts` returning `Trip` (`outcome`, `pickup`, `dropoff`, `legs` with `kind`, `distanceMeters`, `durationSeconds`, `polyline` as `[lat, lng][]`, `steps`; `totals`; `warnings`; `snapshot`); enums `TripOutcome`, `SelectionWarning`, `LegKind`; `ApiFailure` / `ApiFailureKind`; `ServerErrorCard`.
 - FE-03: `useSettings` (`minBikes`, `minDocks`); `addCommute`, `validateName`, `commuteIcon`; `MAX_COMMUTES`.
 - FE-04: `useJourney` (`JourneyRequest` with `origin.kind` `CurrentLocation` / `Place` / `Commute`, `destination`, `commuteId`); `useLocationPermission`, `useCurrentPosition`; `src/map` (`useMapScene`, `StationPinMarker`, `DestinationMarker`, `RouteLine` with `RouteStyle` and `RouteState`, `LegTimeLabel`, camera fit); search rows; the `(map)` group with a placeholder `results.tsx`.
 

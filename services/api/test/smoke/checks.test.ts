@@ -39,7 +39,7 @@ function fakeApi(options: { enforce?: boolean; routes?: Record<string, Route> } 
     '/v1/places/search': () => json(200, { places: [] }),
     ...options.routes,
   };
-  const fetchImpl = vi.fn((input: string | URL | Request, init?: RequestInit) => {
+  const fetchMock = vi.fn((input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const token = new Headers(init?.headers).get('x-firebase-appcheck');
     calls.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), token });
@@ -49,14 +49,14 @@ function fakeApi(options: { enforce?: boolean; routes?: Record<string, Route> } 
     const route = routes[url.pathname];
     return Promise.resolve(route ? route(url) : json(404, {}));
   });
-  return { fetch: fetchImpl as unknown as typeof fetch, calls };
+  vi.stubGlobal('fetch', fetchMock);
+  return { calls };
 }
 
-function deps(api: { fetch: typeof fetch }, overrides: Partial<SmokeDeps> = {}) {
+function deps(overrides: Partial<SmokeDeps> = {}) {
   const lines: string[] = [];
   const mint = vi.fn(() => Promise.resolve(TOKEN));
   const smokeDeps: SmokeDeps = {
-    fetch: api.fetch,
     mintAppCheckToken: mint,
     write: (line) => lines.push(line),
     ...overrides,
@@ -74,7 +74,7 @@ function expectSanitized(lines: string[]) {
 describe('runSmoke', () => {
   it('passes every check in order with App Check', async () => {
     const api = fakeApi();
-    const { smokeDeps, lines, mint } = deps(api);
+    const { smokeDeps, lines, mint } = deps();
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(0);
 
@@ -103,7 +103,7 @@ describe('runSmoke', () => {
 
   it('skips only minting and the 401 check when App Check is off', async () => {
     const api = fakeApi({ enforce: false });
-    const { smokeDeps, lines, mint } = deps(api);
+    const { smokeDeps, lines, mint } = deps();
 
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(0);
 
@@ -118,8 +118,8 @@ describe('runSmoke', () => {
   });
 
   it('accepts a walk_instead trip', async () => {
-    const api = fakeApi({ routes: { '/v1/trip': () => json(200, { outcome: 'walk_instead' }) } });
-    const { smokeDeps, lines } = deps(api);
+    fakeApi({ routes: { '/v1/trip': () => json(200, { outcome: 'walk_instead' }) } });
+    const { smokeDeps, lines } = deps();
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(0);
     expect(lines).toContain('PASS trip (outcome=walk_instead)');
@@ -127,15 +127,16 @@ describe('runSmoke', () => {
 
   it('fails health when the API is not running', async () => {
     // The shape Node's fetch rejects with when nothing listens on the port.
-    const refused = (() =>
+    const refused = () =>
       Promise.reject(
         new TypeError('fetch failed', {
           cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:8080'), {
             code: 'ECONNREFUSED',
           }),
         }),
-      )) as typeof fetch;
-    const { smokeDeps, lines } = deps({ fetch: refused });
+      );
+    vi.stubGlobal('fetch', refused);
+    const { smokeDeps, lines } = deps();
 
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(1);
 
@@ -143,27 +144,28 @@ describe('runSmoke', () => {
   });
 
   it('fails health on a timeout', async () => {
-    const hanging = ((_input: string | URL | Request, init?: RequestInit) =>
+    const hanging = (_input: string | URL | Request, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-      })) as typeof fetch;
-    const { smokeDeps, lines } = deps({ fetch: hanging }, { timeoutMs: 10 });
+      });
+    vi.stubGlobal('fetch', hanging);
+    const { smokeDeps, lines } = deps({ timeoutMs: 10 });
 
     await expect(runSmoke(OPEN_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual(['FAIL health: request timed out']);
   });
 
   it('fails health on an unhealthy response', async () => {
-    const api = fakeApi({ routes: { '/health': () => json(503, { ok: false }) } });
-    const { smokeDeps, lines } = deps(api);
+    fakeApi({ routes: { '/health': () => json(503, { ok: false }) } });
+    const { smokeDeps, lines } = deps();
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual(['FAIL health: expected 200 with ok: true, got 503']);
   });
 
   it('fails when /v1 answers without an App Check token', async () => {
-    const api = fakeApi({ enforce: false });
-    const { smokeDeps, lines, mint } = deps(api);
+    fakeApi({ enforce: false });
+    const { smokeDeps, lines, mint } = deps();
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual([
@@ -178,7 +180,7 @@ describe('runSmoke', () => {
     const error = Object.assign(new Error('signBlob denied for https://iam.example?token=secret'), {
       code: 'app-check/invalid-credential',
     });
-    const { smokeDeps, lines } = deps(api, { mintAppCheckToken: () => Promise.reject(error) });
+    const { smokeDeps, lines } = deps({ mintAppCheckToken: () => Promise.reject(error) });
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines).toEqual([
@@ -191,9 +193,9 @@ describe('runSmoke', () => {
   });
 
   it('names only the error type when a minting error has no safe code', async () => {
-    const api = fakeApi();
+    fakeApi();
     const error = Object.assign(new TypeError('bad https://x?token=secret'), { code: 'a b c' });
-    const { smokeDeps, lines } = deps(api, { mintAppCheckToken: () => Promise.reject(error) });
+    const { smokeDeps, lines } = deps({ mintAppCheckToken: () => Promise.reject(error) });
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines.at(-1)).toBe('FAIL app-check-token: token minting failed (TypeError)');
@@ -243,8 +245,8 @@ describe('runSmoke', () => {
       'FAIL places-search: expected 200, got 502',
     ],
   ])('fails on %s', async (_name, path, status, body, expected) => {
-    const api = fakeApi({ routes: { [path]: () => json(status, body) } });
-    const { smokeDeps, lines } = deps(api);
+    fakeApi({ routes: { [path]: () => json(status, body) } });
+    const { smokeDeps, lines } = deps();
 
     await expect(runSmoke(APP_CHECK_CONFIG, smokeDeps)).resolves.toBe(1);
     expect(lines.at(-1)).toBe(expected);
@@ -255,7 +257,7 @@ describe('runSmoke', () => {
 describe('runSmokeFromEnv', () => {
   it('fails before any request when App Check is expected but not configured', async () => {
     const api = fakeApi();
-    const { smokeDeps, lines, mint } = deps(api);
+    const { smokeDeps, lines, mint } = deps();
 
     await expect(runSmokeFromEnv({ API_URL }, smokeDeps)).resolves.toBe(1);
 
@@ -267,8 +269,8 @@ describe('runSmokeFromEnv', () => {
   });
 
   it('runs the checks with configuration from the environment', async () => {
-    const api = fakeApi({ enforce: false });
-    const { smokeDeps, lines } = deps(api);
+    fakeApi({ enforce: false });
+    const { smokeDeps, lines } = deps();
 
     await expect(
       runSmokeFromEnv({ API_URL, SMOKE_EXPECT_APP_CHECK: 'false' }, smokeDeps),

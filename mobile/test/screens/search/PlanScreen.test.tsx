@@ -1,18 +1,19 @@
+import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking } from 'react-native';
-import { useApi } from '@/lib/api/ApiProvider';
-import type { Place } from '@/lib/api/types';
-import { OriginKind, useJourney } from '@/lib/journey/journey';
-import { LocationBinder } from '@/lib/location/LocationBinder';
-import { resetLocationPermission } from '@/lib/location/permission';
-import { resetCurrentPosition } from '@/lib/location/position';
+import { api } from '@/services/api/client';
+import type { Place } from '@/services/api/types';
+import { OriginKind } from '@/types/journeyTypes';
+import { useJourney } from '@/stores/journeyStore';
+import { LocationBinder } from '@/test/helpers/LocationBinder';
+
 import { PlanScreen } from '@/screens/search/PlanScreen';
-import { MAX_COMMUTES } from '@/lib/storage/commuteRules';
-import { useCommutesStore } from '@/lib/storage/commutesStore';
-import type { Commute } from '@/lib/storage/types';
+import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { useCommutesStore } from '@/stores/commutesStore';
+import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -21,7 +22,6 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
-jest.mock('@/lib/api/ApiProvider', () => ({ useApi: jest.fn() }));
 
 const home = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
 const work = { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 };
@@ -41,7 +41,7 @@ const unionStation: Place = {
   lng: -87.6403,
 };
 
-const searchPlaces = jest.fn();
+let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
 
 function permission(status: string) {
@@ -72,17 +72,16 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  searchPlaces.mockResolvedValue([unionStation]);
-  jest.mocked(useApi).mockReturnValue({ searchPlaces } as unknown as ReturnType<typeof useApi>);
+  searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([unionStation]);
   permission('denied');
-  resetLocationPermission();
-  resetCurrentPosition();
+  useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
   useCommutesStore.setState({ commutes: [homeToWork] });
 });
 
 afterEach(() => {
   client.clear();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 

@@ -2,8 +2,8 @@
 
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
-- **Owns:** `mobile/app/(map)/trip.tsx` (replacing FE-05's placeholder), `mobile/app/(map)/arrived.tsx`, `mobile/screens/trip/**`, `mobile/scripts/simulate-trip.sh`, `mobile/test/screens/trip/**`; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `mobile/lib/api/schema.d.ts` (regenerate), `mobile/lib/api/client.ts` and `mobile/test/lib/api/client.test.ts` (add `directions`); `mobile/lib/handoff/**` and `mobile/test/lib/handoff/**` (add the Divvy link); `mobile/app/_layout.tsx` (resume an active trip at launch)
+- **Owns:** `mobile/src/app/(map)/{trip,arrived}.tsx`, `mobile/src/screens/trip/**`, `mobile/src/components/trip/**`, `mobile/src/hooks/{map/useTripScene.ts,useTripController.ts}`, `mobile/src/stores/tripStore.ts`, `mobile/src/services/{divvyService.ts,storage/activeTripStorage.ts,trip/**}`, `mobile/src/{utils,types}/trip/**`, `mobile/scripts/simulate-trip.sh`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **May also edit:** `mobile/src/services/api/{schema.d.ts,client.ts}` and `mobile/test/services/api/client.test.ts`; `mobile/src/services/appleMapsService.ts` and its test; `mobile/src/app/_layout.tsx` and `mobile/src/hooks/useLocationTracking.ts` (resume trips and retain one location watch)
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -25,8 +25,8 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 - [ ] Confirm FE-02 is `done` (and dev serves `/v1/directions`) and FE-05 is `done`; create `codex/fe-06-trip-mode` from an up-to-date `main`; `pnpm test` passes (baseline).
 - [ ] Regenerate API types; `ApiClient.directions`: red, then green.
 - [ ] Divvy link: red, then green.
-- [ ] Polyline projection and step tracking (`src/trip/progress.ts`): red, then green.
-- [ ] Instruction display rules (`maneuverIcon`, `displaySteps`): red, then green.
+- [ ] Polyline projection and step tracking (`mobile/src/utils/trip/progress.ts`): red, then green.
+- [ ] Instruction display rules (`maneuverFor`, `displaySteps`): red, then green.
 - [ ] Trip reducer (`reduceTrip`): every rule in Plan of Work, red, then green.
 - [ ] Re-check and replacement effects (`runEffect` with a fake API): red, then green.
 - [ ] Active-trip persistence and resume: red, then green.
@@ -49,6 +49,7 @@ None yet.
 - Decision: The active trip is saved on the device under `chidock.activeTrip.v1` after every change and deleted when the trip ends; at launch, a saved trip less than 3 hours old that has not arrived reopens trip mode. Rationale: iOS may close the app while the rider is in Apple Maps or the Divvy app; the spec requires advancing "when they return". The data never leaves the phone. Date: 2026-11-26.
 - Decision: The panel shows a window of three step rows: the previous step (struck through), the current step (bold, with its arrow), and the next. Steps with empty instructions (Apple's zero-length first step) are hidden. Rationale: matches screens 4, 4c, and 4e. Date: 2026-11-26.
 - Decision: No in-app voice guidance, rerouting off the planned path, background location, or Live Activity. Rationale: out of scope for v1 in `docs/PRODUCT_SPEC.md`. Date: 2026-11-26.
+- Decision: Follow FE-09's file-type architecture and single location subscription. Pure trip rules live in `utils/trip`, shared state in `stores/tripStore.ts`, I/O in services, and coordination in screen and map hooks. The trip controller reads the root location store instead of starting another watch. Rationale: keep trip mode consistent with the app's established ownership boundaries. Date: 2026-12-18.
 
 ## Outcomes & Retrospective
 
@@ -56,12 +57,12 @@ Not started.
 
 ## Context and Orientation
 
-Inside `app`, earlier plans provide:
+Inside `mobile/src`, earlier plans provide:
 
-- FE-01: `useApi()` (`station(id, { mode, min })` returns `{ station, snapshot }` where `station.meetsThreshold` says whether it is usable and at or above `min`; `nearbyStations`; `trip`), `ApiFailure`, regenerable types (`pnpm --filter @chidock/mobile run api:types`).
+- FE-01: the `api` client from `services/api/client.ts` (`station(id, { mode, min })` returns `{ station, snapshot }` where `station.meetsThreshold` says whether it is usable and at or above `min`; `nearbyStations`; `trip`), `ApiFailure`, regenerable types (`pnpm --filter @chidock/mobile run api:types`).
 - FE-03: `useSettings` (`minBikes`, `minDocks`); `addCommute`.
-- FE-04: `useJourney`; `useLocationPermission`; `src/map` (`useMapScene`, `RouteLine` with `RouteState.Active` / `Upcoming` / `Completed`, `StationPinMarker`, `DestinationMarker`, `LegTimeLabel`, camera kinds).
-- FE-05: `useSelectedTrip` (`{ request, trip, minBikes, minDocks, plannedAt }` for an `ok` trip with legs walk, ride, walk); `appleMapsDirectionsUrl` and `TravelMode`; `SaveCommuteForm`; "Start trip" pushes `/trip` (a placeholder).
+- FE-04: `useJourney` (`request` and `selectedTrip` together); `useLocationPermission`; `useCurrentPosition`; `stores/mapStore.ts`; `components/map/` (`RouteLine` with `RouteState.Active` / `Upcoming` / `Completed`, `StationPinMarker`, `DestinationMarker`, `LegTimeLabel`); `types/mapTypes.ts` camera and scene kinds.
+- FE-05: `selectedTrip` (`{ trip, minBikes, minDocks, plannedAt }` for an `ok` trip with legs walk, ride, walk) and the journey request; `openAppleMaps` and `TravelMode`; `components/commute/SaveCommuteForm.tsx`; "Start trip" pushes `/trip` (a placeholder).
 - FE-00: `Panel`, `Banner` (`BannerTone.Riding`, `Dropoff`), `Button`, `AppText`, `Icon` (`turnRight`, `turnLeft`, `straight`, `checkCircle`, `pin`, `dock`, `unlock`, `locate`, `star`, `check`), `formatDistance`, `formatMinutes`, `formatClock`, `formatAge`, `haversineMeters` from `@chidock/shared/mobile`.
 
 **API from FE-02.** `GET /v1/directions?from=&to=&mode=walk|ride` returns `{ leg: TripLeg }`, and every step in every leg has `pathIndex`, the index in the leg's `polyline` where that step starts. It must be deployed to dev before this plan's simulator checks against dev; local checks can use the local API.
@@ -79,9 +80,9 @@ Inside `app`, earlier plans provide:
 
 ## Plan of Work
 
-**API and handoff additions.** Run `api:types` against the updated `docs/api/openapi.json`. Add `directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>` to `ApiClient` (same header, timeout, and error mapping). Add `src/handoff/divvy.ts`: `DIVVY_UNLOCK_URL = 'https://chi.lft.to/lastmile_qr_scan'` and `openDivvy()`.
+**API and handoff additions.** Run `api:types` against the updated `docs/api/openapi.json`. Add `directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>` to `ApiClient` (same header, timeout, and error mapping). Add `services/divvyService.ts`: `DIVVY_UNLOCK_URL = 'https://chi.lft.to/lastmile_qr_scan'` and `openDivvy()`. Pass direction requests to `openAppleMaps`; URL construction stays private to `appleMapsService.ts`.
 
-**Progress** (`src/trip/progress.ts`), all pure:
+**Progress** (`utils/trip/progress.ts`), all pure:
 
 - `cumulativeMeters(polyline): number[]` (haversine between consecutive points; first entry 0).
 - `projectOnPolyline(position, polyline): { segmentIndex: number; alongMeters: number; offRouteMeters: number }`: nearest point over all segments using a local flat projection (metres per degree of latitude 111,320; of longitude 111,320 × cos(latitude)); a single-point polyline projects onto that point.
@@ -89,13 +90,13 @@ Inside `app`, earlier plans provide:
 - `distanceToNextStep(leg, cumulative, stepIndex, alongMeters): number`: distance from `alongMeters` to the next step's start, or to the leg's end for the last step, never negative.
 - `remainingSeconds(leg, alongMeters, legLength): number`: `durationSeconds × max(0, 1 − along / length)`.
 
-**Steps for display** (`src/trip/steps.ts`):
+**Steps for display** (`utils/trip/steps.ts`; shared trip declarations in `types/trip/`):
 
-- `maneuverIcon(instruction): IconName`: `turnRight` when it matches "turn right", "slight right", "sharp right", "bear right", or "keep right" (case-insensitive); `turnLeft` for the left equivalents; otherwise `straight`.
+- `maneuverFor(instruction): ManeuverKind`: `Right` when it matches "turn right", "slight right", "sharp right", "bear right", or "keep right" (case-insensitive); `Left` for the left equivalents; otherwise `Straight`. A `components/trip/` lookup maps the enum to `IconName`, keeping UI imports out of utilities.
 - `displaySteps(leg, phase, names: { pickup; dropoff; destination }, dropoffDocks)`: drops empty instructions; rewrites "The destination is on your left/right" (and "Your destination is on the …") to "Station is on your …" (walk to pickup), "Dock is on your …" (ride), or "<destination> is on your …" (last walk), with the `pin`, `dock`, or `pin` icon; when the leg has no such arrival step, appends "Arrive at <pickup>" / "Dock at <dropoff>" / "Arrive at <destination>"; for the last walk, prepends the row "Dock at <dropoff>" with "<docks> open" as its right-hand text.
 - `stepWindow(rows, currentIndex)`: rows from `max(0, currentIndex − 1)`, three at most, each marked `Done`, `Current`, or `Next` (string enum `StepRowState`).
 
-**Reducer** (`src/trip/machine.ts`).
+**Reducer** (`utils/trip/tripMachine.ts`).
 
 - Enums: `TripPhase { WalkToPickup = 'walk_to_pickup', Ride = 'ride', WalkToDestination = 'walk_to_destination', Arrived = 'arrived' }`; `HandoffTarget { Divvy = 'divvy', AppleMaps = 'apple_maps' }`; `NoticeKind { RidingConfirmed = 'riding_confirmed', PickupChanged = 'pickup_changed', DropoffChanged = 'dropoff_changed', NoReplacement = 'no_replacement' }`; `TripEventType` and `TripEffectKind { RecheckPickup = 'recheck_pickup', RecheckDropoff = 'recheck_dropoff', Persist = 'persist', Arrived = 'arrived', Ended = 'ended' }`.
 - `ActiveTrip`: `version: 1`, `request`, `minBikes`, `minDocks`, `pickup` and `dropoff` (`Station`), `legs` (three `TripLeg`s), `phase`, `startedAt`, `arrivedAt`, `pendingHandoff`, `awaitingRideConfirmation`, `pickupCheckedAt`, `dropoffCheckedAt`, `pickupReplaced`, `dropoffReplaced`, `lastPosition` (in memory only; not persisted), `notice`.
@@ -120,23 +121,23 @@ Notice copy (`noticeCopy(notice, trip)`):
 | `PickupChanged` | Pickup changed | <old> ran low on bikes. New pickup: <new>, <n> bikes, <walk> min walk. |
 | `NoReplacement` | Few docks left / Few bikes left | <station> has <n> open docks / bikes, and no other station nearby has <min> or more. |
 
-**Effects** (`src/trip/effects.ts`). `runEffect(effect, trip, deps: { api; position: LatLng | null; save; navigate })` returns the events to dispatch. `RecheckDropoff`: `api.station(dropoff.id, { mode: Dropoff, min: minDocks })`; `meetsThreshold` true → `StationChecked`; false or 404 → `api.nearbyStations({ at: destination, mode: Dropoff, min: minDocks, limit: 2 })`, first station that is not the current one; found → two `directions` calls (ride from `position ?? legs[1].from` to it; walk from it to the destination) → `StationReplaced`; none → `NoReplacement`. `RecheckPickup` mirrors it with the pickup, `minBikes`, the nearby search around the position, a walk to the new pickup, and a ride to the dropoff. Any other failure returns no events. At most one re-check per station is in flight; a result that arrives after the phase moved on is dropped. `Persist` saves; `Arrived` navigates to `/arrived`; `Ended` deletes the saved trip, clears the journey and the scene, and goes home.
+**Effects** (`services/trip/tripEffects.ts`). `runEffect(effect, trip, deps: { api; position: LatLng | null; save; navigate })` returns the events to dispatch. `RecheckDropoff`: `api.station(dropoff.id, { mode: Dropoff, min: minDocks })`; `meetsThreshold` true → `StationChecked`; false or 404 → `api.nearbyStations({ at: destination, mode: Dropoff, min: minDocks, limit: 2 })`, first station that is not the current one; found → two `directions` calls (ride from `position ?? legs[1].from` to it; walk from it to the destination) → `StationReplaced`; none → `NoReplacement`. `RecheckPickup` mirrors it with the pickup, `minBikes`, the nearby search around the position, a walk to the new pickup, and a ride to the dropoff. Any other failure returns no events. At most one re-check per station is in flight; a result that arrives after the phase moved on is dropped. `Persist` saves; `Arrived` navigates to `/arrived`; `Ended` deletes the saved trip, clears the journey and the current trip's map scene, and goes home.
 
-**Persistence** (`src/trip/storage.ts`). `saveActiveTrip(trip)`, `loadActiveTrip(now)` (Zod-validated; returns `null` for invalid data, arrived trips, or trips older than 3 hours, deleting them), `clearActiveTrip()`. `app/_layout.tsx` calls `loadActiveTrip` after launch and opens `/trip` when one exists.
+**Persistence** (`services/storage/activeTripStorage.ts`). `saveActiveTrip(trip)`, `loadActiveTrip(now)` (Zod-validated; returns `null` for invalid data, arrived trips, or trips older than 3 hours, deleting them), `clearActiveTrip()`. `app/_layout.tsx` calls `loadActiveTrip` after launch and opens `/trip` when one exists.
 
-**Controller** (`src/trip/useTripController.ts`). Holds the `ActiveTrip` in a Zustand store; dispatches events through `reduceTrip` and runs effects. While the trip screen is mounted and the app is active, it watches the position with `expo-location` (`Accuracy.BestForNavigation`, `distanceInterval: 5`). On every `AppState` change to `active`, it reads the current position (last known if a fresh fix takes over 5 seconds) and dispatches `Foregrounded`. It never logs positions.
+**Controller** (`hooks/useTripController.ts`, with `stores/tripStore.ts`). Holds the `ActiveTrip` in a Zustand store; dispatches events through `reduceTrip` and runs effects. It consumes the root location store's position and foreground revisions and dispatches `Foregrounded` on return. `useLocationTracking` remains the only position watcher; if trip mode needs `Accuracy.BestForNavigation` and a 5 m distance interval, the root hook changes that one watch while a trip is active. It never logs positions.
 
-**Trip screen** (`app/(map)/trip.tsx`; components in `src/trip/ui/`).
+**Trip screen** (`app/(map)/trip.tsx` re-exports `screens/trip/TripScreen.tsx`; visual pieces live in `components/trip/`).
 
-- **Top banner**, one of: the notice (`Banner`: `Riding` tone with the bike icon and "OK" for `RidingConfirmed`; `Dropoff` tone with the `refresh` icon and "Got it" for changes; `Warning` tone for `NoReplacement`); the dock banner during `WalkToDestination` while within 30 m of the dropoff (a `dropoff` tile with the `dock` icon, "Dock your bike", "Ride done · <ride min> min, <ride distance>"); otherwise the maneuver banner (50-point `accent` tile with `maneuverIcon`, `formatDistance(distanceToNextStep)` in `Maneuver` style, the current instruction in 16 / 600).
+- **Top banner**, one of: the notice (`Banner`: `Riding` tone with the bike icon and "OK" for `RidingConfirmed`; `Dropoff` tone with the `refresh` icon and "Got it" for changes; `Warning` tone for `NoReplacement`); the dock banner during `WalkToDestination` while within 30 m of the dropoff (a `dropoff` tile with the `dock` icon, "Dock your bike", "Ride done · <ride min> min, <ride distance>"); otherwise the maneuver banner (50-point `accent` tile with the icon for `maneuverFor`, `formatDistance(distanceToNextStep)` in `Maneuver` style, the current instruction in 16 / 600).
 - **Panel:** a three-segment progress bar (segment widths proportional to leg durations, 4 high, 4-point gaps, `accent` fill for done and current progress, `fillControl` track); the overline; the name in `SheetTitle`; the subtitle; a close button that asks "End this trip?" with "End trip" (destructive, effect `Ended`) and "Keep going"; the step window (`checkCircle` and strike-through for `Done` rows in `textTertiary`; bold for `Current`; distances right-aligned); and two buttons by phase (Decision Log copy). "Unlock in Divvy" dispatches `HandoffOpened(Divvy)` then opens the Divvy link. "Navigate" dispatches `HandoffOpened(AppleMaps)` and opens walking directions to the pickup or destination; "Navigate by bike" opens cycling directions to the dropoff. "Save trip" opens `/save-commute`; when the journey already has a `commuteId` it reads "Saved", with a filled star, and is disabled.
-- **Map scene:** each leg as a `RouteLine` (finished legs `Completed`, current `Active`, later `Upcoming`), pickup and dropoff stop rings, the destination marker, and a camera centered on the rider's position with a 600 m span, updated at most every 2 seconds.
+- **Map scene:** `hooks/map/useTripScene.ts` publishes each leg as a `RouteLine` (finished legs `Completed`, current `Active`, later `Upcoming`), pickup and dropoff stop rings, the destination marker, and a camera centered on the rider's position with a 600 m span, updated at most every 2 seconds.
 
-**Arrival** (`app/(map)/arrived.tsx`). Map: the whole route in `accentText` at 55% opacity and an `accent` check marker at the destination. Panel: a 52-point `accent` circle with `check`, "You've arrived", "<formatMinutes(arrivedAt − startedAt)> · <total distance> · arrived <clock>"; when the journey has no `commuteId`, a `Card` with `SaveCommuteForm` (saving or "Not now" ends the trip and goes home); otherwise a Primary "Done" that ends the trip.
+**Arrival** (`app/(map)/arrived.tsx` re-exports `screens/trip/ArrivalScreen.tsx`). Map: the whole route in `accentText` at 55% opacity and an `accent` check marker at the destination. Panel: a 52-point `accent` circle with `check`, "You've arrived", "<formatMinutes(arrivedAt − startedAt)> · <total distance> · arrived <clock>"; when the journey has no `commuteId`, a `Card` with `SaveCommuteForm` (saving or "Not now" ends the trip and goes home); otherwise a Primary "Done" that ends the trip.
 
 **Simulation script** (`mobile/scripts/simulate-trip.sh`). Takes two or more `lat,lng` waypoints as arguments and runs `xcrun simctl location booted start --speed=<m/s>` with them; the speed comes from `SIMULATE_SPEED` (default 6 m/s, about cycling speed). It prints nothing but errors and never writes waypoints to a file. `xcrun simctl location booted clear` stops it.
 
-**Red-green increments.** Every rule in the reducer list has a test in `test/trip/machine.test.ts` written first against a stub reducer that returns the input trip and no effects, failing on assertions. Progress, steps, effects (with a fake API whose station, nearby, and directions calls return canned data and record calls), notice copy, persistence (AsyncStorage mock; 3-hour expiry with a fixed clock), and the UI (render tests for each phase's overline, subtitle, buttons, and banners; pressing "Unlock in Divvy" dispatches the handoff and opens the link) follow the same pattern. Fixtures use public station names and the Loop / Navy Pier coordinates.
+**Red-green increments.** Every rule in the reducer list has a test in `mobile/test/utils/trip/tripMachine.test.ts` written first against a stub reducer that returns the input trip and no effects, failing on assertions. Progress, steps, effects (with a fake API whose station, nearby, and directions calls return canned data and record calls), notice copy, persistence (AsyncStorage mock; 3-hour expiry with a fixed clock), and the UI (render tests for each phase's overline, subtitle, buttons, and banners; pressing "Unlock in Divvy" dispatches the handoff and opens the link) follow the same pattern. Fixtures use public station names and the Loop / Navy Pier coordinates.
 
 ## Concrete Steps
 
@@ -180,16 +181,16 @@ All steps repeat safely. A stuck saved trip is removed by ending it, waiting 3 h
 
 Reducer test names to include (one per rule): "advances to Ride within 30 m of the pickup", "skips to WalkToDestination when the first position after a return is at the dropoff", "starts the ride on return from Divvy", "re-checks the dropoff once when the ride starts", "re-checks the pickup on return during the first walk", "confirms riding after the dropoff check", "replaces the dropoff and redraws legs 2 and 3", "replaces the pickup and redraws legs 1 and 2", "keeps the station when no replacement exists", "arrives within 30 m of the destination", "persists after every change".
 
-Record screenshots, the simulated walkthrough timings, and any instruction phrasings from Apple Maps that `maneuverIcon` or `displaySteps` did not handle (do not record coordinates).
+Record screenshots, the simulated walkthrough timings, and any instruction phrasings from Apple Maps that `maneuverFor` or `displaySteps` did not handle (do not record coordinates).
 
 ## Interfaces and Dependencies
 
 - Routes: `/trip`, `/arrived`.
-- `src/trip/machine.ts`: `TripPhase`, `HandoffTarget`, `NoticeKind`, `TripEventType`, `TripEffectKind`, `ActiveTrip`, `ARRIVAL_RADIUS_METERS`, `startTrip`, `reduceTrip`, `noticeCopy`.
-- `src/trip/progress.ts`: `cumulativeMeters`, `projectOnPolyline`, `currentStepIndex`, `distanceToNextStep`, `remainingSeconds`.
-- `src/trip/steps.ts`: `maneuverIcon`, `displaySteps`, `stepWindow`, `StepRowState`.
-- `src/trip/effects.ts`: `runEffect`. `src/trip/storage.ts`: `saveActiveTrip`, `loadActiveTrip`, `clearActiveTrip` (key `chidock.activeTrip.v1`). `src/trip/useTripController.ts`.
-- `src/handoff/divvy.ts`: `DIVVY_UNLOCK_URL`, `openDivvy`. `ApiClient.directions`.
+- `mobile/src/utils/trip/tripMachine.ts`: `TripPhase`, `HandoffTarget`, `NoticeKind`, `TripEventType`, `TripEffectKind`, `ActiveTrip`, `ARRIVAL_RADIUS_METERS`, `startTrip`, `reduceTrip`, `noticeCopy`.
+- `mobile/src/utils/trip/progress.ts`: `cumulativeMeters`, `projectOnPolyline`, `currentStepIndex`, `distanceToNextStep`, `remainingSeconds`.
+- `mobile/src/utils/trip/steps.ts`: `maneuverFor`, `displaySteps`, `stepWindow`, `StepRowState`.
+- `mobile/src/services/trip/tripEffects.ts`: `runEffect`. `mobile/src/services/storage/activeTripStorage.ts`: `saveActiveTrip`, `loadActiveTrip`, `clearActiveTrip` (key `chidock.activeTrip.v1`). `mobile/src/hooks/useTripController.ts` and `mobile/src/stores/tripStore.ts`.
+- `mobile/src/services/divvyService.ts`: `DIVVY_UNLOCK_URL`, `openDivvy`. `ApiClient.directions`.
 - `mobile/scripts/simulate-trip.sh`.
 - API: `GET /v1/directions` and `steps[].pathIndex` from FE-02; `GET /v1/stations/{id}` and `/v1/stations/nearby`.
 - No new libraries.

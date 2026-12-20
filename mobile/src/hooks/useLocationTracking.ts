@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { readPermission, watchPosition } from '@/services/locationService';
 import { useLocationStore } from '@/stores/locationStore';
+import { useFollowingRider } from '@/stores/tripStore';
 import { LocationPermission } from '@/types/locationPermission';
 
 export function useLocationTracking(): void {
   const granted = useLocationStore((state) => state.status === LocationPermission.Granted);
+  // One watch for the whole app; trip mode switches it to navigation accuracy.
+  const navigation = useFollowingRider();
   const [active, setActive] = useState(false);
 
   useEffect(() => {
@@ -35,7 +38,10 @@ export function useLocationTracking(): void {
 
   useEffect(() => {
     if (active && granted) {
-      return watchPosition((position) => useLocationStore.setState({ position }));
+      return watchPosition(
+        (position, fixedAt) => useLocationStore.setState({ position, fixedAt }),
+        navigation,
+      );
     }
-  }, [active, granted]);
+  }, [active, granted, navigation]);
 }

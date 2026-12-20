@@ -5,6 +5,9 @@ import { AppState, Text, type AppStateStatus } from 'react-native';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { useLocationPermission } from '@/stores/locationStore';
 import { useCurrentPosition } from '@/stores/locationStore';
+import { useTripStore } from '@/stores/tripStore';
+import { activeTrip } from '@/test/fixtures/activeTrip';
+import { LOOP } from '@/test/fixtures/trip';
 
 const getPermission = jest.mocked(Location.getForegroundPermissionsAsync);
 const watchPosition = jest.mocked(Location.watchPositionAsync);
@@ -49,6 +52,52 @@ beforeEach(() => {
   // A test below replaces this. Unmount calls remove(), so the stub has to return a subscription.
   jest.mocked(AppState.addEventListener).mockImplementation(() => ({ remove: jest.fn() }));
   useLocationStore.setState(useLocationStore.getInitialState());
+  useTripStore.getState().clear();
+});
+
+test('follows the rider at navigation accuracy while a trip is active, then goes back', async () => {
+  const remove = jest.fn();
+  getPermission.mockResolvedValue(permissionResponse('granted'));
+  watchPosition.mockResolvedValue({ remove });
+  useTripStore.getState().begin(activeTrip());
+
+  await render(<LocationBinder />);
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+  expect(watchPosition.mock.calls[0]?.[0]).toEqual({
+    accuracy: Location.Accuracy.BestForNavigation,
+    distanceInterval: 5,
+  });
+
+  await act(async () => useTripStore.getState().clear());
+
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(2));
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(watchPosition.mock.calls[1]?.[0]).toEqual({
+    accuracy: Location.Accuracy.Balanced,
+    distanceInterval: 25,
+  });
+});
+
+test('records when each position was fixed, including the cached one', async () => {
+  const fix = (timestamp: number) =>
+    ({
+      coords: { latitude: LOOP.lat, longitude: LOOP.lng, accuracy: 5 },
+      timestamp,
+    }) as Location.LocationObject;
+  let report: Location.LocationCallback = () => undefined;
+  getPermission.mockResolvedValue(permissionResponse('granted'));
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(fix(1_000));
+  watchPosition.mockImplementation(async (_options, callback) => {
+    report = callback;
+    return { remove: jest.fn() };
+  });
+
+  await render(<LocationBinder />);
+  await waitFor(() => expect(useLocationStore.getState().fixedAt).toBe(1_000));
+
+  await act(async () => report(fix(5_000)));
+
+  expect(useLocationStore.getState()).toMatchObject({ position: LOOP, fixedAt: 5_000 });
 });
 
 test('one binder reads permission once and every reader sees a foreground change', async () => {

@@ -22,6 +22,18 @@ beforeEach(() => {
   useLocationStore.setState(useLocationStore.getInitialState());
 });
 
+test('losing permission forgets the position and when it was fixed', () => {
+  useLocationStore.setState({
+    status: LocationPermission.Granted,
+    position: { lat: 1, lng: 2 },
+    fixedAt: 9,
+  });
+
+  useLocationStore.getState().setPermission(LocationPermission.Denied);
+
+  expect(useLocationStore.getState()).toMatchObject({ position: null, fixedAt: null });
+});
+
 test.each([
   ['granted', LocationPermission.Granted],
   ['denied', LocationPermission.Denied],

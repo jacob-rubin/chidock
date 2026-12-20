@@ -7,6 +7,7 @@ import { QueryProvider } from '@/components/providers/QueryProvider';
 import { initAppCheck } from '@/services/app-check/appCheck';
 import { getAppConfig } from '@/config/runtimeConfig';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useTripResume } from '@/hooks/useTripResume';
 import { colors } from '@/theme/colors';
 
 // A failed setup surfaces through getAppCheckToken as the "Can't verify this app" card.
@@ -37,6 +38,7 @@ const fitSheet: NativeStackNavigationOptions = {
 
 export default function RootLayout() {
   useLocationTracking();
+  useTripResume();
   return (
     <SafeAreaProvider>
       <QueryProvider>

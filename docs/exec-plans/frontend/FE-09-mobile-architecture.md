@@ -58,6 +58,7 @@ FE-06 still placed its future `useTripController` in `hooks/screens/`. It now go
 ## Decision Log
 
 - On 2026-12-20, updated `mobile/metro.config.js` at the owner's request to flatten iOS development maps before compression using the existing `@jridgewell/trace-mapping` dependency. Release bundles stay unchanged.
+- On 2026-12-20, declared `babel-preset-expo@~58.0.31` as a direct dev dependency of `@chidock/mobile` at the owner's request. The Codemagic release build failed with `Cannot find module 'babel-preset-expo'` because `mobile/babel.config.js` names the preset, but pnpm only installed it as a dependency of `expo`, so Node could not resolve it from `mobile/`. The range matches what `expo@58.1.4` already requires, and the lockfile keeps the same 58.0.31 release.
 
 - Decision: Continue on the existing FE-09 branch. Rationale: Keep the uncommitted migration intact. Date: 2026-12-18.
 - Decision: Extract Results coordination into `hooks/screens/useResultsScreen.ts` and split the shared search rows into PascalCase component files. Rationale: Complete the screen-hook and filename conventions without changing rider behavior. Date: 2026-12-18.

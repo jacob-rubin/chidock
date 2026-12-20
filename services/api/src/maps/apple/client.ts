@@ -3,8 +3,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
 
 import { MapsProviderKind } from '../../config.js';
+import { CHICAGO_BOUNDS as chicago, chicagoSuggestions } from '../placeSearch.js';
 import {
-  MAX_PLACES,
   MapsOperation,
   MapsUpstreamError,
   type Directions,
@@ -25,6 +25,8 @@ export interface AppleMapsProviderOptions {
   log: FastifyBaseLogger;
   timeoutMs?: number;
 }
+
+const searchRegion = [chicago.north, chicago.east, chicago.south, chicago.west].join(',');
 
 const LocationSchema = z.object({ latitude: z.number(), longitude: z.number() });
 
@@ -78,18 +80,22 @@ export class AppleMapsProvider implements MapsProvider {
       const response = await this.get(MapsOperation.Search, '/v1/search', {
         q,
         searchLocation: coordinate(near),
+        searchRegion,
+        searchRegionPriority: 'required',
         limitToCountries: 'US',
         lang: 'en-US',
       });
       const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
-      return results.slice(0, MAX_PLACES).map((result) => ({
-        name: result.name,
-        address: result.formattedAddressLines?.length
-          ? result.formattedAddressLines.join(', ')
-          : null,
-        lat: result.coordinate.latitude,
-        lng: result.coordinate.longitude,
-      }));
+      return chicagoSuggestions(
+        results.map((result) => ({
+          name: result.name,
+          address: result.formattedAddressLines?.length
+            ? result.formattedAddressLines.join(', ')
+            : null,
+          lat: result.coordinate.latitude,
+          lng: result.coordinate.longitude,
+        })),
+      );
     });
   }
 

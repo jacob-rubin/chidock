@@ -2,9 +2,9 @@ import { haversineMeters, type LatLng } from '@chidock/shared';
 import type { FastifyBaseLogger } from 'fastify';
 
 import { MapsProviderKind } from '../config.js';
+import { chicagoSuggestions } from './placeSearch.js';
 import { FIXTURE_PLACES } from './places.fixture.js';
 import {
-  MAX_PLACES,
   MapsOperation,
   TransportType,
   type Directions,
@@ -36,12 +36,13 @@ export class FakeMapsProvider implements MapsProvider {
   search(q: string, near: LatLng): Promise<Place[]> {
     return logMapsRequest(this.log, this.name, MapsOperation.Search, async () => {
       const needle = q.trim().toLowerCase();
-      return this.places
-        .filter((place) => place.name.toLowerCase().includes(needle))
-        .map((place) => ({ place, distance: haversineMeters(near, place) }))
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, MAX_PLACES)
-        .map(({ place }) => ({ ...place }));
+      return chicagoSuggestions(
+        this.places
+          .filter((place) => place.name.toLowerCase().includes(needle))
+          .map((place) => ({ place, distance: haversineMeters(near, place) }))
+          .sort((a, b) => a.distance - b.distance)
+          .map(({ place }) => ({ ...place })),
+      );
     });
   }
 

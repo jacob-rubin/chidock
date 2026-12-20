@@ -3,16 +3,21 @@ import { z } from 'zod';
 
 import { ApiError, ErrorCode } from '../../errors.js';
 import { translateMapsErrors } from '../../maps/errors.js';
-import type { MapsProvider } from '../../maps/types.js';
+import { inChicagoArea } from '../../maps/placeSearch.js';
+import { MAX_PLACES, type MapsProvider } from '../../maps/types.js';
 import { NearParamSchema, PlaceSchema, errorResponses } from '../../schemas.js';
 
 export interface PlaceRoutesOptions {
   maps: MapsProvider;
 }
 
+const LOOP = NearParamSchema.parse(undefined);
+
 const SearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(100).describe('Search text'),
-  near: NearParamSchema.describe('Bias results toward this "lat,lng"; defaults to the Loop'),
+  near: NearParamSchema.transform((near) => (inChicagoArea(near) ? near : LOOP)).describe(
+    'Bias results toward this "lat,lng". Missing or out-of-area points default to the Loop.',
+  ),
 });
 
 const SearchResponseSchema = z.object({ places: z.array(PlaceSchema) });
@@ -36,7 +41,7 @@ export const placeRoutes: FastifyPluginAsyncZod<PlaceRoutesOptions> = async (app
       },
       schema: {
         summary: 'Search for a destination',
-        description: 'Up to 8 places matching q, nearest to near first.',
+        description: `Up to ${MAX_PLACES} Chicago-area places matching q.`,
         querystring: SearchQuerySchema,
         response: { 200: SearchResponseSchema, ...errorResponses(400, 502) },
       },

@@ -329,14 +329,14 @@ export interface paths {
         };
         /**
          * Search for a destination
-         * @description Up to 8 places matching q, nearest to near first.
+         * @description Up to 8 Chicago-area places matching q.
          */
         get: {
             parameters: {
                 query: {
                     /** @description Search text */
                     q: string;
-                    /** @description Bias results toward this "lat,lng"; defaults to the Loop */
+                    /** @description Bias results toward this "lat,lng". Missing or out-of-area points default to the Loop. */
                     near?: string;
                 };
                 header?: never;

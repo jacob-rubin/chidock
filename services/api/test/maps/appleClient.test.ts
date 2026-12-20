@@ -114,6 +114,8 @@ describe('AppleMapsProvider.search', () => {
     expect(request.params).toEqual({
       q: 'navy pier',
       searchLocation: `${LOOP.lat},${LOOP.lng}`,
+      searchRegion: '42.08,-87.52,41.64,-87.94',
+      searchRegionPriority: 'required',
       limitToCountries: 'US',
       lang: 'en-US',
     });
@@ -121,8 +123,12 @@ describe('AppleMapsProvider.search', () => {
     expect(request.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('maps results to places, joining address lines, and caps them at 8', async () => {
+  it('maps results to places, joining address lines, and caps local matches at 8', async () => {
     const results = [
+      ...Array.from({ length: 8 }, () => ({
+        name: 'Outside',
+        coordinate: { latitude: 55.68, longitude: 12.57 },
+      })),
       searchResult('Navy Pier', ['600 E Grand Ave', 'Chicago, IL 60611', 'United States']),
       searchResult('Navy Pier Park'),
       searchResult('Navy Pier Ferris Wheel', []),

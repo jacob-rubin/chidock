@@ -246,6 +246,19 @@ describe('PostgresStationRepository', () => {
     });
   });
 
+  it('returns working empty stations for min 0 and skips closed ones', async () => {
+    await load(
+      makeSnapshot([
+        makeStation({ id: 'empty', bikes: 0, ...offsetMeters(LOOP, 100, 0) }),
+        makeStation({ id: 'closed', bikes: 0, renting: false, ...offsetMeters(LOOP, 50, 0) }),
+      ]),
+    );
+    const rows = await repository.read((reader) =>
+      reader.nearby({ point: LOOP, mode: StationMode.Pickup, min: 0, limit: 10, now: FIXTURE_NOW }),
+    );
+    expect(rows.map((row) => row.station.id)).toEqual(['empty']);
+  });
+
   it('ranks and limits nearby results by the same distance it returns', async () => {
     await load(
       makeSnapshot([

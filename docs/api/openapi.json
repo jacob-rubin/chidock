@@ -780,13 +780,13 @@
             "schema": {
               "default": 2,
               "type": "integer",
-              "minimum": 1,
+              "minimum": 0,
               "maximum": 20
             },
             "in": "query",
             "name": "min",
             "required": false,
-            "description": "Threshold N: minimum bikes (pickup) or open docks (dropoff)"
+            "description": "Threshold N: minimum bikes (pickup) or open docks (dropoff); 0 includes empty stations"
           },
           {
             "schema": {

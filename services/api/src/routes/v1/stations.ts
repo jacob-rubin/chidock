@@ -1,4 +1,4 @@
-import { StationMode } from '@chidock/shared';
+import { DEFAULT_THRESHOLD, MAX_THRESHOLD, StationMode } from '@chidock/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -24,11 +24,22 @@ const MinSchema = ThresholdParamSchema.describe(
   'Threshold N: minimum bikes (pickup) or open docks (dropoff)',
 );
 
+// The home map asks for min=0 to draw empty stations; trips still need at least 1.
+const NearbyMinSchema = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_THRESHOLD)
+  .default(DEFAULT_THRESHOLD)
+  .describe(
+    'Threshold N: minimum bikes (pickup) or open docks (dropoff); 0 includes empty stations',
+  );
+
 const NearbyQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
   mode: ModeSchema,
-  min: MinSchema,
+  min: NearbyMinSchema,
   limit: z.coerce.number().int().min(1).max(20).default(5),
 });
 

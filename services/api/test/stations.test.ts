@@ -70,13 +70,21 @@ describe('GET /v1/stations/nearby', () => {
     expect(res.json().stations).toEqual([]);
   });
 
+  it('includes empty stations that are working when min is 0', async () => {
+    const res = await get(`/v1/stations/nearby?${at}&mode=dropoff&min=0`);
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(ids(body)).toEqual(['1001', '1006', UUID_STATION_ID, '1003', '1007']);
+    expect(body.stations[1]).toMatchObject({ id: '1006', docks: 0, meetsThreshold: true });
+  });
+
   it.each([
     ['lat out of range', 'lat=200&lng=-87.6298&mode=pickup', 'lat'],
     ['lng out of range', 'lat=41.8781&lng=-181&mode=pickup', 'lng'],
     ['missing lat', 'lng=-87.6298&mode=pickup', 'lat'],
     ['missing mode', `${at}`, 'mode'],
     ['unknown mode', `${at}&mode=walk`, 'mode'],
-    ['min below 1', `${at}&mode=pickup&min=0`, 'min'],
+    ['min below 0', `${at}&mode=pickup&min=-1`, 'min'],
     ['min above 20', `${at}&mode=pickup&min=21`, 'min'],
     ['fractional min', `${at}&mode=pickup&min=2.5`, 'min'],
     ['limit above 20', `${at}&mode=pickup&limit=21`, 'limit'],

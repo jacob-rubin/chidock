@@ -79,7 +79,7 @@ describe('OpenAPI document', () => {
     expect(byName.mode?.schema).toMatchObject({ enum: ['pickup', 'dropoff'] });
     expect(byName.min?.schema).toMatchObject({
       type: 'integer',
-      minimum: 1,
+      minimum: 0,
       maximum: 20,
       default: 2,
     });

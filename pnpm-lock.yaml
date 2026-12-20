@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  react-native-maps@1.29.11: be8e647f934534d30b17d7db00eb88241cb450bf7a449e2516a0aeb9fe5ed58d
+
 importers:
 
   .:
@@ -124,7 +127,7 @@ importers:
         version: 0.2.7(8053ad55aa6ef1ac7d4f85442d43254a)
       react-native-maps:
         specifier: 1.29.11
-        version: 1.29.11(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 1.29.11(patch_hash=be8e647f934534d30b17d7db00eb88241cb450bf7a449e2516a0aeb9fe5ed58d)(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-reanimated:
         specifier: 4.7.1
         version: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
@@ -14185,7 +14188,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2)
 
-  react-native-maps@1.29.11(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
+  react-native-maps@1.29.11(patch_hash=be8e647f934534d30b17d7db00eb88241cb450bf7a449e2516a0aeb9fe5ed58d)(react-native@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0):
     dependencies:
       '@types/geojson': 7946.0.16
       react: 19.3.0

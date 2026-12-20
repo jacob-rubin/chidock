@@ -67,6 +67,9 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 - Decision: A relaunched trip restores the journey request (so "Save trip" works and a saved commute is not saved twice) and counts as a return to the app, so a Divvy handoff interrupted by iOS still starts the ride and rechecks the dropoff. Rationale: iOS often closes the app while the rider is in Divvy or Apple Maps. Date: 2026-12-20.
 - Decision: The trip and arrival maps use the existing pins, destination marker, and `RouteState.Completed` lines instead of the design's stop rings and arrival check marker, and ending a trip uses `router.dismissTo('/')` as Results does. Rationale: `components/map` and `MarkerKind` belong to FE-04; the shapes can follow there without changing trip logic. Date: 2026-12-20.
 
+
+- Decision: Patch `react-native-maps` so a custom marker's center stays on its coordinate while the map zooms. Rationale: the owner saw the start and end markers slide off the route. Apple Maps was moving each marker's center to keep its bottom fixed, including while a pinch made the view's frame unreliable. The patch is outside this plan's paths; the owner asked for it on this branch. Date: 2026-12-20.
+
 ## Outcomes & Retrospective
 
 (2026-12-20) Trip mode and arrival are built and covered by 107 new automated tests (mobile suite 70 suites / 484 tests). "Start trip" follows the rider through all three legs with turn guidance, Divvy and Apple Maps handoffs, rechecks with the 3-minute rule and keep option, resume after relaunch, and the arrival save form. Lint, typecheck, tests, and `ios:check` pass. Still open: the simulator walkthrough and screenshot comparisons, and the FE-02 and FE-05 checks this plan waits on. The change is JavaScript only and needs no new native build beyond the existing dev client.

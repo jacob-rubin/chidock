@@ -1,0 +1,49 @@
+diff --git a/ios/AirMaps/AIRMapMarker.m b/ios/AirMaps/AIRMapMarker.m
+index 82ec84395d97ec18dfe1dd62ecd9a1f16548b394..118513b7bb569841673bffbbe47ce82bf4a9a49e 100644
+--- a/ios/AirMaps/AIRMapMarker.m
++++ b/ios/AirMaps/AIRMapMarker.m
+@@ -51,25 +51,16 @@ - (void)reactSetFrame:(CGRect)frame
+ {
+     // Make sure we use the image size when available
+     CGSize size = self.image ? self.image.size : frame.size;
+-    CGRect bounds = {CGPointZero, size};
+-
+-    // The MapView is basically in charge of figuring out the center position of the marker view. If the view changed in
+-    // height though, we need to compensate in such a way that the bottom of the marker stays at the same spot on the
+-    // map.
+-    CGFloat dy = (bounds.size.height - self.bounds.size.height) / 2;
+-    CGPoint center = (CGPoint){ self.center.x, self.center.y - dy };
+-
+-    // Avoid crashes due to nan coords
+-    if (isnan(center.x) || isnan(center.y) ||
+-        isnan(bounds.origin.x) || isnan(bounds.origin.y) ||
+-        isnan(bounds.size.width) || isnan(bounds.size.height)) {
+-        RCTLogError(@"Invalid layout for (%@)%@. position: %@. bounds: %@",
+-                    self.reactTag, self, NSStringFromCGPoint(center), NSStringFromCGRect(bounds));
++    if (isnan(size.width) || isnan(size.height)) {
++        RCTLogError(@"Invalid layout for (%@)%@. bounds: %@",
++                    self.reactTag, self, NSStringFromCGSize(size));
+         return;
+     }
+ 
+-    self.center = center;
+-    self.bounds = bounds;
++    // MapKit places an annotation view's center on its coordinate. Shifting
++    // center to keep the bottom fixed makes the marker slide off that point
++    // while the map zooms.
++    self.bounds = (CGRect){CGPointZero, size};
+ }
+ 
+ - (void)insertReactSubview:(id<RCTComponent>)subview atIndex:(NSInteger)atIndex {
+@@ -422,6 +413,11 @@ - (void)layoutSubviews
+ {
+     [super layoutSubviews];
+ 
++    // frame is undefined while MapKit scales the view during a pinch.
++    if (!CGAffineTransformIsIdentity(self.transform)) {
++        return;
++    }
++
+     CGRect reactFrame = self.frame;
+ 
+     UIView *firstSubView = self.subviews.firstObject;

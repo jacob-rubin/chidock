@@ -36,7 +36,7 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 - [x] (2026-12-20) `simulate-trip.sh`: red, then green, with a fake `xcrun` on `PATH`.
 - [ ] Simulator walkthrough (all legs, Divvy and Apple Maps returns, both sides of the 3-minute rule, keeping a station, relaunch mid-ride). Needs a person at the simulator.
 - [x] (2026-12-20) `pnpm lint`, `pnpm typecheck`, the mobile suite (70 suites / 484 tests), and `ios:check` (`PASS ios build`) pass; index updated to `in progress`.
-- [ ] Open the pull request.
+- [x] (2026-12-20) Opened draft pull request [#63](https://github.com/jacob-rubin/chidock/pull/63).
 
 ## Surprises & Discoveries
 

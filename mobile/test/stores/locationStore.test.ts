@@ -1,11 +1,10 @@
-import { useLocationStore } from '@/stores/locationStore';
+import { useLocationPermission, useLocationStore } from '@/stores/locationStore';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { LocationPermission } from '@/types/locationPermission';
-import { requestLocationPermission, useLocationPermission } from '@/stores/locationStore';
 
 function bindLocation({ children }: { children: ReactNode }) {
   return createElement(Fragment, null, createElement(LocationBinder), children);
@@ -41,7 +40,7 @@ test('is null until the status has been read', async () => {
   expect(result.current).toBeNull();
 });
 
-test('requestLocationPermission asks iOS and shares the answer with every reader', async () => {
+test('request asks iOS and shares the answer with every reader', async () => {
   getPermission.mockResolvedValue(permissionResponse('undetermined'));
   requestPermission.mockResolvedValue(permissionResponse('granted'));
   const first = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
@@ -50,7 +49,7 @@ test('requestLocationPermission asks iOS and shares the answer with every reader
 
   let answer: LocationPermission | undefined;
   await act(async () => {
-    answer = await requestLocationPermission();
+    answer = await useLocationStore.getState().request();
   });
 
   expect(answer).toBe(LocationPermission.Granted);

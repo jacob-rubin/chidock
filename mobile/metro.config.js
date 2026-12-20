@@ -1,8 +1,37 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const { encodedMap, FlattenMap } = require('@jridgewell/trace-mapping');
 const { withNativeWind } = require('nativewind/metro');
 const path = require('node:path');
+const { URL } = require('node:url');
 
 const config = getDefaultConfig(__dirname);
+
+// Expo SDK 58's iOS Source code explorer cannot decode Metro's indexed maps.
+const enhanceMiddleware = config.server.enhanceMiddleware;
+config.server.enhanceMiddleware = (metro, server) => {
+  const middleware = enhanceMiddleware(metro, server);
+  return (req, res, next) => {
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+    if (
+      pathname.endsWith('.map') &&
+      searchParams.get('platform') === 'ios' &&
+      searchParams.get('dev') === 'true'
+    ) {
+      const end = res.end;
+      res.end = function (body, ...args) {
+        if (res.statusCode === 200 && typeof body === 'string' && body.startsWith('{')) {
+          const map = JSON.parse(body);
+          if (Array.isArray(map.sections)) {
+            body = JSON.stringify(encodedMap(new FlattenMap(map)));
+            res.removeHeader('Content-Length');
+          }
+        }
+        return end.call(this, body, ...args);
+      };
+    }
+    return middleware(req, res, next);
+  };
+};
 
 // Resolve @chidock/shared to TypeScript source through its @chidock/source export condition.
 config.resolver.unstable_conditionNames = ['@chidock/source'];

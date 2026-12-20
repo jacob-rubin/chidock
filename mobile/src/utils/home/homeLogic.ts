@@ -21,6 +21,10 @@ export function markerTone(
   minBikes: number,
   stale: boolean,
 ): MarkerTone {
+  // Empty stays distinct even when stale data grays every other count.
+  if (station.bikes === 0) {
+    return MarkerTone.Empty;
+  }
   return stale || station.bikes < minBikes ? MarkerTone.Muted : MarkerTone.Normal;
 }
 

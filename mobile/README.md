@@ -52,14 +52,16 @@ Use an Expo development build in **Debug** configuration and keep Metro running.
    pnpm mobile
    ```
 
-   This runs `expo start --dev-client` on port 8081. **Do not set `CI=1` or `CI=true`** in this terminal: Expo's CI mode disables watch mode and reloads. If your environment sets `CI` globally, start it with:
+   This runs `expo start --dev-client --ios` on port 8081 and opens the installed development build in the iOS Simulator. From `mobile/`, `pnpm run start` does the same thing. **Do not set `CI=1` or `CI=true`** in this terminal: Expo's CI mode disables watch mode and reloads. If your environment sets `CI` globally, start it with:
 
    ```sh
    unset CI
    pnpm mobile
    ```
 
-2. In a second terminal, open the generated workspace from the repository root:
+   To browse the app source, press `m` in the Metro terminal with the app connected, then choose **Tools → Source code explorer** and search for `HomeScreen.tsx`.
+
+2. To build or debug in Xcode, open the generated workspace from the repository root in a second terminal:
 
    ```sh
    open mobile/ios/ChiDock.xcworkspace

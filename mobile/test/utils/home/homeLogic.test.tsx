@@ -13,6 +13,8 @@ describe('markerTone', () => {
     [2, 2, false, MarkerTone.Normal],
     [1, 2, false, MarkerTone.Muted],
     [9, 2, true, MarkerTone.Muted],
+    [0, 2, false, MarkerTone.Empty],
+    [0, 2, true, MarkerTone.Empty],
   ])('%i bikes with minimum %i (stale %s) is %s', (bikes, minBikes, stale, tone) => {
     expect(markerTone({ bikes }, minBikes, stale)).toBe(tone);
   });

@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start --dev-client",
+    "start": "expo start --dev-client --ios",
     "ios": "expo run:ios",
     "ios:check": "bash scripts/ios-build-check.sh",
     "api:types": "openapi-typescript ../docs/api/openapi.json -o src/services/api/schema.d.ts",
@@ -46,6 +46,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.3",

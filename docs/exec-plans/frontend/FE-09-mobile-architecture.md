@@ -25,9 +25,15 @@ A developer can follow a route from its screen to query, device service or store
 - [x] (2026-12-19 22:50Z) Simplified `services/api/client.ts` (calling `createClient<paths>({ baseUrl })` without a custom `fetch` parameter, dropping `RawResult`, `withSnapshot`, `coordinate`, `onSnapshot`, and `now`, and checking `response.ok`), removed `snapshotStore`, `useSnapshotAge`, `snapshotAge`, and `snapshotTypes`, and wired Home, Results, and Settings `StationDataRow` directly to TanStack Query `snapshot` responses.
 - [x] (2026-12-19 23:32Z) Simplified hooks from 15 to 10 and kept the 5 stores. Replaced `useApi` and `ApiProvider` with a lazy `api` export and `QueryProvider`, folded the 300 ms debounce into `usePlaceSearch` (removing `useDebouncedValue` and `usePlaceSuggestions`), inlined `useHomeScreen` and `useResultsScreen`, moved `useLaunchRouting` to `hooks/`, folded `utils/map/routeScene.ts` into `useRouteScene`, and split `useLocationPermission()` into a status selector and `requestLocationPermission()`. Updated the mobile guide, mobile README and living frontend plan paths.
 - [x] (2026-12-20 00:05Z) Built route-scene markers with explicit pushes instead of conditional spreads. Characterized pickup, dropoff and commute-origin marker cases, then kept the same marker order.
+- [x] (2026-12-20 18:26Z) Added automatic simulator launch to the mobile start script and updated the development instructions.
+- [x] (2026-12-20 18:30Z) Replaced the glass theme's legacy iOS shadow styles with `boxShadow` and verified both styles with regression tests.
+- [x] (2026-12-20 18:38Z) Enabled Source code explorer and verified the iOS development map with and without compression.
+- [x] (2026-12-20 19:10Z) Removed the plain action exports `addCommute`, `renameCommute`, `deleteCommute` and `requestLocationPermission`. Callers now use the store's `getState()`, like the journey and map stores. Updated the mobile guide.
 - [ ] Rebuild the iOS development client, complete simulator checks and finish the pull request.
 
 ## Surprises & Discoveries
+
+Metro 0.88.2 returns indexed maps. Expo SDK 58's iOS explorer expects top-level sources, names and mappings.
 
 The starting tree already contains the source moves and a combined journey store. ESLint reports three forbidden component imports from map state and helpers.
 
@@ -51,6 +57,8 @@ FE-06 still placed its future `useTripController` in `hooks/screens/`. It now go
 
 ## Decision Log
 
+- On 2026-12-20, updated `mobile/metro.config.js` at the owner's request to flatten iOS development maps before compression using the existing `@jridgewell/trace-mapping` dependency. Release bundles stay unchanged.
+
 - Decision: Continue on the existing FE-09 branch. Rationale: Keep the uncommitted migration intact. Date: 2026-12-18.
 - Decision: Extract Results coordination into `hooks/screens/useResultsScreen.ts` and split the shared search rows into PascalCase component files. Rationale: Complete the screen-hook and filename conventions without changing rider behavior. Date: 2026-12-18.
 - Decision: Update living frontend ownership paths and FE-06's future work for the new stores, services, hooks and single location watch. Leave completed plan narratives as history. Rationale: Future agents must not reintroduce removed interfaces or duplicate subscriptions. Date: 2026-12-18.
@@ -66,6 +74,11 @@ FE-06 still placed its future `useTripController` in `hooks/screens/`. It now go
 - Decision: Inline `useHomeScreen` and `useResultsScreen` into their screens, move `useLaunchRouting` to `hooks/`, and remove `hooks/screens/`. Keep one `hooks/map/` scene hook per map screen, and fold the single-caller `utils/map/routeScene.ts` into `useRouteScene` as private helpers. Rationale: The screen hooks only handed values back to one caller, while the scene hooks keep the camera object stable so station polls and GPS ticks do not move a panned map. Supersedes the 2026-12-18 `useResultsScreen` decision. Date: 2026-12-19.
 - Decision: Keep the five stores separate, and have `useLocationPermission()` return the status while `requestLocationPermission()` performs the request. Rationale: Settings and commutes persist under separate keys and schemas, location permission readers must not re-render on GPS fixes, and the old hook allocated a new object on every render although most callers read only the status. Date: 2026-12-19.
 - Decision: Assemble route markers by pushing optional pickup, dropoff and origin pins onto an array. Rationale: The previous conditional spreads hid which markers were present and in what order. Date: 2026-12-20.
+- On 2026-12-20, added Expo's `--ios` option to `mobile/package.json` so both the mobile `pnpm run start` command and the root `pnpm mobile` command launch the installed iOS development build.
+- On 2026-12-20, switched glass surfaces and controls to `boxShadow` to keep their translucent backgrounds without triggering the legacy iOS shadow fallback. React Native sets the iOS layer radius to half the CSS blur radius, so the new blur values are twice the old native values.
+- Decision: Move commute record building and rename relabeling into pure `buildCommute` and `renamedCommute` helpers in `utils/commutes/commuteRecord.ts`, and drop the sort in `addCommute`. Rationale: The owner asked for a readable `createCommutesStore`; a new commute always has the newest `createdAt`, so appending keeps creation order. The public store API and saved format are unchanged. Date: 2026-12-20.
+- Decision: Request `min: 0` from the home map and draw working stations with 0 bikes as a hollow pill with a dashed gray outline (`MarkerTone.Empty`), even when the snapshot is stale. The results map is unchanged. The API change that allows `min=0` on `GET /v1/stations/nearby` only ships separately in PR #60 (`codex/nearby-min-zero`) and must deploy first, because the deployed API rejects `min=0` and the home map would show "Can't reach ChiDock". `mobile/src/services/api/schema.d.ts` here is already regenerated from that contract. Rationale: The owner asked for empty stations with their own marker and for the backend change in its own pull request. Supersedes the FE-04 decision that empty stations are not shown. Date: 2026-12-20.
+- Decision: Stores export selector hooks only. Callers run actions through `getState()`, so `addCommute`, `renameCommute`, `deleteCommute` and `requestLocationPermission` are no longer exported. Rationale: The owner asked for one pattern across all stores. The exports only forwarded to store actions, and the factory-built stores must keep their actions inside the store for tests, so each export repeated a signature. Supersedes the `requestLocationPermission()` part of the 2026-12-19 store decision. Date: 2026-12-20.
 
 ## Outcomes & Retrospective
 
@@ -95,6 +108,8 @@ Repeat the local checks after any change. If a move fails, move the file and its
 
 ## Artifacts and Notes
 
+For Source code explorer, start Metro with `pnpm mobile`. Use Node fetch with the iOS Expo manifest's launch asset and replace `.bundle` with `.map`, keeping the query. Before the change, the check for HomeScreen.tsx in sourcesContent failed because only sections existed. Afterward, both default and identity encoding returned 2,148 sources with content, including HomeScreen.tsx. Mobile typecheck, 372 tests and lint passed. The simulator UI remains unverified.
+
 Baseline with `pnpm_config_verify_deps_before_run=false` to reuse installed dependencies and Jest Watchman disabled: 50 suites, 343 tests passed. Typecheck passed. Lint found three map imports.
 
 Import-rule red-green evidence: `pnpm --filter @chidock/mobile test --watchman=false --runInBand test/config/importRules.test.ts` first reported three failures (expected ESLint status 1, received 0) and two passes. After the configuration change, all five tests passed. `test/screens/results/ResultsScreen.test.tsx` passed all 18 tests after extracting the screen hook.
@@ -120,6 +135,10 @@ After the API client and snapshot simplification on 2026-12-19: focused consumer
 After the hook and store simplification on 2026-12-19, a behavior-preserving refactor: `test/hooks/queries/usePlaceSearch.test.tsx` now covers the 300 ms debounce formerly in `useDebouncedValue.test.tsx`, `test/components/providers/QueryProvider.test.tsx` covers focus forwarding, `test/services/api/client.test.ts` covers the lazy default client wiring, and the query and screen tests use `jest.spyOn(api, ...)`. `pnpm --filter @chidock/mobile test --watchman=false` passed all 367 tests in 56 suites, and `pnpm --filter @chidock/mobile typecheck`, `pnpm lint` and `git diff --check` passed. This change is TypeScript only and can ship as an OTA update; the earlier SDK 58 dependency change still needs the native rebuild above.
 
 After simplifying route markers on 2026-12-20, a behavior-preserving refactor: `test/screens/route/RouteScreen.test.tsx` and `test/hooks/map/usePublishedScene.test.ts` passed 10 tests before the change. New characterization in `test/hooks/map/useRouteScene.test.ts` and the saved-commute route test passed against the spread version, then against the push version. `pnpm --filter @chidock/mobile exec jest --watchman=false` passed 370 tests in 57 suites, and `pnpm --filter @chidock/mobile typecheck`, `pnpm lint` and `git diff --check` passed. This change is TypeScript only and can ship as an OTA update.
+
+For automatic simulator launch, an assertion on `scripts.start` first failed because `--ios` was missing, then passed after the change. `pnpm --filter @chidock/mobile run start --help` confirmed that the installed Expo CLI recognizes `--ios` and `--dev-client`. The local sandbox denied access to CoreSimulator, so the simulator launch remains unverified.
+
+For the glass shadows, both cases in `test/theme/glass.test.ts` failed with the legacy props and passed after switching to `boxShadow`. All 372 tests in 58 mobile suites passed, as did mobile typecheck and scoped ESLint and Prettier checks. The latest repo-wide lint run reported an unrelated undefined `URL` in the working copy of `mobile/metro.config.js`. The rendered shadows and native warning output still need a simulator check.
 
 ## Interfaces and Dependencies
 

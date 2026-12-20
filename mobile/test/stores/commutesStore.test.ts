@@ -67,21 +67,6 @@ test('adds a commute with a trimmed name, labeled ends, an ID, and the clock tim
   expect(store.getState().commutes).toEqual([commute]);
 });
 
-test('labels ends from place names when the name has no arrow', async () => {
-  const store = await loadStore();
-
-  const commute = added(
-    store.getState().addCommute({
-      name: 'Morning ride',
-      origin: { placeName: null, detail: null, ...LOOP },
-      destination: { placeName: 'Navy Pier', detail: null, ...NAVY_PIER },
-    }),
-  );
-
-  expect(commute.origin.label).toBe('Start');
-  expect(commute.destination.label).toBe('Navy Pier');
-});
-
 test('rejects invalid names without saving', async () => {
   const store = await loadStore();
 
@@ -124,17 +109,6 @@ describe('renameCommute', () => {
       destination: { label: 'Office', detail: 'Streeterville' },
     });
     expect(store.getState().commutes).toEqual([renamed]);
-  });
-
-  test('keeps the labels for a plain name', async () => {
-    const store = await loadStore();
-    const { id } = added(store.getState().addCommute(homeToWork));
-
-    const renamed = added(store.getState().renameCommute(id, 'Weekday ride'));
-
-    expect(renamed.name).toBe('Weekday ride');
-    expect(renamed.origin.label).toBe('Home');
-    expect(renamed.destination.label).toBe('Work');
   });
 
   test('rejects invalid names and unknown IDs', async () => {

@@ -1,8 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { endLabels, labelsFromName, validateName } from '@/utils/commutes/commuteName';
+import { persist, type PersistOptions } from 'zustand/middleware';
+import { validateName } from '@/utils/commutes/commuteName';
+import { buildCommute, renamedCommute } from '@/utils/commutes/commuteRecord';
 import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
 import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
@@ -52,76 +53,45 @@ const commutesSchema = z.object({
     .max(MAX_COMMUTES),
 });
 
+const persistOptions: PersistOptions<CommutesState, CommutesData> = {
+  name: COMMUTES_KEY,
+  version: PERSISTED_VERSION,
+  storage: createValidatedStorage<CommutesData>(commutesSchema),
+  partialize: ({ commutes }) => ({ commutes }),
+};
+
 export function createCommutesStore({ now = () => new Date() }: CommutesStoreOptions = {}) {
   return create<CommutesState>()(
     persist(
       (set, get) => ({
         commutes: [],
+
         addCommute: (input) => {
-          const error = validateName(input.name);
-          if (error) {
-            return { ok: false, error };
-          }
-          if (get().commutes.length >= MAX_COMMUTES) {
-            return { ok: false, error: CommuteStoreError.Limit };
-          }
-          const labels = endLabels(input);
-          const commute: Commute = {
-            id: randomUUID(),
-            name: input.name.trim(),
-            origin: {
-              label: labels.origin,
-              detail: input.origin.detail,
-              lat: input.origin.lat,
-              lng: input.origin.lng,
-            },
-            destination: {
-              label: labels.destination,
-              detail: input.destination.detail,
-              lat: input.destination.lat,
-              lng: input.destination.lng,
-            },
-            createdAt: now().toISOString(),
-          };
-          set((state) => ({
-            commutes: [...state.commutes, commute].sort((a, b) =>
-              a.createdAt.localeCompare(b.createdAt),
-            ),
-          }));
+          const full = get().commutes.length >= MAX_COMMUTES;
+          const error = validateName(input.name) ?? (full ? CommuteStoreError.Limit : null);
+          if (error) return { ok: false, error };
+
+          const commute = buildCommute(input, randomUUID(), now());
+          set(({ commutes }) => ({ commutes: [...commutes, commute] }));
           return { ok: true, commute };
         },
+
         renameCommute: (id, name) => {
           const error = validateName(name);
-          if (error) {
-            return { ok: false, error };
-          }
+          if (error) return { ok: false, error };
+
           const existing = get().commutes.find((commute) => commute.id === id);
-          if (!existing) {
-            return { ok: false, error: CommuteStoreError.NotFound };
-          }
-          const trimmed = name.trim();
-          // Only an "A → B" name relabels the ends; a plain name keeps the labels.
-          const labels = labelsFromName(trimmed);
-          const commute: Commute = labels
-            ? {
-                ...existing,
-                name: trimmed,
-                origin: { ...existing.origin, label: labels.origin },
-                destination: { ...existing.destination, label: labels.destination },
-              }
-            : { ...existing, name: trimmed };
-          set((state) => ({ commutes: state.commutes.map((c) => (c.id === id ? commute : c)) }));
+          if (!existing) return { ok: false, error: CommuteStoreError.NotFound };
+
+          const commute = renamedCommute(existing, name);
+          set(({ commutes }) => ({ commutes: commutes.map((c) => (c.id === id ? commute : c)) }));
           return { ok: true, commute };
         },
+
         deleteCommute: (id) =>
-          set((state) => ({ commutes: state.commutes.filter((commute) => commute.id !== id) })),
+          set(({ commutes }) => ({ commutes: commutes.filter((commute) => commute.id !== id) })),
       }),
-      {
-        name: COMMUTES_KEY,
-        version: PERSISTED_VERSION,
-        storage: createValidatedStorage<CommutesData>(commutesSchema),
-        partialize: ({ commutes }): CommutesData => ({ commutes }),
-      },
+      persistOptions,
     ),
   );
 }
@@ -132,10 +102,3 @@ export const useCommutes = (): Commute[] => useCommutesStore((state) => state.co
 
 export const useCommute = (id: string): Commute | undefined =>
   useCommutesStore((state) => state.commutes.find((commute) => commute.id === id));
-
-export const addCommute = (input: NewCommute) => useCommutesStore.getState().addCommute(input);
-
-export const renameCommute = (id: string, name: string) =>
-  useCommutesStore.getState().renameCommute(id, name);
-
-export const deleteCommute = (id: string) => useCommutesStore.getState().deleteCommute(id);

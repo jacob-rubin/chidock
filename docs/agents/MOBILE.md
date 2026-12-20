@@ -78,7 +78,7 @@ Import with the `@/` alias. A same-folder `./` import is fine. Components and ho
 
 A screen calls its store selectors, query hook and map scene hook directly. Do not wrap them in a single-caller screen hook that hands the same values back. For example, `HomeScreen` reads the location and settings stores, calls `useNearbyStations` and passes the result to `useHomeScene`. Search and Plan each call `usePlaceSearch`, which waits 300 ms after typing stops so callers cannot send an undebounced place search.
 
-A store exports a selector hook for reading and a plain function for each action, as `useCommutes()` and `addCommute()` do. For example, `useLocationPermission()` returns the status and `requestLocationPermission()` asks iOS.
+A store exports selector hooks for reading, such as `useCommutes()` and `useLocationPermission()`. Outside render, call an action through the store's `getState()`, as in `useCommutesStore.getState().addCommute(input)` or `useLocationStore.getState().request()`. Do not export plain functions that only forward to a store action.
 
 ### State
 

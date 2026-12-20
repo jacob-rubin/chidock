@@ -14,6 +14,7 @@ export enum MarkerTone {
   Normal = 'normal',
   Muted = 'muted',
   Low = 'low',
+  Empty = 'empty',
 }
 
 export enum RouteStyle {

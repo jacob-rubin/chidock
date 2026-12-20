@@ -25,9 +25,6 @@ export const useLocationStore = create<LocationState>((set, get) => ({
 export const useLocationPermission = (): LocationPermission | null =>
   useLocationStore((state) => state.status);
 
-export const requestLocationPermission = (): Promise<LocationPermission> =>
-  useLocationStore.getState().request();
-
 export function useCurrentPosition(): LatLng | null {
   return useLocationStore((state) =>
     state.status === LocationPermission.Granted ? state.position : null,

@@ -33,7 +33,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('asks for up to 20 pickup stations with a bike around the center, rounded to about 100 m', async () => {
+test('asks for up to 20 pickup stations, empty ones included, around the center rounded to about 100 m', async () => {
   const { result } = await renderHook(() => useNearbyStations({ lat: 41.87812, lng: -87.62981 }), {
     wrapper,
   });
@@ -42,7 +42,7 @@ test('asks for up to 20 pickup stations with a bike around the center, rounded t
   expect(nearbyStations).toHaveBeenCalledWith({
     at: { lat: 41.878, lng: -87.63 },
     mode: StationMode.Pickup,
-    min: 1,
+    min: 0,
     limit: 20,
   });
 });

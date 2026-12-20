@@ -12,14 +12,14 @@ import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import {
-  requestLocationPermission,
   useCurrentPosition,
   useLocationPermission,
+  useLocationStore,
 } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SheetBackground } from '@/components/ui/SheetBackground';
 import { validateName } from '@/utils/commutes/commuteName';
-import { addCommute, CommuteStoreError, useCommutes } from '@/stores/commutesStore';
+import { CommuteStoreError, useCommutes, useCommutesStore } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -97,7 +97,7 @@ export function PlanScreen() {
     if (!from || !to) {
       return;
     }
-    const result = addCommute(newCommute(name, from, to));
+    const result = useCommutesStore.getState().addCommute(newCommute(name, from, to));
     if (result.ok) {
       router.back();
     } else if (result.error === CommuteStoreError.Limit) {
@@ -127,7 +127,7 @@ export function PlanScreen() {
         {locationOff ? (
           <LocationOffCard
             permission={locationOff}
-            onRequest={() => void requestLocationPermission()}
+            onRequest={() => void useLocationStore.getState().request()}
           />
         ) : null}
 

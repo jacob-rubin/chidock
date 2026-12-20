@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { requestLocationPermission } from '@/stores/locationStore';
+import { useLocationStore } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
@@ -49,7 +49,7 @@ export function WelcomeScreen() {
 
   const startWithLocation = async () => {
     markWelcomeSeen();
-    await requestLocationPermission();
+    await useLocationStore.getState().request();
     router.back();
   };
 

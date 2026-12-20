@@ -12,14 +12,23 @@ export interface StationCountMarkerProps {
 
 const HEIGHT = 32;
 
-const toneStyles: Record<MarkerTone, { foreground: string; filled: boolean }> = {
-  [MarkerTone.Normal]: { foreground: colors.accentText, filled: false },
-  [MarkerTone.Muted]: { foreground: colors.textTertiary, filled: false },
-  [MarkerTone.Low]: { foreground: colors.white, filled: true },
+const pillClass = 'h-[32px] flex-row items-center gap-[5px] px-[10px]';
+
+const toneStyles: Record<MarkerTone, { foreground: string; surfaceClass: string | null }> = {
+  [MarkerTone.Normal]: { foreground: colors.accentText, surfaceClass: null },
+  [MarkerTone.Muted]: { foreground: colors.textTertiary, surfaceClass: null },
+  [MarkerTone.Low]: {
+    foreground: colors.white,
+    surfaceClass: 'rounded-full border border-[rgba(255,255,255,0.13)] bg-warningMarker',
+  },
+  [MarkerTone.Empty]: {
+    foreground: colors.textTertiary,
+    surfaceClass: 'rounded-full border-[1.5px] border-dashed border-[rgba(142,142,147,0.7)]',
+  },
 };
 
 export function StationCountMarker({ count, tone }: StationCountMarkerProps) {
-  const { foreground, filled } = toneStyles[tone];
+  const { foreground, surfaceClass } = toneStyles[tone];
   const content = (
     <>
       <Icon name={IconName.Bike} size={16} color={foreground} />
@@ -33,14 +42,9 @@ export function StationCountMarker({ count, tone }: StationCountMarkerProps) {
     </>
   );
 
-  const pillClass = 'h-[32px] flex-row items-center gap-[5px] px-[10px]';
-
-  if (filled) {
+  if (surfaceClass) {
     return (
-      <View
-        testID="station-count-marker"
-        className={`${pillClass} rounded-full border border-[rgba(255,255,255,0.13)] bg-warningMarker`}
-      >
+      <View testID="station-count-marker" className={`${pillClass} ${surfaceClass}`}>
         {content}
       </View>
     );

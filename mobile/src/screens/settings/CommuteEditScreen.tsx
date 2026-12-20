@@ -4,7 +4,7 @@ import { Alert, Pressable, TextInput, View } from 'react-native';
 import { SheetBackground } from '@/components/ui/SheetBackground';
 import { CommuteNameError } from '@/types/commuteTypes';
 import { validateName } from '@/utils/commutes/commuteName';
-import { deleteCommute, renameCommute, useCommute, useCommutesStore } from '@/stores/commutesStore';
+import { useCommute, useCommutesStore } from '@/stores/commutesStore';
 import { useHydrated } from '@/hooks/useHydrated';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
@@ -40,7 +40,7 @@ export function CommuteEditScreen() {
   const unchanged = draft.trim() === commute.name;
 
   const save = () => {
-    if (renameCommute(commute.id, draft).ok) {
+    if (useCommutesStore.getState().renameCommute(commute.id, draft).ok) {
       router.back();
     }
   };
@@ -48,7 +48,11 @@ export function CommuteEditScreen() {
   const confirmDelete = () =>
     Alert.alert(`Delete ${commute.name}?`, undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteCommute(commute.id) },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => useCommutesStore.getState().deleteCommute(commute.id),
+      },
     ]);
 
   return (

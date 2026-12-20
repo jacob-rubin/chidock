@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { type JourneyRequest } from '@/types/journeyTypes';
 import { validateName } from '@/utils/commutes/commuteName';
-import { addCommute, CommuteStoreError } from '@/stores/commutesStore';
+import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -25,7 +25,7 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
 
   const save = () => {
     const { origin, destination } = request;
-    const result = addCommute(newCommute(name, origin, destination));
+    const result = useCommutesStore.getState().addCommute(newCommute(name, origin, destination));
     if (result.ok) {
       onSaved(result.commute.id);
     } else if (result.error === CommuteStoreError.Limit) {

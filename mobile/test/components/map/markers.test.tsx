@@ -27,6 +27,14 @@ describe('StationCountMarker', () => {
       backgroundColor: colors.warningMarker,
     });
   });
+
+  test('an empty station is a hollow pill with a dashed outline and a gray 0', async () => {
+    await render(<StationCountMarker count={0} tone={MarkerTone.Empty} />);
+
+    expect(screen.getByTestId('station-count-marker')).toHaveStyle({ borderStyle: 'dashed' });
+    expect(screen.getByText('0')).toHaveStyle({ color: colors.textTertiary });
+    expect(screen.getByLabelText('bike')).toBeOnTheScreen();
+  });
 });
 
 describe('StationPinMarker', () => {

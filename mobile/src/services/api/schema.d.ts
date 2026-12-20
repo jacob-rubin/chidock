@@ -65,7 +65,7 @@ export interface paths {
                     lng: number;
                     /** @description pickup counts available bikes; dropoff counts open docks */
                     mode: "pickup" | "dropoff";
-                    /** @description Threshold N: minimum bikes (pickup) or open docks (dropoff) */
+                    /** @description Threshold N: minimum bikes (pickup) or open docks (dropoff); 0 includes empty stations */
                     min?: number;
                     limit?: number;
                 };

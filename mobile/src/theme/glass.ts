@@ -6,17 +6,9 @@ export const glass = {
   borderWidth: 1,
   blurIntensity: 40,
   shadow: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.5,
-    shadowRadius: 34,
-    elevation: 12,
+    boxShadow: '0px 12px 68px rgba(0, 0, 0, 0.5)',
   } satisfies ViewStyle,
   buttonShadow: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 22,
-    elevation: 8,
+    boxShadow: '0px 8px 44px rgba(0, 0, 0, 0.45)',
   } satisfies ViewStyle,
 } as const;

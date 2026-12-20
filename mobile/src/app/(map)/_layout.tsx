@@ -1,6 +1,6 @@
 import { Slot } from 'expo-router';
 import { View } from 'react-native';
-import { useLaunchRouting } from '@/hooks/screens/useLaunchRouting';
+import { useLaunchRouting } from '@/hooks/useLaunchRouting';
 import { MapCanvas } from '@/components/map/MapCanvas';
 
 /** One persistent map; home, results, route, and trip draw over it and describe it through the scene. */

@@ -1,13 +1,17 @@
 import { Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { ApiFailureKind } from '@/services/api/errors';
+import { useResultsScene } from '@/hooks/map/useResultsScene';
+import { useTripPlan } from '@/hooks/queries/useTripPlan';
+import { ApiFailureKind, toApiFailure } from '@/services/api/errors';
 import type { Trip } from '@/services/api/types';
 import { formatAge, formatClock, formatDistance, formatMinutes } from '@/utils/format';
 import { openAppleMaps, TravelMode } from '@/services/appleMapsService';
 import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
+import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
+import { useSettings } from '@/stores/settingsStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
@@ -16,10 +20,9 @@ import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 import { ServerErrorCard } from '@/components/ui/ServerErrorCard';
 import { NoticePanel } from '@/components/results/NoticePanel';
-import { useResultsScreen } from '@/hooks/screens/useResultsScreen';
 import { StationsPanel } from '@/components/results/StationsPanel';
 import { TripTopBar } from '@/components/trip/TripTopBar';
-import { ResultViewKind, type ResultView } from '@/utils/results/resultView';
+import { ResultViewKind, resultViewFor, type ResultView } from '@/utils/results/resultView';
 
 const WALK_INSTEAD_BODY =
   "The best pickup and the best dropoff are the same station, so a bike wouldn't save you any time.";
@@ -57,18 +60,18 @@ interface ResultsProps {
 }
 
 function Results({ request }: ResultsProps) {
-  const {
-    failure,
-    minBikes,
-    minDocks,
-    permission,
-    plan,
-    position,
-    snapshotAge,
-    stale,
-    trip,
-    view,
-  } = useResultsScreen(request);
+  const minBikes = useSettings((state) => state.minBikes);
+  const minDocks = useSettings((state) => state.minDocks);
+  const position = useCurrentPosition();
+  const permission = useLocationPermission();
+  const plan = useTripPlan(request, minBikes, minDocks);
+
+  const failure = plan.isError ? toApiFailure({ thrown: plan.error }) : null;
+  const trip = failure ? null : (plan.data ?? null);
+  const view = trip ? resultViewFor(trip, request, position) : null;
+  const unreachable = failure !== null && failure.kind !== ApiFailureKind.NoUsableStation;
+  useResultsScene({ request, trip, view, dimmed: unreachable });
+  const stale = trip?.snapshot.stale ?? false;
   const refetch = () => void plan.refetch();
 
   const searchAgain = () =>
@@ -188,13 +191,13 @@ function Results({ request }: ResultsProps) {
     <View className="flex-1" pointerEvents="box-none">
       <View className="gap-[10px]" pointerEvents="box-none">
         <TripTopBar request={request} onBack={() => router.back()} />
-        {stale && snapshotAge ? (
+        {stale && trip ? (
           <View className="px-[16px]" pointerEvents="box-none">
             <Banner
               tone={BannerTone.Warning}
               icon={IconName.Clock}
               title="Data may be outdated"
-              body={`Station counts last updated ${formatAge(snapshotAge.ageSeconds)}`}
+              body={`Station counts last updated ${formatAge(trip.snapshot.ageSeconds)}`}
               actionIcon={IconName.Refresh}
               actionAccessibilityLabel="Refresh station data"
               onAction={refetch}

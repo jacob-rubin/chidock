@@ -140,6 +140,12 @@ test('a saved commute shows a filled, disabled star', async () => {
   const star = screen.getByRole('button', { name: 'Saved commute' });
   expect(star).toBeDisabled();
   expect(star).toBeSelected();
+  expect(useMapScene.getState().markers).toEqual([
+    { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT },
+    { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT },
+    { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
+    { kind: MarkerKind.CommuteOrigin, id: 'origin', at: LOOP, icon: IconName.Home },
+  ]);
 });
 
 test('the star fills once the journey is saved as a commute', async () => {

@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking } from 'react-native';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import type { Place } from '@/services/api/types';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
@@ -22,7 +22,6 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
 
 const home = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
 const work = { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 };
@@ -42,7 +41,7 @@ const unionStation: Place = {
   lng: -87.6403,
 };
 
-const searchPlaces = jest.fn();
+let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
 
 function permission(status: string) {
@@ -73,8 +72,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  searchPlaces.mockResolvedValue([unionStation]);
-  jest.mocked(useApi).mockReturnValue({ searchPlaces } as unknown as ReturnType<typeof useApi>);
+  searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([unionStation]);
   permission('denied');
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
@@ -83,6 +81,7 @@ beforeEach(() => {
 
 afterEach(() => {
   client.clear();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 

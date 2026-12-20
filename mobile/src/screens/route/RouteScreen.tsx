@@ -34,7 +34,7 @@ export function RouteScreen() {
 
 function Route({ request, selected }: { request: JourneyRequest; selected: SelectedTrip }) {
   const { trip, plannedAt } = selected;
-  const permission = useLocationPermission().status;
+  const permission = useLocationPermission();
   // Saving from the star sets the journey's commuteId.
   useRouteScene(trip, request);
 

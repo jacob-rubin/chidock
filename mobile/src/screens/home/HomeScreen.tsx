@@ -1,7 +1,15 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useHomeScreen } from '@/hooks/screens/useHomeScreen';
+import { LOOP } from '@/constants/mapCenter';
+import { useHomeScene } from '@/hooks/map/useHomeScene';
+import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
+import { toApiFailure } from '@/services/api/errors';
+import type { Station } from '@/services/api/types';
+import { useCommutes } from '@/stores/commutesStore';
+import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
+import { useSettings } from '@/stores/settingsStore';
+import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
@@ -17,20 +25,29 @@ import { CommuteChips } from '@/components/home/CommuteChips';
 import { SearchBar } from '@/components/home/SearchBar';
 import { SummaryPill } from '@/components/home/SummaryPill';
 
+const NO_STATIONS: readonly Station[] = [];
+
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const {
-    commutes,
-    failure,
-    permission,
-    position,
-    recenter,
-    refetch,
-    retrying,
-    snapshotAge,
-    summary,
-  } = useHomeScreen();
+  const permission = useLocationPermission();
+  const position = useCurrentPosition();
+  const minBikes = useSettings((state) => state.minBikes);
+  const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
+  const nearby = useNearbyStations(position ?? LOOP);
+
+  const stations = nearby.data?.stations ?? NO_STATIONS;
+  const snapshot = nearby.data?.snapshot ?? null;
+  const failure = nearby.isError ? toApiFailure({ thrown: nearby.error }) : null;
+  const recenter = useHomeScene({
+    stations,
+    position,
+    minBikes,
+    stale: snapshot?.stale ?? false,
+    failed: failure !== null,
+  });
+  const summary = failure ? null : summaryFor({ stations, position, minBikes, snapshot });
+  const refetch = () => void nearby.refetch();
 
   const openSearch = () =>
     router.push(permission === LocationPermission.Granted ? '/search' : '/plan');
@@ -57,12 +74,12 @@ export function HomeScreen() {
             />
           )}
         </View>
-        {snapshotAge?.stale && !failure ? (
+        {snapshot?.stale && !failure ? (
           <Banner
             tone={BannerTone.Warning}
             icon={IconName.Clock}
             title="Data may be outdated"
-            body={`Station counts last updated ${formatAge(snapshotAge.ageSeconds)}`}
+            body={`Station counts last updated ${formatAge(snapshot.ageSeconds)}`}
             actionIcon={IconName.Refresh}
             actionAccessibilityLabel="Refresh station data"
             onAction={refetch}
@@ -81,7 +98,7 @@ export function HomeScreen() {
 
       {failure ? (
         <View className="flex-1 justify-center px-[24px]" pointerEvents="box-none">
-          <ServerErrorCard failure={failure} onRetry={refetch} retrying={retrying} />
+          <ServerErrorCard failure={failure} onRetry={refetch} retrying={nearby.isFetching} />
         </View>
       ) : (
         <View

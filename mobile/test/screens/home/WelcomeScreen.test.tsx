@@ -4,7 +4,7 @@ import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library
 import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { shouldShowWelcome, useLaunchRouting } from '@/hooks/screens/useLaunchRouting';
+import { shouldShowWelcome, useLaunchRouting } from '@/hooks/useLaunchRouting';
 import { WelcomeScreen } from '@/screens/home/WelcomeScreen';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { LocationPermission } from '@/types/locationPermission';

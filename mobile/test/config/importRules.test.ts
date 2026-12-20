@@ -33,11 +33,11 @@ test('allows the storage adapter to use Zustand persistence types', () => {
 });
 
 test.each([
-  ['a store importing a hook', "import '@/hooks/useSnapshotAge';\n", 'mobile/src/stores/sample.ts'],
+  ['a store importing a hook', "import '@/hooks/useHydrated';\n", 'mobile/src/stores/sample.ts'],
   ['a service importing navigation', "import 'expo-router';\n", 'mobile/src/services/example.ts'],
   [
     'an API service importing a store',
-    "import '@/stores/snapshotStore';\n",
+    "import '@/stores/journeyStore';\n",
     'mobile/src/services/api/sample.ts',
   ],
   ['a service creating Zustand state', "import 'zustand';\n", 'mobile/src/services/api/sample.ts'],

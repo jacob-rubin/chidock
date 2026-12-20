@@ -1,15 +1,13 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { useTripPlan } from '@/hooks/queries/useTripPlan';
 import { useJourney } from '@/stores/journeyStore';
 import { fromMyLocation, NAVY_PIER, okTrip } from '@/test/fixtures/trip';
 
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
-
-const trip = jest.fn();
+let trip: jest.SpiedFunction<typeof api.trip>;
 let client: QueryClient;
 
 function wrapper({ children }: PropsWithChildren) {
@@ -27,11 +25,13 @@ function renderPlan(request: JourneyRequest, minBikes = 2, minDocks = 3) {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  trip.mockResolvedValue(okTrip());
-  jest.mocked(useApi).mockReturnValue({ trip } as unknown as ReturnType<typeof useApi>);
+  trip = jest.spyOn(api, 'trip').mockResolvedValue(okTrip());
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 describe('useTripPlan', () => {
   test('asks for one trip with coordinates rounded to 5 decimals and the minimums', async () => {

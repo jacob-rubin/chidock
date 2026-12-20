@@ -22,6 +22,9 @@ A developer can follow a route from its screen to query, device service or store
 - [x] (2026-12-18 19:37Z) Reproduced and resolved a Metro runtime import failure. Exported the iOS bundle and checked package health.
 - [x] (2026-12-18 19:38Z) Verified all 60 mobile suites, typecheck, lint and diff checks after the bundle fix. Updated the guide and current plan paths.
 - [x] (2026-12-18 19:41Z) Aligned the nine packages flagged by Expo Doctor within SDK 58 and verified the updated status bar configuration, mobile suite and iOS export.
+- [x] (2026-12-19 22:50Z) Simplified `services/api/client.ts` (calling `createClient<paths>({ baseUrl })` without a custom `fetch` parameter, dropping `RawResult`, `withSnapshot`, `coordinate`, `onSnapshot`, and `now`, and checking `response.ok`), removed `snapshotStore`, `useSnapshotAge`, `snapshotAge`, and `snapshotTypes`, and wired Home, Results, and Settings `StationDataRow` directly to TanStack Query `snapshot` responses.
+- [x] (2026-12-19 23:32Z) Simplified hooks from 15 to 10 and kept the 5 stores. Replaced `useApi` and `ApiProvider` with a lazy `api` export and `QueryProvider`, folded the 300 ms debounce into `usePlaceSearch` (removing `useDebouncedValue` and `usePlaceSuggestions`), inlined `useHomeScreen` and `useResultsScreen`, moved `useLaunchRouting` to `hooks/`, folded `utils/map/routeScene.ts` into `useRouteScene`, and split `useLocationPermission()` into a status selector and `requestLocationPermission()`. Updated the mobile guide, mobile README and living frontend plan paths.
+- [x] (2026-12-20 00:05Z) Built route-scene markers with explicit pushes instead of conditional spreads. Characterized pickup, dropoff and commute-origin marker cases, then kept the same marker order.
 - [ ] Rebuild the iOS development client, complete simulator checks and finish the pull request.
 
 ## Surprises & Discoveries
@@ -42,6 +45,10 @@ Jest resolved NativeWind’s JSX runtime through a transitive dependency, but Me
 
 Expo could update package versions but could not register the status bar plugin in the dynamic TypeScript configuration. The focused config test reproduced the missing plugin.
 
+Removing the snapshot store left `ApiContext` holding a static client with no React state. Nine test files mocked `@/hooks/useApi` and cast the result with `as unknown as`, while no test used the context provider. `useHomeScreen` and `useResultsScreen` each had one caller and no tests of their own, and `useDebouncedValue` and the undebounced `usePlaceSearch` were only called from `usePlaceSuggestions`.
+
+FE-06 still placed its future `useTripController` in `hooks/screens/`. It now goes in `hooks/` beside `useLocationTracking`.
+
 ## Decision Log
 
 - Decision: Continue on the existing FE-09 branch. Rationale: Keep the uncommitted migration intact. Date: 2026-12-18.
@@ -53,10 +60,16 @@ Expo could update package versions but could not register the status bar plugin 
 - Decision: Share search timing, the location fallback and saved places in `usePlaceSuggestions`. Rationale: Search and Plan use the same query but handle field focus and selection differently. Date: 2026-12-18.
 - Decision: Declare NativeWind’s existing JS runtime `react-native-css-interop@0.2.7` directly and include the existing type declaration. Rationale: Babel emits imports from the app. Metro needs to resolve them there. Keep the existing native versions and Metro configuration. Date: 2026-12-18.
 - Decision: Apply the requested dependency fixes with `pnpm --filter @chidock/mobile exec expo install --fix --pnpm` and register `expo-status-bar` in `mobile/app.config.ts`. Rationale: Expo recommended compatible releases within SDK 58. This follow-up changes native dependencies and requires a new development build. Date: 2026-12-18.
+- Decision: Simplify `services/api/client.ts` (calling `createClient<paths>({ baseUrl })` without injecting `fetch`, consolidating `send` into a single `try / catch / finally` with `response.ok`, and dropping `RawResult`, `withSnapshot`, `coordinate`, `onSnapshot`, and `now`) and delete `snapshotStore`, `useSnapshotAge`, `snapshotAge`, and `snapshotTypes`, reading `snapshot` directly from TanStack Query responses (`useNearbyStations` on Home and Settings `StationDataRow`, `useTripPlan` on Results). Rationale: Owner-approved simplification superseding the earlier `onSnapshot` callback store; keeps `client.ts` pure HTTP transport without generic path-indexing types or custom `fetch` parameters and avoids maintaining a separate store and 10-second clock for query metadata. Date: 2026-12-19.
+- Decision: Export a lazily built `api` client from `services/api/client.ts`, keep `createApiClient` for client tests, and replace `ApiProvider` with `QueryProvider`, which only provides the query client and app focus. Rationale: The client is stateless after the snapshot store removal, and `jest.spyOn(api, ...)` is type checked where the old module mocks needed casts. Supersedes the 2026-12-18 ApiProvider decisions. Date: 2026-12-19.
+- Decision: Debounce inside `usePlaceSearch` and delete `useDebouncedValue` and `usePlaceSuggestions`; Search and Plan read saved places and the location fallback themselves. Rationale: An undebounced call to the rate-limited place search becomes impossible, and three hook files become one. Supersedes the 2026-12-18 `usePlaceSuggestions` decision. Date: 2026-12-19.
+- Decision: Inline `useHomeScreen` and `useResultsScreen` into their screens, move `useLaunchRouting` to `hooks/`, and remove `hooks/screens/`. Keep one `hooks/map/` scene hook per map screen, and fold the single-caller `utils/map/routeScene.ts` into `useRouteScene` as private helpers. Rationale: The screen hooks only handed values back to one caller, while the scene hooks keep the camera object stable so station polls and GPS ticks do not move a panned map. Supersedes the 2026-12-18 `useResultsScreen` decision. Date: 2026-12-19.
+- Decision: Keep the five stores separate, and have `useLocationPermission()` return the status while `requestLocationPermission()` performs the request. Rationale: Settings and commutes persist under separate keys and schemas, location permission readers must not re-render on GPS fixes, and the old hook allocated a new object on every render although most callers read only the status. Date: 2026-12-19.
+- Decision: Assemble route markers by pushing optional pickup, dropoff and origin pins onto an array. Rationale: The previous conditional spreads hid which markers were present and in what order. Date: 2026-12-20.
 
 ## Outcomes & Retrospective
 
-The initial move retains all 50 original test suites. The architecture review adds explicit import-boundary checks, an actual nearby-refresh camera check, a dedicated Results screen hook, and mirrored query tests. The follow-up review separated station freshness from HTTP, consolidated Home and search logic and verified an iOS export. All 20 Expo Doctor checks now pass. A native rebuild, simulator checks and the pull request remain.
+The initial move retains all 50 original test suites. The architecture review adds explicit import-boundary checks, an actual nearby-refresh camera check and mirrored query tests. The follow-up review separated station freshness from HTTP and verified an iOS export. All 20 Expo Doctor checks now pass. The hook review then removed wrapper hooks: a feature now goes from screen to one query hook and one map scene hook, with 10 hooks and 5 stores in total. A native rebuild, simulator checks and the pull request remain.
 
 ## Context and Orientation
 
@@ -64,7 +77,7 @@ Expo Router loads routes from `mobile/src/app/`. A scene describes the markers, 
 
 ## Plan of Work
 
-Keep each route URL and the existing storage keys. Test overlapping map screens and late location events before changing those behaviors. Move map calculations to utilities, isolate shared types, and let one root hook manage the location watch. Share commute conversion and move complex coordination into screen hooks. Exercise static import rules with allowed and forbidden samples.
+Keep each route URL and the existing storage keys. Test overlapping map screens and late location events before changing those behaviors. Move map calculations to utilities, isolate shared types, and let one root hook manage the location watch. Share commute conversion and let screens call their query and map scene hooks directly. Exercise static import rules with allowed and forbidden samples.
 
 ## Concrete Steps
 
@@ -102,6 +115,12 @@ After the SDK 58 dependency follow-up, `test/config/appConfig.test.ts` went from
 
 Installed versions are expo 58.1.4, expo-blur 58.0.7, expo-dev-client 58.0.23, expo-location 58.0.24, expo-router 58.1.1, expo-status-bar 58.0.6, react-native 0.88.2, react-native-screens 4.31.0 and jest-expo 58.0.17.
 
+After the API client and snapshot simplification on 2026-12-19: focused consumer tests (`test/utils/home/homeLogic.test.tsx`, `test/screens/home/HomeScreen.test.tsx`, `test/screens/results/ResultsScreen.test.tsx`, `test/screens/settings/SettingsAdditions.test.tsx`, `test/screens/settings/SettingsScreen.test.tsx`) first failed 8 of 50 assertions across 4 suites before wiring screens directly to query `snapshot` responses, then passed 50 of 50. After simplifying `client.ts` and deleting `snapshotStore`, `useSnapshotAge`, `snapshotAge`, `snapshotTypes`, and their 3 test suites, all 367 tests in 57 mobile suites passed, along with `tsc --noEmit`, `eslint .`, `prettier --check`, and `git diff --check`.
+
+After the hook and store simplification on 2026-12-19, a behavior-preserving refactor: `test/hooks/queries/usePlaceSearch.test.tsx` now covers the 300 ms debounce formerly in `useDebouncedValue.test.tsx`, `test/components/providers/QueryProvider.test.tsx` covers focus forwarding, `test/services/api/client.test.ts` covers the lazy default client wiring, and the query and screen tests use `jest.spyOn(api, ...)`. `pnpm --filter @chidock/mobile test --watchman=false` passed all 367 tests in 56 suites, and `pnpm --filter @chidock/mobile typecheck`, `pnpm lint` and `git diff --check` passed. This change is TypeScript only and can ship as an OTA update; the earlier SDK 58 dependency change still needs the native rebuild above.
+
+After simplifying route markers on 2026-12-20, a behavior-preserving refactor: `test/screens/route/RouteScreen.test.tsx` and `test/hooks/map/usePublishedScene.test.ts` passed 10 tests before the change. New characterization in `test/hooks/map/useRouteScene.test.ts` and the saved-commute route test passed against the spread version, then against the push version. `pnpm --filter @chidock/mobile exec jest --watchman=false` passed 370 tests in 57 suites, and `pnpm --filter @chidock/mobile typecheck`, `pnpm lint` and `git diff --check` passed. This change is TypeScript only and can ship as an OTA update.
+
 ## Interfaces and Dependencies
 
-Reuse FE-08 screens, Expo Router, TanStack Query 5, Zustand 5, AsyncStorage and `@chidock/shared/mobile`. Keep `useJourney` actions `setRequest`, `selectTrip`, `associateCommute` and `clear`. Keep `openAppleMaps(request: DirectionsRequest): Promise<void>`. Pass `onSnapshot(meta: SnapshotMeta, receivedAt: Date)` to `createApiClient`. The only new direct dependency is the existing NativeWind runtime. No new native modules, environment variables or cloud resources.
+Reuse FE-08 screens, Expo Router, TanStack Query 5, Zustand 5, AsyncStorage and `@chidock/shared/mobile`. Keep `useJourney` actions `setRequest`, `selectTrip`, `associateCommute` and `clear`. Keep `openAppleMaps(request: DirectionsRequest): Promise<void>`. Read station `snapshot` metadata directly from TanStack Query responses. The only new direct dependency is the existing NativeWind runtime. No new native modules, environment variables or cloud resources.

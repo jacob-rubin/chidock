@@ -58,8 +58,8 @@ Application source lives in `mobile/src/`. Build configuration, assets, scripts,
 - `app/` holds Expo Router routes and layouts. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen and does not hold the screen body.
 - `screens/<area>/` holds full screens and routed sheets only, grouped by rider flow (`home`, `search`, `results`, `route`, `settings`, `trip`).
 - `components/<area>/` holds every other visual component, including one used by only one screen. `components/ui` is the design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`, `SheetBackground`, `SettingsSection`). `components/map` renders the persistent map. Do not add new wrappers around `Text`, `View`, or `Pressable`. New inputs, steppers, and settings groups use SwiftUI from `@expo/ui/swift-ui`.
-- `hooks/queries/` holds TanStack Query hooks. `hooks/map/` describes one screen's map scene. `hooks/screens/` coordinates a complex screen. A general hook stays directly in `hooks/`.
-- `stores/` holds one Zustand store per responsibility. `journeyStore` holds the current request and the selected itinerary together. `mapStore` holds the shared map scene. Settings and commutes persist. Journey, location, map and snapshot timing stay in memory.
+- `hooks/queries/` holds one TanStack Query hook per API endpoint and cache policy (`useNearbyStations`, `usePlaceSearch`, `useTripPlan`). `hooks/map/` describes one screen's map scene. App lifecycle hooks (`useLocationTracking`, `useLaunchRouting`, `useHydrated`) stay directly in `hooks/`.
+- `stores/` holds one Zustand store per responsibility. `journeyStore` holds the current request and the selected itinerary together. `mapStore` holds the shared map scene. Settings and commutes persist. Journey, location and map stay in memory.
 - `services/` talks to external systems and keeps helpers private to that integration. `services/api` is the HTTP client. `services/locationService.ts` talks to Expo Location. `services/appleMapsService.ts` opens Apple Maps. `services/storage/validatedStorage.ts` reads and writes device storage.
 - `utils/` holds calculations that do not own state or perform I/O, grouped by subject.
 - `types/` and `constants/` hold declarations shared by more than one file, grouped by subject. Keep component props, internal store types, and a value used by one file with that file. Reuse `@chidock/shared/mobile` and generated API types before adding a local one.
@@ -76,13 +76,15 @@ Match a component or screen filename to its PascalCase export, such as `ResultsS
 
 Import with the `@/` alias. A same-folder `./` import is fine. Components and hooks do not import `screens/` or `app/`. Stores, services, and utilities do not import UI, navigation or app hooks. Services and utilities cannot import stores or create Zustand state. A provider or hook connects them. Application source does not import `mobile/test`. ESLint checks these paths. It does not prove the whole dependency graph, so use judgment for a new boundary.
 
-A screen that coordinates several stores, queries, or map updates gets a hook in `hooks/screens/`. For example, `useHomeScreen` combines nearby data and the map scene. Search and Plan share `usePlaceSuggestions` and keep their input state local. A simple screen can call its hooks directly.
+A screen calls its store selectors, query hook and map scene hook directly. Do not wrap them in a single-caller screen hook that hands the same values back. For example, `HomeScreen` reads the location and settings stores, calls `useNearbyStations` and passes the result to `useHomeScene`. Search and Plan each call `usePlaceSearch`, which waits 300 ms after typing stops so callers cannot send an undebounced place search.
+
+A store exports a selector hook for reading and a plain function for each action, as `useCommutes()` and `addCommute()` do. For example, `useLocationPermission()` returns the status and `requestLocationPermission()` asks iOS.
 
 ### State
 
 TanStack Query owns server responses. Zustand owns shared app state. `useState` owns temporary input and view state. Preserve the current refresh windows. Nearby stations poll every minute while focused, place search stays fresh for five minutes, and a trip plan stays fresh for one minute without refreshing on focus.
 
-`ApiProvider` supplies the HTTP client with an `onSnapshot` callback. Only the newest station snapshot metadata and timing go into `stores/snapshotStore.ts`. Home, Results and Settings read `useSnapshotAge()`, which shares a ten-second timer until the last reader unmounts. The pure helper in `utils/stations/snapshotAge.ts` calculates age and checks the stale threshold. Station lists and trip responses stay in TanStack Query.
+Query hooks import the `api` client from `services/api/client.ts`. It builds the HTTP client from runtime config on the first request, and tests replace a method with `jest.spyOn(api, ...)`. `createApiClient` stays exported for the client's own tests. `QueryProvider` supplies `QueryClientProvider` and forwards foreground changes to TanStack Query. Station lists, trip responses and their `snapshot` freshness metadata stay in TanStack Query; Home and Settings read `nearby.data.snapshot`, and Results reads `trip.snapshot`.
 
 `setRequest` replaces the journey and clears the selected itinerary. `selectTrip` captures the itinerary the rider chose. `associateCommute` records a saved commute without changing that itinerary. `clear` removes both. A cache refresh cannot change the route the rider is reading.
 

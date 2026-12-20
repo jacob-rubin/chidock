@@ -29,7 +29,7 @@ describe('summaryFor', () => {
         stations: [...stations, far(20)],
         position: LOOP,
         minBikes: 2,
-        snapshotAge: fresh,
+        snapshot: fresh,
       }),
     ).toEqual({ title: '6 stations with bikes nearby', subtitle: nearbySubtitle, showClock: true });
   });
@@ -40,14 +40,14 @@ describe('summaryFor', () => {
         stations: [near(1), near(5, 2)],
         position: LOOP,
         minBikes: 2,
-        snapshotAge: fresh,
+        snapshot: fresh,
       }),
     ).toEqual({ title: '1 station with bikes nearby', subtitle: nearbySubtitle, showClock: true });
   });
 
   test('says none when nothing nearby meets the minimum', () => {
     expect(
-      summaryFor({ stations: [near(1)], position: LOOP, minBikes: 2, snapshotAge: fresh }),
+      summaryFor({ stations: [near(1)], position: LOOP, minBikes: 2, snapshot: fresh }),
     ).toEqual({
       title: 'No stations with bikes nearby',
       subtitle: nearbySubtitle,
@@ -61,7 +61,7 @@ describe('summaryFor', () => {
         stations: [near(5)],
         position: LOOP,
         minBikes: 2,
-        snapshotAge: { ageSeconds: 840, stale: true },
+        snapshot: { ageSeconds: 840, stale: true },
       }),
     ).toEqual({
       title: 'Counts shown in gray',
@@ -72,8 +72,8 @@ describe('summaryFor', () => {
 
   test('is hidden without a position or before any data', () => {
     expect(
-      summaryFor({ stations: [near(5)], position: null, minBikes: 2, snapshotAge: fresh }),
+      summaryFor({ stations: [near(5)], position: null, minBikes: 2, snapshot: fresh }),
     ).toBeNull();
-    expect(summaryFor({ stations: [], position: LOOP, minBikes: 2, snapshotAge: null })).toBeNull();
+    expect(summaryFor({ stations: [], position: LOOP, minBikes: 2, snapshot: null })).toBeNull();
   });
 });

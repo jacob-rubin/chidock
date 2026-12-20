@@ -2,17 +2,24 @@ import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { newCommute } from '@/utils/commutes/newCommute';
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LOOP } from '@/constants/mapCenter';
+import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
+import { savedPlaces } from '@/utils/commutes/savedPlaces';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
-import { useLocationPermission } from '@/stores/locationStore';
+import {
+  requestLocationPermission,
+  useCurrentPosition,
+  useLocationPermission,
+} from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SheetBackground } from '@/components/ui/SheetBackground';
 import { validateName } from '@/utils/commutes/commuteName';
-import { addCommute, CommuteStoreError } from '@/stores/commutesStore';
+import { addCommute, CommuteStoreError, useCommutes } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -23,7 +30,6 @@ import { PlaceResults } from '@/components/search/PlaceResults';
 import { PlanField, PlanPurpose } from '@/types/planTypes';
 import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
 import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
-import { usePlaceSuggestions } from '@/hooks/usePlaceSuggestions';
 
 const purposeCopy: Record<PlanPurpose, { title: string; savedTitle: string }> = {
   [PlanPurpose.Ride]: { title: 'Plan a ride', savedTitle: 'Start from a saved place' },
@@ -46,7 +52,10 @@ export function PlanScreen() {
   const insets = useSafeAreaInsets();
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
   const { title, savedTitle } = purposeCopy[purpose];
-  const { status, request } = useLocationPermission();
+  const status = useLocationPermission();
+  const position = useCurrentPosition();
+  const commutes = useCommutes();
+  const saved = useMemo(() => savedPlaces(commutes), [commutes]);
   const setRequest = useJourney((state) => state.setRequest);
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
@@ -58,7 +67,7 @@ export function PlanScreen() {
   const [limitReached, setLimitReached] = useState(false);
 
   const searching = focused && !fields[focused].endpoint ? fields[focused].text : '';
-  const { places, position, saved } = usePlaceSuggestions(searching);
+  const places = usePlaceSearch(searching, position ?? LOOP);
 
   const locationOff =
     purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
@@ -116,7 +125,10 @@ export function PlanScreen() {
         </View>
 
         {locationOff ? (
-          <LocationOffCard permission={locationOff} onRequest={() => void request()} />
+          <LocationOffCard
+            permission={locationOff}
+            onRequest={() => void requestLocationPermission()}
+          />
         ) : null}
 
         <EndpointFields
@@ -129,7 +141,7 @@ export function PlanScreen() {
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        {focused && places ? (
+        {focused && places.isEnabled ? (
           <PlaceResults
             places={places}
             from={position}

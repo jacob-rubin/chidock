@@ -23,7 +23,7 @@ export function shouldShowWelcome({
 export function useLaunchRouting(): void {
   const settingsLoaded = useHydrated(useSettings);
   const welcomeSeen = useSettings((state) => state.welcomeSeen);
-  const permission = useLocationPermission().status;
+  const permission = useLocationPermission();
   const opened = useRef(false);
 
   useEffect(() => {

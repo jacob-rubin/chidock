@@ -1,6 +1,5 @@
 import { haversineMeters, NEAR_RADIUS_METERS, type LatLng } from '@chidock/shared/mobile';
-import type { SnapshotAge } from '@/types/snapshotTypes';
-import type { Station } from '@/services/api/types';
+import type { SnapshotMeta, Station } from '@/services/api/types';
 import { formatAge } from '@/utils/format';
 import { MarkerTone } from '@/types/mapTypes';
 
@@ -14,7 +13,7 @@ export interface SummaryInput {
   stations: readonly Pick<Station, 'lat' | 'lng' | 'bikes'>[];
   position: LatLng | null;
   minBikes: number;
-  snapshotAge: SnapshotAge | null;
+  snapshot: Pick<SnapshotMeta, 'ageSeconds' | 'stale'> | null;
 }
 
 export function markerTone(
@@ -37,12 +36,12 @@ export function summaryFor({
   stations,
   position,
   minBikes,
-  snapshotAge,
+  snapshot,
 }: SummaryInput): Summary | null {
-  if (!position || !snapshotAge) {
+  if (!position || !snapshot) {
     return null;
   }
-  if (snapshotAge.stale) {
+  if (snapshot.stale) {
     return {
       title: 'Counts shown in gray',
       subtitle: 'Check the dock before you rely on them',
@@ -55,7 +54,7 @@ export function summaryFor({
   ).length;
   return {
     title: summaryTitle(count),
-    subtitle: `Within a 5-min walk · updated ${formatAge(snapshotAge.ageSeconds)}`,
+    subtitle: `Within a 5-min walk · updated ${formatAge(snapshot.ageSeconds)}`,
     showClock: true,
   };
 }

@@ -1,6 +1,6 @@
 import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import type { Trip } from '@/services/api/types';
 import type { JourneyRequest } from '@/types/journeyTypes';
 
@@ -12,7 +12,6 @@ export function useTripPlan(
   minBikes: number,
   minDocks: number,
 ): UseQueryResult<Trip> {
-  const api = useApi();
   const from = roundLatLng(request.origin, 5);
   const to = roundLatLng(request.destination, 5);
 

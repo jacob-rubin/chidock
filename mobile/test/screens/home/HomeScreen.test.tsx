@@ -3,9 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
-import { useSnapshotAge } from '@/hooks/useSnapshotAge';
 import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
 import { denyLocation, grantLocation } from '@/test/helpers/location';
@@ -27,8 +26,6 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useIsFocused: jest.fn(() => true),
 }));
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
-jest.mock('@/hooks/useSnapshotAge', () => ({ useSnapshotAge: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
@@ -59,7 +56,7 @@ function station(id: string, bikes: number, step: number): Station {
 
 const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, i));
 const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
-const nearbyStations = jest.fn();
+let nearbyStations: jest.SpiedFunction<typeof api.nearbyStations>;
 let client: QueryClient;
 
 async function renderHome() {
@@ -74,9 +71,7 @@ async function renderHome() {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  nearbyStations.mockResolvedValue({ stations, snapshot });
-  jest.mocked(useApi).mockReturnValue({ nearbyStations } as unknown as ReturnType<typeof useApi>);
-  jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 43, stale: false });
+  nearbyStations = jest.spyOn(api, 'nearbyStations').mockResolvedValue({ stations, snapshot });
   useLocationStore.setState(useLocationStore.getInitialState());
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
@@ -84,7 +79,10 @@ beforeEach(() => {
   useCommutesStore.setState({ commutes: [] });
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 describe('commute chips', () => {
   test('render saved commutes and open results for one', async () => {
@@ -245,7 +243,10 @@ describe('map scene and summary', () => {
 describe('edge states', () => {
   test('stale data shows the banner, gray counts, and the gray pill; refresh refetches', async () => {
     grantLocation(LOOP);
-    jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 840, stale: true });
+    nearbyStations.mockResolvedValue({
+      stations,
+      snapshot: { ...snapshot, ageSeconds: 840, stale: true },
+    });
     await renderHome();
 
     await waitFor(() => expect(screen.getByText('Counts shown in gray')).toBeOnTheScreen());

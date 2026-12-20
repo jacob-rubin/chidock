@@ -1,14 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { useApi } from '@/hooks/useApi';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
+import { api } from '@/services/api/client';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 
-const searchPlaces = jest.fn();
+let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
 
 function wrapper({ children }: PropsWithChildren) {
@@ -17,11 +15,13 @@ function wrapper({ children }: PropsWithChildren) {
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  searchPlaces.mockReset().mockResolvedValue([]);
-  jest.mocked(useApi).mockReturnValue({ searchPlaces } as unknown as ReturnType<typeof useApi>);
+  searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([]);
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 test('sends nothing under 2 characters', async () => {
   const { result } = await renderHook(() => usePlaceSearch(' U ', LOOP), { wrapper });
@@ -51,4 +51,26 @@ test('reuses a result for 5 minutes', async () => {
   const second = await renderHook(() => usePlaceSearch('Union', LOOP), { wrapper });
   await waitFor(() => expect(second.result.current.isSuccess).toBe(true));
   expect(searchPlaces).toHaveBeenCalledTimes(1);
+});
+
+test('searches once, 300 ms after typing stops', async () => {
+  jest.useFakeTimers();
+  try {
+    const { rerender } = await renderHook(
+      ({ query }: { query: string }) => usePlaceSearch(query, LOOP),
+      { wrapper, initialProps: { query: '' } },
+    );
+
+    await rerender({ query: 'Un' });
+    await act(async () => jest.advanceTimersByTime(200));
+    await rerender({ query: 'Uni' });
+    await act(async () => jest.advanceTimersByTime(200));
+    expect(searchPlaces).not.toHaveBeenCalled();
+
+    await act(async () => jest.advanceTimersByTime(100));
+    expect(searchPlaces).toHaveBeenCalledTimes(1);
+    expect(searchPlaces).toHaveBeenCalledWith({ query: 'Uni', near: { lat: 41.878, lng: -87.63 } });
+  } finally {
+    jest.useRealTimers();
+  }
 });

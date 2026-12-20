@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import type { Place } from '@/services/api/types';
 import { OriginKind } from '@/types/journeyTypes';
@@ -19,7 +19,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn() } }));
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 
@@ -39,7 +38,7 @@ const unionStation: Place = {
 };
 const unionPark: Place = { name: 'Union Park', address: null, lat: 41.8846, lng: -87.6669 };
 
-const searchPlaces = jest.fn();
+let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
 
 async function renderSearch() {
@@ -64,8 +63,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  searchPlaces.mockResolvedValue([unionStation, unionPark]);
-  jest.mocked(useApi).mockReturnValue({ searchPlaces } as unknown as ReturnType<typeof useApi>);
+  searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([unionStation, unionPark]);
   grantLocation(LOOP);
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
@@ -74,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   client.clear();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 

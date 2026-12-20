@@ -1,11 +1,11 @@
+import * as runtimeConfig from '@/config/runtimeConfig';
+import { AppEnv } from '@/config/runtimeConfig';
+import * as appCheck from '@/services/app-check/appCheck';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
-import { createApiClient } from '@/services/api/client';
+import { api as defaultApi, createApiClient } from '@/services/api/client';
 import { StationMode, type SnapshotMeta, type Station } from '@/services/api/types';
 
-const recordSnapshot = jest.fn();
-
 const BASE_URL = 'https://api.example.test';
-const NOW = new Date('2026-11-27T12:00:00Z');
 const FROM = { lat: 41.87812345, lng: -87.62981234 };
 const TO = { lat: 41.89211119, lng: -87.61201111 };
 
@@ -44,8 +44,6 @@ function setup(respond: (request: Request) => Promise<Response> | Response) {
   const api = createApiClient({
     baseUrl: BASE_URL,
     getAppCheckToken,
-    now: () => NOW,
-    onSnapshot: recordSnapshot,
   });
   return { api, requests, fetch, getAppCheckToken };
 }
@@ -65,10 +63,6 @@ async function failureOf(promise: Promise<unknown>): Promise<ApiFailure> {
   }
   throw new Error('expected the request to fail');
 }
-
-beforeEach(() => {
-  recordSnapshot.mockClear();
-});
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -99,7 +93,6 @@ describe('requests', () => {
       minBikes: '2',
       minDocks: '3',
     });
-    expect(recordSnapshot).toHaveBeenCalledWith(snapshot, NOW);
   });
 
   test('nearbyStations sends the point, mode, threshold, and limit', async () => {
@@ -119,7 +112,6 @@ describe('requests', () => {
       min: '1',
       limit: '3',
     });
-    expect(recordSnapshot).toHaveBeenCalledWith(snapshot, NOW);
   });
 
   test('station encodes the id and sends mode and threshold', async () => {
@@ -131,7 +123,6 @@ describe('requests', () => {
     const { url } = only(requests);
     expect(url.pathname).toBe('/v1/stations/abc%201');
     expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'pickup', min: '4' });
-    expect(recordSnapshot).toHaveBeenCalledWith(snapshot, NOW);
   });
 
   test('searchPlaces sends the query and bias point and returns the places', async () => {
@@ -148,7 +139,6 @@ describe('requests', () => {
       q: 'Union Station',
       near: '41.892111,-87.612011',
     });
-    expect(recordSnapshot).not.toHaveBeenCalled();
   });
 });
 
@@ -172,7 +162,6 @@ describe('failures', () => {
 
     expect(failure.kind).toBe(ApiFailureKind.NoUsableStation);
     expect(failure.status).toBe(503);
-    expect(recordSnapshot).not.toHaveBeenCalled();
   });
 
   test('a network error is offline', async () => {
@@ -244,4 +233,28 @@ describe('failures', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
   });
+});
+
+test('default api client wires runtime config and App Check on first request', async () => {
+  jest.spyOn(runtimeConfig, 'getAppConfig').mockReturnValue({
+    appEnv: AppEnv.Development,
+    apiBaseUrl: BASE_URL,
+    appCheckDebugToken: null,
+  });
+  jest.spyOn(appCheck, 'getAppCheckToken').mockResolvedValue('default-token');
+  const fetchSpy = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(json({ stations: [], snapshot }));
+
+  const response = await defaultApi.nearbyStations({
+    at: FROM,
+    mode: StationMode.Pickup,
+    min: 1,
+    limit: 1,
+  });
+
+  expect(response).toEqual({ stations: [], snapshot });
+  const request = fetchSpy.mock.calls[0]?.[0] as Request;
+  expect(request.url).toContain(`${BASE_URL}/v1/stations/nearby`);
+  expect(request.headers.get('X-Firebase-AppCheck')).toBe('default-token');
 });

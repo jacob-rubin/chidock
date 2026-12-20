@@ -2,7 +2,7 @@
 
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
-- **Owns:** `mobile/src/app/(map)/{trip,arrived}.tsx`, `mobile/src/screens/trip/**`, `mobile/src/components/trip/**`, `mobile/src/hooks/{map/useTripScene.ts,screens/useTripController.ts}`, `mobile/src/stores/tripStore.ts`, `mobile/src/services/{divvyService.ts,storage/activeTripStorage.ts,trip/**}`, `mobile/src/{utils,types}/trip/**`, `mobile/scripts/simulate-trip.sh`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **Owns:** `mobile/src/app/(map)/{trip,arrived}.tsx`, `mobile/src/screens/trip/**`, `mobile/src/components/trip/**`, `mobile/src/hooks/{map/useTripScene.ts,useTripController.ts}`, `mobile/src/stores/tripStore.ts`, `mobile/src/services/{divvyService.ts,storage/activeTripStorage.ts,trip/**}`, `mobile/src/{utils,types}/trip/**`, `mobile/scripts/simulate-trip.sh`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
 - **May also edit:** `mobile/src/services/api/{schema.d.ts,client.ts}` and `mobile/test/services/api/client.test.ts`; `mobile/src/services/appleMapsService.ts` and its test; `mobile/src/app/_layout.tsx` and `mobile/src/hooks/useLocationTracking.ts` (resume trips and retain one location watch)
 - **Human steps:** No
 
@@ -59,7 +59,7 @@ Not started.
 
 Inside `mobile/src`, earlier plans provide:
 
-- FE-01: `useApi()` (`station(id, { mode, min })` returns `{ station, snapshot }` where `station.meetsThreshold` says whether it is usable and at or above `min`; `nearbyStations`; `trip`), `ApiFailure`, regenerable types (`pnpm --filter @chidock/mobile run api:types`).
+- FE-01: the `api` client from `services/api/client.ts` (`station(id, { mode, min })` returns `{ station, snapshot }` where `station.meetsThreshold` says whether it is usable and at or above `min`; `nearbyStations`; `trip`), `ApiFailure`, regenerable types (`pnpm --filter @chidock/mobile run api:types`).
 - FE-03: `useSettings` (`minBikes`, `minDocks`); `addCommute`.
 - FE-04: `useJourney` (`request` and `selectedTrip` together); `useLocationPermission`; `useCurrentPosition`; `stores/mapStore.ts`; `components/map/` (`RouteLine` with `RouteState.Active` / `Upcoming` / `Completed`, `StationPinMarker`, `DestinationMarker`, `LegTimeLabel`); `types/mapTypes.ts` camera and scene kinds.
 - FE-05: `selectedTrip` (`{ trip, minBikes, minDocks, plannedAt }` for an `ok` trip with legs walk, ride, walk) and the journey request; `openAppleMaps` and `TravelMode`; `components/commute/SaveCommuteForm.tsx`; "Start trip" pushes `/trip` (a placeholder).
@@ -125,7 +125,7 @@ Notice copy (`noticeCopy(notice, trip)`):
 
 **Persistence** (`services/storage/activeTripStorage.ts`). `saveActiveTrip(trip)`, `loadActiveTrip(now)` (Zod-validated; returns `null` for invalid data, arrived trips, or trips older than 3 hours, deleting them), `clearActiveTrip()`. `app/_layout.tsx` calls `loadActiveTrip` after launch and opens `/trip` when one exists.
 
-**Controller** (`hooks/screens/useTripController.ts`, with `stores/tripStore.ts`). Holds the `ActiveTrip` in a Zustand store; dispatches events through `reduceTrip` and runs effects. It consumes the root location store's position and foreground revisions and dispatches `Foregrounded` on return. `useLocationTracking` remains the only position watcher; if trip mode needs `Accuracy.BestForNavigation` and a 5 m distance interval, the root hook changes that one watch while a trip is active. It never logs positions.
+**Controller** (`hooks/useTripController.ts`, with `stores/tripStore.ts`). Holds the `ActiveTrip` in a Zustand store; dispatches events through `reduceTrip` and runs effects. It consumes the root location store's position and foreground revisions and dispatches `Foregrounded` on return. `useLocationTracking` remains the only position watcher; if trip mode needs `Accuracy.BestForNavigation` and a 5 m distance interval, the root hook changes that one watch while a trip is active. It never logs positions.
 
 **Trip screen** (`app/(map)/trip.tsx` re-exports `screens/trip/TripScreen.tsx`; visual pieces live in `components/trip/`).
 
@@ -189,7 +189,7 @@ Record screenshots, the simulated walkthrough timings, and any instruction phras
 - `mobile/src/utils/trip/tripMachine.ts`: `TripPhase`, `HandoffTarget`, `NoticeKind`, `TripEventType`, `TripEffectKind`, `ActiveTrip`, `ARRIVAL_RADIUS_METERS`, `startTrip`, `reduceTrip`, `noticeCopy`.
 - `mobile/src/utils/trip/progress.ts`: `cumulativeMeters`, `projectOnPolyline`, `currentStepIndex`, `distanceToNextStep`, `remainingSeconds`.
 - `mobile/src/utils/trip/steps.ts`: `maneuverFor`, `displaySteps`, `stepWindow`, `StepRowState`.
-- `mobile/src/services/trip/tripEffects.ts`: `runEffect`. `mobile/src/services/storage/activeTripStorage.ts`: `saveActiveTrip`, `loadActiveTrip`, `clearActiveTrip` (key `chidock.activeTrip.v1`). `mobile/src/hooks/screens/useTripController.ts` and `mobile/src/stores/tripStore.ts`.
+- `mobile/src/services/trip/tripEffects.ts`: `runEffect`. `mobile/src/services/storage/activeTripStorage.ts`: `saveActiveTrip`, `loadActiveTrip`, `clearActiveTrip` (key `chidock.activeTrip.v1`). `mobile/src/hooks/useTripController.ts` and `mobile/src/stores/tripStore.ts`.
 - `mobile/src/services/divvyService.ts`: `DIVVY_UNLOCK_URL`, `openDivvy`. `ApiClient.directions`.
 - `mobile/scripts/simulate-trip.sh`.
 - API: `GET /v1/directions` and `steps[].pathIndex` from FE-02; `GET /v1/stations/{id}` and `/v1/stations/nearby`.

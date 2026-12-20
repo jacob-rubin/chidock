@@ -3,10 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
-import { useApi } from '@/hooks/useApi';
+import { api } from '@/services/api/client';
 import { ApiErrorCode, SelectionWarning, TripOutcome, type Trip } from '@/services/api/types';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
-import { useSnapshotAge } from '@/hooks/useSnapshotAge';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
@@ -45,10 +44,8 @@ jest.mock('expo-router', () => ({
     return null;
   },
 }));
-jest.mock('@/hooks/useApi', () => ({ useApi: jest.fn() }));
-jest.mock('@/hooks/useSnapshotAge', () => ({ useSnapshotAge: jest.fn() }));
 
-const trip = jest.fn();
+let trip: jest.SpiedFunction<typeof api.trip>;
 let client: QueryClient;
 
 /** The design's trip with stations that reported 40 s and 1 min ago. */
@@ -76,9 +73,7 @@ async function renderResults(request: JourneyRequest | null) {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  trip.mockResolvedValue(liveTrip());
-  jest.mocked(useApi).mockReturnValue({ trip } as unknown as ReturnType<typeof useApi>);
-  jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 40, stale: false });
+  trip = jest.spyOn(api, 'trip').mockResolvedValue(liveTrip());
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   useLocationStore.setState(useLocationStore.getInitialState());
   grantLocation(LOOP);
@@ -88,7 +83,10 @@ beforeEach(() => {
   useCommutesStore.setState({ commutes: [] });
 });
 
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 test('without a trip request it returns home', async () => {
   await renderResults(null);
@@ -181,7 +179,11 @@ describe('ready', () => {
   });
 
   test('stale data grays the counts and shows the outdated banner', async () => {
-    jest.mocked(useSnapshotAge).mockReturnValue({ ageSeconds: 840, stale: true });
+    trip.mockResolvedValue(
+      liveTrip({
+        snapshot: { fetchedAt: '2026-11-26T14:17:20Z', ageSeconds: 840, stale: true },
+      }),
+    );
     await renderResults(fromMyLocation());
 
     await waitFor(() => expect(screen.getByText('Data may be outdated')).toBeOnTheScreen());

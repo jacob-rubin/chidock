@@ -64,7 +64,7 @@ function applyCamera(map: MapView, camera: SceneCamera): void {
 /** The one map under every (map) screen; it draws whatever the current scene describes. */
 export function MapCanvas() {
   const { markers, routes, camera, dimmed } = useMapScene();
-  const granted = useLocationPermission().status === LocationPermission.Granted;
+  const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
 
   useEffect(() => {

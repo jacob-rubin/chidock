@@ -5,7 +5,7 @@ import { createElement, Fragment, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { LocationPermission } from '@/types/locationPermission';
-import { useLocationPermission } from '@/stores/locationStore';
+import { requestLocationPermission, useLocationPermission } from '@/stores/locationStore';
 
 function bindLocation({ children }: { children: ReactNode }) {
   return createElement(Fragment, null, createElement(LocationBinder), children);
@@ -31,31 +31,31 @@ test.each([
   getPermission.mockResolvedValue(permissionResponse(status));
   const { result } = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
 
-  await waitFor(() => expect(result.current.status).toBe(expected));
+  await waitFor(() => expect(result.current).toBe(expected));
 });
 
 test('is null until the status has been read', async () => {
   getPermission.mockReturnValue(new Promise(() => undefined));
   const { result } = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
 
-  expect(result.current.status).toBeNull();
+  expect(result.current).toBeNull();
 });
 
-test('request asks iOS and shares the answer with every caller', async () => {
+test('requestLocationPermission asks iOS and shares the answer with every reader', async () => {
   getPermission.mockResolvedValue(permissionResponse('undetermined'));
   requestPermission.mockResolvedValue(permissionResponse('granted'));
   const first = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
   const second = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
-  await waitFor(() => expect(first.result.current.status).toBe(LocationPermission.Undetermined));
+  await waitFor(() => expect(first.result.current).toBe(LocationPermission.Undetermined));
 
   let answer: LocationPermission | undefined;
   await act(async () => {
-    answer = await first.result.current.request();
+    answer = await requestLocationPermission();
   });
 
   expect(answer).toBe(LocationPermission.Granted);
   expect(requestPermission).toHaveBeenCalledTimes(1);
-  expect(second.result.current.status).toBe(LocationPermission.Granted);
+  expect(second.result.current).toBe(LocationPermission.Granted);
 });
 
 test('re-reads the status when the app returns to the foreground', async () => {
@@ -66,13 +66,13 @@ test('re-reads the status when the app returns to the foreground', async () => {
   });
   getPermission.mockResolvedValue(permissionResponse('denied'));
   const { result } = await renderHook(() => useLocationPermission(), { wrapper: bindLocation });
-  await waitFor(() => expect(result.current.status).toBe(LocationPermission.Denied));
+  await waitFor(() => expect(result.current).toBe(LocationPermission.Denied));
 
   getPermission.mockResolvedValue(permissionResponse('granted'));
   await act(async () => {
     listeners.forEach((listener) => listener('active'));
   });
 
-  await waitFor(() => expect(result.current.status).toBe(LocationPermission.Granted));
+  await waitFor(() => expect(result.current).toBe(LocationPermission.Granted));
   spy.mockRestore();
 });

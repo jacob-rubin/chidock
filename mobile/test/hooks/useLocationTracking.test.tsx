@@ -24,7 +24,7 @@ function PermissionReaders() {
 }
 
 function PermissionLabel() {
-  const { status } = useLocationPermission();
+  const status = useLocationPermission();
   return <Text>{status ?? 'pending'}</Text>;
 }
 

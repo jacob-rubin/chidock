@@ -1,8 +1,13 @@
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LOOP } from '@/constants/mapCenter';
+import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
+import { useCommutes } from '@/stores/commutesStore';
+import { useCurrentPosition } from '@/stores/locationStore';
+import { savedPlaces } from '@/utils/commutes/savedPlaces';
 import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { useJourney } from '@/stores/journeyStore';
 import type { JourneyEndpoint } from '@/types/journeyTypes';
@@ -15,12 +20,14 @@ import { PlaceResults } from '@/components/search/PlaceResults';
 import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
 import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
 import { SearchField } from '@/components/search/SearchField';
-import { usePlaceSuggestions } from '@/hooks/usePlaceSuggestions';
 
 export function SearchScreen() {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const { places, position, saved } = usePlaceSuggestions(text);
+  const position = useCurrentPosition();
+  const commutes = useCommutes();
+  const saved = useMemo(() => savedPlaces(commutes), [commutes]);
+  const places = usePlaceSearch(text, position ?? LOOP);
   const setRequest = useJourney((state) => state.setRequest);
   const matches = matchSavedPlaces(saved, text);
 
@@ -64,7 +71,7 @@ export function SearchScreen() {
             ))}
           </SettingsSection>
         ) : null}
-        {places ? (
+        {places.isEnabled ? (
           <PlaceResults
             places={places}
             from={position}

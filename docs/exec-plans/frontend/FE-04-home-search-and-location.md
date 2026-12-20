@@ -2,7 +2,7 @@
 
 - **Depends on:** FE-01, FE-03
 - **Branch:** `codex/fe-04-home-search-and-location`
-- **Owns:** `mobile/src/app/(map)/{_layout,index}.tsx`, `mobile/src/app/{welcome,search,plan}.tsx`, `mobile/src/screens/{home,search}/**`, `mobile/src/hooks/screens/useHomeScreen.ts`, `mobile/src/hooks/usePlaceSuggestions.ts`, `mobile/src/services/locationService.ts`, `mobile/src/components/map/**`, `mobile/src/stores/{location,journey,map}Store.ts`, `mobile/test/setup.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
+- **Owns:** `mobile/src/app/(map)/{_layout,index}.tsx`, `mobile/src/app/{welcome,search,plan}.tsx`, `mobile/src/screens/{home,search}/**`, `mobile/src/hooks/useLaunchRouting.ts`, `mobile/src/hooks/queries/usePlaceSearch.ts`, `mobile/src/services/locationService.ts`, `mobile/src/components/map/**`, `mobile/src/stores/{location,journey,map}Store.ts`, `mobile/test/setup.ts`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
 - **May also edit:** `mobile/package.json`; `mobile/app.config.ts`; `mobile/jest.config.js`; `mobile/src/app/_layout.tsx`; `mobile/src/app/(map)/results.tsx`; Settings files for the "Add commute" and "Station data" rows
 - **Human steps:** No
 
@@ -82,7 +82,7 @@ The edge states around the home screen work too: first launch asks for location 
 Earlier frontend plans provide, inside `app`:
 
 - FE-00: Expo SDK 58 app with Expo Router; `src/theme` (`colors`, `TextVariant`, `layout`); `src/ui` (`AppText`, `Icon`/`IconName`, `GlassSurface`, `Button`, `IconButton`, `Card`, `Panel`, `Banner`/`BannerTone` with `actionIcon`); `@chidock/shared/mobile` (`LatLng`, `haversineMeters`, `NEAR_RADIUS_METERS`) and `src/geo` (`LOOP`); `src/format` (`formatDistance`, `formatAge`, `formatCount`); `ios:check`.
-- FE-01: `useApi()` returning `ApiClient` (`nearbyStations`, `searchPlaces`, `trip`, `station`); `ApiFailure` with `kind`; `ServerErrorCard`; `useSnapshotAge()`; enums `StationMode` and types `Station`, `Place`.
+- FE-01: the `api` client from `services/api/client.ts` (`nearbyStations`, `searchPlaces`, `trip`, `station`); `ApiFailure` with `kind`; `ServerErrorCard`; `snapshot` metadata on query responses; enums `StationMode` and types `Station`, `Place`.
 - FE-03: `useSettings` (`minBikes`, `minDocks`, `welcomeSeen`, `markWelcomeSeen`); `useCommutes`, `addCommute`; `commuteIcon`, `savedPlaces`, `validateName`, `MAX_COMMUTES`; Settings components `SettingsSection` and `CommuteRow`; routes `/settings` and `/commute/[id]`.
 
 **Terms.** **react-native-maps** renders native Apple Maps on iOS (no API key). Its `MapView` accepts `userInterfaceStyle="dark"`, `showsUserLocation`, custom-view `Marker`s, and `Polyline`s with `lineDashPattern` and `lineCap`. **expo-location** asks for location permission and reports positions. A **journey request** is this app's name for "from here to there": the origin, the destination, and the saved commute it came from, if any.

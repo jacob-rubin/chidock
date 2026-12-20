@@ -1,18 +1,19 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import createClient from 'openapi-fetch';
+import { getAppConfig } from '@/config/runtimeConfig';
+import { getAppCheckToken } from '@/services/app-check/appCheck';
+import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { AppCheckTokenError, RequestTimeoutError, toApiFailure } from './errors';
 import type { paths } from './schema';
 import type { Place, SnapshotMeta, Station, StationMode, Trip } from './types';
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
+const COORD_DECIMALS = 6;
 
 export interface ApiClientDeps {
   baseUrl: string;
   getAppCheckToken: () => Promise<string>;
-  onSnapshot: (meta: SnapshotMeta, receivedAt: Date) => void;
-  timeoutMs?: number;
-  now?: () => Date;
 }
 
 export interface ApiClient {
@@ -30,105 +31,80 @@ export interface ApiClient {
   searchPlaces(q: { query: string; near: LatLng }): Promise<Place[]>;
 }
 
-interface SendInit {
+interface RequestOptions {
   signal: AbortSignal;
   headers: Record<string, string>;
 }
 
-interface RawResult<T> {
-  data?: T;
-  error?: unknown;
-  response: Response;
-}
-
-function coordinate(value: number): number {
-  return Number(value.toFixed(6));
-}
-
 function latLngParam({ lat, lng }: LatLng): string {
-  return `${lat.toFixed(6)},${lng.toFixed(6)}`;
+  return `${lat.toFixed(COORD_DECIMALS)},${lng.toFixed(COORD_DECIMALS)}`;
 }
 
-export function createApiClient({
-  baseUrl,
-  getAppCheckToken,
-  onSnapshot,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-  now = () => new Date(),
-}: ApiClientDeps): ApiClient {
+export function createApiClient({ baseUrl, getAppCheckToken }: ApiClientDeps): ApiClient {
   const http = createClient<paths>({ baseUrl });
 
-  async function send<T>(call: (init: SendInit) => Promise<RawResult<T>>): Promise<T> {
-    let token: string;
-    try {
-      token = await getAppCheckToken();
-    } catch {
+  async function send<T>(
+    call: (options: RequestOptions) => Promise<{ data?: T; error?: unknown; response: Response }>,
+  ): Promise<T> {
+    const token = await getAppCheckToken().catch(() => {
       throw toApiFailure({ thrown: new AppCheckTokenError() });
-    }
+    });
 
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, timeoutMs);
+    }, REQUEST_TIMEOUT_MS);
 
-    let result: RawResult<T>;
     try {
-      result = await call({ signal: controller.signal, headers: { [APP_CHECK_HEADER]: token } });
+      const { data, error, response } = await call({
+        signal: controller.signal,
+        headers: { [APP_CHECK_HEADER]: token },
+      });
+      if (!response.ok || data === undefined) {
+        throw toApiFailure({ status: response.status, body: error });
+      }
+      return data;
     } catch (thrown) {
       throw toApiFailure({ thrown: timedOut ? new RequestTimeoutError() : thrown });
     } finally {
       clearTimeout(timer);
     }
-
-    if (result.response.status !== 200 || result.data === undefined) {
-      throw toApiFailure({ status: result.response.status, body: result.error });
-    }
-    return result.data;
-  }
-
-  function withSnapshot<T extends { snapshot: SnapshotMeta }>(data: T): T {
-    onSnapshot(data.snapshot, now());
-    return data;
   }
 
   return {
     async trip({ from, to, minBikes, minDocks }) {
-      const data = await send((init) =>
+      const data = await send((options) =>
         http.GET('/v1/trip', {
-          ...init,
+          ...options,
           params: { query: { from: latLngParam(from), to: latLngParam(to), minBikes, minDocks } },
         }),
       );
       // openapi-fetch's Readable<T> widens the [lat, lng] polyline tuples to number[][].
-      return withSnapshot(data) as Trip;
+      return data as Trip;
     },
 
-    async nearbyStations({ at, mode, min, limit }) {
-      const data = await send((init) =>
+    nearbyStations: ({ at, mode, min, limit }) =>
+      send((options) =>
         http.GET('/v1/stations/nearby', {
-          ...init,
-          params: { query: { lat: coordinate(at.lat), lng: coordinate(at.lng), mode, min, limit } },
+          ...options,
+          params: { query: { ...roundLatLng(at, COORD_DECIMALS), mode, min, limit } },
         }),
-      );
-      return withSnapshot(data);
-    },
+      ),
 
-    async station(id, { mode, min }) {
-      const data = await send((init) =>
+    station: (id, { mode, min }) =>
+      send((options) =>
         http.GET('/v1/stations/{id}', {
-          ...init,
+          ...options,
           params: { path: { id }, query: { mode, min } },
         }),
-      );
-      return withSnapshot(data);
-    },
+      ),
 
     async searchPlaces({ query, near }) {
-      const data = await send((init) =>
+      const data = await send((options) =>
         http.GET('/v1/places/search', {
-          ...init,
+          ...options,
           params: { query: { q: query, near: latLngParam(near) } },
         }),
       );
@@ -136,3 +112,20 @@ export function createApiClient({
     },
   };
 }
+
+let defaultClient: ApiClient | null = null;
+
+function getClient(): ApiClient {
+  defaultClient ??= createApiClient({
+    baseUrl: getAppConfig().apiBaseUrl,
+    getAppCheckToken,
+  });
+  return defaultClient;
+}
+
+export const api: ApiClient = {
+  trip: (q) => getClient().trip(q),
+  nearbyStations: (q) => getClient().nearbyStations(q),
+  station: (id, q) => getClient().station(id, q),
+  searchPlaces: (q) => getClient().searchPlaces(q),
+};

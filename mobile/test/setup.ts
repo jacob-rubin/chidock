@@ -48,6 +48,16 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 
+jest.mock('@react-native-firebase/app', () => ({
+  getApp: jest.fn(() => ({ name: '[DEFAULT]' })),
+}));
+
+jest.mock('@react-native-firebase/app-check', () => ({
+  ReactNativeFirebaseAppCheckProvider: jest.fn(() => ({ configure: jest.fn() })),
+  initializeAppCheck: jest.fn(() => ({})),
+  getToken: jest.fn(async () => ({ token: 'test-app-check-token', expireTimeMillis: 0 })),
+}));
+
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
 // Register the views we style. Loading css-interop's full list touches ImageBackground and warns.
 const { cssInterop } = require('nativewind') as typeof import('nativewind');

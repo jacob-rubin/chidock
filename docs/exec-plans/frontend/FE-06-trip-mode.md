@@ -22,6 +22,8 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 
 ## Progress
 
+- [x] (2026-12-21 00:50Z) Fixed review findings 1–5 and verified trip guidance, launch failures, notice handling and station checks with regression tests.
+
 - [x] (2026-12-21 00:11Z) Verified station marker alignment and count label framing on the iPhone simulator.
 
 - [x] (2026-12-21 00:02Z) Reproduced the ignored destination tap in the simulator and verified the manual start flow through loaded station results.
@@ -48,6 +50,8 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 
 ## Surprises & Discoveries
 
+- A pending pickup request blocked the next trip’s first check and could update the same station on that trip. A deferred response reproduced both problems.
+
 A blur before a press removed the result row. A frozen install also restored the deprecated ImageBackground registration even though the original local install lacked it.
 
 - The simulator steps assumed file-backed snapshots (`SNAPSHOT_WRITER=file`, `SNAPSHOT_STORE=file`). EP-16 replaced them with a local PostGIS database, so Concrete Steps now use `pnpm db:up` and an SQL update to empty a dock.
@@ -56,6 +60,9 @@ A blur before a press removed the result row. A frozen install also restored the
 - Jest's watchman integration cannot write its state file inside the Codex sandbox; `jest --watchman=false` runs the same suite.
 
 ## Decision Log
+
+- Decision: Scope requests to a unique in-memory trip session and retain the last fresh guidance position only for that session. Rationale: responses and progress must never carry into the next trip. Date: 2026-12-21.
+- Decision: Keep recording handoffs before iOS can suspend the app and undo the handoff if the launch fails. Treat a stale nearby list as a failed replacement lookup. Rationale: a failed launch cannot confirm an unlock, and outdated availability cannot justify switching stations. Date: 2026-12-21.
 
 - Decision: Preserve the native layout frames for station pins and labeled commute origins and reserve space for count pills in the results camera. Rationale: React Native flattened the layout view, shifting the station icons east by the space reserved for a count. Date: 2026-12-21.
 
@@ -89,6 +96,8 @@ A blur before a press removed the result row. A frozen install also restored the
 - Decision: Choosing a search or plan result calls `router.dismissTo('/results')`, and those sheets slide up instead of fading. Rationale: the faded modal stayed over the map, so tapping a result looked like it did nothing. Date: 2026-12-20.
 
 ## Outcomes & Retrospective
+
+The 2026-12-21 review fixes preserve the current route on stale data, isolate successive trips, surface launch errors, remove outdated notices and pause guidance on location loss. Device walkthroughs remain separate from automated checks.
 
 The commute regression now saves the chosen origin. Search uses approximate Chicago-area bounds including Evanston and O’Hare. The iOS simulator now reaches results after a destination tap without a position and a manual start selection.
 
@@ -223,6 +232,8 @@ For a dropoff replacement, after the ride starts run `pnpm db:psql` and `UPDATE 
 All steps repeat safely. A stuck saved trip is removed by ending it, waiting 3 hours, or deleting the app. Stop a running location simulation with `xcrun simctl location booted clear`. Restore the snapshot file by rerunning `SNAPSHOT_WRITER=file pnpm job:run`.
 
 ## Artifacts and Notes
+
+Review follow-up (2026-12-21). Before each fix, `pnpm --filter @chidock/mobile test --watchman=false --runInBand stationRecheck TripScreen tripMachine divvyService` reproduced stale reroutes, a skipped pickup check, retained failed handoffs, outdated notices and reset turn guidance. All 63 focused tests passed after the fixes. `pnpm lint`, `pnpm typecheck` and `pnpm test` passed (501 mobile tests, 985 workspace tests).
 
 Marker tests initially found missing native frame protection and the results test exposed insufficient camera padding. All 491 mobile tests, mobile type checking and lint passed after the fix. Simulator checks confirmed station alignment and visible counts. Nearby markers and walking time labels can still overlap at overview scale.
 

@@ -416,3 +416,97 @@ test('closing asks first; ending deletes the saved trip and goes home', async ()
   expect(useJourney.getState().request).toBeNull();
   await waitFor(async () => expect(await AsyncStorage.getItem(ACTIVE_TRIP_KEY)).toBeNull());
 });
+
+test('a new trip checks the same pickup independently and ignores the earlier answer', async () => {
+  let finish!: (result: ReturnType<typeof answer>) => void;
+  const pending = new Promise<ReturnType<typeof answer>>((resolve) => {
+    finish = resolve;
+  });
+  jest
+    .mocked(api.station)
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(answer(pickupStation({ bikes: 8, meetsThreshold: true })));
+  plan();
+  const first = await render(<TripScreen />);
+  await first.unmount();
+  useTripStore.getState().clear();
+
+  plan();
+  await render(<TripScreen />);
+  await act(async () => finish(answer(pickupStation({ bikes: 3, meetsThreshold: true }))));
+
+  expect(api.station).toHaveBeenCalledTimes(2);
+  expect(useTripStore.getState().trip?.pickup.bikes).toBe(8);
+});
+
+test.each([
+  ['Unlock in Divvy', 'Divvy'],
+  ['Navigate', 'Apple Maps'],
+])('failed %s keeps the walk active on the next return', async (button, app) => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error('no handler'));
+  plan();
+  await render(<TripScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: button }));
+
+  expect(useTripStore.getState().trip?.pendingHandoff).toBeNull();
+  expect(alert).toHaveBeenCalledWith("Couldn't open " + app, expect.stringContaining('try again'));
+  await returnToApp();
+  expect(useTripStore.getState().trip?.phase).toBe(TripPhase.WalkToPickup);
+  expect(screen.getByRole('button', { name: button })).toBeOnTheScreen();
+});
+
+test.each(['failed', 'stale'])(
+  'a %s check replaces the previous ride confirmation with a warning',
+  async (status) => {
+    plan();
+    await render(<TripScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+    await returnToApp();
+    expect(screen.getByText("Welcome back — you're riding")).toBeOnTheScreen();
+
+    if (status === 'failed') {
+      jest.mocked(api.station).mockRejectedValueOnce(new Error('offline'));
+    } else {
+      jest.mocked(api.station).mockResolvedValueOnce({
+        station: dropoffStation({ meetsThreshold: true }),
+        snapshot: { ...SNAPSHOT, stale: true },
+      });
+    }
+    await returnToApp();
+
+    expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
+    expect(screen.getByRole('button', { name: 'Recheck' })).toBeOnTheScreen();
+  },
+);
+
+test('a failed check removes an outdated switch proposal', async () => {
+  dropoffFillsUp(250);
+  await startRiding();
+  expect(screen.getByRole('button', { name: 'Switch' })).toBeOnTheScreen();
+  jest.mocked(api.station).mockRejectedValueOnce(new Error('offline'));
+  await returnToApp();
+
+  expect(screen.queryByRole('button', { name: 'Switch' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Recheck' })).toBeOnTheScreen();
+});
+
+test.each(['cached fix', 'permission loss'])(
+  'guidance pauses at the last fresh turn on %s',
+  async (cause) => {
+    plan(tripWithSteps());
+    await render(<TripScreen />);
+    await moveTo({ lat: PICKUP_AT.lat, lng: LOOP.lng });
+    expect(screen.getAllByText('Turn left onto Monroe St')).toHaveLength(2);
+
+    if (cause === 'cached fix') {
+      await moveTo(LOOP, 60_000);
+    } else {
+      await act(async () => useLocationStore.getState().setPermission(LocationPermission.Denied));
+    }
+    expect(screen.getAllByText('Turn left onto Monroe St')).toHaveLength(2);
+
+    await moveTo(LOOP);
+    expect(screen.getAllByText('Head north on Clark St')).toHaveLength(2);
+  },
+);

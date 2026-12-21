@@ -39,12 +39,15 @@ async function findReplacement(
     mode === StationMode.Pickup
       ? (position ?? point(trip.legs[0].from))
       : point(trip.request.destination);
-  const { stations } = await api.nearbyStations({
+  const { stations, snapshot } = await api.nearbyStations({
     at: searchAt,
     mode,
     min: minimum(trip, mode),
     limit: NEARBY_LIMIT,
   });
+  if (snapshot.stale) {
+    throw new Error('Replacement availability is outdated');
+  }
   const station = stations.find(({ id }) => id !== current.id);
   if (!station) {
     return null;
@@ -86,7 +89,7 @@ export async function recheckStation(
   let station: Station | null;
   try {
     const answer = await deps.api.station(stationId, { mode, min: minimum(trip, mode) });
-    if (answer.station.meetsThreshold) {
+    if (answer.snapshot.stale || answer.station.meetsThreshold) {
       return {
         type: TripEventType.StationChecked,
         mode,

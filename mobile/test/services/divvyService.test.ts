@@ -12,8 +12,8 @@ test('opens the Divvy unlock scanner link from the station feed', async () => {
   expect(openURL).toHaveBeenCalledWith('https://chi.lft.to/lastmile_qr_scan');
 });
 
-test('a link that cannot open is ignored so trip mode keeps running', async () => {
+test('a failed launch reaches the trip screen', async () => {
   jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
 
-  await expect(openDivvy()).resolves.toBeUndefined();
+  await expect(openDivvy()).rejects.toThrow('no handler');
 });

@@ -19,25 +19,34 @@ import { startTrip } from '@/utils/trip/tripMachine';
 /** A fix older than this (such as iOS's cached last position) never moves the trip on. */
 const FRESH_FIX_MS = 30_000;
 
-const rechecking = new Set<StationMode>();
+const rechecking = new Map<StationMode, symbol>();
+
+function isFresh(fixedAt: number | null): boolean {
+  return fixedAt !== null && Date.now() - fixedAt <= FRESH_FIX_MS;
+}
 
 function freshPosition(): LatLng | null {
   const { position, fixedAt } = useLocationStore.getState();
-  return position && fixedAt !== null && Date.now() - fixedAt <= FRESH_FIX_MS ? position : null;
+  return isFresh(fixedAt) ? position : null;
 }
 
 function recheck(mode: StationMode, manual: boolean): void {
-  const trip = useTripStore.getState().trip;
-  if (!trip || rechecking.has(mode)) {
+  const { trip, session } = useTripStore.getState();
+  if (!trip || rechecking.get(mode) === session) {
     return;
   }
-  rechecking.add(mode);
+  rechecking.set(mode, session);
   void recheckStation(trip, mode, manual, { api, position: freshPosition(), now: Date.now })
     .then((event) => {
-      rechecking.delete(mode);
-      dispatchTrip(event);
+      if (useTripStore.getState().session === session) {
+        dispatchTrip(event);
+      }
     })
-    .catch(() => rechecking.delete(mode));
+    .finally(() => {
+      if (rechecking.get(mode) === session) {
+        rechecking.delete(mode);
+      }
+    });
 }
 
 function endTrip(): void {
@@ -91,14 +100,15 @@ export function startTripFromJourney(): boolean {
 }
 
 /** Feeds fresh positions, returns to the app, and saved commutes into the active trip. */
-export function useTripController(): void {
+export function useTripController(): LatLng | null {
+  const guidancePosition = useTripStore((state) => state.guidancePosition);
   const following = useFollowingRider();
   const position = useLocationStore((state) => state.position);
   const fixedAt = useLocationStore((state) => state.fixedAt);
   const commuteId = useJourney((state) => state.request?.commuteId ?? null);
 
   useEffect(() => {
-    if (following && position && fixedAt !== null && Date.now() - fixedAt <= FRESH_FIX_MS) {
+    if (following && position && isFresh(fixedAt)) {
       dispatchTrip({ type: TripEventType.PositionUpdated, position, at: Date.now() });
     }
   }, [following, position, fixedAt]);
@@ -126,4 +136,6 @@ export function useTripController(): void {
       dispatchTrip({ type: TripEventType.CommuteSaved, commuteId });
     }
   }, [commuteId]);
+
+  return guidancePosition;
 }

@@ -211,7 +211,6 @@ function stationChecked(
   at: number,
 ): ActiveTrip {
   const confirm = mode === StationMode.Dropoff && trip.awaitingRideConfirmation;
-  const clearsNotice = noticeMode(trip.notice) === mode;
   return {
     ...trip,
     [stationKey[mode]]: station,
@@ -221,8 +220,7 @@ function stationChecked(
     },
     kept: { ...trip.kept, [mode]: false },
     awaitingRideConfirmation: confirm ? false : trip.awaitingRideConfirmation,
-    notice:
-      confirm && !stale ? { kind: NoticeKind.RidingConfirmed } : clearsNotice ? null : trip.notice,
+    notice: confirm && !stale ? { kind: NoticeKind.RidingConfirmed } : null,
   };
 }
 
@@ -271,6 +269,11 @@ function reduce(trip: ActiveTrip, event: TripEvent, effects: TripEffect[]): Acti
         divvyOpened: trip.divvyOpened || event.target === HandoffTarget.Divvy,
       };
 
+    case TripEventType.HandoffFailed:
+      return trip.pendingHandoff === event.target
+        ? { ...trip, pendingHandoff: null, divvyOpened: event.divvyOpened }
+        : trip;
+
     case TripEventType.Foregrounded: {
       let next: ActiveTrip = trip.pendingHandoff ? { ...trip, pendingHandoff: null } : trip;
       const fromDivvy =
@@ -305,6 +308,7 @@ function reduce(trip: ActiveTrip, event: TripEvent, effects: TripEffect[]): Acti
       }
       return {
         ...trip,
+        notice: null,
         awaitingRideConfirmation:
           event.mode === StationMode.Dropoff ? false : trip.awaitingRideConfirmation,
         checks: {

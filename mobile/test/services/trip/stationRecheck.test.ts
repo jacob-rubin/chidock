@@ -270,3 +270,31 @@ test.each([
 
   expect(event).toMatchObject({ replacement: null, lookupFailed: true, station: { docks: 0 } });
 });
+
+test('a stale low count cannot trigger a replacement search', async () => {
+  const station = pickupStation({ bikes: 0, meetsThreshold: false });
+  const api = fakeApi({ station: () => station });
+  api.station.mockResolvedValueOnce({ station, snapshot: { ...SNAPSHOT, stale: true } });
+
+  const event = await recheckStation(trip(), StationMode.Pickup, false, deps(api));
+
+  expect(event).toMatchObject({ type: TripEventType.StationChecked, stale: true });
+  expect(api.nearbyStations).not.toHaveBeenCalled();
+});
+
+test('a stale nearby list cannot supply a replacement', async () => {
+  const api = fakeApi({ station: () => pickupStation({ bikes: 0, meetsThreshold: false }) });
+  api.nearbyStations.mockResolvedValueOnce({
+    stations: [CANAL],
+    snapshot: { ...SNAPSHOT, stale: true },
+  });
+
+  const event = await recheckStation(trip(), StationMode.Pickup, false, deps(api));
+
+  expect(event).toMatchObject({
+    type: TripEventType.StationBelowMinimum,
+    replacement: null,
+    lookupFailed: true,
+  });
+  expect(api.directions).not.toHaveBeenCalled();
+});

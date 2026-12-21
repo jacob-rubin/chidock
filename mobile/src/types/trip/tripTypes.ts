@@ -82,6 +82,7 @@ export interface ActiveTrip {
 export enum TripEventType {
   PositionUpdated = 'position_updated',
   HandoffOpened = 'handoff_opened',
+  HandoffFailed = 'handoff_failed',
   Foregrounded = 'foregrounded',
   StationChecked = 'station_checked',
   StationBelowMinimum = 'station_below_minimum',
@@ -97,6 +98,7 @@ export enum TripEventType {
 export type TripEvent =
   | { type: TripEventType.PositionUpdated; position: LatLng; at: number }
   | { type: TripEventType.HandoffOpened; target: HandoffTarget }
+  | { type: TripEventType.HandoffFailed; target: HandoffTarget; divvyOpened: boolean }
   | { type: TripEventType.Foregrounded; position: LatLng | null; at: number }
   | {
       type: TripEventType.StationChecked;

@@ -6,8 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openAppleMaps, TravelMode } from '@/services/appleMapsService';
 import { openDivvy } from '@/services/divvyService';
 import { useJourney } from '@/stores/journeyStore';
-import { useLocationStore } from '@/stores/locationStore';
-import { useActiveTrip } from '@/stores/tripStore';
+import { useActiveTrip, useTripStore } from '@/stores/tripStore';
 import {
   HandoffTarget,
   NoticeKind,
@@ -19,7 +18,7 @@ import {
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { formatClock, formatDistance, formatMinutes, minutes } from '@/utils/format';
-import { distanceToNextRow, legProgress } from '@/utils/trip/progress';
+import { distanceToNextRow, legProgress, type LegProgress } from '@/utils/trip/progress';
 import { currentRowIndex, displaySteps, stepWindow } from '@/utils/trip/steps';
 import {
   checkPhrase,
@@ -130,102 +129,19 @@ function confirmEnd() {
 }
 
 function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
+  const { trip, session } = useTripStore.getState();
+  if (!trip) return;
+  // Persist before iOS can suspend ChiDock during the launch.
   dispatchTrip({ type: TripEventType.HandoffOpened, target });
-  void open();
+  void open().catch(() => {
+    if (useTripStore.getState().session !== session) return;
+    dispatchTrip({ type: TripEventType.HandoffFailed, target, divvyOpened: trip.divvyOpened });
+    const app = target === HandoffTarget.Divvy ? 'Divvy' : 'Apple Maps';
+    Alert.alert(`Couldn't open ${app}`, 'Your trip is still active. Tap the button to try again.');
+  });
 }
 
-export function TripScreen() {
-  const trip = useActiveTrip();
-  const startable = useJourney(
-    ({ request, selectedTrip }) =>
-      request !== null && selectedTrip !== null && startTrip(selectedTrip, request, 0) !== null,
-  );
-
-  useEffect(() => {
-    startTripFromJourney();
-  }, []);
-
-  if (!trip) {
-    return startable ? null : <Redirect href="/" />;
-  }
-  // Arrival navigates to /arrived through the trip controller.
-  if (trip.phase === TripPhase.Arrived) {
-    return null;
-  }
-  return <Trip trip={trip} phase={trip.phase} />;
-}
-
-function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
-  useTripController();
-  const insets = useSafeAreaInsets();
-  const position = useLocationStore((state) => state.position);
-  const now = useClock();
-  useTripScene(trip, position);
-
-  const index = legIndex[phase];
-  const leg = trip.legs[index];
-  const progress = useMemo(() => legProgress(leg, position), [leg, position]);
-  const pickupName = trip.pickup.name;
-  const dropoffName = trip.dropoff.name;
-  const destinationName = trip.request.destination.label;
-  const dropoffDocks = trip.dropoff.docks;
-  const rows = useMemo(
-    () =>
-      displaySteps(
-        leg,
-        phase,
-        { pickup: pickupName, dropoff: dropoffName, destination: destinationName },
-        dropoffDocks,
-      ),
-    [leg, phase, pickupName, dropoffName, destinationName, dropoffDocks],
-  );
-
-  const atDock =
-    phase === TripPhase.WalkToDestination &&
-    position !== null &&
-    haversineMeters(position, point(trip.dropoff)) <= ARRIVAL_RADIUS_METERS;
-  const current = atDock ? 0 : currentRowIndex(rows, progress.segmentIndex);
-  const currentRow = rows[current];
-  const nextRow = rows[current + 1];
-  const toNext = distanceToNextRow(
-    progress.cumulative,
-    nextRow ? Math.max(0, nextRow.pathIndex) : null,
-    progress.alongMeters,
-  );
-
-  const arriveAt = `arrive ${formatClock(new Date(now + progress.remainingSeconds * 1000))}`;
-  const header: Record<LegPhase, { title: string; details: (string | null)[] }> = {
-    [TripPhase.WalkToPickup]: {
-      title: pickupName,
-      details: [
-        stationCount(StationMode.Pickup, trip.pickup),
-        checkPhrase(trip.checks.pickup, now),
-        `${minutes(progress.remainingSeconds)} min away`,
-      ],
-    },
-    [TripPhase.Ride]: {
-      title: dropoffName,
-      details: [
-        stationCount(StationMode.Dropoff, trip.dropoff),
-        checkPhrase(trip.checks.dropoff, now),
-        arriveAt,
-      ],
-    },
-    [TripPhase.WalkToDestination]: {
-      title: destinationName,
-      details: [
-        formatDistance(progress.remainingMeters),
-        formatMinutes(progress.remainingSeconds),
-        arriveAt,
-      ],
-    },
-  };
-  const { title, details } = header[phase];
-  const newDropoff = phase === TripPhase.Ride && trip.replaced.dropoff;
-
-  const warningMode = phase === TripPhase.Ride ? StationMode.Dropoff : StationMode.Pickup;
-  const warning = trip.notice ? null : warningCopy(trip, now);
-
+function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
   const unlock: Action = {
     label: trip.divvyOpened ? 'Try unlocking again' : 'Unlock in Divvy',
     icon: IconName.Unlock,
@@ -263,7 +179,105 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   };
   const showUnlock =
     phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
-  const [primary, secondary] = showUnlock ? [unlock, navigate] : [navigate, save];
+  return showUnlock ? [unlock, navigate] : [navigate, save];
+}
+
+function legHeader(trip: ActiveTrip, phase: LegPhase, progress: LegProgress, now: number) {
+  const arriveAt = `arrive ${formatClock(new Date(now + progress.remainingSeconds * 1000))}`;
+  const header: Record<LegPhase, { title: string; details: (string | null)[] }> = {
+    [TripPhase.WalkToPickup]: {
+      title: trip.pickup.name,
+      details: [
+        stationCount(StationMode.Pickup, trip.pickup),
+        checkPhrase(trip.checks.pickup, now),
+        `${minutes(progress.remainingSeconds)} min away`,
+      ],
+    },
+    [TripPhase.Ride]: {
+      title: trip.dropoff.name,
+      details: [
+        stationCount(StationMode.Dropoff, trip.dropoff),
+        checkPhrase(trip.checks.dropoff, now),
+        arriveAt,
+      ],
+    },
+    [TripPhase.WalkToDestination]: {
+      title: trip.request.destination.label,
+      details: [
+        formatDistance(progress.remainingMeters),
+        formatMinutes(progress.remainingSeconds),
+        arriveAt,
+      ],
+    },
+  };
+  return header[phase];
+}
+
+export function TripScreen() {
+  const trip = useActiveTrip();
+  const startable = useJourney(
+    ({ request, selectedTrip }) =>
+      request !== null && selectedTrip !== null && startTrip(selectedTrip, request, 0) !== null,
+  );
+
+  useEffect(() => {
+    startTripFromJourney();
+  }, []);
+
+  if (!trip) {
+    return startable ? null : <Redirect href="/" />;
+  }
+  // Arrival navigates to /arrived through the trip controller.
+  if (trip.phase === TripPhase.Arrived) {
+    return null;
+  }
+  return <Trip trip={trip} phase={trip.phase} />;
+}
+
+function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
+  const position = useTripController();
+  const insets = useSafeAreaInsets();
+  const now = useClock();
+  useTripScene(trip, position);
+
+  const index = legIndex[phase];
+  const leg = trip.legs[index];
+  const progress = useMemo(() => legProgress(leg, position), [leg, position]);
+  const pickupName = trip.pickup.name;
+  const dropoffName = trip.dropoff.name;
+  const destinationName = trip.request.destination.label;
+  const dropoffDocks = trip.dropoff.docks;
+  const rows = useMemo(
+    () =>
+      displaySteps(
+        leg,
+        phase,
+        { pickup: pickupName, dropoff: dropoffName, destination: destinationName },
+        dropoffDocks,
+      ),
+    [leg, phase, pickupName, dropoffName, destinationName, dropoffDocks],
+  );
+
+  const atDock =
+    phase === TripPhase.WalkToDestination &&
+    position !== null &&
+    haversineMeters(position, point(trip.dropoff)) <= ARRIVAL_RADIUS_METERS;
+  const current = atDock ? 0 : currentRowIndex(rows, progress.segmentIndex);
+  const currentRow = rows[current];
+  const nextRow = rows[current + 1];
+  const toNext = distanceToNextRow(
+    progress.cumulative,
+    nextRow ? Math.max(0, nextRow.pathIndex) : null,
+    progress.alongMeters,
+  );
+
+  const { title, details } = legHeader(trip, phase, progress, now);
+  const newDropoff = phase === TripPhase.Ride && trip.replaced.dropoff;
+
+  const warningMode = phase === TripPhase.Ride ? StationMode.Dropoff : StationMode.Pickup;
+  const warning = trip.notice ? null : warningCopy(trip, now);
+
+  const [primary, secondary] = tripActions(trip, phase);
 
   return (
     <View className="flex-1" pointerEvents="box-none">

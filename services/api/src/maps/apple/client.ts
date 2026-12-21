@@ -15,7 +15,14 @@ import {
   type TransportType,
 } from '../types.js';
 import { logMapsRequest, type MapsRequestCounts } from '../usageLog.js';
-import { DEFAULT_TIMEOUT_MS, appleGet, parseBody, statusError } from './http.js';
+import { requestDiagnostics, searchResultDiagnostics } from './diagnostics.js';
+import {
+  DEFAULT_TIMEOUT_MS,
+  appleGet,
+  appleQuery,
+  parseBodyWithRaw,
+  statusErrorFromResponse,
+} from './http.js';
 
 export interface AccessTokenSource {
   getAccessToken(): Promise<string>;
@@ -39,6 +46,7 @@ const SearchResponseSchema = z.object({
         name: z.string(),
         coordinate: LocationSchema,
         formattedAddressLines: z.array(z.string()).optional(),
+        countryCode: z.string().optional(),
       }),
     )
     .default([]),
@@ -112,18 +120,23 @@ export class AppleMapsProvider implements MapsProvider {
   }
 
   private searchOnce(q: string, near: LatLng, mode: AppleSearchMode): Promise<Place[]> {
-    const counts: MapsRequestCounts = { searchMode: mode };
+    const params = searchParams(q, near, mode);
+    const counts: MapsRequestCounts = {
+      searchMode: mode,
+      ...requestDiagnostics(params, appleQuery(params)),
+    };
     return logMapsRequest(
       this.options.log,
       this.name,
       MapsOperation.Search,
       async () => {
-        const response = await this.get(
+        const response = await this.get(MapsOperation.Search, '/v1/search', params, counts);
+        const { data, raw } = await parseBodyWithRaw(
+          response,
+          SearchResponseSchema,
           MapsOperation.Search,
-          '/v1/search',
-          searchParams(q, near, mode),
         );
-        const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+        const { results } = data;
         const places = chicagoSuggestions(
           results.map((result) => ({
             name: result.name,
@@ -136,6 +149,7 @@ export class AppleMapsProvider implements MapsProvider {
         );
         counts.appleResultCount = results.length;
         counts.placeCount = places.length;
+        Object.assign(counts, searchResultDiagnostics(raw, results));
         return places;
       },
       counts,
@@ -143,16 +157,30 @@ export class AppleMapsProvider implements MapsProvider {
   }
 
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {
-    return logMapsRequest(this.options.log, this.name, MapsOperation.Directions, async () => {
-      const response = await this.get(MapsOperation.Directions, '/v1/directions', {
-        origin: coordinate(from),
-        destination: coordinate(to),
-        transportType: transport,
-        lang: 'en-US',
-      });
-      const body = await parseBody(response, DirectionsResponseSchema, MapsOperation.Directions);
-      return toDirections(body);
-    });
+    const params = {
+      origin: coordinate(from),
+      destination: coordinate(to),
+      transportType: transport,
+      lang: 'en-US',
+    };
+    const counts: MapsRequestCounts = requestDiagnostics(params, appleQuery(params));
+    return logMapsRequest(
+      this.options.log,
+      this.name,
+      MapsOperation.Directions,
+      async () => {
+        const response = await this.get(MapsOperation.Directions, '/v1/directions', params, counts);
+        const { data, raw } = await parseBodyWithRaw(
+          response,
+          DirectionsResponseSchema,
+          MapsOperation.Directions,
+        );
+        counts.responseKeys =
+          raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.keys(raw).sort() : [];
+        return toDirections(data);
+      },
+      counts,
+    );
   }
 
   /** Retries once with a fresh token on 401, since Apple may revoke a cached token early. */
@@ -160,6 +188,7 @@ export class AppleMapsProvider implements MapsProvider {
     operation: MapsOperation,
     path: string,
     params: Record<string, string>,
+    counts: MapsRequestCounts,
   ): Promise<Response> {
     const { tokens } = this.options;
     const send = async () =>
@@ -173,9 +202,12 @@ export class AppleMapsProvider implements MapsProvider {
     let response = await send();
     if (response.status === 401) {
       tokens.invalidate();
+      counts.retriedAfter401 = true;
       response = await send();
     }
-    if (!response.ok) throw statusError(operation, response.status);
+    if (!response.ok) {
+      throw await statusErrorFromResponse(operation, response, Object.values(params));
+    }
     return response;
   }
 }

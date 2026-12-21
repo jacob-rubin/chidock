@@ -58,6 +58,14 @@ export interface MapsProvider {
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions>;
 }
 
+export interface MapsErrorDiagnostics {
+  contentType?: string;
+  appleMessage?: string;
+  appleDetails?: string[];
+  responseKeys?: string[];
+  parseIssuePaths?: string[];
+}
+
 /** Messages name the operation and status only; Apple URLs carry coordinates and queries. */
 export class MapsUpstreamError extends Error {
   override name = 'MapsUpstreamError';
@@ -66,6 +74,7 @@ export class MapsUpstreamError extends Error {
     message: string,
     readonly reason?: MapsFailureReason,
     readonly status?: number,
+    readonly diagnostics: MapsErrorDiagnostics = {},
   ) {
     super(message);
   }

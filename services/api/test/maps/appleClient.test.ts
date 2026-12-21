@@ -423,6 +423,83 @@ describe('AppleMapsProvider errors', () => {
     ]);
     expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);
   });
+
+  it('logs Apple search diagnostics without the query, coordinates, or URL', async () => {
+    const { maps, logs } = setup(
+      jsonResponse(
+        {
+          message: 'Bad Request for navy at 42.08,-87.52',
+          details: [
+            'Invalid searchRegion 42.08,-87.52,41.64,-87.94',
+            'See https://maps-api.apple.com/v1/search?q=navy',
+          ],
+        },
+        400,
+      ),
+      jsonResponse({
+        results: [
+          {
+            name: 'Outside',
+            coordinate: { latitude: 55.68, longitude: 12.57 },
+            countryCode: 'DK',
+          },
+          { ...searchResult('Navy Pier'), countryCode: 'US' },
+        ],
+        displayMapRegion: {},
+      }),
+    );
+    await maps.search('navy', LOOP);
+    expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'search',
+        outcome: 'error',
+        reason: 'status',
+        status: 400,
+        searchMode: 'required-region',
+        paramNames: [
+          'lang',
+          'limitToCountries',
+          'q',
+          'searchLocation',
+          'searchRegion',
+          'searchRegionPriority',
+        ],
+        hasSearchRegion: true,
+        hasSearchLocation: true,
+        hasSearchRegionPriority: true,
+        searchRegionPartCount: 4,
+        searchLocationPartCount: 2,
+        queryHasEncodedComma: false,
+        queryHasLiteralComma: true,
+        searchTextLength: 4,
+        searchLocationInChicago: true,
+        limitToCountries: 'US',
+        lang: 'en-US',
+        searchRegionPriority: 'required',
+        contentType: 'application/json',
+        appleMessage: 'Bad Request for [redacted] at [redacted]',
+        appleDetails: ['Invalid searchRegion [redacted]', 'See [redacted]'],
+      }),
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'search',
+        outcome: 'ok',
+        searchMode: 'region',
+        appleResultCount: 2,
+        placeCount: 1,
+        outsideChicagoCount: 1,
+        countryCodes: ['DK', 'US'],
+        responseKeys: ['displayMapRegion', 'results'],
+        paramNames: ['lang', 'limitToCountries', 'q', 'searchLocation', 'searchRegion'],
+        hasSearchRegion: true,
+        hasSearchRegionPriority: false,
+        queryHasEncodedComma: false,
+        queryHasLiteralComma: true,
+      }),
+    ]);
+    expect(logs.text).not.toMatch(/navy|41\.8|42\.08|87\.6|87\.52|maps-api/i);
+  });
 });
 
 describe('Apple provider with the real token manager', () => {

@@ -18,6 +18,12 @@ export enum MapsRequestOutcome {
   Error = 'error',
 }
 
+export enum MapsFailureReason {
+  Status = 'status',
+  Malformed = 'malformed',
+  Network = 'network',
+}
+
 export interface Place {
   name: string;
   address: string | null;
@@ -49,4 +55,12 @@ export interface MapsProvider {
 /** Messages name the operation and status only; Apple URLs carry coordinates and queries. */
 export class MapsUpstreamError extends Error {
   override name = 'MapsUpstreamError';
+
+  constructor(
+    message: string,
+    readonly reason?: MapsFailureReason,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
 }

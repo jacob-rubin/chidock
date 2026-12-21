@@ -2,7 +2,7 @@ import { jwtVerify, importSPKI, decodeProtectedHeader } from 'jose';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppleTokenManager } from '../../src/maps/apple/token.js';
-import { MapsUpstreamError } from '../../src/maps/types.js';
+import { MapsFailureReason, MapsUpstreamError } from '../../src/maps/types.js';
 import { jsonResponse, testKeys } from './appleKeys.js';
 
 const TEAM_ID = 'TEAM123456';
@@ -102,7 +102,7 @@ describe('AppleTokenManager', () => {
     const { tokens, fetchMock } = await setup();
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(tokens.getAccessToken()).rejects.toThrow(
-      new MapsUpstreamError('Apple Maps token request failed'),
+      new MapsUpstreamError('Apple Maps token request failed', MapsFailureReason.Network),
     );
     fetchMock.mockResolvedValueOnce(jsonResponse({ token: 'x' }));
     await expect(tokens.getAccessToken()).rejects.toBeInstanceOf(MapsUpstreamError);
@@ -112,7 +112,7 @@ describe('AppleTokenManager', () => {
     const { tokens, loadPrivateKey } = await setup();
     loadPrivateKey.mockRejectedValueOnce(new Error('PERMISSION_DENIED'));
     await expect(tokens.getAccessToken()).rejects.toThrow(
-      new MapsUpstreamError('Apple Maps private key unavailable'),
+      new MapsUpstreamError('Apple Maps private key unavailable', MapsFailureReason.Network),
     );
   });
 });

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { MapsProviderKind } from '../../config.js';
 import { CHICAGO_BOUNDS as chicago, chicagoSuggestions } from '../placeSearch.js';
 import {
+  MapsFailureReason,
   MapsOperation,
   MapsUpstreamError,
   type Directions,
@@ -143,11 +144,17 @@ export class AppleMapsProvider implements MapsProvider {
  */
 function toDirections(body: z.output<typeof DirectionsResponseSchema>): Directions {
   const route = body.routes[0];
-  if (!route) throw new MapsUpstreamError('No route found');
+  if (!route) throw new MapsUpstreamError('No route found', MapsFailureReason.Malformed, 200);
   const polyline: Directions['polyline'] = [];
   const steps = route.stepIndexes.map((index) => {
     const step = body.steps[index];
-    if (!step) throw new MapsUpstreamError('Apple Maps directions response was malformed');
+    if (!step) {
+      throw new MapsUpstreamError(
+        'Apple Maps directions response was malformed',
+        MapsFailureReason.Malformed,
+        200,
+      );
+    }
     const path = body.stepPaths[step.stepPathIndex] ?? [];
     return {
       instruction: step.instructions ?? '',

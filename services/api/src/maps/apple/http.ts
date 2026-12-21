@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { MapsUpstreamError } from '../types.js';
+import { MapsFailureReason, MapsUpstreamError } from '../types.js';
 
 export const APPLE_MAPS_BASE_URL = 'https://maps-api.apple.com';
 export const DEFAULT_TIMEOUT_MS = 5000;
@@ -31,12 +31,16 @@ export async function appleGet({
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new MapsUpstreamError(`Apple Maps ${label} request failed`);
+    throw new MapsUpstreamError(`Apple Maps ${label} request failed`, MapsFailureReason.Network);
   }
 }
 
 export function statusError(label: string, status: number): MapsUpstreamError {
-  return new MapsUpstreamError(`Apple Maps ${label} request failed (status ${status})`);
+  return new MapsUpstreamError(
+    `Apple Maps ${label} request failed (status ${status})`,
+    MapsFailureReason.Status,
+    status,
+  );
 }
 
 export async function parseBody<T extends z.ZodType>(
@@ -46,6 +50,12 @@ export async function parseBody<T extends z.ZodType>(
 ): Promise<z.output<T>> {
   const body: unknown = await response.json().catch(() => undefined);
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new MapsUpstreamError(`Apple Maps ${label} response was malformed`);
+  if (!parsed.success) {
+    throw new MapsUpstreamError(
+      `Apple Maps ${label} response was malformed`,
+      MapsFailureReason.Malformed,
+      response.status,
+    );
+  }
   return parsed.data;
 }

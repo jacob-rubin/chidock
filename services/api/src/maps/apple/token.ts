@@ -1,7 +1,7 @@
 import { SignJWT, importPKCS8, type CryptoKey } from 'jose';
 import { z } from 'zod';
 
-import { MapsUpstreamError } from '../types.js';
+import { MapsFailureReason, MapsUpstreamError } from '../types.js';
 import { DEFAULT_TIMEOUT_MS, appleGet, parseBody, statusError } from './http.js';
 
 const JWT_LIFETIME_SECONDS = 30 * 60;
@@ -85,7 +85,10 @@ export class AppleTokenManager {
       .then((pem) => importPKCS8(pem, 'ES256'))
       .catch(() => {
         this.key = undefined;
-        throw new MapsUpstreamError('Apple Maps private key unavailable');
+        throw new MapsUpstreamError(
+          'Apple Maps private key unavailable',
+          MapsFailureReason.Network,
+        );
       });
     return this.key;
   }

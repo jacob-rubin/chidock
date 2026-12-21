@@ -2,6 +2,7 @@ import { StationMode } from '@chidock/shared/mobile';
 import { View } from 'react-native';
 import { formatCount } from '@/utils/format';
 import { colors } from '@/theme/colors';
+import { layout } from '@/theme/layout';
 import { glass } from '@/theme/glass';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { CountPill } from './CountPill';
@@ -12,10 +13,6 @@ export interface StationPinMarkerProps {
 }
 
 const PIN_SIZE = 44;
-const PILL_GAP = 8;
-// Room for the pill on one side; the same space on the other keeps the pin centered on the station.
-const PILL_SPACE = 104;
-
 const modeStyles: Record<
   StationMode,
   { icon: IconName; countColor: string; unit: [string, string]; pillOnLeft: boolean }
@@ -37,10 +34,12 @@ const modeStyles: Record<
 export function StationPinMarker({ mode, count }: StationPinMarkerProps) {
   const { icon, countColor, unit, pillOnLeft } = modeStyles[mode];
 
+  // MapKit needs the full symmetric frame to center the pin when React Native flattens views.
   return (
     <View
+      collapsable={false}
       className="items-center justify-center"
-      style={{ height: PIN_SIZE, width: PIN_SIZE + 2 * (PILL_GAP + PILL_SPACE) }}
+      style={{ height: PIN_SIZE, width: 2 * layout.stationPinHalfWidth }}
     >
       <View
         testID="station-pin"

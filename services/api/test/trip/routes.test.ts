@@ -188,7 +188,7 @@ describe('GET /v1/places/search', () => {
     });
   });
 
-  it('caps results at 8 and sorts them from near', async () => {
+  it('caps results at 5 and sorts them from near', async () => {
     const piers = Array.from({ length: 12 }, (_, i) => ({
       name: `Pier ${i}`,
       address: null,
@@ -197,8 +197,16 @@ describe('GET /v1/places/search', () => {
     await build({ maps: new FakeMapsProvider(captureLogger().log, piers) });
     const res = await get(`/v1/places/search?q=pier&near=${pair(offsetMeters(LOOP, 1100, 0))}`);
     expect(res.json().places.map((p: { name: string }) => p.name)).toEqual(
-      [11, 10, 9, 8, 7, 6, 5, 4].map((i) => `Pier ${i}`),
+      [11, 10, 9, 8, 7].map((i) => `Pier ${i}`),
     );
+  });
+
+  it('uses the Loop for an out-of-area search bias before caching', async () => {
+    const { maps, search } = spyMaps();
+    await build({ maps: withSearchCache(maps, { max: 10, ttlMs: 60_000 }) });
+    await get('/v1/places/search?q=navy&near=55.68,12.57');
+    await get('/v1/places/search?q=navy');
+    expect(search).toHaveBeenCalledExactlyOnceWith('navy', LOOP);
   });
 
   it('defaults near to the Loop', async () => {

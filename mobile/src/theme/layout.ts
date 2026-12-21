@@ -4,6 +4,7 @@ export const layout = {
   searchBarHeight: 54,
   topBarHeight: 50,
   chipHeight: 40,
+  stationPinHalfWidth: 22 + 8 + 104, // Pin radius, gap and count pill.
   panelInset: 8,
   panelRadius: 42,
   cardRadius: 24,

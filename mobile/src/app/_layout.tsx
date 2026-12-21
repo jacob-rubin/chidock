@@ -28,7 +28,8 @@ const overMap: NativeStackNavigationOptions = {
 
 const fullScreen: NativeStackNavigationOptions = {
   presentation: 'fullScreenModal',
-  animation: 'fade',
+  // A fade leaves this modal visible but not tappable on iOS, so result rows do nothing.
+  animation: 'slide_from_bottom',
 };
 
 const fitSheet: NativeStackNavigationOptions = {
@@ -49,7 +50,8 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.mapBase },
           }}
         >
-          <Stack.Screen name="(map)" />
+          {/* The base map is a card; the explicit presentation keeps it out of the modal group under the welcome overlay. */}
+          <Stack.Screen name="(map)" options={{ presentation: 'card' }} />
           <Stack.Screen name="welcome" options={overMap} />
           <Stack.Screen name="search" options={fullScreen} />
           <Stack.Screen name="plan" options={fullScreen} />

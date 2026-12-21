@@ -18,7 +18,10 @@ import type { Commute } from '@/types/commuteTypes';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({}),
+  router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
+}));
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 
@@ -206,7 +209,8 @@ test('choosing a place starts a journey from the current location', async () => 
     },
     commuteId: null,
   });
-  expect(router.navigate).toHaveBeenCalledWith('/results');
+  expect(router.dismissTo).toHaveBeenCalledWith('/results');
+  expect(router.navigate).not.toHaveBeenCalled();
 });
 
 test('choosing a saved place uses its label and detail', async () => {
@@ -215,5 +219,30 @@ test('choosing a saved place uses its label and detail', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
 
   expect(useJourney.getState().request?.destination).toEqual(homeToWork.destination);
-  expect(router.navigate).toHaveBeenCalledWith('/results');
+  expect(router.dismissTo).toHaveBeenCalledWith('/results');
+});
+
+test('keeps the destination and asks for a start when permission is granted without a fix', async () => {
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+  await renderSearch();
+  await type('Union');
+  await wait(300);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Union Station' }));
+
+  expect(screen.getByLabelText('To')).toHaveDisplayValue('Union Station');
+  expect(screen.getByLabelText('From')).toHaveDisplayValue('');
+  expect(useJourney.getState().request).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Home' }));
+  expect(useJourney.getState().request).toEqual({
+    origin: { kind: OriginKind.Place, ...homeToWork.origin },
+    destination: {
+      label: unionStation.name,
+      detail: unionStation.address,
+      lat: unionStation.lat,
+      lng: unionStation.lng,
+    },
+    commuteId: null,
+  });
+  expect(router.dismissTo).toHaveBeenCalledWith('/results');
 });

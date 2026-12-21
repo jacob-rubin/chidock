@@ -38,4 +38,5 @@ minimumReleaseAgeExclude:
   - expo@58.1.0
 
 patchedDependencies:
+  react-native-css-interop@0.2.7: patches/react-native-css-interop@0.2.7.patch
   react-native-maps@1.29.11: patches/react-native-maps@1.29.11.patch

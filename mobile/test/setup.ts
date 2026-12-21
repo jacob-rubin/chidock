@@ -59,7 +59,7 @@ jest.mock('@react-native-firebase/app-check', () => ({
 }));
 
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
-// Register the views we style. Loading css-interop's full list touches ImageBackground and warns.
+// Register the views we style.
 const { cssInterop } = require('nativewind') as typeof import('nativewind');
 const reactNative = require('react-native') as typeof import('react-native');
 cssInterop(reactNative.View, { className: 'style' });

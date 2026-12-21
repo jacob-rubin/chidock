@@ -48,10 +48,10 @@ describe('FakeMapsProvider.search', () => {
     expect(places).toEqual([{ name: 'Navy Pier', address: null, ...NAVY_PIER }]);
   });
 
-  it('sorts by distance from near and returns at most 8', async () => {
+  it('sorts by distance from near and returns at most 5', async () => {
     const near = { lat: 41.9742, lng: -87.9073 };
     const places = await fake().maps.search('o', near);
-    expect(places).toHaveLength(8);
+    expect(places).toHaveLength(5);
     expect(places[0]?.name).toBe("O'Hare International Airport");
     const distances = places.map((p) => haversineMeters(near, p));
     expect(distances).toEqual([...distances].sort((a, b) => a - b));

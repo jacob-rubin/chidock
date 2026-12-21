@@ -137,6 +137,7 @@ describe('ready', () => {
     expect(camera).toMatchObject({
       kind: CameraKind.Fit,
       points: [LOOP, PICKUP_AT, DROPOFF_AT, NAVY_PIER],
+      padding: { left: 134, right: 134, bottom: 460 },
     });
   });
 

@@ -30,6 +30,7 @@ export function CommuteOriginMarker({ icon = IconName.Home, label }: CommuteOrig
   }
   return (
     <View
+      collapsable={false}
       className="items-center justify-center"
       style={{
         height: Math.max(SIZE, COUNT_PILL_HEIGHT),

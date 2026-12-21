@@ -4,6 +4,7 @@ import { LegKind, SelectionWarning, type Trip, type TripLeg } from '@/services/a
 import { formatDistance } from '@/utils/format';
 import { CompassDirection } from '@/utils/geo/compassDirection';
 import type { JourneyRequest } from '@/types/journeyTypes';
+import { layout } from '@/theme/layout';
 import { DEFAULT_SPAN_METERS } from '@/constants/mapCenter';
 import {
   CameraKind,
@@ -20,6 +21,12 @@ import { ResultViewKind, type CommuteAway } from '@/utils/results/resultView';
 
 // Room for the top bar above and the results panel below.
 const FIT_PADDING: EdgePadding = { top: 140, right: 70, bottom: 420, left: 70 };
+const STATION_PADDING: EdgePadding = {
+  top: 140,
+  right: layout.stationPinHalfWidth,
+  bottom: 460,
+  left: layout.stationPinHalfWidth,
+};
 const NO_ROUTES: SceneRoute[] = [];
 
 // The scene's commute-origin pill holds text only, so the arrow toward the rider is a glyph.
@@ -111,10 +118,10 @@ export function cameraFor(
   trip: Trip | null,
   kind: ResultViewKind | null,
 ): SceneCamera {
-  const fit = (points: LatLng[]): SceneCamera => ({
+  const fit = (points: LatLng[], padding = FIT_PADDING): SceneCamera => ({
     kind: CameraKind.Fit,
     points: points.map(point),
-    padding: FIT_PADDING,
+    padding,
   });
   switch (kind) {
     case ResultViewKind.DestinationOutside:
@@ -129,7 +136,7 @@ export function cameraFor(
     case ResultViewKind.Ready:
     case ResultViewKind.Warning: {
       const stations: LatLng[] = [trip?.pickup, trip?.dropoff].filter((at) => !!at);
-      return fit([request.origin, ...stations, request.destination]);
+      return fit([request.origin, ...stations, request.destination], STATION_PADDING);
     }
     case null:
       return fit([request.origin, request.destination]);

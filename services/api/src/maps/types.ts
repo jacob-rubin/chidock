@@ -24,6 +24,12 @@ export enum MapsFailureReason {
   Network = 'network',
 }
 
+export enum AppleSearchMode {
+  RequiredRegion = 'required-region',
+  Region = 'region',
+  Location = 'location',
+}
+
 export interface Place {
   name: string;
   address: string | null;

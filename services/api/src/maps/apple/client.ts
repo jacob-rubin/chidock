@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { MapsProviderKind } from '../../config.js';
 import { CHICAGO_BOUNDS as chicago, chicagoSuggestions } from '../placeSearch.js';
 import {
+  AppleSearchMode,
   MapsFailureReason,
   MapsOperation,
   MapsUpstreamError,
@@ -67,6 +68,23 @@ const DirectionsResponseSchema = z.object({
 
 const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 
+const SEARCH_MODES = [
+  AppleSearchMode.RequiredRegion,
+  AppleSearchMode.Region,
+  AppleSearchMode.Location,
+] as const;
+
+function searchParams(q: string, near: LatLng, mode: AppleSearchMode): Record<string, string> {
+  return {
+    q,
+    searchLocation: coordinate(near),
+    ...(mode === AppleSearchMode.Location ? {} : { searchRegion }),
+    ...(mode === AppleSearchMode.RequiredRegion ? { searchRegionPriority: 'required' } : {}),
+    limitToCountries: 'US',
+    lang: 'en-US',
+  };
+}
+
 /** Apple Maps Server API client. Docs: https://developer.apple.com/documentation/applemapsserverapi */
 export class AppleMapsProvider implements MapsProvider {
   readonly name = MapsProviderKind.Apple;
@@ -76,28 +94,48 @@ export class AppleMapsProvider implements MapsProvider {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  search(q: string, near: LatLng): Promise<Place[]> {
-    return logMapsRequest(this.options.log, this.name, MapsOperation.Search, async () => {
-      const response = await this.get(MapsOperation.Search, '/v1/search', {
-        q,
-        searchLocation: coordinate(near),
-        searchRegion,
-        searchRegionPriority: 'required',
-        limitToCountries: 'US',
-        lang: 'en-US',
-      });
-      const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
-      return chicagoSuggestions(
-        results.map((result) => ({
-          name: result.name,
-          address: result.formattedAddressLines?.length
-            ? result.formattedAddressLines.join(', ')
-            : null,
-          lat: result.coordinate.latitude,
-          lng: result.coordinate.longitude,
-        })),
-      );
-    });
+  async search(q: string, near: LatLng): Promise<Place[]> {
+    let lastError: unknown;
+    for (const mode of SEARCH_MODES) {
+      try {
+        return await this.searchOnce(q, near, mode);
+      } catch (error) {
+        lastError = error;
+        const retry =
+          error instanceof MapsUpstreamError &&
+          error.status === 400 &&
+          mode !== AppleSearchMode.Location;
+        if (!retry) throw error;
+      }
+    }
+    throw lastError;
+  }
+
+  private searchOnce(q: string, near: LatLng, mode: AppleSearchMode): Promise<Place[]> {
+    return logMapsRequest(
+      this.options.log,
+      this.name,
+      MapsOperation.Search,
+      async () => {
+        const response = await this.get(
+          MapsOperation.Search,
+          '/v1/search',
+          searchParams(q, near, mode),
+        );
+        const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+        return chicagoSuggestions(
+          results.map((result) => ({
+            name: result.name,
+            address: result.formattedAddressLines?.length
+              ? result.formattedAddressLines.join(', ')
+              : null,
+            lat: result.coordinate.latitude,
+            lng: result.coordinate.longitude,
+          })),
+        );
+      },
+      mode,
+    );
   }
 
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {

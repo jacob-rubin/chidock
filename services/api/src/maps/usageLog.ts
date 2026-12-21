@@ -1,7 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import type { MapsProviderKind } from '../config.js';
-import { MapsRequestOutcome, MapsUpstreamError, type MapsOperation } from './types.js';
+import {
+  MapsRequestOutcome,
+  MapsUpstreamError,
+  type AppleSearchMode,
+  type MapsOperation,
+} from './types.js';
 
 /** Counts maps calls against the Apple Maps quota; never logs the query or coordinates. */
 export async function logMapsRequest<T>(
@@ -9,6 +14,7 @@ export async function logMapsRequest<T>(
   provider: MapsProviderKind,
   operation: MapsOperation,
   call: () => Promise<T>,
+  searchMode?: AppleSearchMode,
 ): Promise<T> {
   const started = performance.now();
   let outcome = MapsRequestOutcome.Error;
@@ -35,6 +41,7 @@ export async function logMapsRequest<T>(
         latencyMs,
         ...(reason ? { reason } : {}),
         ...(status !== undefined ? { status } : {}),
+        ...(searchMode ? { searchMode } : {}),
       },
       'maps request',
     );

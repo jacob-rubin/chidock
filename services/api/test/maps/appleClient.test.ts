@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppleMapsProvider } from '../../src/maps/apple/client.js';
 import { createSecretTextLoader } from '../../src/maps/apple/secret.js';
 import { AppleTokenManager } from '../../src/maps/apple/token.js';
-import { MapsUpstreamError, TransportType } from '../../src/maps/types.js';
+import { MapsFailureReason, MapsUpstreamError, TransportType } from '../../src/maps/types.js';
 import { captureLogger } from '../helpers.js';
 import { jsonResponse, testKeys } from './appleKeys.js';
 
@@ -235,7 +235,7 @@ describe('AppleMapsProvider.directions', () => {
   it('throws "No route found" when there are no routes', async () => {
     const { maps } = setup(jsonResponse({ ...DIRECTIONS_BODY, routes: [] }));
     await expect(maps.directions(LOOP, NAVY_PIER, TransportType.Walking)).rejects.toThrow(
-      new MapsUpstreamError('No route found'),
+      new MapsUpstreamError('No route found', MapsFailureReason.Malformed, 200),
     );
   });
 });
@@ -310,7 +310,28 @@ describe('AppleMapsProvider errors', () => {
     await maps.directions(LOOP, NAVY_PIER, TransportType.Walking).catch(() => undefined);
     expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([
       expect.objectContaining({ provider: 'apple', operation: 'search', outcome: 'ok' }),
-      expect.objectContaining({ provider: 'apple', operation: 'directions', outcome: 'error' }),
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'directions',
+        outcome: 'error',
+        reason: 'status',
+        status: 500,
+      }),
+    ]);
+    expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);
+  });
+
+  it('logs a malformed Apple search body without the query or coordinates', async () => {
+    const { maps, logs } = setup(jsonResponse({ results: [{ name: 'Navy Pier' }] }));
+    await maps.search('navy', LOOP).catch(() => undefined);
+    expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'search',
+        outcome: 'error',
+        reason: 'malformed',
+        status: 200,
+      }),
     ]);
     expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);
   });

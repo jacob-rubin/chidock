@@ -111,6 +111,9 @@ describe('AppleMapsProvider.search', () => {
     await maps.search('navy pier', LOOP);
     const request = requestOf(fetchMock);
     expect(request.url.origin + request.url.pathname).toBe('https://maps-api.apple.com/v1/search');
+    expect(request.url.search).toContain('searchRegion=42.08,-87.52,41.64,-87.94');
+    expect(request.url.search).toContain(`searchLocation=${LOOP.lat},${LOOP.lng}`);
+    expect(request.url.search).not.toContain('%2C');
     expect(request.params).toEqual({
       q: 'navy pier',
       searchLocation: `${LOOP.lat},${LOOP.lng}`,
@@ -374,7 +377,15 @@ describe('AppleMapsProvider errors', () => {
   it('logs each Apple search attempt without the query or coordinates', async () => {
     const { maps, logs } = setup(
       jsonResponse({ message: 'Bad Request' }, 400),
-      jsonResponse({ results: [] }),
+      jsonResponse({
+        results: [
+          {
+            name: 'Outside',
+            coordinate: { latitude: 55.68, longitude: 12.57 },
+          },
+          searchResult('Navy Pier'),
+        ],
+      }),
     );
     await maps.search('navy', LOOP);
     expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([
@@ -391,6 +402,8 @@ describe('AppleMapsProvider errors', () => {
         operation: 'search',
         outcome: 'ok',
         searchMode: 'region',
+        appleResultCount: 2,
+        placeCount: 1,
       }),
     ]);
     expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);

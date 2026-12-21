@@ -5,8 +5,6 @@ import { z } from 'zod';
 import { MapsProviderKind } from '../../config.js';
 import { CHICAGO_BOUNDS as chicago, chicagoSuggestions } from '../placeSearch.js';
 import {
-  AppleSearchMode,
-  MapsFailureReason,
   MapsOperation,
   MapsUpstreamError,
   type Directions,
@@ -14,15 +12,8 @@ import {
   type Place,
   type TransportType,
 } from '../types.js';
-import { logMapsRequest, type MapsRequestCounts } from '../usageLog.js';
-import { requestDiagnostics, searchResultDiagnostics } from './diagnostics.js';
-import {
-  DEFAULT_TIMEOUT_MS,
-  appleGet,
-  appleQuery,
-  parseBodyWithRaw,
-  statusErrorFromResponse,
-} from './http.js';
+import { logMapsRequest } from '../usageLog.js';
+import { DEFAULT_TIMEOUT_MS, appleGet, parseBody, statusError } from './http.js';
 
 export interface AccessTokenSource {
   getAccessToken(): Promise<string>;
@@ -46,7 +37,6 @@ const SearchResponseSchema = z.object({
         name: z.string(),
         coordinate: LocationSchema,
         formattedAddressLines: z.array(z.string()).optional(),
-        countryCode: z.string().optional(),
       }),
     )
     .default([]),
@@ -76,23 +66,6 @@ const DirectionsResponseSchema = z.object({
 
 const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 
-const SEARCH_MODES = [
-  AppleSearchMode.RequiredRegion,
-  AppleSearchMode.Region,
-  AppleSearchMode.Location,
-] as const;
-
-function searchParams(q: string, near: LatLng, mode: AppleSearchMode): Record<string, string> {
-  return {
-    q,
-    searchLocation: coordinate(near),
-    ...(mode === AppleSearchMode.Location ? {} : { searchRegion }),
-    ...(mode === AppleSearchMode.RequiredRegion ? { searchRegionPriority: 'required' } : {}),
-    limitToCountries: 'US',
-    lang: 'en-US',
-  };
-}
-
 /** Apple Maps Server API client. Docs: https://developer.apple.com/documentation/applemapsserverapi */
 export class AppleMapsProvider implements MapsProvider {
   readonly name = MapsProviderKind.Apple;
@@ -102,85 +75,40 @@ export class AppleMapsProvider implements MapsProvider {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  async search(q: string, near: LatLng): Promise<Place[]> {
-    let lastError: unknown;
-    for (const mode of SEARCH_MODES) {
-      try {
-        return await this.searchOnce(q, near, mode);
-      } catch (error) {
-        lastError = error;
-        const retry =
-          error instanceof MapsUpstreamError &&
-          error.status === 400 &&
-          mode !== AppleSearchMode.Location;
-        if (!retry) throw error;
-      }
-    }
-    throw lastError;
-  }
-
-  private searchOnce(q: string, near: LatLng, mode: AppleSearchMode): Promise<Place[]> {
-    const params = searchParams(q, near, mode);
-    const counts: MapsRequestCounts = {
-      searchMode: mode,
-      ...requestDiagnostics(params, appleQuery(params)),
-    };
-    return logMapsRequest(
-      this.options.log,
-      this.name,
-      MapsOperation.Search,
-      async () => {
-        const response = await this.get(MapsOperation.Search, '/v1/search', params, counts);
-        const { data, raw } = await parseBodyWithRaw(
-          response,
-          SearchResponseSchema,
-          MapsOperation.Search,
-        );
-        const { results } = data;
-        const places = chicagoSuggestions(
-          results.map((result) => ({
-            name: result.name,
-            address: result.formattedAddressLines?.length
-              ? result.formattedAddressLines.join(', ')
-              : null,
-            lat: result.coordinate.latitude,
-            lng: result.coordinate.longitude,
-          })),
-        );
-        counts.appleResultCount = results.length;
-        counts.placeCount = places.length;
-        Object.assign(counts, searchResultDiagnostics(raw, results));
-        return places;
-      },
-      counts,
-    );
+  search(q: string, _near: LatLng): Promise<Place[]> {
+    return logMapsRequest(this.options.log, this.name, MapsOperation.Search, async () => {
+      const response = await this.get(MapsOperation.Search, '/v1/search', {
+        q,
+        searchRegion,
+        searchRegionPriority: 'required',
+        limitToCountries: 'US',
+        lang: 'en-US',
+      });
+      const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+      return chicagoSuggestions(
+        results.map((result) => ({
+          name: result.name,
+          address: result.formattedAddressLines?.length
+            ? result.formattedAddressLines.join(', ')
+            : null,
+          lat: result.coordinate.latitude,
+          lng: result.coordinate.longitude,
+        })),
+      );
+    });
   }
 
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {
-    const params = {
-      origin: coordinate(from),
-      destination: coordinate(to),
-      transportType: transport,
-      lang: 'en-US',
-    };
-    const counts: MapsRequestCounts = requestDiagnostics(params, appleQuery(params));
-    return logMapsRequest(
-      this.options.log,
-      this.name,
-      MapsOperation.Directions,
-      async () => {
-        const response = await this.get(MapsOperation.Directions, '/v1/directions', params, counts);
-        const { data, raw } = await parseBodyWithRaw(
-          response,
-          DirectionsResponseSchema,
-          MapsOperation.Directions,
-        );
-        counts.responseKeys =
-          raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.keys(raw).sort() : [];
-        return toDirections(data);
-      },
-      counts,
-    );
+    return logMapsRequest(this.options.log, this.name, MapsOperation.Directions, async () => {
+      const response = await this.get(MapsOperation.Directions, '/v1/directions', {
+        origin: coordinate(from),
+        destination: coordinate(to),
+        transportType: transport,
+        lang: 'en-US',
+      });
+      const body = await parseBody(response, DirectionsResponseSchema, MapsOperation.Directions);
+      return toDirections(body);
+    });
   }
 
   /** Retries once with a fresh token on 401, since Apple may revoke a cached token early. */
@@ -188,7 +116,6 @@ export class AppleMapsProvider implements MapsProvider {
     operation: MapsOperation,
     path: string,
     params: Record<string, string>,
-    counts: MapsRequestCounts,
   ): Promise<Response> {
     const { tokens } = this.options;
     const send = async () =>
@@ -202,12 +129,9 @@ export class AppleMapsProvider implements MapsProvider {
     let response = await send();
     if (response.status === 401) {
       tokens.invalidate();
-      counts.retriedAfter401 = true;
       response = await send();
     }
-    if (!response.ok) {
-      throw await statusErrorFromResponse(operation, response, Object.values(params));
-    }
+    if (!response.ok) throw statusError(operation, response.status);
     return response;
   }
 }
@@ -218,17 +142,11 @@ export class AppleMapsProvider implements MapsProvider {
  */
 function toDirections(body: z.output<typeof DirectionsResponseSchema>): Directions {
   const route = body.routes[0];
-  if (!route) throw new MapsUpstreamError('No route found', MapsFailureReason.Malformed, 200);
+  if (!route) throw new MapsUpstreamError('No route found');
   const polyline: Directions['polyline'] = [];
   const steps = route.stepIndexes.map((index) => {
     const step = body.steps[index];
-    if (!step) {
-      throw new MapsUpstreamError(
-        'Apple Maps directions response was malformed',
-        MapsFailureReason.Malformed,
-        200,
-      );
-    }
+    if (!step) throw new MapsUpstreamError('Apple Maps directions response was malformed');
     const path = body.stepPaths[step.stepPathIndex] ?? [];
     return {
       instruction: step.instructions ?? '',

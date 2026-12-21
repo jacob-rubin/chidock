@@ -14,7 +14,7 @@ import {
   type Place,
   type TransportType,
 } from '../types.js';
-import { logMapsRequest } from '../usageLog.js';
+import { logMapsRequest, type MapsRequestCounts } from '../usageLog.js';
 import { DEFAULT_TIMEOUT_MS, appleGet, parseBody, statusError } from './http.js';
 
 export interface AccessTokenSource {
@@ -112,6 +112,7 @@ export class AppleMapsProvider implements MapsProvider {
   }
 
   private searchOnce(q: string, near: LatLng, mode: AppleSearchMode): Promise<Place[]> {
+    const counts: MapsRequestCounts = { searchMode: mode };
     return logMapsRequest(
       this.options.log,
       this.name,
@@ -123,7 +124,7 @@ export class AppleMapsProvider implements MapsProvider {
           searchParams(q, near, mode),
         );
         const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
-        return chicagoSuggestions(
+        const places = chicagoSuggestions(
           results.map((result) => ({
             name: result.name,
             address: result.formattedAddressLines?.length
@@ -133,8 +134,11 @@ export class AppleMapsProvider implements MapsProvider {
             lng: result.coordinate.longitude,
           })),
         );
+        counts.appleResultCount = results.length;
+        counts.placeCount = places.length;
+        return places;
       },
-      mode,
+      counts,
     );
   }
 

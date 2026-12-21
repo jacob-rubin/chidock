@@ -14,6 +14,16 @@ export interface AppleRequest {
   label: string;
 }
 
+/** Apple documents comma-separated coordinates; keep those commas unencoded. */
+export function appleQuery(params: Record<string, string> = {}): string {
+  return Object.entries(params)
+    .map(
+      ([name, value]) =>
+        `${encodeURIComponent(name)}=${encodeURIComponent(value).replaceAll('%2C', ',')}`,
+    )
+    .join('&');
+}
+
 /** Network failures and timeouts become MapsUpstreamError without the URL or the cause. */
 export async function appleGet({
   path,
@@ -23,7 +33,7 @@ export async function appleGet({
   label,
 }: AppleRequest): Promise<Response> {
   const url = new URL(path, APPLE_MAPS_BASE_URL);
-  for (const [name, value] of Object.entries(params ?? {})) url.searchParams.set(name, value);
+  url.search = appleQuery(params);
   try {
     return await fetch(url, {
       method: 'GET',

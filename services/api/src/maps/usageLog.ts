@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import type { MapsProviderKind } from '../config.js';
+import type { AppleRequestDiagnostics } from './apple/diagnostics.js';
 import {
   MapsRequestOutcome,
   MapsUpstreamError,
@@ -8,10 +9,14 @@ import {
   type MapsOperation,
 } from './types.js';
 
-export interface MapsRequestCounts {
+export interface MapsRequestCounts extends Partial<AppleRequestDiagnostics> {
   searchMode?: AppleSearchMode;
   appleResultCount?: number;
   placeCount?: number;
+  outsideChicagoCount?: number;
+  countryCodes?: string[];
+  responseKeys?: string[];
+  retriedAfter401?: boolean;
 }
 
 /** Counts maps calls against the Apple Maps quota; never logs the query or coordinates. */
@@ -24,18 +29,14 @@ export async function logMapsRequest<T>(
 ): Promise<T> {
   const started = performance.now();
   let outcome = MapsRequestOutcome.Error;
-  let reason: MapsUpstreamError['reason'];
-  let status: MapsUpstreamError['status'];
+  let error: MapsUpstreamError | undefined;
   try {
     const result = await call();
     outcome = MapsRequestOutcome.Ok;
     return result;
-  } catch (error) {
-    if (error instanceof MapsUpstreamError) {
-      reason = error.reason;
-      status = error.status;
-    }
-    throw error;
+  } catch (caught) {
+    if (caught instanceof MapsUpstreamError) error = caught;
+    throw caught;
   } finally {
     const latencyMs = Math.round(performance.now() - started);
     log.info(
@@ -45,15 +46,16 @@ export async function logMapsRequest<T>(
         operation,
         outcome,
         latencyMs,
-        ...(reason ? { reason } : {}),
-        ...(status !== undefined ? { status } : {}),
-        ...(counts.searchMode ? { searchMode: counts.searchMode } : {}),
-        ...(counts.appleResultCount !== undefined
-          ? { appleResultCount: counts.appleResultCount }
-          : {}),
-        ...(counts.placeCount !== undefined ? { placeCount: counts.placeCount } : {}),
+        ...(error?.reason ? { reason: error.reason } : {}),
+        ...(error?.status !== undefined ? { status: error.status } : {}),
+        ...definedFields(counts),
+        ...definedFields(error?.diagnostics ?? {}),
       },
       'maps request',
     );
   }
+}
+
+function definedFields(fields: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }

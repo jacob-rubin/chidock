@@ -152,6 +152,56 @@ describe('AppleMapsProvider.search', () => {
     const { maps } = setup(jsonResponse({}));
     expect(await maps.search('navy', LOOP)).toEqual([]);
   });
+
+  it('retries without searchRegionPriority when Apple rejects the required region', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ message: 'Bad Request' }, 400),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
+    );
+    const places = await maps.search('navy', LOOP);
+    expect(places).toEqual([{ name: 'Navy Pier', address: null, ...NAVY_PIER }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestOf(fetchMock, 1).params).toEqual({
+      q: 'navy',
+      searchLocation: `${LOOP.lat},${LOOP.lng}`,
+      searchRegion: '42.08,-87.52,41.64,-87.94',
+      limitToCountries: 'US',
+      lang: 'en-US',
+    });
+  });
+
+  it('retries without searchRegion when Apple still rejects the region hint', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ message: 'Bad Request' }, 400),
+      jsonResponse({ message: 'Bad Request' }, 400),
+      jsonResponse({
+        results: [
+          {
+            name: 'Outside',
+            coordinate: { latitude: 55.68, longitude: 12.57 },
+          },
+          searchResult('Navy Pier'),
+        ],
+      }),
+    );
+    const places = await maps.search('navy', LOOP);
+    expect(places).toEqual([{ name: 'Navy Pier', address: null, ...NAVY_PIER }]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(requestOf(fetchMock, 2).params).toEqual({
+      q: 'navy',
+      searchLocation: `${LOOP.lat},${LOOP.lng}`,
+      limitToCountries: 'US',
+      lang: 'en-US',
+    });
+  });
+
+  it('does not retry a search 500', async () => {
+    const { maps, fetchMock } = setup(jsonResponse({ error: 'boom' }, 500));
+    const error = await maps.search('navy', LOOP).catch((e: unknown) => e);
+    expectScrubbed(error);
+    expect((error as Error).message).toBe('Apple Maps search request failed (status 500)');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('AppleMapsProvider.directions', () => {
@@ -316,6 +366,31 @@ describe('AppleMapsProvider errors', () => {
         outcome: 'error',
         reason: 'status',
         status: 500,
+      }),
+    ]);
+    expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);
+  });
+
+  it('logs each Apple search attempt without the query or coordinates', async () => {
+    const { maps, logs } = setup(
+      jsonResponse({ message: 'Bad Request' }, 400),
+      jsonResponse({ results: [] }),
+    );
+    await maps.search('navy', LOOP);
+    expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'search',
+        outcome: 'error',
+        reason: 'status',
+        status: 400,
+        searchMode: 'required-region',
+      }),
+      expect.objectContaining({
+        provider: 'apple',
+        operation: 'search',
+        outcome: 'ok',
+        searchMode: 'region',
       }),
     ]);
     expect(logs.text).not.toMatch(/navy|41\.8|87\.6|maps-api/i);

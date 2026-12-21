@@ -49,22 +49,28 @@ run "github_deployers_are_federated_per_environment" {
     error_message = "Each environment deploys as its own ops account."
   }
   assert {
-    condition = module.deployer_iam.service_account_members == tomap({
-      dev_workload_identity  = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.workloadIdentityUser", member = "principalSet://iam.googleapis.com/projects/352437610726/locations/global/workloadIdentityPools/gh-deploy-dev/attribute.repository_id/111111111" }
-      prod_workload_identity = { service_account_id = "projects/chidock-ops-ef32/serviceAccounts/github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com", role = "roles/iam.workloadIdentityUser", member = "principalSet://iam.googleapis.com/projects/352437610726/locations/global/workloadIdentityPools/gh-deploy-prod/attribute.repository_id/111111111" }
-    })
+    condition = (
+      toset(keys(google_service_account_iam_member.github)) == toset(["dev", "prod"]) &&
+      alltrue([for env, grant in google_service_account_iam_member.github :
+        grant.service_account_id == "projects/chidock-ops-ef32/serviceAccounts/github-deploy-${env}@chidock-ops-ef32.iam.gserviceaccount.com" &&
+        grant.role == "roles/iam.workloadIdentityUser" &&
+        grant.member == "principalSet://iam.googleapis.com/projects/352437610726/locations/global/workloadIdentityPools/gh-deploy-${env}/attribute.repository_id/111111111"
+      ])
+    )
     error_message = "Each deployer accepts tokens only from its own environment's pool, for this repository."
   }
   assert {
-    condition = module.deployer_iam.repository_members == tomap({
-      dev_registry  = { project = "chidock-ops-ef32", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.writer", member = "serviceAccount:github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com" }
-      prod_registry = { project = "chidock-ops-ef32", location = "us-central1", repository = "chidock", role = "roles/artifactregistry.reader", member = "serviceAccount:github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" }
-    })
-    error_message = "The dev deployer pushes images; the prod deployer only reads them."
-  }
-  assert {
-    condition     = length(module.deployer_iam.project_members) == 0
-    error_message = "Deployers get no project-wide role in ops."
+    condition = (
+      google_artifact_registry_repository_iam_member.dev_writer.role == "roles/artifactregistry.writer" &&
+      google_artifact_registry_repository_iam_member.dev_writer.member == "serviceAccount:github-deploy-dev@chidock-ops-ef32.iam.gserviceaccount.com" &&
+      google_artifact_registry_repository_iam_member.prod_reader.role == "roles/artifactregistry.reader" &&
+      google_artifact_registry_repository_iam_member.prod_reader.member == "serviceAccount:github-deploy-prod@chidock-ops-ef32.iam.gserviceaccount.com" &&
+      alltrue([for grant in [
+        google_artifact_registry_repository_iam_member.dev_writer,
+        google_artifact_registry_repository_iam_member.prod_reader,
+      ] : grant.project == "chidock-ops-ef32" && grant.location == "us-central1" && grant.repository == "chidock"])
+    )
+    error_message = "The dev deployer pushes images and the prod deployer only reads them."
   }
   assert {
     condition = (

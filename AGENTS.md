@@ -27,8 +27,9 @@ e2e/                    Dev-only end-to-end verification (run by deploy-dev.yml)
 terraform/              Terraform; a person applies ops, dev, prod, then github with terraform/scripts/apply.sh
   bootstrap/            Root: projects, billing links, base APIs, and the state bucket (applied once by hand)
   ops/                  Root: Artifact Registry, Workload Identity pools, and the GitHub Actions deployer accounts
-  dev/  prod/           Roots: one call to modules/environment each, including that environment's deployer grants
-  modules/              One module per Google Cloud resource type, plus environment/, which composes them for one environment
+  dev/  prod/           Shared runtime via modules/environment, with dev CLI resources in dev/cli-deploy.tf
+  github/               GitHub deployment environments, branch rules, and Actions variables
+  modules/              Shared environment, reusable resources, and related resources tested together
   tests/  scripts/      Root-wiring and state-move checks; apply.sh, verify-env.sh, and their tests
 .github/workflows/      GitHub Actions: ci.yml, deploy-dev.yml, and promote-prod.yml
 scripts/ci/             Shared checks, Terraform validation, and the deployed e2e log filter
@@ -50,6 +51,7 @@ Run from the repo root (available after EP-00):
 | `pnpm db:down` | Delete the throwaway local database container |
 | `pnpm db:psql` | Open `psql` in the local database container |
 | `pnpm dev:api` | Run the API locally in watch mode |
+| `pnpm deploy:dev <api\|refresh\|all>` | Build and deploy to dev (`chidock-dev-ef32`) via Cloud Build as `cli-deploy-dev` (supports `--skip-smoke`, `--skip-checks`) |
 | `pnpm job:run` | Run one refresh locally |
 | `pnpm openapi` | Regenerate `docs/api/openapi.json` |
 | `pnpm postman` | Run the Postman collection against the local API (`pnpm postman dev` for dev) |
@@ -63,7 +65,7 @@ Each rule is summarized here; the linked guide has the full text.
 
 - Use red-green-refactor for every feature, bug fix, and behavior change: prove a focused test fails before writing the code. [TESTING.md](docs/agents/TESTING.md)
 - Never log coordinates, search queries, destinations, or full request URLs. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
-- Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
+- Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Exceptions: `pnpm deploy:dev <api|refresh|all>` is allowed during dev backend iteration/debugging (impersonates the dev-only `cli-deploy-dev` account), and read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never add on/off toggles to Terraform; everything it declares is always enabled. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never use `removed`, `moved`, or `import` blocks. Destroying and recreating infrastructure is acceptable. Do not read remote state to supply Terraform inputs; hardcode the string, or use a local or module output. Prefer readable Terraform over DRY. `for_each` over a static list of strings or values is fine. No comments in Terraform files, and only one `locals` block per file. [TERRAFORM.md](docs/agents/TERRAFORM.md)
 - Never commit secrets, `.env` files, Terraform state, or real `*.tfvars`. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)

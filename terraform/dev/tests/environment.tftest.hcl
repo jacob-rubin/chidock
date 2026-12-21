@@ -44,12 +44,29 @@ override_resource {
   }
 }
 override_resource {
+  target = module.cli_service_accounts.google_service_account.this["cli_deploy"]
+  values = {
+    email = "cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com"
+    name  = "projects/chidock-dev-ef32/serviceAccounts/cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com"
+  }
+}
+override_resource {
   target = module.environment.module.monitoring.google_monitoring_notification_channel.email
   values = { name = "projects/chidock-dev-ef32/notificationChannels/1234567890" }
 }
 
 run "defaults" {
   state_key = "defaults"
+
+  assert {
+    condition = (
+      toset(keys(module.cli_apis.services)) == toset(["cloudbuild.googleapis.com", "artifactregistry.googleapis.com", "storage.googleapis.com"]) &&
+      module.cli_service_accounts.account_ids == tomap({ cli_deploy = "cli-deploy-dev" }) &&
+      module.cli_service_accounts.emails["cli_deploy"] == "cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com" &&
+      module.cli_service_accounts.names["cli_deploy"] == "projects/chidock-dev-ef32/serviceAccounts/cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com"
+    )
+    error_message = "Dev owns the CLI APIs and deployer separately from the shared runtime."
+  }
 }
 run "configured" {
   state_key = "configured"

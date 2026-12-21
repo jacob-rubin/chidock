@@ -82,88 +82,56 @@ run "creates_environment_identities_and_apis" {
 
 run "grants_only_the_required_environment_roles" {
   assert {
-    condition = {
-      api_cloudsql_client = {
-        project = google_project_iam_member.api_cloudsql_client.project
-        role    = google_project_iam_member.api_cloudsql_client.role
-        member  = google_project_iam_member.api_cloudsql_client.member
-      }
-      api_cloudsql_instance_user = {
-        project = google_project_iam_member.api_cloudsql_instance_user.project
-        role    = google_project_iam_member.api_cloudsql_instance_user.role
-        member  = google_project_iam_member.api_cloudsql_instance_user.member
-      }
-      refresh_cloudsql_client = {
-        project = google_project_iam_member.refresh_cloudsql_client.project
-        role    = google_project_iam_member.refresh_cloudsql_client.role
-        member  = google_project_iam_member.refresh_cloudsql_client.member
-      }
-      refresh_cloudsql_instance_user = {
-        project = google_project_iam_member.refresh_cloudsql_instance_user.project
-        role    = google_project_iam_member.refresh_cloudsql_instance_user.role
-        member  = google_project_iam_member.refresh_cloudsql_instance_user.member
-      }
-      appcheck_signer_admin = {
-        project = google_project_iam_member.appcheck_signer_admin.project
-        role    = google_project_iam_member.appcheck_signer_admin.role
-        member  = google_project_iam_member.appcheck_signer_admin.member
-      }
-      owner_cloudsql_client = {
-        project = google_project_iam_member.owner_cloudsql_client.project
-        role    = google_project_iam_member.owner_cloudsql_client.role
-        member  = google_project_iam_member.owner_cloudsql_client.member
-      }
-      owner_cloudsql_instance_user = {
-        project = google_project_iam_member.owner_cloudsql_instance_user.project
-        role    = google_project_iam_member.owner_cloudsql_instance_user.role
-        member  = google_project_iam_member.owner_cloudsql_instance_user.member
-      }
-      } == {
-      api_cloudsql_client            = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      api_cloudsql_instance_user     = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_cloudsql_client        = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      refresh_cloudsql_instance_user = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com" }
-      appcheck_signer_admin          = { project = "chidock-dev-abcd", role = "roles/firebaseappcheck.admin", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
-      owner_cloudsql_client          = { project = "chidock-dev-abcd", role = "roles/cloudsql.client", member = "user:jacob.rubin18@gmail.com" }
-      owner_cloudsql_instance_user   = { project = "chidock-dev-abcd", role = "roles/cloudsql.instanceUser", member = "user:jacob.rubin18@gmail.com" }
-    }
-    error_message = "Only the API, the refresh service, and jacob.rubin18@gmail.com can connect as IAM database users."
+    condition = (
+      toset(keys(google_project_iam_member.cloudsql_client)) == toset(["api", "refresh", "owner"]) &&
+      toset(keys(google_project_iam_member.cloudsql_instance_user)) == toset(["api", "refresh", "owner"]) &&
+      alltrue([for key, member in {
+        api     = "serviceAccount:chidock-api@chidock-dev-abcd.iam.gserviceaccount.com"
+        refresh = "serviceAccount:chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com"
+        owner   = "user:jacob.rubin18@gmail.com"
+        } : (
+        google_project_iam_member.cloudsql_client[key].project == var.project_id &&
+        google_project_iam_member.cloudsql_client[key].role == "roles/cloudsql.client" &&
+        google_project_iam_member.cloudsql_client[key].member == member &&
+        google_project_iam_member.cloudsql_instance_user[key].project == var.project_id &&
+        google_project_iam_member.cloudsql_instance_user[key].role == "roles/cloudsql.instanceUser" &&
+        google_project_iam_member.cloudsql_instance_user[key].member == member
+      )])
+    )
+    error_message = "Only API, refresh, and the owner get both Cloud SQL roles."
   }
   assert {
-    condition = {
-      deployer_acts_as_api = {
-        service_account_id = google_service_account_iam_member.deployer_acts_as_api.service_account_id
-        role               = google_service_account_iam_member.deployer_acts_as_api.role
-        member             = google_service_account_iam_member.deployer_acts_as_api.member
-      }
-      deployer_acts_as_refresh = {
-        service_account_id = google_service_account_iam_member.deployer_acts_as_refresh.service_account_id
-        role               = google_service_account_iam_member.deployer_acts_as_refresh.role
-        member             = google_service_account_iam_member.deployer_acts_as_refresh.member
-      }
-      deployer_creates_signer_tokens = {
-        service_account_id = google_service_account_iam_member.deployer_creates_signer_tokens.service_account_id
-        role               = google_service_account_iam_member.deployer_creates_signer_tokens.role
-        member             = google_service_account_iam_member.deployer_creates_signer_tokens.member
-      }
-      signer_creates_own_tokens = {
-        service_account_id = google_service_account_iam_member.signer_creates_own_tokens.service_account_id
-        role               = google_service_account_iam_member.signer_creates_own_tokens.role
-        member             = google_service_account_iam_member.signer_creates_own_tokens.member
-      }
-      owner_creates_signer_tokens = {
-        service_account_id = google_service_account_iam_member.owner_creates_signer_tokens.service_account_id
-        role               = google_service_account_iam_member.owner_creates_signer_tokens.role
-        member             = google_service_account_iam_member.owner_creates_signer_tokens.member
-      }
-      } == {
-      deployer_acts_as_api           = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-api@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_acts_as_refresh       = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/chidock-refresh@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountUser", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      deployer_creates_signer_tokens = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:github-deploy-dev@chidock-ops-abcd.iam.gserviceaccount.com" }
-      signer_creates_own_tokens      = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "serviceAccount:appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com" }
-      owner_creates_signer_tokens    = { service_account_id = "projects/chidock-dev-abcd/serviceAccounts/appcheck-smoke@chidock-dev-abcd.iam.gserviceaccount.com", role = "roles/iam.serviceAccountTokenCreator", member = "user:owner@example.com" }
-    }
-    error_message = "The deployer acts only as API and refresh; only it, the signer, and the owner create tokens as the signer."
+    condition = (
+      google_project_iam_member.appcheck_signer_admin.project == var.project_id &&
+      google_project_iam_member.appcheck_signer_admin.role == "roles/firebaseappcheck.admin" &&
+      google_project_iam_member.appcheck_signer_admin.member == "serviceAccount:${module.service_accounts.emails["appcheck_smoke"]}"
+    )
+    error_message = "The App Check signer administers App Check in this project."
+  }
+  assert {
+    condition = (
+      toset(keys(google_service_account_iam_member.deployer_acts_as)) == toset(["api", "refresh"]) &&
+      alltrue([for key, grant in google_service_account_iam_member.deployer_acts_as :
+        grant.service_account_id == module.service_accounts.names[key] &&
+        grant.role == "roles/iam.serviceAccountUser" &&
+        grant.member == "serviceAccount:${var.deployer_service_account_email}"
+      ])
+    )
+    error_message = "The deployer acts only as API and refresh."
+  }
+  assert {
+    condition = (
+      { for key, grant in google_service_account_iam_member.signer_token_creator : key => grant.member } == {
+        deployer = "serviceAccount:${var.deployer_service_account_email}"
+        signer   = "serviceAccount:${module.service_accounts.emails["appcheck_smoke"]}"
+        owner    = "user:${var.appcheck_smoke_owner_email}"
+      } &&
+      alltrue([for grant in google_service_account_iam_member.signer_token_creator :
+        grant.service_account_id == module.service_accounts.names["appcheck_smoke"] &&
+        grant.role == "roles/iam.serviceAccountTokenCreator"
+      ])
+    )
+    error_message = "Only the deployer, signer, and owner create tokens as the signer."
   }
 }
 
@@ -228,8 +196,8 @@ run "prod_database_is_protected" {
       google_project_iam_member.appcheck_signer_admin.role == "roles/firebaseappcheck.admin" &&
       google_project_iam_member.deployer_run_developer.role == "roles/run.developer" &&
       google_project_iam_member.deployer_run_developer.member == "serviceAccount:github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com" &&
-      google_project_iam_member.owner_cloudsql_client.member == "user:jacob.rubin18@gmail.com" &&
-      google_project_iam_member.owner_cloudsql_instance_user.member == "user:jacob.rubin18@gmail.com"
+      google_project_iam_member.cloudsql_client["owner"].member == "user:jacob.rubin18@gmail.com" &&
+      google_project_iam_member.cloudsql_instance_user["owner"].member == "user:jacob.rubin18@gmail.com"
     )
     error_message = "Prod retains separate database access and deploys as the prod deployer."
   }

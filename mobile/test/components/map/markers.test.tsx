@@ -38,6 +38,17 @@ describe('StationCountMarker', () => {
 });
 
 describe('StationPinMarker', () => {
+  test.each([StationMode.Pickup, StationMode.Dropoff])(
+    'keeps the centered %s layout intact for MapKit',
+    async (mode) => {
+      await render(<StationPinMarker mode={mode} count={6} />);
+
+      const frame = screen.getByTestId('station-pin').parent;
+      expect(frame).toHaveProp('collapsable', false);
+      expect(frame).toHaveStyle({ alignItems: 'center', justifyContent: 'center' });
+    },
+  );
+
   test('a pickup pin shows a bike and "8 bikes"', async () => {
     await render(<StationPinMarker mode={StationMode.Pickup} count={8} />);
 
@@ -82,6 +93,7 @@ test('LegTimeLabel shows its text and icon', async () => {
 test('CommuteOriginMarker is an accent circle with an optional pill beside it', async () => {
   await render(<CommuteOriginMarker icon={IconName.Home} label="You're 3.1 km south" />);
 
+  expect(screen.getByTestId('commute-origin-marker').parent).toHaveProp('collapsable', false);
   expect(screen.getByTestId('commute-origin-marker')).toHaveStyle({
     backgroundColor: colors.accent,
   });

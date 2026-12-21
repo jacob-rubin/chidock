@@ -3,7 +3,7 @@
 - **Depends on:** FE-02 (merged and deployed to dev), FE-05
 - **Branch:** `codex/fe-06-trip-mode`
 - **Owns:** `mobile/src/app/(map)/{trip,arrived}.tsx`, `mobile/src/screens/trip/**`, `mobile/src/components/trip/**`, `mobile/src/hooks/{map/useTripScene.ts,useTripController.ts}`, `mobile/src/stores/tripStore.ts`, `mobile/src/services/{divvyService.ts,storage/activeTripStorage.ts,trip/**}`, `mobile/src/{utils,types}/trip/**`, `mobile/scripts/simulate-trip.sh`, and their tests; this plan and its row in `docs/exec-plans/frontend/README.md`
-- **May also edit:** `mobile/src/services/api/{schema.d.ts,client.ts}` and `mobile/test/services/api/client.test.ts`; `mobile/src/services/appleMapsService.ts` and its test; `mobile/src/app/_layout.tsx` and `mobile/src/hooks/useLocationTracking.ts` (resume trips and retain one location watch)
+- **May also edit:** `mobile/src/services/api/{schema.d.ts,client.ts}` and `mobile/test/services/api/client.test.ts`; `mobile/src/services/appleMapsService.ts` and its test; `mobile/src/app/_layout.tsx`, `mobile/src/hooks/{useLocationTracking.ts,useTripResume.ts}` (resume trips and retain one location watch); `mobile/src/services/locationService.ts` and `mobile/src/stores/locationStore.ts` with their tests (fix times and navigation accuracy, added 2026-12-20); `mobile/test/fixtures/activeTrip.ts`
 - **Human steps:** No
 
 ## Purpose / Big Picture
@@ -14,7 +14,7 @@ After this plan, "Start trip" opens trip mode: one screen that follows the rider
 - A banner shows the next maneuver ("60 m · Turn right onto Monroe St"); the panel shows "LEG 1 OF 3 · WALK TO PICKUP", the station, its re-checked count, and the current steps with finished ones struck through.
 - The trip advances when the rider comes within 30 m of the pickup, the dropoff, and the destination. If the rider leaves for the Divvy app or Apple Maps, the trip catches up when they return.
 - "Unlock in Divvy" opens the Divvy/Lyft app; "Navigate", "Navigate by bike" open Apple Maps for the current leg.
-- The pickup is re-checked when the trip starts and on every return to the app during the first walk; the dropoff is re-checked when the ride starts and on every return during the ride. A station that fell below the minimum is replaced by the nearest one that meets it, with the route redrawn from the rider's position and a banner ("Dropoff changed … about 1 min more walking").
+- The pickup is re-checked when the trip starts and on every return to the app during the first walk; the dropoff is re-checked when the ride starts and on every return during the ride. A station that fell below the minimum is replaced by the nearest one that meets it, with the route redrawn from the rider's position and a banner ("Dropoff changed … about 1 min more walking"), when that adds 3 minutes of walking or less. A longer detour waits for the rider, who can keep the original station behind a warning.
 - Arrival shows "You've arrived" with the elapsed time and the save-as-commute form.
 - A trip survives the app being closed by iOS while the rider is in another app.
 
@@ -22,23 +22,53 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 
 ## Progress
 
-- [ ] Confirm FE-02 is `done` (and dev serves `/v1/directions`) and FE-05 is `done`; create `codex/fe-06-trip-mode` from an up-to-date `main`; `pnpm test` passes (baseline).
-- [ ] Regenerate API types; `ApiClient.directions`: red, then green.
-- [ ] Divvy link: red, then green.
-- [ ] Polyline projection and step tracking (`mobile/src/utils/trip/progress.ts`): red, then green.
-- [ ] Instruction display rules (`maneuverFor`, `displaySteps`): red, then green.
-- [ ] Trip reducer (`reduceTrip`): every rule in Plan of Work, red, then green.
-- [ ] Re-check and replacement effects (`runEffect` with a fake API): red, then green.
-- [ ] Active-trip persistence and resume: red, then green.
-- [ ] Trip screen UI and arrival screen: render tests red, then green.
-- [ ] `simulate-trip.sh` and the simulator walkthrough (all legs, Divvy and Apple Maps returns, a dropoff replacement against the local API).
-- [ ] Run every check in Validation and Acceptance, record evidence, update the index, and open the pull request.
+- [x] (2026-12-21 00:50Z) Fixed review findings 1–5 and verified trip guidance, launch failures, notice handling and station checks with regression tests.
+
+- [x] (2026-12-21 00:11Z) Verified station marker alignment and count label framing on the iPhone simulator.
+
+- [x] (2026-12-21 00:02Z) Reproduced the ignored destination tap in the simulator and verified the manual start flow through loaded station results.
+
+- [x] (2026-12-20 23:58Z) Moved Chicago filtering, result limits and out-of-area fallback to the API.
+
+- [x] (2026-12-20 23:48Z) Fixed commute selection after blur, limited place suggestions to Chicago and removed the deprecated NativeWind registration.
+
+- [x] (2026-12-20) Created `codex/fe-06-trip-mode` from `main` at 7e11b2b; baseline mobile suite 59 suites / 377 tests passing. FE-02 and FE-05 are still `in progress` (see the Decision Log entry on starting in parallel).
+- [ ] Before marking FE-06 `done`: FE-02's dev rollout check plus a direct `/v1/directions` request on dev, and FE-05's simulator walkthrough, screenshot comparisons, Apple Maps handoffs, and commute save.
+- [x] (2026-12-20) `ApiClient.directions`: red, then green. The generated schema already had `/v1/directions` and `pathIndex`, so `api:types` was not rerun.
+- [x] (2026-12-20) Divvy link: red, then green.
+- [x] (2026-12-20) Polyline projection and step tracking (`mobile/src/utils/trip/progress.ts`): red, then green.
+- [x] (2026-12-20) Instruction display rules (`maneuverFor`, `displaySteps`, `stepWindow`): red, then green.
+- [x] (2026-12-20) Trip reducer (`reduceTrip`): every rule, red, then green.
+- [x] (2026-12-20) Re-check and replacement (`recheckStation` with a fake API): red, then green.
+- [x] (2026-12-20) Active-trip persistence and resume: red, then green.
+- [x] (2026-12-20) Location fix times and navigation accuracy during a trip: red, then green.
+- [x] (2026-12-20) Trip screen UI and arrival screen: render tests red, then green.
+- [x] (2026-12-20) `simulate-trip.sh`: red, then green, with a fake `xcrun` on `PATH`.
+- [ ] Simulator walkthrough (all legs, Divvy and Apple Maps returns, both sides of the 3-minute rule, keeping a station, relaunch mid-ride). Needs a person at the simulator.
+- [x] (2026-12-20) `pnpm lint`, `pnpm typecheck`, the mobile suite (70 suites / 484 tests), and `ios:check` (`PASS ios build`) pass; index updated to `in progress`.
+- [x] (2026-12-20) Opened draft pull request [#63](https://github.com/jacob-rubin/chidock/pull/63).
 
 ## Surprises & Discoveries
 
-None yet.
+- A pending pickup request blocked the next trip’s first check and could update the same station on that trip. A deferred response reproduced both problems.
+
+A blur before a press removed the result row. A frozen install also restored the deprecated ImageBackground registration even though the original local install lacked it.
+
+- The simulator steps assumed file-backed snapshots (`SNAPSHOT_WRITER=file`, `SNAPSHOT_STORE=file`). EP-16 replaced them with a local PostGIS database, so Concrete Steps now use `pnpm db:up` and an SQL update to empty a dock.
+- The location store kept only the latest position, so a cached iOS fix looked the same as a live one. Trip mode would have advanced on a stale position after a relaunch. The location service now reports each fix's timestamp.
+- Projecting a rider standing exactly on a corner tied between two segments and picked the earlier one, which kept the finished instruction current. Ties now go to the later segment.
+- Jest's watchman integration cannot write its state file inside the Codex sandbox; `jest --watchman=false` runs the same suite.
 
 ## Decision Log
+
+- Decision: Scope requests to a unique in-memory trip session and retain the last fresh guidance position only for that session. Rationale: responses and progress must never carry into the next trip. Date: 2026-12-21.
+- Decision: Keep recording handoffs before iOS can suspend the app and undo the handoff if the launch fails. Treat a stale nearby list as a failed replacement lookup. Rationale: a failed launch cannot confirm an unlock, and outdated availability cannot justify switching stations. Date: 2026-12-21.
+
+- Decision: Preserve the native layout frames for station pins and labeled commute origins and reserve space for count pills in the results camera. Rationale: React Native flattened the layout view, shifting the station icons east by the space reserved for a count. Date: 2026-12-21.
+
+- Decision: Keep the selected destination in local Search state and show Plan when the device has no position. Rationale: Permission can precede a usable fix, and the rider can supply a start immediately. Date: 2026-12-21.
+
+- Decision: At the owner’s request, extend this branch to mobile search, API place filtering and providers, generated contracts and a pnpm patch for react-native-css-interop 0.2.7. Rationale: Keep the selection target through blur, let the API alone own the Chicago bounds and five-result limit so future changes require only a server release, and remove the unused registration on every install. Date: 2026-12-20.
 
 - Decision: Trip logic is a pure reducer `reduceTrip(trip, event) → { trip, effects }`; a controller hook performs effects (API re-checks, persistence, navigation) and feeds results back as events. Rationale: every rule in the spec (30 m advance, handoff returns, re-checks, replacements) can be tested without a device, location services, or timers. Date: 2026-11-26.
 - Decision: On any position (live update or return to the app), the trip advances to the furthest checkpoint within 30 m: the pickup ends leg 1, the dropoff ends leg 2, and the destination ends leg 3. Rationale: the spec's 30 m rule, extended so a rider who returns from Apple Maps already past a station is not stuck on an old leg. Date: 2026-11-26.
@@ -50,10 +80,28 @@ None yet.
 - Decision: The panel shows a window of three step rows: the previous step (struck through), the current step (bold, with its arrow), and the next. Steps with empty instructions (Apple's zero-length first step) are hidden. Rationale: matches screens 4, 4c, and 4e. Date: 2026-11-26.
 - Decision: No in-app voice guidance, rerouting off the planned path, background location, or Live Activity. Rationale: out of scope for v1 in `docs/PRODUCT_SPEC.md`. Date: 2026-11-26.
 - Decision: Follow FE-09's file-type architecture and single location subscription. Pure trip rules live in `utils/trip`, shared state in `stores/tripStore.ts`, I/O in services, and coordination in screen and map hooks. The trip controller reads the root location store instead of starting another watch. Rationale: keep trip mode consistent with the app's established ownership boundaries. Date: 2026-12-18.
+- Decision: Start FE-06 while FE-02's dev rollout check and FE-05's simulator checks are still open, and require both before FE-06 is `done`. Rationale: the owner chose to work in parallel, as FE-04 and FE-05 did; development uses the local API. Date: 2026-12-20.
+- Decision: "Unlock in Divvy" stays available at the pickup after the ride leg starts, until a fresh position puts the rider more than 60 m from the pickup. Returning from Divvy is taken as a successful unlock (no confirmation question), and the button then reads "Try unlocking again". Rationale: the 30 m rule would otherwise remove the unlock button as the rider reaches the bikes, and the Divvy link reports nothing back, so a cancelled scan needs a retry. Date: 2026-12-20.
+- Decision: A replacement station is applied automatically only when it adds 180 seconds of walking or less; above that the banner asks "Switch pickup?" or "Switch dropoff?" with "Switch" and "Keep this dock" / "Keep this station". For a pickup, the extra walk is the new walk minus the walk still left to the old pickup from the rider's position; for a dropoff, the new last walk minus the old one. Rationale: the nearby search has no distance limit, and time already walked is not part of the detour the rider faces. This replaces the automatic switch in the 2026-11-26 replacement decision. Date: 2026-12-20.
+- Decision: A rider can keep a station below the minimum, even at zero. Declining a switch, or dismissing "no other station", keeps it; background rechecks then update the counts without switching or asking, and a warning with "Recheck" stays up. A manual recheck can propose a switch again. Rationale: the rider may expect a dock to open or know the area better. Date: 2026-12-20.
+- Decision: Without live location, trip mode pauses: only fixes at most 30 s old move the trip, the current steps and Apple Maps buttons stay, and progress resumes with the next fresh fix. No manual "I've docked" controls. While a trip is active the app's one watch runs at `BestForNavigation` every 5 m. Rationale: the owner asked for the simplest fallback; a 25 m balanced watch is too coarse for a 30 m arrival rule. This edits `locationService.ts` and `locationStore.ts` at the owner's request. Date: 2026-12-20.
+- Decision: A failed or stale station check keeps the route, shows "couldn't recheck" or "data may be outdated" beside the count, and raises a warning with "Recheck"; it retries on the next return. "Welcome back — you're riding" appears only after a fresh, successful dropoff check. Rationale: the product spec's retry and stale-data rules; the app never claims a recheck it did not get. Date: 2026-12-20.
+- Decision: Notices are `RidingConfirmed`, `StationChanged` (with the mode), `ReplacementProposed`, and `NoReplacement`; check state is one `StationCheck` per station (`ok`, `low`, `stale`, `failed`, with the time of the last good answer). Rationale: one shape covers both stations and the new ask and keep rules. Date: 2026-12-20.
+- Decision: A relaunched trip restores the journey request (so "Save trip" works and a saved commute is not saved twice) and counts as a return to the app, so a Divvy handoff interrupted by iOS still starts the ride and rechecks the dropoff. Rationale: iOS often closes the app while the rider is in Divvy or Apple Maps. Date: 2026-12-20.
+- Decision: The trip and arrival maps use the existing pins, destination marker, and `RouteState.Completed` lines instead of the design's stop rings and arrival check marker, and ending a trip uses `router.dismissTo('/')` as Results does. Rationale: `components/map` and `MarkerKind` belong to FE-04; the shapes can follow there without changing trip logic. Date: 2026-12-20.
+
+
+- Decision: Patch `react-native-maps` so a custom marker's center stays on its coordinate while the map zooms. Rationale: the owner saw the start and end markers slide off the route. Apple Maps was moving each marker's center to keep its bottom fixed, including while a pinch made the view's frame unreliable. The patch is outside this plan's paths; the owner asked for it on this branch. Date: 2026-12-20.
+- Decision: Give the `(map)` screen an explicit `presentation: 'card'`. Rationale: without it, expo-router groups the base map with the `welcome` transparent modal above it and treats the map as a modal, printing a dev warning. The edit is inside this plan's `_layout.tsx` May-also-edit list; the owner asked for it on this branch. Date: 2026-12-20.
+- Decision: Choosing a search or plan result calls `router.dismissTo('/results')`, and those sheets slide up instead of fading. Rationale: the faded modal stayed over the map, so tapping a result looked like it did nothing. Date: 2026-12-20.
 
 ## Outcomes & Retrospective
 
-Not started.
+The 2026-12-21 review fixes preserve the current route on stale data, isolate successive trips, surface launch errors, remove outdated notices and pause guidance on location loss. Device walkthroughs remain separate from automated checks.
+
+The commute regression now saves the chosen origin. Search uses approximate Chicago-area bounds including Evanston and O’Hare. The iOS simulator now reaches results after a destination tap without a position and a manual start selection.
+
+(2026-12-20) Trip mode and arrival are built and covered by 107 new automated tests (mobile suite 70 suites / 484 tests). "Start trip" follows the rider through all three legs with turn guidance, Divvy and Apple Maps handoffs, rechecks with the 3-minute rule and keep option, resume after relaunch, and the arrival save form. Lint, typecheck, tests, and `ios:check` pass. Still open: the simulator walkthrough and screenshot comparisons, and the FE-02 and FE-05 checks this plan waits on. The change is JavaScript only and needs no new native build beyond the existing dev client.
 
 ## Context and Orientation
 
@@ -79,6 +127,8 @@ Inside `mobile/src`, earlier plans provide:
 - Arrival: "You've arrived", "15 min · 2.8 km · arrived 8:47 AM", then the FE-05 save form ("Save commute", "Not now").
 
 ## Plan of Work
+
+Decision Log entries dated 2026-12-20 replace the replacement, notice, handoff, and location details below where they differ.
 
 **API and handoff additions.** Run `api:types` against the updated `docs/api/openapi.json`. Add `directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>` to `ApiClient` (same header, timeout, and error mapping). Add `services/divvyService.ts`: `DIVVY_UNLOCK_URL = 'https://chi.lft.to/lastmile_qr_scan'` and `openDivvy()`. Pass direction requests to `openAppleMaps`; URL construction stays private to `appleMapsService.ts`.
 
@@ -149,11 +199,12 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm --filter @chidock/mobile run ios:check    # outside the sandbox
 ```
 
-Simulator walkthrough against the local API (fake maps provider, so legs are straight lines; outside the sandbox):
+Simulator walkthrough against the local API (fake maps provider, so legs are straight lines; Docker Desktop running; outside the sandbox):
 
 ```sh
-SNAPSHOT_WRITER=file pnpm job:run
-APP_CHECK_ENFORCED=false SNAPSHOT_STORE=file pnpm dev:api
+pnpm db:up
+pnpm job:run                                     # one refresh into local PostGIS
+APP_CHECK_ENFORCED=false pnpm dev:api
 xcrun simctl location booted set 41.8781,-87.6298
 API_BASE_URL=http://localhost:8080 pnpm mobile   # with the development build installed
 # In the app: search "Navy Pier", See route, Start trip. Read the pickup and dropoff
@@ -161,7 +212,7 @@ API_BASE_URL=http://localhost:8080 pnpm mobile   # with the development build in
 bash mobile/scripts/simulate-trip.sh <origin> <pickup> <dropoff> <destination>
 ```
 
-For a dropoff replacement, after the ride starts set the chosen dropoff's `docks` to 0 in the temporary snapshot file and background then reopen the app.
+For a dropoff replacement, after the ride starts run `pnpm db:psql` and `UPDATE snapshots SET docks = 0 WHERE station_id = '<dropoff id>';`, then background and reopen the app. To see the ask and keep path, pick a dropoff whose nearest alternative adds more than 3 minutes of walking, or reduce several nearby stations the same way. `pnpm job:run` restores real counts.
 
 ## Validation and Acceptance
 
@@ -169,9 +220,12 @@ For a dropoff replacement, after the ride starts set the chosen dropoff's `docks
 2. `ios:check` prints `PASS ios build`.
 3. Simulated walkthrough: the overline moves from "LEG 1 OF 3 · WALK TO PICKUP" to "LEG 2 OF 3 · RIDE TO DROPOFF" within 30 m of the pickup, the dock banner appears at the dropoff, "LEG 3 OF 3 · WALK TO NAVY PIER" follows, and "You've arrived" appears within 30 m of the destination. Screenshots compared with `04-trip-walk-to-pickup.png`, `04c-riding.png`, `04d-at-the-dock.png`, `04e-last-walk.png`, and `06-arrived-save-trip.png`.
 4. Handoffs: "Unlock in Divvy" opens the Divvy link (Safari in the simulator); returning shows "Welcome back — you're riding" with the dropoff's dock count (`04b-back-from-divvy.png`). "Navigate by bike" opens Apple Maps in cycling mode; returning while still mid-ride keeps the ride leg and re-checks the dropoff.
+   Near the pickup the button then reads "Try unlocking again" and disappears once the rider is more than 60 m away.
 5. Replacement: with the dropoff's docks set to 0, returning to the app shows "Dropoff changed" with the new station, the overline "RIDE TO NEW DROPOFF", and a redrawn route (`05-dropoff-rerouted.png`).
 6. Resume: during the ride, `xcrun simctl terminate booted com.jacobrubin.chidock` and relaunch; trip mode reopens on the ride leg.
 7. "End trip" returns home and the trip does not resume at the next launch.
+8. Longer detour: with a replacement that adds more than 3 minutes, returning shows "Switch dropoff?"; "Keep this dock" leaves a "No open docks at your dropoff" warning with "Recheck", and later returns do not ask again until "Recheck" is pressed.
+9. Location: turning location off mid-trip keeps the current steps and Navigate button; turning it back on resumes progress at the next fresh fix.
 
 ## Idempotence and Recovery
 
@@ -179,9 +233,32 @@ All steps repeat safely. A stuck saved trip is removed by ending it, waiting 3 h
 
 ## Artifacts and Notes
 
+Review follow-up (2026-12-21). Before each fix, `pnpm --filter @chidock/mobile test --watchman=false --runInBand stationRecheck TripScreen tripMachine divvyService` reproduced stale reroutes, a skipped pickup check, retained failed handoffs, outdated notices and reset turn guidance. All 63 focused tests passed after the fixes. `pnpm lint`, `pnpm typecheck` and `pnpm test` passed (501 mobile tests, 985 workspace tests).
+
+Marker tests initially found missing native frame protection and the results test exposed insufficient camera padding. All 491 mobile tests, mobile type checking and lint passed after the fix. Simulator checks confirmed station alignment and visible counts. Nearby markers and walking time labels can still overlap at overview scale.
+
+The SearchScreen regression failed because the To field never appeared with permission granted and no fix. After the change, all 489 mobile tests, mobile type checking and repository lint passed.
+
+Search follow-up (2026-12-20). Before the fixes, PlanScreen lost the suggestion after blur, usePlaceSearch exposed stale and distant matches, and provider tests received eight results. Afterward, pnpm --filter @chidock/mobile test --watchman=false --maxWorkers=4 passed 488 tests, API passed 258 and shared passed 125. pnpm lint, pnpm typecheck and all 20 Expo Doctor checks passed. The mobile hook initially truncated the server response and changed an out-of-area bias. Tests now verify it preserves the response and the API uses the Loop before caching. The installed CSS interop runtime no longer references ImageBackground.
+
 Reducer test names to include (one per rule): "advances to Ride within 30 m of the pickup", "skips to WalkToDestination when the first position after a return is at the dropoff", "starts the ride on return from Divvy", "re-checks the dropoff once when the ride starts", "re-checks the pickup on return during the first walk", "confirms riding after the dropoff check", "replaces the dropoff and redraws legs 2 and 3", "replaces the pickup and redraws legs 1 and 2", "keeps the station when no replacement exists", "arrives within 30 m of the destination", "persists after every change".
 
 Record screenshots, the simulated walkthrough timings, and any instruction phrasings from Apple Maps that `maneuverFor` or `displaySteps` did not handle (do not record coordinates).
+
+Red-green evidence (2026-12-20, `pnpm exec jest --watchman=false <test file>` in `mobile/`; each test was written first against a stub that returned empty or trivial values):
+
+- API directions + Divvy link: 2 failed (empty Divvy URL; directions not implemented); all passing after the implementation.
+- Route progress (projection, remaining time): 8 of 8 failed against stub; all passing after the implementation.
+- Step rows (maneuvers, arrival rewrite, window): 14 of 14 failed against stub; all passing after the implementation.
+- Trip reducer (every rule): 25 of 26 failed against stub; the walk-only start test passed because the stub returns null; all passing after the implementation.
+- Trip copy (overline, check phrase, notices, warning): 8 of 8 failed against stub; all passing after the implementation.
+- Station recheck service (fake API): 10 of 10 failed against stub; all passing after the implementation.
+- Active trip storage: 6 of 8 failed against stub after strengthening two tests that passed vacuously; "nothing saved" and "failed write" describe no-op behavior; all passing after the implementation.
+- Location fix times and navigation accuracy during a trip: 3 of 3 new tests failed; all passing after the implementation.
+- Trip and arrival screens, controller, scene, resume: 22 of 23 failed against the "coming soon" placeholder and stubs; "nothing saved stays home" describes the stub's no-op; all passing after the implementation.
+- simulate-trip.sh (fake xcrun on PATH): 4 of 4 failed against a stub script that exits 0; all passing after the implementation.
+
+Final checks (2026-12-20): `pnpm lint` and `pnpm typecheck` pass; the mobile suite passes with 70 suites / 484 tests (baseline 59 / 377); `pnpm --filter @chidock/mobile run ios:check` prints `PASS ios build`.
 
 ## Interfaces and Dependencies
 

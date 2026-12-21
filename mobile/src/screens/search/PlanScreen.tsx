@@ -48,7 +48,7 @@ function toPurpose(value: string | undefined): PlanPurpose {
 }
 
 /** Start and destination by hand: a ride without location, or a new saved commute. */
-export function PlanScreen() {
+export function PlanScreen({ initialDestination }: { initialDestination?: JourneyEndpoint }) {
   const insets = useSafeAreaInsets();
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
   const { title, savedTitle } = purposeCopy[purpose];
@@ -56,17 +56,20 @@ export function PlanScreen() {
   const position = useCurrentPosition();
   const commutes = useCommutes();
   const saved = useMemo(() => savedPlaces(commutes), [commutes]);
-  const setRequest = useJourney((state) => state.setRequest);
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,
-    [PlanField.To]: EMPTY_FIELD,
+    [PlanField.To]: initialDestination
+      ? { text: initialDestination.label, endpoint: initialDestination }
+      : EMPTY_FIELD,
   });
   const [focused, setFocused] = useState<PlanField | null>(null);
+  // A keyboard blur can precede the result press. Keep its target until selection or field change.
+  const [activeField, setActiveField] = useState<PlanField | null>(null);
   const [name, setName] = useState('');
   const [limitReached, setLimitReached] = useState(false);
 
-  const searching = focused && !fields[focused].endpoint ? fields[focused].text : '';
+  const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const places = usePlaceSearch(searching, position ?? LOOP);
 
   const locationOff =
@@ -80,18 +83,24 @@ export function PlanScreen() {
   const fill = (field: PlanField, endpoint: JourneyEndpoint) => {
     const next = { ...fields, [field]: { text: endpoint.label, endpoint } };
     setFields(next);
+    setActiveField(null);
     setFocused(null);
     Keyboard.dismiss();
     const origin = next[PlanField.From].endpoint;
     const destination = next[PlanField.To].endpoint;
     if (purpose === PlanPurpose.Ride && origin && destination) {
-      setRequest({ origin: { kind: OriginKind.Place, ...origin }, destination, commuteId: null });
-      router.navigate('/results');
+      useJourney.getState().setRequest({
+        origin: { kind: OriginKind.Place, ...origin },
+        destination,
+        commuteId: null,
+      });
+      // Plan is a modal over the map. navigate() changes the map underneath and leaves this sheet up.
+      router.dismissTo('/results');
     }
   };
 
   const fillFromSaved = (endpoint: JourneyEndpoint) =>
-    fill(focused ?? (from ? PlanField.To : PlanField.From), endpoint);
+    fill(activeField ?? (from ? PlanField.To : PlanField.From), endpoint);
 
   const save = () => {
     if (!from || !to) {
@@ -131,22 +140,31 @@ export function PlanScreen() {
           />
         ) : null}
 
+        {initialDestination && !locationOff && !from ? (
+          <AppText variant={TextVariant.BodySmall} color={colors.textSecondary}>
+            Enter a starting point to plan your ride.
+          </AppText>
+        ) : null}
+
         <EndpointFields
           values={{ [PlanField.From]: fields.from.text, [PlanField.To]: fields.to.text }}
           focused={focused}
           onChangeText={(field, text) =>
             setFields((current) => ({ ...current, [field]: { text, endpoint: null } }))
           }
-          onFocus={setFocused}
+          onFocus={(field) => {
+            setFocused(field);
+            setActiveField(field);
+          }}
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        {focused && places.isEnabled ? (
+        {activeField && places.isEnabled ? (
           <PlaceResults
             places={places}
             from={position}
             onChoose={({ name: placeName, address, lat, lng }) =>
-              fill(focused, { label: placeName, detail: address, lat, lng })
+              fill(activeField, { label: placeName, detail: address, lat, lng })
             }
           />
         ) : null}
@@ -177,6 +195,7 @@ export function PlanScreen() {
                 returnKeyType="done"
                 selectionColor={colors.accent}
                 value={name}
+                onFocus={() => setActiveField(null)}
                 onChangeText={setName}
                 className="h-[52px] px-[16px] font-normal text-[17px] text-textPrimary"
               />

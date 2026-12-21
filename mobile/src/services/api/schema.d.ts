@@ -329,7 +329,7 @@ export interface paths {
         };
         /**
          * Search for a destination
-         * @description Up to 8 Chicago-area places matching q.
+         * @description Up to 5 Chicago-area places matching q.
          */
         get: {
             parameters: {

@@ -19,7 +19,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), navigate: jest.fn() },
+  router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 
@@ -167,7 +167,7 @@ describe('Plan a ride', () => {
     await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
     await fireEvent.press(screen.getByRole('button', { name: 'Union Station' }));
     expect(fromField()).toHaveProp('value', 'Union Station');
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
 
     // Nothing focused and From is set, so the saved place fills To.
     await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
@@ -183,7 +183,7 @@ describe('Plan a ride', () => {
       destination: work,
       commuteId: null,
     });
-    expect(router.navigate).toHaveBeenCalledWith('/results');
+    expect(router.dismissTo).toHaveBeenCalledWith('/results');
   });
 
   test('a saved place fills From first when nothing is focused', async () => {
@@ -212,6 +212,26 @@ describe('Plan a ride', () => {
 });
 
 describe('Add commute', () => {
+  test('keeps a starting suggestion selectable after keyboard blur and saves it', async () => {
+    await renderPlan('commute');
+    await fireEvent(fromField(), 'focus');
+    await fireEvent.changeText(fromField(), 'Union');
+    await wait(300);
+    await screen.findByText('Union Station');
+    await fireEvent(fromField(), 'blur');
+    await fireEvent.press(screen.getByRole('button', { name: 'Union Station' }));
+    expect(fromField()).toHaveDisplayValue('Union Station');
+    await fireEvent(toField(), 'focus');
+    expect(screen.queryByRole('button', { name: 'Union Station' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+    await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Morning');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
+    expect(useCommutesStore.getState().commutes[1]).toMatchObject({
+      origin: { label: unionStation.name, detail: unionStation.address },
+      destination: work,
+    });
+  });
+
   test('saves a named commute between two places', async () => {
     await renderPlan('commute');
 

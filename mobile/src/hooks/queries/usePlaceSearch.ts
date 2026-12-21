@@ -21,7 +21,7 @@ export function usePlaceSearch(query: string, near: LatLng) {
   return useQuery({
     queryKey: ['places', settled, at.lat, at.lng],
     queryFn: () => api.searchPlaces({ query: settled, near: at }),
-    enabled: settled.length >= MIN_QUERY_LENGTH,
+    enabled: trimmed === settled && settled.length >= MIN_QUERY_LENGTH,
     staleTime: PLACE_CACHE_MS,
     placeholderData: keepPreviousData,
   });

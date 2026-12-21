@@ -6,6 +6,8 @@ import { LocationPermission } from '@/types/locationPermission';
 interface LocationState {
   status: LocationPermission | null;
   position: LatLng | null;
+  /** Epoch ms of the fix behind position; cached fixes can be minutes old. */
+  fixedAt: number | null;
   setPermission: (status: LocationPermission) => void;
   request: () => Promise<LocationPermission>;
 }
@@ -13,8 +15,13 @@ interface LocationState {
 export const useLocationStore = create<LocationState>((set, get) => ({
   status: null,
   position: null,
+  fixedAt: null,
   setPermission: (status) =>
-    set(status === LocationPermission.Granted ? { status } : { status, position: null }),
+    set(
+      status === LocationPermission.Granted
+        ? { status }
+        : { status, position: null, fixedAt: null },
+    ),
   request: async () => {
     const status = await requestPermission();
     get().setPermission(status);

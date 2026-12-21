@@ -5,7 +5,7 @@ import { getAppCheckToken } from '@/services/app-check/appCheck';
 import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { AppCheckTokenError, RequestTimeoutError, toApiFailure } from './errors';
 import type { paths } from './schema';
-import type { Place, SnapshotMeta, Station, StationMode, Trip } from './types';
+import type { LegKind, Place, SnapshotMeta, Station, StationMode, Trip, TripLeg } from './types';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
@@ -29,6 +29,7 @@ export interface ApiClient {
     q: { mode: StationMode; min: number },
   ): Promise<{ station: Station; snapshot: SnapshotMeta }>;
   searchPlaces(q: { query: string; near: LatLng }): Promise<Place[]>;
+  directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>;
 }
 
 interface RequestOptions {
@@ -110,6 +111,17 @@ export function createApiClient({ baseUrl, getAppCheckToken }: ApiClientDeps): A
       );
       return data.places;
     },
+
+    async directions({ from, to, mode }) {
+      const data = await send((options) =>
+        http.GET('/v1/directions', {
+          ...options,
+          params: { query: { from: latLngParam(from), to: latLngParam(to), mode } },
+        }),
+      );
+      // openapi-fetch's Readable<T> widens the [lat, lng] polyline tuples to number[][].
+      return data.leg as TripLeg;
+    },
   };
 }
 
@@ -128,4 +140,5 @@ export const api: ApiClient = {
   nearbyStations: (q) => getClient().nearbyStations(q),
   station: (id, q) => getClient().station(id, q),
   searchPlaces: (q) => getClient().searchPlaces(q),
+  directions: (q) => getClient().directions(q),
 };

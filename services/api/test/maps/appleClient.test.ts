@@ -123,7 +123,7 @@ describe('AppleMapsProvider.search', () => {
     expect(request.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('maps results to places, joining address lines, and caps local matches at 8', async () => {
+  it('maps results to places, joining address lines, and caps local matches at 5', async () => {
     const results = [
       ...Array.from({ length: 8 }, () => ({
         name: 'Outside',
@@ -136,7 +136,7 @@ describe('AppleMapsProvider.search', () => {
     ];
     const { maps } = setup(jsonResponse({ results, displayMapRegion: {} }));
     const places = await maps.search('navy', LOOP);
-    expect(places).toHaveLength(8);
+    expect(places).toHaveLength(5);
     expect(places.slice(0, 3)).toEqual([
       {
         name: 'Navy Pier',

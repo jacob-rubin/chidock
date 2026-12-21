@@ -3,7 +3,7 @@ import { AppEnv } from '@/config/runtimeConfig';
 import * as appCheck from '@/services/app-check/appCheck';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import { api as defaultApi, createApiClient } from '@/services/api/client';
-import { StationMode, type SnapshotMeta, type Station } from '@/services/api/types';
+import { LegKind, StationMode, type SnapshotMeta, type Station } from '@/services/api/types';
 
 const BASE_URL = 'https://api.example.test';
 const FROM = { lat: 41.87812345, lng: -87.62981234 };
@@ -123,6 +123,32 @@ describe('requests', () => {
     const { url } = only(requests);
     expect(url.pathname).toBe('/v1/stations/abc%201');
     expect(Object.fromEntries(url.searchParams)).toEqual({ mode: 'pickup', min: '4' });
+  });
+
+  test('directions sends both ends and the mode and returns the leg', async () => {
+    const leg = {
+      kind: 'ride',
+      from: { lat: 41.878123, lng: -87.629812 },
+      to: { lat: 41.892111, lng: -87.612011 },
+      distanceMeters: 2400,
+      durationSeconds: 540,
+      polyline: [
+        [41.878123, -87.629812],
+        [41.892111, -87.612011],
+      ],
+      steps: [{ instruction: 'Head north on Wells St', distanceMeters: 2400, pathIndex: 0 }],
+    };
+    const { api, requests } = setup(() => json({ leg }));
+
+    await expect(api.directions({ from: FROM, to: TO, mode: LegKind.Ride })).resolves.toEqual(leg);
+
+    const { url } = only(requests);
+    expect(url.pathname).toBe('/v1/directions');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: '41.878123,-87.629812',
+      to: '41.892111,-87.612011',
+      mode: 'ride',
+    });
   });
 
   test('searchPlaces sends the query and bias point and returns the places', async () => {

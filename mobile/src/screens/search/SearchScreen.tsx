@@ -20,24 +20,40 @@ import { PlaceResults } from '@/components/search/PlaceResults';
 import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
 import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
 import { SearchField } from '@/components/search/SearchField';
+import { PlanScreen } from './PlanScreen';
 
 export function SearchScreen() {
+  const [destination, setDestination] = useState<JourneyEndpoint | null>(null);
+  return destination ? (
+    <PlanScreen initialDestination={destination} />
+  ) : (
+    <DestinationSearch onMissingPosition={setDestination} />
+  );
+}
+
+function DestinationSearch({
+  onMissingPosition,
+}: {
+  onMissingPosition: (place: JourneyEndpoint) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const position = useCurrentPosition();
   const commutes = useCommutes();
   const saved = useMemo(() => savedPlaces(commutes), [commutes]);
   const places = usePlaceSearch(text, position ?? LOOP);
-  const setRequest = useJourney((state) => state.setRequest);
   const matches = matchSavedPlaces(saved, text);
 
   const choose = (destination: JourneyEndpoint) => {
-    // Search opens only with location granted; the first fix arrives almost at once.
     if (!position) {
+      onMissingPosition(destination);
       return;
     }
-    setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });
-    router.navigate('/results');
+    useJourney
+      .getState()
+      .setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });
+    // Search is a modal over the map. navigate() changes the map underneath and leaves this sheet up.
+    router.dismissTo('/results');
   };
 
   return (

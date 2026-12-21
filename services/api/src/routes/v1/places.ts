@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 import { ApiError, ErrorCode } from '../../errors.js';
 import { translateMapsErrors } from '../../maps/errors.js';
-import { inChicagoArea } from '../../maps/placeSearch.js';
-import { MAX_PLACES, type MapsProvider } from '../../maps/types.js';
+import { inChicagoArea, MAX_PLACES } from '../../maps/placeSearch.js';
+import type { MapsProvider } from '../../maps/types.js';
 import { NearParamSchema, PlaceSchema, errorResponses } from '../../schemas.js';
 
 export interface PlaceRoutesOptions {

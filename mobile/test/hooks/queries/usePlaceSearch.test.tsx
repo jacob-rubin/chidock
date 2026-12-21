@@ -74,3 +74,46 @@ test('searches once, 300 ms after typing stops', async () => {
     jest.useRealTimers();
   }
 });
+
+test('preserves the complete ranked response until the query clears', async () => {
+  const places = Array.from({ length: 6 }, (_, i) => ({
+    name: `Park ${i}`,
+    address: null,
+    ...LOOP,
+  }));
+  searchPlaces.mockResolvedValue(places);
+  const { result, rerender } = await renderHook(
+    ({ query }: { query: string }) => usePlaceSearch(query, LOOP),
+    {
+      wrapper,
+      initialProps: { query: 'Park' },
+    },
+  );
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toEqual(places);
+
+  await rerender({ query: '' });
+  expect(result.current.isEnabled).toBe(false);
+});
+
+test('disables stale results immediately while typing a new query', async () => {
+  const { result, rerender } = await renderHook(
+    ({ query }: { query: string }) => usePlaceSearch(query, LOOP),
+    {
+      wrapper,
+      initialProps: { query: 'Park' },
+    },
+  );
+  await rerender({ query: 'Station' });
+  expect(result.current.isEnabled).toBe(false);
+});
+
+test('passes the rounded search bias to the API even outside Chicago', async () => {
+  await renderHook(() => usePlaceSearch('Park', { lat: 55.68, lng: 12.57 }), { wrapper });
+  await waitFor(() =>
+    expect(searchPlaces).toHaveBeenCalledWith({
+      query: 'Park',
+      near: { lat: 55.68, lng: 12.57 },
+    }),
+  );
+});

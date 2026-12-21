@@ -1,7 +1,6 @@
 import type { z } from 'zod';
 
-import { MapsFailureReason, MapsUpstreamError } from '../types.js';
-import { parseIssuePaths, readAppleError } from './diagnostics.js';
+import { MapsUpstreamError } from '../types.js';
 
 export const APPLE_MAPS_BASE_URL = 'https://maps-api.apple.com';
 export const DEFAULT_TIMEOUT_MS = 5000;
@@ -42,29 +41,12 @@ export async function appleGet({
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new MapsUpstreamError(`Apple Maps ${label} request failed`, MapsFailureReason.Network);
+    throw new MapsUpstreamError(`Apple Maps ${label} request failed`);
   }
 }
 
 export function statusError(label: string, status: number): MapsUpstreamError {
-  return new MapsUpstreamError(
-    `Apple Maps ${label} request failed (status ${status})`,
-    MapsFailureReason.Status,
-    status,
-  );
-}
-
-export async function statusErrorFromResponse(
-  label: string,
-  response: Response,
-  secrets: readonly string[] = [],
-): Promise<MapsUpstreamError> {
-  return new MapsUpstreamError(
-    `Apple Maps ${label} request failed (status ${response.status})`,
-    MapsFailureReason.Status,
-    response.status,
-    await readAppleError(response, secrets),
-  );
+  return new MapsUpstreamError(`Apple Maps ${label} request failed (status ${status})`);
 }
 
 export async function parseBody<T extends z.ZodType>(
@@ -72,28 +54,8 @@ export async function parseBody<T extends z.ZodType>(
   schema: T,
   label: string,
 ): Promise<z.output<T>> {
-  return (await parseBodyWithRaw(response, schema, label)).data;
-}
-
-export async function parseBodyWithRaw<T extends z.ZodType>(
-  response: Response,
-  schema: T,
-  label: string,
-): Promise<{ data: z.output<T>; raw: unknown }> {
-  const raw: unknown = await response.json().catch(() => undefined);
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    throw new MapsUpstreamError(
-      `Apple Maps ${label} response was malformed`,
-      MapsFailureReason.Malformed,
-      response.status,
-      {
-        contentType: response.headers.get('content-type') ?? undefined,
-        responseKeys:
-          raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.keys(raw).sort() : [],
-        parseIssuePaths: parseIssuePaths(parsed.error.issues),
-      },
-    );
-  }
-  return { data: parsed.data, raw };
+  const body: unknown = await response.json().catch(() => undefined);
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new MapsUpstreamError(`Apple Maps ${label} response was malformed`);
+  return parsed.data;
 }

@@ -57,6 +57,14 @@ describe('FakeMapsProvider.search', () => {
     expect(distances).toEqual([...distances].sort((a, b) => a - b));
   });
 
+  it('excludes matches outside the Chicago area', async () => {
+    const maps = new FakeMapsProvider(captureLogger().log, [
+      { name: 'Park', address: null, lat: 41.88, lng: -88.5 },
+      { name: 'Park', address: null, lat: 42.5, lng: -87.63 },
+    ]);
+    expect(await maps.search('Park', LOOP)).toEqual([]);
+  });
+
   it('returns nothing when no name matches', async () => {
     expect(await fake().maps.search('zzz', LOOP)).toEqual([]);
   });

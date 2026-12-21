@@ -201,6 +201,14 @@ describe('GET /v1/places/search', () => {
     );
   });
 
+  it('uses the Loop for an out-of-area search bias before caching', async () => {
+    const { maps, search } = spyMaps();
+    await build({ maps: withSearchCache(maps, { max: 10, ttlMs: 60_000 }) });
+    await get('/v1/places/search?q=navy&near=55.68,12.57');
+    await get('/v1/places/search?q=navy');
+    expect(search).toHaveBeenCalledExactlyOnceWith('navy', LOOP);
+  });
+
   it('defaults near to the Loop', async () => {
     const { maps, search } = spyMaps();
     await build({ maps });

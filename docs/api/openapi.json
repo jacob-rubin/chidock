@@ -1119,7 +1119,7 @@
     "/v1/places/search": {
       "get": {
         "summary": "Search for a destination",
-        "description": "Up to 8 places matching q, nearest to near first.",
+        "description": "Up to 8 Chicago-area places matching q.",
         "parameters": [
           {
             "schema": {
@@ -1141,7 +1141,7 @@
             "in": "query",
             "name": "near",
             "required": false,
-            "description": "Bias results toward this \"lat,lng\"; defaults to the Loop"
+            "description": "Bias results toward this \"lat,lng\". Missing or out-of-area points default to the Loop."
           }
         ],
         "security": [

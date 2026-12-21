@@ -1,15 +1,27 @@
-resource "google_project_iam_member" "api_cloudsql_client" {
+locals {
+  database_members = {
+    api     = "serviceAccount:${local.accounts["api"]}"
+    refresh = "serviceAccount:${local.accounts["refresh"]}"
+    owner   = "user:${local.owner_email}"
+  }
+}
+
+resource "google_project_iam_member" "cloudsql_client" {
+  for_each = local.database_members
+
   project = var.project_id
   role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${local.accounts["api"]}"
+  member  = each.value
 
   depends_on = [module.apis]
 }
 
-resource "google_project_iam_member" "api_cloudsql_instance_user" {
+resource "google_project_iam_member" "cloudsql_instance_user" {
+  for_each = local.database_members
+
   project = var.project_id
   role    = "roles/cloudsql.instanceUser"
-  member  = "serviceAccount:${local.accounts["api"]}"
+  member  = each.value
 
   depends_on = [module.apis]
 }
@@ -22,22 +34,6 @@ resource "google_project_iam_member" "deployer_run_developer" {
   depends_on = [module.apis]
 }
 
-resource "google_project_iam_member" "refresh_cloudsql_client" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${local.accounts["refresh"]}"
-
-  depends_on = [module.apis]
-}
-
-resource "google_project_iam_member" "refresh_cloudsql_instance_user" {
-  project = var.project_id
-  role    = "roles/cloudsql.instanceUser"
-  member  = "serviceAccount:${local.accounts["refresh"]}"
-
-  depends_on = [module.apis]
-}
-
 resource "google_project_iam_member" "appcheck_signer_admin" {
   project = var.project_id
   role    = "roles/firebaseappcheck.admin"
@@ -46,58 +42,26 @@ resource "google_project_iam_member" "appcheck_signer_admin" {
   depends_on = [module.apis]
 }
 
-resource "google_project_iam_member" "owner_cloudsql_client" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "user:${local.owner_email}"
+resource "google_service_account_iam_member" "deployer_acts_as" {
+  for_each = toset(["api", "refresh"])
 
-  depends_on = [module.apis]
-}
-
-resource "google_project_iam_member" "owner_cloudsql_instance_user" {
-  project = var.project_id
-  role    = "roles/cloudsql.instanceUser"
-  member  = "user:${local.owner_email}"
-
-  depends_on = [module.apis]
-}
-
-resource "google_service_account_iam_member" "deployer_acts_as_api" {
-  service_account_id = module.service_accounts.names["api"]
+  service_account_id = module.service_accounts.names[each.key]
   role               = "roles/iam.serviceAccountUser"
   member             = local.deployer_member
 
   depends_on = [module.apis]
 }
 
-resource "google_service_account_iam_member" "deployer_acts_as_refresh" {
-  service_account_id = module.service_accounts.names["refresh"]
-  role               = "roles/iam.serviceAccountUser"
-  member             = local.deployer_member
+resource "google_service_account_iam_member" "signer_token_creator" {
+  for_each = {
+    deployer = local.deployer_member
+    signer   = "serviceAccount:${local.accounts["appcheck_smoke"]}"
+    owner    = "user:${var.appcheck_smoke_owner_email}"
+  }
 
-  depends_on = [module.apis]
-}
-
-resource "google_service_account_iam_member" "deployer_creates_signer_tokens" {
   service_account_id = module.service_accounts.names["appcheck_smoke"]
   role               = "roles/iam.serviceAccountTokenCreator"
-  member             = local.deployer_member
-
-  depends_on = [module.apis]
-}
-
-resource "google_service_account_iam_member" "signer_creates_own_tokens" {
-  service_account_id = module.service_accounts.names["appcheck_smoke"]
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "serviceAccount:${local.accounts["appcheck_smoke"]}"
-
-  depends_on = [module.apis]
-}
-
-resource "google_service_account_iam_member" "owner_creates_signer_tokens" {
-  service_account_id = module.service_accounts.names["appcheck_smoke"]
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "user:${var.appcheck_smoke_owner_email}"
+  member             = each.value
 
   depends_on = [module.apis]
 }

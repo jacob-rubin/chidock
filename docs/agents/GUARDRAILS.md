@@ -10,6 +10,8 @@ Never log coordinates, search queries, destinations, or full request URLs, in co
 
 Never run commands that need Google Cloud, GitHub, Apple, or billing credentials to create, change, or delete anything: `terraform apply`, `terraform init` against the GCS backend, `gcloud` commands that create, update, delete, or set IAM, secret changes, pushing release tags, or `gh` commands that change GitHub state other than opening your own pull request. Write such commands into a clearly marked **Human steps** block in the ExecPlan (and in `terraform/README.md` where relevant) for a person to run.
 
+**Exception for dev CLI deployments:** Coding agents may run `pnpm deploy:dev <api|refresh|all>` freely while iterating on or debugging dev backend changes. That script impersonates `cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com`, which is isolated to `chidock-dev-ef32` and has no access to `chidock-ops-ef32`, `:verified` tags, or `chidock-prod-ef32`. Prod deployments, `terraform apply`, IAM/secret changes, and all other mutating `gcloud` or `gh` commands remain forbidden.
+
 Read-only inspection is allowed: `gcloud` `describe`, `list`, and `get-iam-policy` commands, and `gh` `view`/`list` commands. Use them to verify applied infrastructure. Never read secret values (for example `gcloud secrets versions access`).
 
 ## Terraform toggles

@@ -25,25 +25,44 @@ Apply order is **bootstrap → ops → dev and prod → GitHub**. `terraform/scr
 
 ### Layout
 
-Each root is a short composition of small modules, one per Google Cloud resource type. Every module has its own mocked tests under `tests/`.
+Dev and prod share the runtime in `modules/environment`. Compare their `main.tf` files to see the project settings, scaling limits, database protection, refresh interval, and alert windows. Only dev has CLI deployment resources.
 
 ```text
 terraform/
-  bootstrap/               root: projects, billing links, base APIs, state bucket
-  ops/                     root: Artifact Registry and the GitHub Actions deployers
-  dev/  prod/              roots: one call to modules/environment each, including deployer grants
-  github/                  root: deployment environments, branch rules, and Actions variables
-  tests/                   root-wiring and state-move checks, shared fixtures
-  scripts/                 apply.sh, verify-env.sh, and their tests
+  bootstrap/             projects, base APIs, billing links, state bucket
+  ops/                   registry, GitHub federation and deployer permissions
+  dev/  prod/            environment settings and shared runtime
+  dev/cli-deploy.tf      CLI APIs, deployer, build bucket, registry and grants
+  github/                deployment environments, branch rules and variables
   modules/
-    environment/           composes the per-type modules below for one environment
-    apis/  service-accounts/  iam/
-    secrets/  cloud-sql/  firebase/  cloud-run/  scheduler/  monitoring/  budget/
-    artifact-registry/  workload-identity/
+    environment/         runtime APIs, accounts and service configuration
+      iam.tf             runtime, database and deployment grants
+      scheduler.tf       authenticated refresh schedule
+      budget.tf          monthly budget using the ops provider
+    apis/  service-accounts/  artifact-registry/
+    bigquery/  cloud-run/  cloud-sql/  firebase/
+    monitoring/  secrets/  workload-identity/
+  tests/                 root wiring, historical state checks and fixtures
+  scripts/               apply and verification scripts and their tests
 ```
 
-A module owns the IAM on resources it creates, such as a secret's accessors or a bucket's members. Grants on projects, service accounts, and repositories created elsewhere go through `modules/iam`. Grants name each member directly. Destroying and recreating a resource is acceptable; configuration does not keep old addresses.
+Keep a module when multiple callers use it or it groups resources that benefit from their own tests. Declare simple resources and IAM grants with their caller. See [Terraform conventions](../docs/agents/TERRAFORM.md).
 
+### Human steps for existing deployments after the layout change
+
+**Review each live plan before applying.** The routine apply wrapper auto-approves changes. Use interactive Terraform for this rollout. The following counts compare the old and new configurations using mocked providers. Each address refers to an existing resource under a new Terraform name.
+
+| Root | Addresses that change | What to check |
+| --- | --- | --- |
+| Ops | 4 | Two federation grants and the dev writer and prod reader move from `module.deployer_iam` to direct grants. |
+| Dev and prod | 13 each | The scheduler and budget move into `module.environment`. Six Cloud SQL grants, two deployer impersonation grants and three signer grants now use keyed resources. |
+| Dev CLI | 10 more if already applied | Three APIs and the deployer move out of the shared module. Three project roles and three impersonation grants now use keyed resources. |
+| Bootstrap and GitHub | 0 | Keep existing projects, state storage, GitHub variable keys and values. |
+
+1. Pause deployments during the change. From the repo root, run `terraform -chdir=terraform/ops init` and `terraform -chdir=terraform/ops plan`. Review ops first, then repeat for dev and finally prod. If the dev CLI was never applied, expect new CLI resources there.
+2. Match each old address to its replacement by project, name and permissions. Terraform can schedule deletion and creation of the same named job, account or grant in either order. Resolve conflicting operations before applying. Stop on unexpected changes to databases, history, secrets, Cloud Run services or backend storage.
+3. Run an interactive `terraform -chdir=terraform/ops apply` for the reviewed root, substituting `dev` or `prod` as appropriate. Recheck the proposed changes at the prompt. Recreating grants can interrupt database access or deployments. Recreating the job or budget can delay refreshes or alerts.
+4. Run a fresh plan after each apply and verify the grants still exist. Check the budget recipients and thresholds. After one refresh interval plus two minutes, run `terraform/scripts/verify-env.sh dev` before moving to prod. Repeat with `prod` after its rollout.
 
 ## Prerequisites
 
@@ -53,16 +72,7 @@ A module owns the IAM on resources it creates, such as a secret's accessors or a
 - A Google account that can create projects and link them to a billing account, and its billing account ID (`gcloud billing accounts list`).
 - Admin access to `jacob-rubin/chidock` to create GitHub environments and Actions variables.
 
-Credential-free checks, safe to run anywhere:
-
-```sh
-terraform fmt -check -recursive terraform
-for d in terraform/bootstrap terraform/ops; do
-  terraform -chdir=$d init -backend=false -input=false && terraform -chdir=$d validate && terraform -chdir=$d test
-done
-```
-
-`terraform test` uses mocked Google providers and fake upstream state, so it creates nothing.
+For local checks without cloud credentials, follow [Credential-free validation](#credential-free-validation).
 
 ## Bootstrap
 
@@ -243,20 +253,34 @@ From another terminal:
 
 ### Credential-free validation
 
-From the repository root, with Terraform and Python 3 installed:
+Run from the repository root with Terraform, Python 3 and rsync. Use a clean copy because a previous `init` can leave a live backend in `.terraform` even when the next command uses `-backend=false`.
 
 ```sh
-terraform fmt -check -recursive terraform
-sh scripts/ci/terraform-check.sh   # init -backend=false and validate every root
-for ROOT in $(find terraform -name '*.tftest.hcl' -not -path '*/.terraform/*' | xargs -n1 dirname | xargs -n1 dirname | sort -u); do
-  terraform -chdir="$ROOT" init -backend=false -input=false >/dev/null && terraform -chdir="$ROOT" test
-done
-python3 terraform/tests/test_roots.py
+(
+  set -eu
+  unset TF_DATA_DIR
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  mkdir -p "$scratch/scripts/ci"
+  cp scripts/ci/terraform-check.sh "$scratch/scripts/ci/"
+  rsync -a --exclude='.terraform' --exclude='*.tfvars*' --exclude='*.tfstate*' \
+    --exclude='*override.tf*' terraform "$scratch/"
+  cd "$scratch"
+  sh scripts/ci/terraform-check.sh
+  for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terraform/github terraform/modules/*; do
+    [ -f "$root/main.tf" ] || continue
+    terraform -chdir="$root" init -backend=false -input=false >/dev/null
+    terraform -chdir="$root" test
+  done
+  python3 terraform/tests/test_roots.py
+)
 python3 terraform/tests/test_state_moves.py
 bash terraform/scripts/test-apply.sh
+bash terraform/scripts/test-verify-env.sh
+bash scripts/ci/test-deploy-dev.sh
 ```
 
-Module and root tests use mocked Google providers. Each per-type module tests its own resources; `modules/environment` and the roots test their wiring through module outputs. The root Python checks verify backend bucket and prefix declarations and provider quota-project settings, then run both environment roots’ mocked scenarios and inspect the full nested state. The state-move check applies an earlier configuration and plans the current one against the same mocked state. It checks for unexpected address moves and changes outside the delivery and database cutovers. Upstream state is replaced with fixtures, so these checks use no cloud credentials and create no resources. The wrapper’s CI test uses a temporary fixture repository and a fake Terraform executable to check routing, automatic approval arguments, and failure handling.
+The Terraform tests use mocked providers. The root checks inspect nested resources, backend prefixes, and provider quota projects. Run the historical state checks from the original checkout so they can read the baseline commits. The shell tests use stub commands.
 
 ### Recovery and teardown
 
@@ -278,6 +302,34 @@ Smoke and dev e2e use the existing snapshot and require station data no more tha
 `terraform/github` owns the `development` and `production` environments and allows only `main` in both. It sets the repository variables `GCP_REGION` and `AR_REPO` and, in each environment, `GCP_PROJECT_ID`, `FIREBASE_IOS_APP_ID`, `APPCHECK_SIGNER_SA`, `WIF_PROVIDER`, and `DEPLOYER_SA`. These are public configuration values written as locals in `terraform/github/main.tf`, with no tfvars file or remote state. If one of the matching ops, dev, or prod outputs changes, update the local and apply this root. A private repository needs a GitHub plan that supports environment branch policies.
 
 Each environment also registers the iOS app in Firebase with `apple_team_id` and enables Firebase App Check via Apple App Attest (`token_ttl = "3600s"`).
+
+### Dev CLI deployments
+
+For fast backend iteration against dev without pushing a PR to `main`, `terraform/dev/cli-deploy.tf` declares the CLI deployment resources inside `chidock-dev-ef32`:
+
+- `module.cli_apis` enables `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com`, and `storage.googleapis.com`.
+- `module.cli_service_accounts` creates `cli_deploy` (`cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com`, no exported keys; impersonated via `gcloud`).
+- Artifact Registry repository `dev-cli` (`us-central1-docker.pkg.dev/chidock-dev-ef32/dev-cli`) with `roles/artifactregistry.writer` for `cli-deploy-dev` and `roles/artifactregistry.reader` for dev's Cloud Run service agent.
+- Cloud Build staging and logs bucket `chidock-dev-cli-build-ef32` (`US-CENTRAL1`, uniform bucket-level access, public access prevention enforced, 7-day deletion lifecycle rule).
+- Least-privilege dev IAM: `roles/run.developer`, `roles/cloudbuild.builds.editor`, and `roles/logging.logWriter` on `chidock-dev-ef32`; `roles/iam.serviceAccountTokenCreator` for the configured owner; and `roles/iam.serviceAccountUser` for `cli-deploy-dev` on itself, `chidock-api`, and `chidock-refresh`.
+
+The CLI deployer has no access to `chidock-ops-ef32` or `chidock-prod-ef32`, so it cannot change the verified images. Production continues promoting only CI-verified images from `chidock-ops-ef32/chidock`.
+
+For a first CLI deployment, complete the [layout review](#human-steps-for-existing-deployments-after-the-layout-change) first. Once the dev plan has been reviewed, a person can use the wrapper for routine updates.
+
+```sh
+terraform/scripts/apply.sh dev
+```
+
+After that, deploy from a local branch or dirty tree (never prints full service URLs or tokens):
+
+```sh
+pnpm deploy:dev api      # buildpacks on Cloud Build, deploy chidock-api, --to-latest, run API smoke
+pnpm deploy:dev refresh  # buildpacks on Cloud Build, deploy chidock-refresh, --to-latest
+pnpm deploy:dev all      # deploy both and run API smoke
+```
+
+Pass `--skip-smoke` to skip the API smoke check or `--skip-checks` to skip local `pnpm` typechecks. Source uploads respect `.gcloudignore`, which excludes secrets, `.env*`, `*.tfvars`, `*.p8`, `node_modules/`, and unrelated directories. Because images are deployed with `--image=...` and Terraform ignores Cloud Run image changes, CLI deployments leave zero Terraform drift.
 
 ### Human steps for adopting the GitHub settings
 

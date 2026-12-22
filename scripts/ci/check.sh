@@ -4,13 +4,20 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-pnpm install --frozen-lockfile
+if [[ ${1:-} != --local ]]; then
+  pnpm install --frozen-lockfile
+fi
+node --test scripts/ci/tools.test.mjs
 node --test scripts/ci/workflow.test.mjs
 pnpm docs:check
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm test:integration
+if [[ ${1:-} == --local ]]; then
+  pnpm db:test
+else
+  pnpm test:integration
+fi
 bash scripts/ci/test-deployed-e2e.sh
 bash scripts/ci/test-deploy-dev.sh
 bash scripts/ci/test-deploy-triggers.sh

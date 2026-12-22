@@ -8,6 +8,10 @@
   },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "check": "node scripts/check.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "db:test": "bash scripts/db-test.sh",
+    "plan:new": "node scripts/plan-new.mjs",
     "build": "pnpm -r run build",
     "lint": "eslint . && prettier --check \"**/*.{ts,tsx,js,mjs,json,yaml,yml}\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yaml,yml}\"",

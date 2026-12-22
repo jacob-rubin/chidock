@@ -382,6 +382,7 @@ Review the plan. It should replace the production `v*` rule with the `main` bran
 Do this once, just before merging EP-19. The apply changes only the prod provider's condition. From then on the old manual prod workflow cannot sign in.
 
 ```sh
+terraform -chdir=terraform/ops init
 terraform -chdir=terraform/ops plan    # expect one in-place change: the gh-deploy-prod provider's attribute_condition
 terraform/scripts/apply.sh ops
 ```

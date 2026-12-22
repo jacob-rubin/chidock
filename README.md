@@ -4,7 +4,7 @@
 
 # ChiDock
 
-**A Divvy companion app for navigating from place to place across Chicago by bike.**
+**A Divvy companion app for navigating from place to place across Chicago.**
 
 [![CI](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml/badge.svg)](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml)
 [![Codemagic build status](https://api.codemagic.io/apps/6b234c618d16f12771e1ca5c/ios-testflight/status_badge.svg)](https://codemagic.io/app/6b234c618d16f12771e1ca5c/ios-testflight/latest_build)

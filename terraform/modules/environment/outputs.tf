@@ -30,7 +30,7 @@ output "appcheck_smoke_service_account" {
 
 output "scheduler_job_name" {
   description = "Cloud Scheduler job name."
-  value       = module.scheduler.job_name
+  value       = google_cloud_scheduler_job.refresh.name
 }
 
 output "apple_maps_secret_id" {
@@ -66,4 +66,12 @@ output "database_name" {
 output "database_users" {
   description = "IAM database users for API and refresh."
   value       = module.cloud_sql.iam_user_names
+}
+
+output "runtime_account_names" {
+  description = "Service account resource names for deployer impersonation."
+  value = {
+    api     = module.service_accounts.names["api"]
+    refresh = module.service_accounts.names["refresh"]
+  }
 }

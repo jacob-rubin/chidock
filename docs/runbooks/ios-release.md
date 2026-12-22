@@ -6,8 +6,8 @@ ChiDock builds and uploads iOS TestFlight releases through **Codemagic** ([codem
 
 | Pipeline | Platform | Trigger on `main` | What it deploys |
 | --- | --- | --- | --- |
-| `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
-| `promote-prod.yml` | GitHub Actions | Manual `workflow_dispatch` | Promotes verified backend images to Cloud Run prod |
+| `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, `.github/workflows/promote-prod.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
+| `promote-prod.yml` | GitHub Actions | Called by `deploy-dev.yml` after dev passes | The same backend images to Cloud Run prod |
 | `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md` and `mobile/test/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
 
 ## Prerequisites

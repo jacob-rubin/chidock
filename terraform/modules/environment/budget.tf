@@ -1,6 +1,8 @@
-resource "google_billing_budget" "this" {
+resource "google_billing_budget" "monthly" {
+  provider = google.ops
+
   billing_account = var.billing_account_id
-  display_name    = var.display_name
+  display_name    = "chidock-${var.env}"
 
   budget_filter {
     projects        = ["projects/${var.project_number}"]
@@ -10,7 +12,7 @@ resource "google_billing_budget" "this" {
   amount {
     specified_amount {
       currency_code = "USD"
-      units         = tostring(var.amount_usd)
+      units         = tostring(var.budget_amount_usd)
     }
   }
 
@@ -22,7 +24,7 @@ resource "google_billing_budget" "this" {
   }
 
   all_updates_rule {
-    monitoring_notification_channels = [var.notification_channel]
+    monitoring_notification_channels = [module.monitoring.notification_channel]
     disable_default_iam_recipients   = false
   }
 }

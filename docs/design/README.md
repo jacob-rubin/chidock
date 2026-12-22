@@ -65,7 +65,7 @@ Values are taken from the board's markup. FE-00 puts them in `mobile/lib/theme/c
 
 The board's color picker also offers `#0E8C96`, `#6B5BE6`, and `#48484A` as alternative accents. They are not used.
 
-**Glass surface.** Floating bars, pills, sheets, and banners use native Liquid Glass (TD-35), so their appearance comes from iOS and not from the screenshots. Warning banners tint the glass with `warningSurface`. Cards inside a panel use `fillCard`. Buttons, text fields, pickers, and steppers are SwiftUI controls and keep their system sizes.
+**Glass surface.** Floating bars, pills, sheets, and banners use native Liquid Glass (TD-36), so their appearance comes from iOS and not from the screenshots. Warning banners tint the glass with `warningSurface`. Cards inside a panel use `fillCard`. Buttons, text fields, pickers, and steppers are SwiftUI controls and keep their system sizes.
 
 ## Type
 

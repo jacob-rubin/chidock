@@ -1,8 +1,8 @@
 """Prove that applying the current configuration over applied state changes only what it should.
 
 Each scenario applies an earlier configuration with mocked providers, then plans the current
-configuration against the same state. Nothing is moved in place. Removing Cloud Build and Cloud
-Deploy and switching station storage may retire only the expected resources.
+configuration against the same state. Nothing is moved in place. Delivery, storage, and module layout
+changes may retire only the expected resources.
 """
 
 import json
@@ -78,19 +78,19 @@ REPLACED_ENVIRONMENT_IAM_DEV = REPLACED_ENVIRONMENT_IAM | {
     'module.environment.module.iam.google_project_iam_member.this["deployer_e2e_read"]',
 }
 CREATED_ENVIRONMENT_IAM = {
-    "module.environment.google_project_iam_member.api_cloudsql_client",
-    "module.environment.google_project_iam_member.api_cloudsql_instance_user",
-    "module.environment.google_project_iam_member.refresh_cloudsql_client",
-    "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
+    'module.environment.google_project_iam_member.cloudsql_client["api"]',
+    'module.environment.google_project_iam_member.cloudsql_instance_user["api"]',
+    'module.environment.google_project_iam_member.cloudsql_client["refresh"]',
+    'module.environment.google_project_iam_member.cloudsql_instance_user["refresh"]',
     "module.environment.google_project_iam_member.deployer_run_developer",
     "module.environment.google_project_iam_member.appcheck_signer_admin",
-    "module.environment.google_project_iam_member.owner_cloudsql_client",
-    "module.environment.google_project_iam_member.owner_cloudsql_instance_user",
-    "module.environment.google_service_account_iam_member.deployer_acts_as_api",
-    "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
-    "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
-    "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
-    "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
+    'module.environment.google_project_iam_member.cloudsql_client["owner"]',
+    'module.environment.google_project_iam_member.cloudsql_instance_user["owner"]',
+    'module.environment.google_service_account_iam_member.deployer_acts_as["api"]',
+    'module.environment.google_service_account_iam_member.deployer_acts_as["refresh"]',
+    'module.environment.google_service_account_iam_member.signer_token_creator["deployer"]',
+    'module.environment.google_service_account_iam_member.signer_token_creator["signer"]',
+    'module.environment.google_service_account_iam_member.signer_token_creator["owner"]',
     "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
 }
 CREATED_DATABASE = {
@@ -100,6 +100,25 @@ CREATED_DATABASE = {
     'module.environment.module.cloud_sql.google_sql_user.iam["api"]',
     'module.environment.module.cloud_sql.google_sql_user.iam["refresh"]',
     "module.environment.module.cloud_sql.google_sql_user.owner",
+}
+CREATED_DEV_CLI_DEPLOY = {
+    'module.cli_apis.google_project_service.this["cloudbuild.googleapis.com"]',
+    'module.cli_apis.google_project_service.this["artifactregistry.googleapis.com"]',
+    'module.cli_apis.google_project_service.this["storage.googleapis.com"]',
+    'module.cli_service_accounts.google_service_account.this["cli_deploy"]',
+    "module.artifact_registry.google_artifact_registry_repository.this",
+    "google_storage_bucket.cli_build",
+    "google_storage_bucket_iam_member.cli_build_object_admin",
+    "google_storage_bucket_iam_member.cli_build_bucket_reader",
+    'google_project_iam_member.cli_deploy["roles/run.developer"]',
+    'google_project_iam_member.cli_deploy["roles/cloudbuild.builds.editor"]',
+    'google_project_iam_member.cli_deploy["roles/logging.logWriter"]',
+    "google_service_account_iam_member.owner_impersonates_cli_deploy",
+    'google_service_account_iam_member.cli_deploy_acts_as["self"]',
+    'google_service_account_iam_member.cli_deploy_acts_as["api"]',
+    'google_service_account_iam_member.cli_deploy_acts_as["refresh"]',
+    "google_artifact_registry_repository_iam_member.cli_deploy_registry_writer",
+    "google_artifact_registry_repository_iam_member.dev_cloud_run_cli_registry_reader",
 }
 
 
@@ -283,7 +302,7 @@ class TerraformStyleTest(unittest.TestCase):
 
 
 class DeliveryRemovalTest(unittest.TestCase):
-    """Applying Milestone 2 over the Cloud Build and Cloud Deploy state touches only the retired resources."""
+    """Check the exact cutover from Cloud Build and Cloud Deploy to the current layout."""
 
     @classmethod
     def setUpClass(cls):
@@ -300,12 +319,7 @@ class DeliveryRemovalTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.work.cleanup()
 
-    def assert_only(self, changes, destroyed):
-        actions = changes_by_action(changes)
-        self.assertEqual(actions.pop(("delete",), set()), destroyed)
-        self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
-
-    def test_ops_destroys_only_delivery(self):
+    def test_ops_retires_delivery_and_inlines_deployer_grants(self):
         token = self.root / "old/terraform/tests/fixtures/github-token.txt"
         baseline, changes = run_harness(self.root / "ops", f"""
             mock_provider "google" {{{MOCK_ACCOUNT}}}
@@ -346,7 +360,20 @@ class DeliveryRemovalTest(unittest.TestCase):
         for address in ("module.cloud_deploy_pipeline.google_clouddeploy_delivery_pipeline.this",
                         "module.source_bucket.google_storage_bucket.this", "module.artifact_bucket.google_storage_bucket.this"):
             self.assertIn(address, destroyed)
-        self.assert_only(changes, destroyed)
+        actions = changes_by_action(changes)
+        self.assertEqual(actions.pop(("delete",), set()), destroyed | {
+            'module.deployer_iam.google_service_account_iam_member.this["dev_workload_identity"]',
+            'module.deployer_iam.google_service_account_iam_member.this["prod_workload_identity"]',
+            'module.deployer_iam.google_artifact_registry_repository_iam_member.this["dev_registry"]',
+            'module.deployer_iam.google_artifact_registry_repository_iam_member.this["prod_registry"]',
+        })
+        self.assertEqual(actions.pop(("create",), set()), {
+            'google_service_account_iam_member.github["dev"]',
+            'google_service_account_iam_member.github["prod"]',
+            "google_artifact_registry_repository_iam_member.dev_writer",
+            "google_artifact_registry_repository_iam_member.prod_reader",
+        })
+        self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
 
     def test_environments_retire_delivery_and_switch_storage(self):
         for env in ("dev", "prod"):
@@ -405,7 +432,6 @@ class DeliveryRemovalTest(unittest.TestCase):
                 self.assertEqual(actions.pop(("update",), set()), {
                     "module.environment.module.cloud_run.google_cloud_run_v2_service.api",
                     "module.environment.module.firebase.google_firebase_apple_app.ios",
-                    "module.environment.module.scheduler.google_cloud_scheduler_job.refresh",
                     "module.environment.module.monitoring.google_logging_metric.snapshot_written",
                     "module.environment.module.monitoring.google_monitoring_alert_policy.refresh_failed",
                     "module.environment.module.monitoring.google_monitoring_alert_policy.station_stale",
@@ -415,12 +441,16 @@ class DeliveryRemovalTest(unittest.TestCase):
                 retired_storage = {address for address in baseline if address.startswith("module.environment.module.firestore.")}
                 self.assertEqual(len(retired_storage), 4)
                 self.assertEqual(deleted, environment_delivery_retired(env) | replaced | retired_storage | {
+                    "module.environment.module.scheduler.google_cloud_scheduler_job.refresh",
+                    "module.environment.module.budget.google_billing_budget.this",
                     "module.environment.module.cloud_deploy_target.google_clouddeploy_target.this",
                     'module.environment.module.apis.google_project_service.this["firestore.googleapis.com"]',
                     "module.environment.module.cloud_run.google_cloud_run_v2_job.refresh",
                     "module.environment.module.cloud_run.google_cloud_run_v2_job_iam_member.scheduler",
                 })
-                self.assertEqual(created, CREATED_ENVIRONMENT_IAM | CREATED_DATABASE | {
+                expected_created = CREATED_ENVIRONMENT_IAM | CREATED_DATABASE | {
+                    "module.environment.google_cloud_scheduler_job.refresh",
+                    "module.environment.google_billing_budget.monthly",
                     "module.environment.module.cloud_run.google_cloud_run_v2_service.refresh",
                     "module.environment.module.cloud_run.google_cloud_run_v2_service_iam_member.refresh_invoker",
                     'module.environment.module.apis.google_project_service.this["bigquery.googleapis.com"]',
@@ -428,7 +458,10 @@ class DeliveryRemovalTest(unittest.TestCase):
                     "module.environment.module.bigquery.google_bigquery_table.history",
                     "module.environment.module.bigquery.google_bigquery_dataset_iam_member.writer",
                     "module.environment.module.firebase.google_firebase_app_check_app_attest_config.ios",
-                })
+                }
+                if env == "dev":
+                    expected_created |= CREATED_DEV_CLI_DEPLOY
+                self.assertEqual(created, expected_created)
 
 
 if __name__ == "__main__":

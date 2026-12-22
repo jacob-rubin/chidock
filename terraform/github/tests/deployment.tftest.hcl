@@ -30,4 +30,12 @@ run "configures_both_deployment_environments" {
     ]))
     error_message = "Each environment sets every variable its deploy job reads."
   }
+
+  assert {
+    condition = alltrue([
+      for key, variable in github_actions_environment_variable.deploy :
+      key == "${variable.environment}/${variable.variable_name}" && length(variable.value) > 0
+    ])
+    error_message = "Every key must match the target environment and name and have a value."
+  }
 }

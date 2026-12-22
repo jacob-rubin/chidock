@@ -68,7 +68,7 @@ run "defaults_keep_production_timing" {
   variables { env = "prod" }
   assert {
     condition = (
-      module.scheduler.schedule == "*/1 * * * *" &&
+      google_cloud_scheduler_job.refresh.schedule == "*/1 * * * *" &&
       module.monitoring.windows == { refresh_failed = "300s", station_stale = "300s" } &&
       output.refresh_interval_minutes == 1 && output.snapshot_stale_after_seconds == 300
     )
@@ -84,8 +84,8 @@ run "dev_cadence_and_monitoring" {
   }
   assert {
     condition = (
-      module.scheduler.schedule == "*/5 * * * *" &&
-      module.scheduler.job_name == "station-refresh-every-minute" &&
+      google_cloud_scheduler_job.refresh.schedule == "*/5 * * * *" &&
+      google_cloud_scheduler_job.refresh.name == "station-refresh-every-minute" &&
       module.monitoring.windows == { refresh_failed = "1200s", station_stale = "900s" } &&
       output.refresh_interval_minutes == 5 && output.snapshot_stale_after_seconds == 900
     )
@@ -105,7 +105,7 @@ run "supports_ten_minute_interval" {
   }
   assert {
     condition = (
-      module.scheduler.schedule == "*/10 * * * *" &&
+      google_cloud_scheduler_job.refresh.schedule == "*/10 * * * *" &&
       module.monitoring.windows == { refresh_failed = "1860s", station_stale = "1200s" } &&
       output.refresh_interval_minutes == 10 && output.snapshot_stale_after_seconds == 1200
     )

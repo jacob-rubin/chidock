@@ -1,10 +1,9 @@
-import { useLocationStore } from '@/stores/locationStore';
+import { useCurrentPosition, useLocationStore } from '@/stores/locationStore';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
-
-import { useCurrentPosition } from '@/stores/locationStore';
+import { locationAt } from '@/test/helpers/location';
 
 function bindLocation({ children }: { children: ReactNode }) {
   return createElement(Fragment, null, createElement(LocationBinder), children);
@@ -17,21 +16,6 @@ const LOOP = { lat: 41.8781, lng: -87.6298 };
 
 function permissionResponse(status: string) {
   return { status } as Awaited<ReturnType<typeof Location.getForegroundPermissionsAsync>>;
-}
-
-function locationAt({ lat, lng }: { lat: number; lng: number }): Location.LocationObject {
-  return {
-    coords: {
-      latitude: lat,
-      longitude: lng,
-      altitude: null,
-      accuracy: 10,
-      altitudeAccuracy: null,
-      heading: null,
-      speed: null,
-    },
-    timestamp: 0,
-  };
 }
 
 beforeEach(() => {
@@ -94,4 +78,19 @@ test('a stopped watch ignores late location callbacks', async () => {
   const reader = await renderHook(() => useCurrentPosition());
   await act(async () => report(locationAt(LOOP)));
   expect(reader.result.current === null).toBe(true);
+});
+
+test('a cached watch reading must meet the same accuracy limit as the last known position', async () => {
+  getPermission.mockResolvedValue(permissionResponse('granted'));
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+  const { result } = await renderHook(() => useCurrentPosition(), { wrapper: bindLocation });
+  const report = watchPosition.mock.calls[0]![1];
+  const fix = locationAt(LOOP);
+  const coords = { ...fix.coords, accuracy: 500 };
+
+  await act(async () => report({ ...fix, coords, timestamp: Date.now() - 5_000 }));
+  expect(result.current === null).toBe(true);
+
+  await act(async () => report({ ...fix, coords, timestamp: Date.now() }));
+  expect(result.current).toEqual(LOOP);
 });

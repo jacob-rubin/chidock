@@ -6,27 +6,28 @@ import { LocationPermission } from '@/types/locationPermission';
 interface LocationState {
   status: LocationPermission | null;
   position: LatLng | null;
-  /** Epoch ms of the fix behind position; cached fixes can be minutes old. */
-  fixedAt: number | null;
+  /** When the rider was at position, in epoch milliseconds. */
+  locatedAt: number | null;
+  isCached: boolean;
   setPermission: (status: LocationPermission) => void;
   request: () => Promise<LocationPermission>;
+  /** Forgets the permission and position so the next foreground visit reads both again. */
+  clearSession: () => void;
 }
+
+const NO_LOCATION = { position: null, locatedAt: null, isCached: false };
 
 export const useLocationStore = create<LocationState>((set, get) => ({
   status: null,
-  position: null,
-  fixedAt: null,
+  ...NO_LOCATION,
   setPermission: (status) =>
-    set(
-      status === LocationPermission.Granted
-        ? { status }
-        : { status, position: null, fixedAt: null },
-    ),
+    set(status === LocationPermission.Granted ? { status } : { status, ...NO_LOCATION }),
   request: async () => {
     const status = await requestPermission();
     get().setPermission(status);
     return status;
   },
+  clearSession: () => set({ status: null, ...NO_LOCATION }),
 }));
 
 export const useLocationPermission = (): LocationPermission | null =>

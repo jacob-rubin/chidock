@@ -81,3 +81,20 @@ test('getAppCheckToken fails before initialization', async () => {
   await expect(appCheck.getAppCheckToken()).rejects.toThrow('App Check token');
   expect(mockGetToken).not.toHaveBeenCalled();
 });
+
+test('warmup and nearby share one token request and release it on settlement', async () => {
+  await appCheck.initAppCheck(PROD);
+  await Promise.all([appCheck.getAppCheckToken(), appCheck.getAppCheckToken()]);
+  expect(mockGetToken).toHaveBeenCalledTimes(1);
+  await appCheck.getAppCheckToken();
+  expect(mockGetToken).toHaveBeenCalledTimes(2);
+});
+
+test('a failed warmup does not prevent a later token request', async () => {
+  await appCheck.initAppCheck(PROD);
+  mockGetToken.mockRejectedValueOnce(new Error('offline'));
+
+  await expect(appCheck.getAppCheckToken()).rejects.toThrow('offline');
+  await expect(appCheck.getAppCheckToken()).resolves.toBe('app-check-token');
+  expect(mockGetToken).toHaveBeenCalledTimes(2);
+});

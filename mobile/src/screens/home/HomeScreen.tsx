@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
+import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
@@ -31,18 +31,18 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const permission = useLocationPermission();
   const position = useCurrentPosition();
+  const { nearbyCenter, camera, recenter } = useMapCamera();
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
-  const center = position ?? (permission !== null ? LOOP : null);
-  const nearby = useNearbyStations(center);
+  const nearby = useNearbyStations(nearbyCenter);
 
   const stations = nearby.data?.stations ?? NO_STATIONS;
   const snapshot = nearby.data?.snapshot ?? null;
   const failure = nearby.isError ? toApiFailure({ thrown: nearby.error }) : null;
-  const recenter = useHomeScene({
+  useHomeScene({
     stations,
-    position,
+    camera,
     minBikes,
     stale: snapshot?.stale ?? false,
     failed: failure !== null,

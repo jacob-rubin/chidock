@@ -1,13 +1,16 @@
+import type { LatLng } from '@chidock/shared/mobile';
 import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
+import { AppState, type AppStateStatus } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/services/api/client';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
-import { denyLocation, grantLocation } from '@/test/helpers/location';
+import { LOOP, NAVY_PIER } from '@/test/fixtures/trip';
+import { denyLocation, grantLocation, locationAt } from '@/test/helpers/location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
@@ -26,9 +29,6 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useIsFocused: jest.fn(() => true),
 }));
-
-const LOOP = { lat: 41.8781, lng: -87.6298 };
-const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
 const homeToWork: Commute = {
   id: 'c1',
@@ -58,6 +58,15 @@ const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, 
 const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
 let nearbyStations: jest.SpiedFunction<typeof api.nearbyStations>;
 let client: QueryClient;
+
+async function reportPosition(at: LatLng, timestamp = Date.now()) {
+  const report = jest.mocked(Location.watchPositionAsync).mock.calls.at(-1)![1];
+  await act(async () => report(locationAt(at, timestamp)));
+}
+
+function expectCenteredOn(at: LatLng) {
+  expect(useMapScene.getState().camera).toMatchObject({ kind: CameraKind.Center, at });
+}
 
 async function renderHome() {
   return render(
@@ -201,33 +210,104 @@ describe('map scene and summary', () => {
     expect(useMapScene.getState()).toMatchObject(EMPTY_SCENE);
   });
 
-  test('a later position fix keeps the markers and the camera', async () => {
-    let report: Location.LocationCallback = () => undefined;
-    jest.mocked(Location.watchPositionAsync).mockImplementation(async (_options, callback) => {
-      report = callback;
+  test('a new foreground session centers on the new fix without going back to the Loop', async () => {
+    let change!: (status: AppStateStatus) => void;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      change = handler as typeof change;
       return { remove: jest.fn() };
     });
     grantLocation(LOOP);
     await renderHome();
+    await reportPosition(LOOP);
+    await act(async () => change('background'));
+    grantLocation(NAVY_PIER);
+    await act(async () => change('active'));
+    expectCenteredOn(NAVY_PIER);
+  });
 
+  test('an old first watch reading cannot lock the map or request bikes in the wrong area', async () => {
+    grantLocation(null);
+    await renderHome();
+    await reportPosition(LOOP, Date.now() - 120_000);
+    expect(nearbyStations).not.toHaveBeenCalled();
+    await reportPosition(NAVY_PIER);
+    expect(nearbyStations).toHaveBeenCalledTimes(1);
+    expectCenteredOn(NAVY_PIER);
+  });
+
+  test('a live fix corrects a distant cached center once without following later moves', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await reportPosition(NAVY_PIER);
+    expectCenteredOn(NAVY_PIER);
+    const camera = useMapScene.getState().camera;
+    await reportPosition(LOOP);
+    expect(useMapScene.getState().camera).toBe(camera);
+  });
+
+  test('after a small correction, bikes follow the rider but the camera waits for Locate me', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    const initialCamera = useMapScene.getState().camera;
+    await reportPosition({ ...LOOP, lat: LOOP.lat + 0.0002 });
+    await reportPosition(NAVY_PIER);
+
+    expect(nearbyStations).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        at: { lat: 41.892, lng: -87.609 },
+      }),
+    );
+    expect(useMapScene.getState().camera).toBe(initialCamera);
+    await fireEvent.press(screen.getByRole('button', { name: 'Locate me' }));
+    expectCenteredOn(NAVY_PIER);
+  });
+
+  test('an initial cached watch event does not consume the live correction', async () => {
+    grantLocation(null);
+    await renderHome();
+    await reportPosition(LOOP, Date.now() - 20_000);
+    expectCenteredOn(LOOP);
+    await reportPosition(NAVY_PIER);
+    expectCenteredOn(NAVY_PIER);
+  });
+
+  test('uses a live fix without querying the Loop when iOS has no cached location', async () => {
+    grantLocation(null);
+    await renderHome();
+    expect(nearbyStations).not.toHaveBeenCalled();
+    await reportPosition(NAVY_PIER);
+    expect(nearbyStations).toHaveBeenCalledTimes(1);
+    expect(nearbyStations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        at: { lat: 41.892, lng: -87.609 },
+      }),
+    );
+  });
+
+  test('falls back after one second if no fix arrives and still accepts a late fix', async () => {
+    jest.useFakeTimers();
+    try {
+      grantLocation(null);
+      await renderHome();
+      await act(async () => jest.advanceTimersByTimeAsync(999));
+      expect(nearbyStations).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTimeAsync(1));
+      expect(nearbyStations).toHaveBeenCalledTimes(1);
+      expectCenteredOn(LOOP);
+      await reportPosition(NAVY_PIER);
+      expect(nearbyStations).toHaveBeenCalledTimes(2);
+      expectCenteredOn(NAVY_PIER);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a later position fix keeps the markers and the camera', async () => {
+    grantLocation(LOOP);
+    await renderHome();
     await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
     const camera = useMapScene.getState().camera;
-
-    await act(async () => {
-      report({
-        coords: {
-          latitude: LOOP.lat + 0.0002,
-          longitude: LOOP.lng,
-          altitude: null,
-          accuracy: 10,
-          altitudeAccuracy: null,
-          heading: null,
-          speed: null,
-        },
-        timestamp: 1,
-      });
-    });
-
+    await reportPosition({ ...LOOP, lat: LOOP.lat + 0.0002 });
     expect(useMapScene.getState().markers).toHaveLength(6);
     expect(useMapScene.getState().camera).toBe(camera);
   });

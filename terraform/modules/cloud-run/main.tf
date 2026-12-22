@@ -38,11 +38,10 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       startup_probe {
-        period_seconds    = 1
-        timeout_seconds   = 1
-        failure_threshold = 30
-        http_get {
-          path = "/healthz"
+        period_seconds    = 240
+        timeout_seconds   = 240
+        failure_threshold = 1
+        tcp_socket {
           port = 8080
         }
       }

@@ -1,7 +1,7 @@
 import { StationMode } from '@chidock/shared/mobile';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, type Region } from 'react-native-maps';
 import { commuteIconStyles } from '@/components/commute/iconStyles';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants/mapCenter';
 import { LocationPermission } from '@/types/locationPermission';
@@ -48,15 +48,25 @@ const routeLabels: Record<RouteStyle, { icon?: IconName; color: string }> = {
   [RouteStyle.Ride]: { icon: IconName.Bike, color: colors.accentText },
 };
 
-function applyCamera(map: MapView, camera: SceneCamera): void {
+/** Routes start at their middle and are fitted to the screen once MapKit is ready. */
+function startRegion(camera: SceneCamera): Region {
+  return camera.kind === CameraKind.Center
+    ? regionFor(camera.at, camera.spanMeters)
+    : regionFor(midpoint(camera.points) ?? LOOP, DEFAULT_SPAN_METERS);
+}
+
+function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void {
   switch (camera.kind) {
     case CameraKind.Center:
-      map.animateToRegion(regionFor(camera.at, camera.spanMeters), CAMERA_ANIMATION_MS);
+      map.animateToRegion(
+        regionFor(camera.at, camera.spanMeters),
+        animated ? CAMERA_ANIMATION_MS : 0,
+      );
       return;
     case CameraKind.Fit:
       map.fitToCoordinates(camera.points.map(toMapLatLng), {
         edgePadding: camera.padding,
-        animated: true,
+        animated,
       });
   }
 }
@@ -67,18 +77,29 @@ export function MapCanvas() {
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
 
+  // Wait for a camera so the map never opens in the wrong place, then stay mounted without one.
+  const [firstCamera, setFirstCamera] = useState<SceneCamera | null>(null);
+  if (camera && !firstCamera) setFirstCamera(camera);
+
+  // MapKit applies initialRegion as rendering starts, overwriting earlier camera commands.
+  const [ready, setReady] = useState(false);
+  const moved = useRef(false);
   useEffect(() => {
-    if (camera && map.current) {
-      applyCamera(map.current, camera);
+    if (ready && camera && map.current) {
+      applyCamera(map.current, camera, moved.current);
+      moved.current = true;
     }
-  }, [camera]);
+  }, [camera, ready]);
+
+  if (!firstCamera) return null;
 
   return (
     <View className="absolute inset-0">
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        initialRegion={regionFor(LOOP, DEFAULT_SPAN_METERS)}
+        initialRegion={startRegion(firstCamera)}
+        onMapReady={() => setReady(true)}
         userInterfaceStyle="dark"
         showsUserLocation={granted}
         showsCompass={false}

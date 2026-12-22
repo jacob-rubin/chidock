@@ -38,6 +38,7 @@ cat >"$WORK/bin/gcloud" <<'STUB'
 set -euo pipefail
 printf 'gcloud %s\n' "$*" >>"$STUB_DIR/calls"
 case "$1 $2" in
+  'run services') cat "$STUB_DIR/api.json" ;;
   'sql instances')
     [ "$3" = describe ] || exit 94
     cat "$STUB_DIR/database.json"
@@ -97,15 +98,27 @@ set_env_outputs() {
       snapshot_stale_after_seconds: $s, appcheck_smoke_service_account: $a}' >"$WORK/env-$1.json"
 }
 
+tcp_probe='{"tcpSocket":{"port":8080},"timeoutSeconds":240,"periodSeconds":240,"failureThreshold":1}'
+
+set_api() {
+  jq -n --arg min "$1" --argjson probe "$2" '
+    {spec:{template:{
+      metadata:{annotations:{"autoscaling.knative.dev/minScale":$min}},
+      spec:{containers:[{startupProbe:$probe}]}
+    }}}' >"$WORK/api.json"
+}
+
 # Healthy data: dev six minutes old on a five-minute cadence, prod two minutes old on one minute.
 healthy() {
-  local age=360 cron='*/5 * * * *'
+  local min=0 age=360 cron='*/5 * * * *'
   set_env_outputs dev 5 900
   set_env_outputs prod 1 300
   if [ "$1" = prod ]; then
+    min=1
     age=120
     cron='*/1 * * * *'
   fi
+  set_api "$min" "$tcp_probe"
   set_scheduler ENABLED "$cron"
   printf '{"state":"RUNNABLE"}\n' >"$WORK/database.json"
   set_logs "$(log_entry "$age")"
@@ -129,7 +142,7 @@ no_gcloud_calls() { ! grep -q '^gcloud' "$WORK/calls"; }
 called_with() { grep -qF -- "$1" "$WORK/calls"; }
 not_called_with() { ! called_with "$1"; }
 smoke_env_has() { grep -qxF -- "$1" "$WORK/pnpm-env"; }
-passed_all() { succeeded && stdout_has 'all 4 checks passed'; }
+passed_all() { succeeded && stdout_has 'all 5 checks passed'; }
 # Fails overall, names the failing check, and still runs the others.
 fails_only() {
   failed && stdout_has "FAIL $1" && grep -q '^pnpm' "$WORK/calls" \
@@ -153,7 +166,7 @@ check 'extra arguments call nothing' no_calls
 healthy dev
 run_verify dev
 check 'healthy dev data six minutes old passes' passed_all
-for name in scheduler refresh database smoke; do
+for name in scheduler refresh database api-startup smoke; do
   check "healthy dev reports PASS $name" stdout_has "PASS $name"
 done
 check 'dev reads the scheduler named by the output' called_with 'scheduler jobs describe station-refresh-every-minute'
@@ -180,6 +193,27 @@ check 'healthy prod data two minutes old passes' passed_all
 check 'prod reads chidock-refresh snapshot_written logs' called_with "logging read resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"chidock-refresh\" AND jsonPayload.event=\"snapshot_written\" --project=$PROD_PROJECT --freshness=1h --limit=1 --format=json"
 check 'prod describes the correct Cloud SQL instance' called_with "sql instances describe chidock-prod --project=$PROD_PROJECT"
 check 'smoke signs as the prod App Check signer' smoke_env_has "SMOKE_SERVICE_ACCOUNT=$PROD_SIGNER"
+
+set_api 0 "$tcp_probe"
+run_verify prod
+check 'prod cannot scale down to zero' fails_only api-startup
+
+healthy dev
+set_api 0 '{"httpGet":{"path":"/healthz","port":8080},"periodSeconds":10}'
+run_verify dev
+check 'a ten second startup probe delays the first request' fails_only api-startup
+
+set_api 0 '{"httpGet":{"path":"/healthz","port":8080},"periodSeconds":1}'
+run_verify dev
+check 'a one-second HTTP probe still fails the TCP check' fails_only api-startup
+
+set_api 0 "$(jq '.tcpSocket.port = 9090' <<<"$tcp_probe")"
+run_verify dev
+check 'the TCP probe must target the API port' fails_only api-startup
+
+set_api 0 "$(jq '.periodSeconds = 10' <<<"$tcp_probe")"
+run_verify dev
+check 'the TCP probe must match the default timing' fails_only api-startup
 
 # A snapshot must be strictly younger than the refresh interval plus 120 seconds.
 # Dev: six minutes passes and eight fails. Prod: two minutes passes and four fails.

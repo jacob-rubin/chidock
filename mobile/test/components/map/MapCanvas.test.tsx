@@ -1,5 +1,6 @@
+import type { LatLng } from '@chidock/shared/mobile';
 import { useLocationStore } from '@/stores/locationStore';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
@@ -16,11 +17,16 @@ const latestMap = (): MockMap => jest.requireMock('react-native-maps').default.l
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
+const padding = { top: 120, right: 40, bottom: 360, left: 40 };
+
+function centerOn(at: LatLng) {
+  return { kind: CameraKind.Center, at, spanMeters: 1200 } as const;
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
   useLocationStore.setState(useLocationStore.getInitialState());
-  useMapScene.setState(EMPTY_SCENE);
+  useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP) });
 });
 
 test('draws a dark Apple Map without compass, pitch, or toolbar', async () => {
@@ -102,6 +108,36 @@ test('dims the map when the scene asks', async () => {
   expect(screen.getByTestId('map-dim')).toHaveStyle({ backgroundColor: 'rgba(0,0,0,0.4)' });
 });
 
+test('mounts at the first resolved center and stays mounted when a scene clears the camera', async () => {
+  useMapScene.setState(EMPTY_SCENE);
+  await render(<MapCanvas />);
+  expect(screen.queryByTestId('map-view')).toBeNull();
+
+  await act(async () => useMapScene.setState({ camera: centerOn(NAVY_PIER) }));
+  const map = screen.getByTestId('map-view');
+  expect(map.props.initialRegion).toMatchObject({
+    latitude: NAVY_PIER.lat,
+    longitude: NAVY_PIER.lng,
+  });
+
+  await act(async () => useMapScene.setState({ camera: null }));
+  expect(screen.getByTestId('map-view')).toBe(map);
+});
+
+test('applies the latest rider camera when the native map is ready', async () => {
+  await render(<MapCanvas />);
+  await act(async () => useMapScene.setState({ camera: centerOn(NAVY_PIER) }));
+  expect(latestMap().animateToRegion).not.toHaveBeenCalled();
+  const view = screen.getByTestId('map-view');
+  await fireEvent(view, 'mapReady');
+  expect(latestMap().animateToRegion).toHaveBeenCalledWith(
+    expect.objectContaining({ latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng }),
+    0,
+  );
+  await act(async () => useMapScene.setState({ markers: [] }));
+  expect(latestMap().animateToRegion).toHaveBeenCalledTimes(1);
+});
+
 test('moves the camera when the scene camera changes', async () => {
   await render(
     <>
@@ -110,15 +146,13 @@ test('moves the camera when the scene camera changes', async () => {
     </>,
   );
 
-  await act(async () =>
-    useMapScene.setState({ camera: { kind: CameraKind.Center, at: LOOP, spanMeters: 1200 } }),
-  );
+  await fireEvent(screen.getByTestId('map-view'), 'mapReady');
+  await act(async () => useMapScene.setState({ camera: centerOn(NAVY_PIER) }));
   expect(latestMap().animateToRegion).toHaveBeenCalledWith(
-    expect.objectContaining({ latitude: LOOP.lat, longitude: LOOP.lng }),
-    expect.any(Number),
+    expect.objectContaining({ latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng }),
+    500,
   );
 
-  const padding = { top: 120, right: 40, bottom: 360, left: 40 };
   await act(async () =>
     useMapScene.setState({
       camera: { kind: CameraKind.Fit, points: [LOOP, NAVY_PIER], padding },
@@ -131,4 +165,23 @@ test('moves the camera when the scene camera changes', async () => {
     ],
     { edgePadding: padding, animated: true },
   );
+});
+
+test('opens on the route without sliding from the Loop when a trip is the first scene', async () => {
+  const end = { lat: NAVY_PIER.lat, lng: NAVY_PIER.lng - 0.01 };
+  useMapScene.setState({
+    camera: { kind: CameraKind.Fit, points: [NAVY_PIER, end], padding },
+  });
+  await render(<MapCanvas />);
+
+  const view = screen.getByTestId('map-view');
+  expect(view.props.initialRegion).toMatchObject({
+    latitude: expect.closeTo(NAVY_PIER.lat, 4),
+    longitude: expect.closeTo(NAVY_PIER.lng - 0.005, 4),
+  });
+  await fireEvent(view, 'mapReady');
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledWith(expect.any(Array), {
+    edgePadding: padding,
+    animated: false,
+  });
 });

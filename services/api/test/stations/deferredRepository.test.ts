@@ -20,7 +20,7 @@ describe('createDeferredStationRepository', () => {
     return { pool, close: vi.fn(async () => undefined) };
   }
 
-  it('starts loadPool immediately without blocking /healthz and warms the pool', async () => {
+  it('starts loadPool immediately without blocking /health and warms the pool', async () => {
     let resolveDb!: (db: DatabasePool) => void;
     const loadPool = vi.fn(
       () =>
@@ -33,7 +33,7 @@ describe('createDeferredStationRepository', () => {
 
     const { app } = await buildTestApp({ stationRepository: repo });
     try {
-      expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+      expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
       const db = fakeDatabase();
       resolveDb(db);
       const result = await repo.nearby({

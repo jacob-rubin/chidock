@@ -221,7 +221,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
 
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Unlock in Divvy' })).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
   await waitFor(() =>
     expect(api.station).toHaveBeenCalledWith('dropoff-1', { mode: StationMode.Dropoff, min: 2 }),
   );
@@ -229,6 +229,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 100));
 
   expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
 });
 
@@ -241,7 +242,7 @@ test('a cached position does not move the trip forward', async () => {
   expect(screen.getByText('LEG 1 OF 3 · WALK TO PICKUP')).toBeOnTheScreen();
 });
 
-test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and offers a retry', async () => {
+test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and keeps the unlock button', async () => {
   plan();
   await render(<TripScreen />);
   await moveTo(north(PICKUP_AT, 45));
@@ -258,10 +259,13 @@ test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and
     ),
   ).toBeOnTheScreen();
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Try unlocking again' })).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByRole('button', { name: 'OK' }));
   expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+  expect(Linking.openURL).toHaveBeenCalledTimes(2);
+  expect(Linking.openURL).toHaveBeenLastCalledWith('https://chi.lft.to/lastmile_qr_scan');
 });
 
 test('Navigate opens Apple Maps walking to the pickup, then cycling to the dropoff', async () => {

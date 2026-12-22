@@ -137,22 +137,24 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
   dispatchTrip({ type: TripEventType.HandoffOpened, target });
   void open().catch(() => {
     if (useTripStore.getState().session !== session) return;
-    dispatchTrip({ type: TripEventType.HandoffFailed, target, divvyOpened: trip.divvyOpened });
+    dispatchTrip({ type: TripEventType.HandoffFailed, target });
     const app = target === HandoffTarget.Divvy ? 'Divvy' : 'Apple Maps';
     Alert.alert(`Couldn't open ${app}`, 'Your trip is still active. Tap the button to try again.');
   });
 }
 
 function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
+  const showUnlock =
+    phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
   const unlock: Action = {
-    label: trip.divvyOpened ? 'Try unlocking again' : 'Unlock in Divvy',
+    label: 'Unlock in Divvy',
     icon: IconName.Unlock,
     onPress: () => openHandoff(HandoffTarget.Divvy, openDivvy),
   };
   const navigate: Action =
     phase === TripPhase.Ride
       ? {
-          label: 'Navigate by bike',
+          label: showUnlock ? 'Navigate' : 'Navigate by bike',
           icon: IconName.Locate,
           onPress: () =>
             openHandoff(HandoffTarget.AppleMaps, () =>
@@ -179,8 +181,6 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
     disabled: saved,
     onPress: () => router.push('/save-commute'),
   };
-  const showUnlock =
-    phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
   return showUnlock ? [unlock, navigate] : [navigate, save];
 }
 

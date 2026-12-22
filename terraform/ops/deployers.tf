@@ -15,22 +15,23 @@ module "github_deployers" {
 module "workload_identity" {
   source = "../modules/workload-identity"
   for_each = {
-    dev = {
-      pool_id             = "gh-deploy-dev"
-      display_name        = "GitHub deploy dev"
-      attribute_condition = "assertion.repository_id == '${var.github_repository_id}' && assertion.repository_owner_id == '${var.github_owner_id}' && assertion.ref == 'refs/heads/main' && assertion.event_name == 'push' && assertion.workflow_ref == '${local.github_repository}/.github/workflows/deploy-dev.yml@refs/heads/main' && assertion.environment == 'development'"
-    }
-    prod = {
-      pool_id             = "gh-deploy-prod"
-      display_name        = "GitHub deploy prod"
-      attribute_condition = "assertion.repository_id == '${var.github_repository_id}' && assertion.repository_owner_id == '${var.github_owner_id}' && assertion.ref == 'refs/heads/main' && assertion.event_name == 'workflow_dispatch' && assertion.workflow_ref == '${local.github_repository}/.github/workflows/promote-prod.yml@refs/heads/main' && assertion.environment == 'production'"
-    }
+    dev  = "development"
+    prod = "production"
   }
 
-  project_id          = local.ops_project_id
-  pool_id             = each.value.pool_id
-  display_name        = each.value.display_name
-  attribute_condition = each.value.attribute_condition
+  project_id   = local.ops_project_id
+  pool_id      = "gh-deploy-${each.key}"
+  display_name = "GitHub deploy ${each.key}"
+
+  attribute_condition = join(" && ", [
+    "assertion.repository_id == '${var.github_repository_id}'",
+    "assertion.repository_owner_id == '${var.github_owner_id}'",
+    "assertion.ref == 'refs/heads/main'",
+    "assertion.event_name == 'push'",
+    "assertion.workflow_ref == '${local.github_repository}/.github/workflows/deploy-dev.yml@refs/heads/main'",
+    "assertion.environment == '${each.value}'",
+  ])
+
   attribute_mapping = {
     "google.subject"                = "assertion.sub"
     "attribute.repository_id"       = "assertion.repository_id"
@@ -40,36 +41,26 @@ module "workload_identity" {
   depends_on = [module.apis]
 }
 
-module "deployer_iam" {
-  source = "../modules/iam"
+resource "google_service_account_iam_member" "github" {
+  for_each = module.workload_identity
 
-  service_account_members = {
-    dev_workload_identity = {
-      service_account_id = module.github_deployers.names["dev"]
-      role               = "roles/iam.workloadIdentityUser"
-      member             = "principalSet://iam.googleapis.com/${module.workload_identity["dev"].pool_name}/attribute.repository_id/${var.github_repository_id}"
-    }
-    prod_workload_identity = {
-      service_account_id = module.github_deployers.names["prod"]
-      role               = "roles/iam.workloadIdentityUser"
-      member             = "principalSet://iam.googleapis.com/${module.workload_identity["prod"].pool_name}/attribute.repository_id/${var.github_repository_id}"
-    }
-  }
+  service_account_id = module.github_deployers.names[each.key]
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${each.value.pool_name}/attribute.repository_id/${var.github_repository_id}"
+}
 
-  repository_members = {
-    dev_registry = {
-      project    = local.ops_project_id
-      location   = var.region
-      repository = "chidock"
-      role       = "roles/artifactregistry.writer"
-      member     = "serviceAccount:${module.github_deployers.emails["dev"]}"
-    }
-    prod_registry = {
-      project    = local.ops_project_id
-      location   = var.region
-      repository = "chidock"
-      role       = "roles/artifactregistry.reader"
-      member     = "serviceAccount:${module.github_deployers.emails["prod"]}"
-    }
-  }
+resource "google_artifact_registry_repository_iam_member" "dev_writer" {
+  project    = local.ops_project_id
+  location   = module.artifact_registry.location
+  repository = module.artifact_registry.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${module.github_deployers.emails["dev"]}"
+}
+
+resource "google_artifact_registry_repository_iam_member" "prod_reader" {
+  project    = local.ops_project_id
+  location   = module.artifact_registry.location
+  repository = module.artifact_registry.repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${module.github_deployers.emails["prod"]}"
 }

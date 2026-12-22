@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { APP_CHECK_HEADER_NAME } from '../../src/appCheck.js';
 import { ErrorCode } from '../../src/errors.js';
 import { TripOutcome } from '../../src/trip/types.js';
@@ -12,6 +14,7 @@ export enum SmokeCheck {
   Nearby = 'nearby',
   Trip = 'trip',
   PlacesSearch = 'places-search',
+  NewData = 'new-data',
 }
 
 export interface SmokeDeps {
@@ -19,9 +22,14 @@ export interface SmokeDeps {
   mintAppCheckToken: (config: AppCheckMintConfig) => Promise<string>;
   write: (line: string) => void;
   timeoutMs?: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<unknown>;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Refresh requests can run for 50 seconds, so earlier data may come from the previous version. */
+const OLD_REQUEST_SECONDS = 60;
+const NEW_DATA_RETRY_SECONDS = 15;
 const CITY_CENTER = { lat: '41.8781', lng: '-87.6298' };
 const NEARBY_QUERY = { ...CITY_CENTER, mode: 'pickup' };
 const TRIP_QUERY = { from: '41.8781,-87.6298', to: '41.8917,-87.6086' };
@@ -197,6 +205,33 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
   return 0;
 }
 
+/** Repeats the checks until the API serves data fetched after this call by the current refresh service. */
+async function waitForNewData(
+  config: SmokeConfig,
+  deps: SmokeDeps,
+  timeoutSeconds: number,
+): Promise<number> {
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? delay;
+  const startedAt = now();
+  const elapsedSeconds = () => Math.floor((now() - startedAt) / 1000);
+
+  await sleep((OLD_REQUEST_SECONDS + NEW_DATA_RETRY_SECONDS) * 1000);
+  for (;;) {
+    const maxSnapshotAgeSeconds = elapsedSeconds() - OLD_REQUEST_SECONDS;
+    if ((await runSmoke({ ...config, maxSnapshotAgeSeconds }, deps)) === 0) {
+      deps.write(`PASS ${SmokeCheck.NewData}`);
+      return 0;
+    }
+    if (elapsedSeconds() + NEW_DATA_RETRY_SECONDS > timeoutSeconds) {
+      deps.write(`FAIL ${SmokeCheck.NewData}: no new station data within ${timeoutSeconds}s`);
+      return 1;
+    }
+    deps.write(`WAIT ${SmokeCheck.NewData} (${elapsedSeconds()}s elapsed)`);
+    await sleep(NEW_DATA_RETRY_SECONDS * 1000);
+  }
+}
+
 export async function runSmokeFromEnv(
   env: Record<string, string | undefined>,
   deps: SmokeDeps,
@@ -209,5 +244,7 @@ export async function runSmokeFromEnv(
     deps.write(`FAIL ${SmokeCheck.Config}: ${error.message}`);
     return 1;
   }
-  return runSmoke(config, deps);
+  return config.newDataTimeoutSeconds === undefined
+    ? runSmoke(config, deps)
+    : waitForNewData(config, deps, config.newDataTimeoutSeconds);
 }

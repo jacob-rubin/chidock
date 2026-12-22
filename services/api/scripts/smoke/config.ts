@@ -15,11 +15,14 @@ export interface SmokeConfig {
   /** Null when the API under test does not enforce App Check. */
   appCheck: AppCheckMintConfig | null;
   maxSnapshotAgeSeconds: number;
+  /** How long to wait for station data fetched after the run starts; unset runs the checks once. */
+  newDataTimeoutSeconds?: number;
 }
 
 const BaseEnv = {
   API_URL: z.url({ protocol: /^https?$/ }),
   SMOKE_MAX_SNAPSHOT_AGE_SECONDS: z.coerce.number().int().positive().default(600),
+  SMOKE_WAIT_FOR_NEW_DATA_SECONDS: z.coerce.number().int().positive().optional(),
 };
 
 const EnvSchema = z.discriminatedUnion('SMOKE_EXPECT_APP_CHECK', [
@@ -53,5 +56,6 @@ export function loadSmokeConfig(env: Record<string, string | undefined>): SmokeC
           }
         : null,
     maxSnapshotAgeSeconds: e.SMOKE_MAX_SNAPSHOT_AGE_SECONDS,
+    newDataTimeoutSeconds: e.SMOKE_WAIT_FOR_NEW_DATA_SECONDS,
   };
 }

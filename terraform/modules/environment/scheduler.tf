@@ -2,7 +2,7 @@ resource "google_cloud_scheduler_job" "refresh" {
   project          = var.project_id
   name             = "station-refresh-every-minute"
   region           = var.region
-  schedule         = "*/${var.interval_minutes} * * * *"
+  schedule         = "*/${var.refresh_interval_minutes} * * * *"
   time_zone        = "America/Chicago"
   paused           = false
   attempt_deadline = "60s"
@@ -13,11 +13,13 @@ resource "google_cloud_scheduler_job" "refresh" {
 
   http_target {
     http_method = "POST"
-    uri         = "${var.target_url}/"
+    uri         = "${module.cloud_run.refresh_url}/"
 
     oidc_token {
-      service_account_email = var.service_account_email
-      audience              = var.target_url
+      service_account_email = local.accounts["scheduler"]
+      audience              = module.cloud_run.refresh_url
     }
   }
+
+  depends_on = [module.cloud_run]
 }

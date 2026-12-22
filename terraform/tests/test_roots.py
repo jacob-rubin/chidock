@@ -99,9 +99,9 @@ class EnvironmentRootsTest(unittest.TestCase):
                 deploy = state["module.environment.google_project_iam_member.deployer_run_developer"]
                 self.assertEqual((deploy["project"], deploy["role"], deploy["member"]), (f"chidock-{env}-ef32", "roles/run.developer", deployer))
                 for name, account, role in (
-                    ("deployer_acts_as_api", "chidock-api", "roles/iam.serviceAccountUser"),
-                    ("deployer_acts_as_refresh", "chidock-refresh", "roles/iam.serviceAccountUser"),
-                    ("deployer_creates_signer_tokens", "appcheck-smoke", "roles/iam.serviceAccountTokenCreator"),
+                    ('deployer_acts_as["api"]', "chidock-api", "roles/iam.serviceAccountUser"),
+                    ('deployer_acts_as["refresh"]', "chidock-refresh", "roles/iam.serviceAccountUser"),
+                    ('signer_token_creator["deployer"]', "appcheck-smoke", "roles/iam.serviceAccountTokenCreator"),
                 ):
                     grant = state[f"module.environment.google_service_account_iam_member.{name}"]
                     self.assertEqual((grant["role"], grant["member"]), (role, deployer))
@@ -116,7 +116,7 @@ class EnvironmentRootsTest(unittest.TestCase):
                 mint = state["module.environment.google_project_iam_member.appcheck_signer_admin"]
                 self.assertEqual((mint["project"], mint["role"], mint["member"]), (f"chidock-{env}-ef32", "roles/firebaseappcheck.admin", f"serviceAccount:{signer}"))
                 self.assertEqual(state['module.environment.module.service_accounts.google_service_account.this["appcheck_smoke"]']["project"], f"chidock-{env}-ef32")
-                creator = state["module.environment.google_service_account_iam_member.signer_creates_own_tokens"]
+                creator = state['module.environment.google_service_account_iam_member.signer_token_creator["signer"]']
                 self.assertEqual((creator["role"], creator["member"]), ("roles/iam.serviceAccountTokenCreator", f"serviceAccount:{signer}"))
                 self.assertIn(signer, creator["service_account_id"])
                 iam_addresses = sorted(
@@ -127,24 +127,24 @@ class EnvironmentRootsTest(unittest.TestCase):
                 )
                 expected_iam = [
                     "module.environment.google_artifact_registry_repository_iam_member.cloud_run_service_agent",
-                    "module.environment.google_project_iam_member.api_cloudsql_client",
-                    "module.environment.google_project_iam_member.api_cloudsql_instance_user",
+                    'module.environment.google_project_iam_member.cloudsql_client["api"]',
+                    'module.environment.google_project_iam_member.cloudsql_instance_user["api"]',
                     "module.environment.google_project_iam_member.appcheck_signer_admin",
-                    "module.environment.google_project_iam_member.owner_cloudsql_client",
-                    "module.environment.google_project_iam_member.owner_cloudsql_instance_user",
+                    'module.environment.google_project_iam_member.cloudsql_client["owner"]',
+                    'module.environment.google_project_iam_member.cloudsql_instance_user["owner"]',
                     "module.environment.google_project_iam_member.deployer_run_developer",
-                    "module.environment.google_project_iam_member.refresh_cloudsql_client",
-                    "module.environment.google_project_iam_member.refresh_cloudsql_instance_user",
-                    "module.environment.google_service_account_iam_member.deployer_acts_as_api",
-                    "module.environment.google_service_account_iam_member.deployer_acts_as_refresh",
-                    "module.environment.google_service_account_iam_member.deployer_creates_signer_tokens",
-                    "module.environment.google_service_account_iam_member.owner_creates_signer_tokens",
-                    "module.environment.google_service_account_iam_member.signer_creates_own_tokens",
+                    'module.environment.google_project_iam_member.cloudsql_client["refresh"]',
+                    'module.environment.google_project_iam_member.cloudsql_instance_user["refresh"]',
+                    'module.environment.google_service_account_iam_member.deployer_acts_as["api"]',
+                    'module.environment.google_service_account_iam_member.deployer_acts_as["refresh"]',
+                    'module.environment.google_service_account_iam_member.signer_token_creator["deployer"]',
+                    'module.environment.google_service_account_iam_member.signer_token_creator["owner"]',
+                    'module.environment.google_service_account_iam_member.signer_token_creator["signer"]',
                 ]
                 self.assertEqual(iam_addresses, sorted(expected_iam))
                 for name, role in (
-                    ("owner_cloudsql_client", "roles/cloudsql.client"),
-                    ("owner_cloudsql_instance_user", "roles/cloudsql.instanceUser"),
+                    ('cloudsql_client["owner"]', "roles/cloudsql.client"),
+                    ('cloudsql_instance_user["owner"]', "roles/cloudsql.instanceUser"),
                 ):
                     grant = state[f"module.environment.google_project_iam_member.{name}"]
                     self.assertEqual((grant["project"], grant["role"], grant["member"]),
@@ -159,11 +159,18 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual((registry["project"], registry["location"], registry["repository"]), ("chidock-ops-ef32", "us-central1", "chidock"))
                 number = "1003446721573" if env == "dev" else "651685054198"
                 self.assertEqual(registry["member"], f"serviceAccount:service-{number}@serverless-robot-prod.iam.gserviceaccount.com")
-                budget = state["module.environment.module.budget.google_billing_budget.this"]
+                budget = state["module.environment.google_billing_budget.monthly"]
                 self.assertEqual(budget["budget_filter"][0]["projects"], [f"projects/{number}"])
                 self.assertEqual(budget["billing_account"], "000000-000000-000000")
                 self.assertEqual(budget["display_name"], f"chidock-{env}")
                 channel = state["module.environment.module.monitoring.google_monitoring_notification_channel.email"]
+                self.assertEqual(budget["budget_filter"][0]["calendar_period"], "MONTH")
+                amount = budget["amount"][0]["specified_amount"][0]
+                self.assertEqual((amount["currency_code"], amount["units"]), ("USD", "25"))
+                self.assertCountEqual([r["threshold_percent"] for r in budget["threshold_rules"]], [0.5, 0.9, 1.0])
+                alerts = budget["all_updates_rule"][0]
+                self.assertEqual(alerts["monitoring_notification_channels"], [channel["name"]])
+                self.assertFalse(alerts["disable_default_iam_recipients"])
                 self.assertEqual(channel["labels"], {"email_address": "alerts@example.com"})
 
     def test_no_cloud_deploy_target_or_execution_account(self):
@@ -172,6 +179,88 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual([address for address in state if "clouddeploy" in address or "cloud_deploy" in address], [])
                 self.assertEqual([address for address, values in state.items() if "clouddeploy-" in str(values.get("member", ""))], [],
                                  "No grant names a Cloud Deploy execution account")
+
+    def test_dev_cli_deploy_isolation(self):
+        cli_apis = (
+            "cloudbuild.googleapis.com",
+            "artifactregistry.googleapis.com",
+            "storage.googleapis.com",
+        )
+        cli_email = "cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com"
+        cli_member = f"serviceAccount:{cli_email}"
+        cli_name = f"projects/chidock-dev-ef32/serviceAccounts/{cli_email}"
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                for api in cli_apis:
+                    self.assertNotIn(f'module.environment.module.apis.google_project_service.this["{api}"]', state)
+                self.assertNotIn('module.environment.module.service_accounts.google_service_account.this["cli_deploy"]', state)
+                if env == "prod":
+                    for api in cli_apis:
+                        self.assertNotIn(f'module.cli_apis.google_project_service.this["{api}"]', state)
+                    self.assertNotIn('module.cli_service_accounts.google_service_account.this["cli_deploy"]', state)
+                    self.assertNotIn("module.artifact_registry.google_artifact_registry_repository.this", state)
+                    self.assertNotIn("google_storage_bucket.cli_build", state)
+                    self.assertEqual(
+                        [address for address, values in state.items() if cli_email in str(values.get("member", ""))],
+                        [],
+                        "Prod must never grant IAM permissions to cli-deploy-dev",
+                    )
+                    continue
+
+                for api in cli_apis:
+                    service = state[f'module.cli_apis.google_project_service.this["{api}"]']
+                    self.assertEqual((service["project"], service["service"]), ("chidock-dev-ef32", api))
+
+                account = state['module.cli_service_accounts.google_service_account.this["cli_deploy"]']
+                self.assertEqual((account["project"], account["account_id"]), ("chidock-dev-ef32", "cli-deploy-dev"))
+
+                registry = state["module.artifact_registry.google_artifact_registry_repository.this"]
+                self.assertEqual(
+                    (registry["project"], registry["location"], registry["repository_id"], registry["format"]),
+                    ("chidock-dev-ef32", "us-central1", "dev-cli", "DOCKER"),
+                )
+
+                bucket = state["google_storage_bucket.cli_build"]
+                self.assertEqual((bucket["name"], bucket["project"], bucket["location"]), ("chidock-dev-cli-build-ef32", "chidock-dev-ef32", "US-CENTRAL1"))
+                self.assertTrue(bucket["uniform_bucket_level_access"])
+                self.assertEqual(bucket["public_access_prevention"], "enforced")
+                self.assertTrue(bucket["force_destroy"])
+                rules = bucket["lifecycle_rule"]
+                self.assertEqual(len(rules), 1)
+                self.assertEqual(rules[0]["condition"][0]["age"], 7)
+                self.assertEqual(rules[0]["action"][0]["type"], "Delete")
+
+                for address, role in (
+                    ("google_storage_bucket_iam_member.cli_build_object_admin", "roles/storage.objectAdmin"),
+                    ("google_storage_bucket_iam_member.cli_build_bucket_reader", "roles/storage.legacyBucketReader"),
+                ):
+                    grant = state[address]
+                    self.assertEqual((grant["bucket"], grant["role"], grant["member"]), ("chidock-dev-cli-build-ef32", role, cli_member))
+
+                for address, role in (
+                    ('google_project_iam_member.cli_deploy["roles/run.developer"]', "roles/run.developer"),
+                    ('google_project_iam_member.cli_deploy["roles/cloudbuild.builds.editor"]', "roles/cloudbuild.builds.editor"),
+                    ('google_project_iam_member.cli_deploy["roles/logging.logWriter"]', "roles/logging.logWriter"),
+                ):
+                    grant = state[address]
+                    self.assertEqual((grant["project"], grant["role"], grant["member"]), ("chidock-dev-ef32", role, cli_member))
+
+                for address, target_name, role, member in (
+                    ("google_service_account_iam_member.owner_impersonates_cli_deploy", cli_name, "roles/iam.serviceAccountTokenCreator", "user:owner@example.com"),
+                    ('google_service_account_iam_member.cli_deploy_acts_as["self"]', cli_name, "roles/iam.serviceAccountUser", cli_member),
+                    ('google_service_account_iam_member.cli_deploy_acts_as["api"]', "projects/chidock-dev-ef32/serviceAccounts/chidock-api@chidock-dev-ef32.iam.gserviceaccount.com", "roles/iam.serviceAccountUser", cli_member),
+                    ('google_service_account_iam_member.cli_deploy_acts_as["refresh"]', "projects/chidock-dev-ef32/serviceAccounts/chidock-refresh@chidock-dev-ef32.iam.gserviceaccount.com", "roles/iam.serviceAccountUser", cli_member),
+                ):
+                    grant = state[address]
+                    self.assertEqual((grant["service_account_id"], grant["role"], grant["member"]), (target_name, role, member))
+
+                for address, role, member in (
+                    ("google_artifact_registry_repository_iam_member.cli_deploy_registry_writer", "roles/artifactregistry.writer", cli_member),
+                    ("google_artifact_registry_repository_iam_member.dev_cloud_run_cli_registry_reader", "roles/artifactregistry.reader", "serviceAccount:service-1003446721573@serverless-robot-prod.iam.gserviceaccount.com"),
+                ):
+                    grant = state[address]
+                    self.assertEqual((grant["project"], grant["location"], grant["repository"], grant["role"], grant["member"]),
+                                     ("chidock-dev-ef32", "us-central1", "dev-cli", role, member))
 
     def test_configuration_reaches_runtime(self):
         for (env, run), (state, _) in self.scenarios.items():
@@ -194,18 +283,20 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(settings["MAPS_PROVIDER"], "apple" if configured else "fake")
                 self.assertEqual(settings["APPLE_MAPS_TEAM_ID"], "TEAM123456" if configured else "")
                 self.assertEqual(settings["APPLE_MAPS_KEY_ID"], "KEY1234567" if configured else "")
-                schedule = state["module.environment.module.scheduler.google_cloud_scheduler_job.refresh"]
+                schedule = state["module.environment.google_cloud_scheduler_job.refresh"]
                 self.assertFalse(schedule["paused"])
                 self.assertEqual(schedule["project"], f"chidock-{env}-ef32")
 
     def test_refresh_cadence_and_monitoring(self):
         for (env, run), (state, outputs) in self.scenarios.items():
             with self.subTest(env=env, run=run):
-                schedule = state["module.environment.module.scheduler.google_cloud_scheduler_job.refresh"]
+                schedule = state["module.environment.google_cloud_scheduler_job.refresh"]
                 refresh = state["module.environment.module.cloud_run.google_cloud_run_v2_service.refresh"]
                 self.assertEqual(schedule["schedule"], "*/5 * * * *" if env == "dev" else "*/1 * * * *")
                 self.assertEqual(schedule["name"], "station-refresh-every-minute")
                 self.assertFalse(schedule["paused"])
+                self.assertEqual(schedule["time_zone"], "America/Chicago")
+                self.assertEqual(schedule["region"], "us-central1")
                 self.assertEqual(schedule["attempt_deadline"], "60s")
                 self.assertEqual(schedule["retry_config"][0]["retry_count"], 0)
                 target = refresh["uri"]
@@ -346,6 +437,16 @@ class OpsRootTest(unittest.TestCase):
         for state, _ in self.states:
             self.assertEqual(sorted(address for address in state if self.RETIRED.search(address)), [])
 
+    def test_only_scoped_deployer_grants(self):
+        for state, _ in self.states:
+            grants = [address for address in state if re.search(r"_iam_(member|binding|policy)\.", address)]
+            self.assertCountEqual(grants, [
+                'google_service_account_iam_member.github["dev"]',
+                'google_service_account_iam_member.github["prod"]',
+                "google_artifact_registry_repository_iam_member.dev_writer",
+                "google_artifact_registry_repository_iam_member.prod_reader",
+            ])
+
     def test_only_the_deployers_have_ops_accounts(self):
         for state, _ in self.states:
             accounts = sorted(values["account_id"] for address, values in state.items() if ".google_service_account.this[" in address)
@@ -365,8 +466,8 @@ class OpsFederationTest(unittest.TestCase):
         "dev": COMMON + " && assertion.event_name == 'push'"
                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
                         " && assertion.environment == 'development'",
-        "prod": COMMON + " && assertion.event_name == 'workflow_dispatch'"
-                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@refs/heads/main'"
+        "prod": COMMON + " && assertion.event_name == 'push'"
+                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
                          " && assertion.environment == 'production'",
     }
 
@@ -405,7 +506,9 @@ class OpsFederationTest(unittest.TestCase):
 class ProviderQuotaProjectsTest(unittest.TestCase):
     # Mocked providers do not enforce API enablement in the quota project.
     def provider_config(self, env, provider, alias=None):
-        source = (ENVIRONMENTS / env / "main.tf").read_text()
+        path = ENVIRONMENTS / env / "providers.tf"
+        self.assertTrue(path.is_file(), f"Missing {env}/providers.tf")
+        source = path.read_text()
         alias_pattern = rf'\s+alias\s*=\s*"{re.escape(alias)}"' if alias else ""
         block = re.search(rf'(?ms)^provider "{re.escape(provider)}" \{{{alias_pattern}\n(.*?)^\}}', source)
         self.assertIsNotNone(block, f"Missing {provider} provider with alias {alias} in {env}")
@@ -434,9 +537,9 @@ class ProviderQuotaProjectsTest(unittest.TestCase):
                 self.assertRegex(provider, r"(?m)^\s*billing_project\s*=\s*local\.ops_project_id\s*$")
                 source = (ENVIRONMENTS / env / "main.tf").read_text()
                 self.assertRegex(source, r"(?m)^\s*google\.ops\s*=\s*google\.ops\s*$")
-        budget = re.search(r'(?ms)^module "budget" \{\n(.*?)^\}', (ENVIRONMENTS / "modules/environment/main.tf").read_text())
-        self.assertIsNotNone(budget, "Missing module budget")
-        self.assertRegex(budget.group(1), r"(?m)^\s*google\s*=\s*google\.ops\s*$")
+        budget = re.search(r'(?ms)^resource "google_billing_budget" "monthly" \{\n(.*?)^\}', (ENVIRONMENTS / "modules/environment/budget.tf").read_text())
+        self.assertIsNotNone(budget, "Missing monthly budget")
+        self.assertRegex(budget.group(1), r"(?m)^\s*provider\s*=\s*google\.ops\s*$")
         agent = re.search(
             r'(?ms)^resource "google_artifact_registry_repository_iam_member" "cloud_run_service_agent" \{\n(.*?)^\}',
             (ENVIRONMENTS / "modules/environment/iam.tf").read_text(),

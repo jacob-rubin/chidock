@@ -65,6 +65,7 @@ Each rule is summarized here; the linked guide has the full text.
 
 - Use red-green-refactor for every feature, bug fix, and behavior change: prove a focused test fails before writing the code. [TESTING.md](docs/agents/TESTING.md)
 - Never log coordinates, search queries, destinations, or full request URLs. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
+- Deploy to dev with `pnpm deploy:dev` without asking. Never deploy to prod, even if the signed-in account can; only GitHub Actions deploys prod. [DEPLOYMENT.md](docs/agents/DEPLOYMENT.md)
 - Never run commands that create, change, or delete cloud resources or need cloud credentials; write them down as human steps. Exceptions: `pnpm deploy:dev <api|refresh|all>` is allowed during dev backend iteration/debugging (impersonates the dev-only `cli-deploy-dev` account), and read-only `gcloud ... describe`/`list`/`get-iam-policy` and `gh ... list`/`view` are allowed. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never add on/off toggles to Terraform; everything it declares is always enabled. [GUARDRAILS.md](docs/agents/GUARDRAILS.md)
 - Never use `removed`, `moved`, or `import` blocks. Destroying and recreating infrastructure is acceptable. Do not read remote state to supply Terraform inputs; hardcode the string, or use a local or module output. Prefer readable Terraform over DRY. `for_each` over a static list of strings or values is fine. No comments in Terraform files, and only one `locals` block per file. [TERRAFORM.md](docs/agents/TERRAFORM.md)
@@ -84,4 +85,5 @@ Each rule is summarized here; the linked guide has the full text.
 | [docs/agents/MOBILE.md](docs/agents/MOBILE.md) | Before writing or editing the iOS app |
 | [docs/agents/GIT.md](docs/agents/GIT.md) | Before branching, editing outside a plan's paths, or opening a pull request |
 | [docs/agents/GUARDRAILS.md](docs/agents/GUARDRAILS.md) | Before touching logging, infrastructure, secrets, or the API/refresh-job boundary |
+| [docs/agents/DEPLOYMENT.md](docs/agents/DEPLOYMENT.md) | Before deploying, or doing anything that could change prod |
 | [docs/agents/TERRAFORM.md](docs/agents/TERRAFORM.md) | Before writing or editing Terraform |

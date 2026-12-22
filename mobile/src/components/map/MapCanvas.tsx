@@ -7,6 +7,7 @@ import { DEFAULT_SPAN_METERS, LOOP } from '@/constants/mapCenter';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
 import { colors } from '@/theme/colors';
+import { layout } from '@/theme/layout';
 import { IconName } from '@/components/ui/Icon';
 import { midpoint, regionFor, toMapLatLng } from '@/utils/map/camera';
 import { CommuteOriginMarker } from './CommuteOriginMarker';
@@ -16,7 +17,6 @@ import { RouteLine } from './RouteLine';
 import {
   CameraKind,
   MarkerKind,
-  MarkerTone,
   RouteStyle,
   type SceneCamera,
   type SceneMarker,
@@ -27,23 +27,35 @@ import { StationPinMarker } from './StationPinMarker';
 
 const CAMERA_ANIMATION_MS = 500;
 
-const markerViews: Record<MarkerKind, (marker: SceneMarker) => ReactNode> = {
-  [MarkerKind.NearbyStation]: ({ count = 0, ebikes, tone = MarkerTone.Normal }) => (
-    <StationCountMarker count={count} ebikes={ebikes} tone={tone} />
-  ),
-  [MarkerKind.Pickup]: ({ count, ebikes }) => (
-    <StationPinMarker mode={StationMode.Pickup} count={count} ebikes={ebikes} />
-  ),
-  [MarkerKind.Dropoff]: ({ count }) => (
-    <StationPinMarker mode={StationMode.Dropoff} count={count} />
-  ),
-  [MarkerKind.Destination]: ({ icon }) => (
-    <DestinationMarker icon={icon && commuteIconStyles[icon].icon} />
-  ),
-  [MarkerKind.CommuteOrigin]: ({ icon, label }) => (
-    <CommuteOriginMarker icon={icon && commuteIconStyles[icon].icon} label={label} />
-  ),
-};
+function markerView(marker: SceneMarker): ReactNode {
+  switch (marker.kind) {
+    case MarkerKind.NearbyStation:
+      // The native marker never shrinks, so a fixed frame keeps a narrower pill on its station.
+      return (
+        <View
+          testID="nearby-station"
+          collapsable={false}
+          className="items-center"
+          style={{ width: layout.stationPillWidth }}
+        >
+          <StationCountMarker count={marker.count} ebikes={marker.ebikes} tone={marker.tone} />
+        </View>
+      );
+    case MarkerKind.Pickup:
+      return <StationPinMarker mode={StationMode.Pickup} pill={marker.pill} />;
+    case MarkerKind.Dropoff:
+      return <StationPinMarker mode={StationMode.Dropoff} pill={marker.pill} />;
+    case MarkerKind.Destination:
+      return <DestinationMarker icon={marker.icon && commuteIconStyles[marker.icon].icon} />;
+    case MarkerKind.CommuteOrigin:
+      return (
+        <CommuteOriginMarker
+          icon={marker.icon && commuteIconStyles[marker.icon].icon}
+          label={marker.label}
+        />
+      );
+  }
+}
 
 const routeLabels: Record<RouteStyle, { icon?: IconName; color: string }> = {
   [RouteStyle.Walk]: { color: colors.textPrimary },
@@ -130,7 +142,7 @@ export function MapCanvas() {
             coordinate={toMapLatLng(marker.at)}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            {markerViews[marker.kind](marker)}
+            {markerView(marker)}
           </Marker>
         ))}
       </MapView>

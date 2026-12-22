@@ -4,17 +4,17 @@ import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { MarkerTone } from '@/types/mapTypes';
-import { BikeKind, bikeCountItems } from '@/utils/format';
+import { BikeKind, bikeCountItems, formatBikeSummary } from '@/utils/format';
 
 export interface StationCountMarkerProps {
   count: number;
-  ebikes?: number;
+  ebikes: number;
   tone: MarkerTone;
 }
 
 const HEIGHT = 32;
 
-const pillClass = 'h-[32px] flex-row items-center gap-[8px] px-[10px]';
+const pillClass = 'h-[32px] flex-row items-center gap-[6px] px-[10px]';
 
 const bikeIcons: Record<BikeKind, IconName> = {
   [BikeKind.Classic]: IconName.Bike,
@@ -34,8 +34,13 @@ const toneStyles: Record<MarkerTone, { foreground: string; surfaceClass: string 
   },
 };
 
-export function StationCountMarker({ count, ebikes = 0, tone }: StationCountMarkerProps) {
+export function StationCountMarker({ count, ebikes, tone }: StationCountMarkerProps) {
   const { foreground, surfaceClass } = toneStyles[tone];
+  const pillProps = {
+    testID: 'station-count-marker',
+    accessible: true,
+    accessibilityLabel: formatBikeSummary(count, ebikes),
+  };
   const content = bikeCountItems(count, ebikes).map((item) => (
     <View key={item.kind} className="flex-row items-center gap-[4px]">
       <Icon name={bikeIcons[item.kind]} size={16} color={foreground} />
@@ -51,14 +56,14 @@ export function StationCountMarker({ count, ebikes = 0, tone }: StationCountMark
 
   if (surfaceClass) {
     return (
-      <View testID="station-count-marker" className={`${pillClass} ${surfaceClass}`}>
+      <View {...pillProps} className={`${pillClass} ${surfaceClass}`}>
         {content}
       </View>
     );
   }
   return (
     <GlassSurface radius={HEIGHT / 2}>
-      <View testID="station-count-marker" className={pillClass}>
+      <View {...pillProps} className={pillClass}>
         {content}
       </View>
     </GlassSurface>

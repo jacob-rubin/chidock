@@ -8,9 +8,8 @@ describe('bikeCountItems', () => {
     ]);
   });
 
-  test('omits electric when ebikes is 0 or omitted', () => {
+  test('omits electric when there are none', () => {
     expect(bikeCountItems(5, 0)).toEqual([{ kind: BikeKind.Classic, count: 5 }]);
-    expect(bikeCountItems(5)).toEqual([{ kind: BikeKind.Classic, count: 5 }]);
   });
 
   test('omits classic when only electric bikes are available', () => {
@@ -31,9 +30,8 @@ describe('formatBikeSummary', () => {
     expect(formatBikeSummary(8, 3)).toBe('5 classic · 3 e-bike');
   });
 
-  test('omits e-bike when ebikes is 0 or omitted', () => {
+  test('omits e-bike when there are none', () => {
     expect(formatBikeSummary(5, 0)).toBe('5 classic');
-    expect(formatBikeSummary(5)).toBe('5 classic');
   });
 
   test('omits classic when only electric bikes are available', () => {

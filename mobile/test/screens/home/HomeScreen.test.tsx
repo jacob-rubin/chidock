@@ -184,7 +184,7 @@ describe('map scene and summary', () => {
       ebikes: 1,
       tone: MarkerTone.Muted,
     });
-    expect(markers[1]?.tone).toBe(MarkerTone.Normal);
+    expect(markers[1]).toMatchObject({ tone: MarkerTone.Normal });
     expect(camera).toEqual({ kind: CameraKind.Center, at: LOOP, spanMeters: 1200 });
     expect(dimmed).toBe(false);
   });
@@ -411,7 +411,8 @@ describe('edge states', () => {
     expect(screen.getByText('Data may be outdated')).toBeOnTheScreen();
     expect(screen.getByText('Station counts last updated 14 min ago')).toBeOnTheScreen();
     expect(screen.getByText('Check the dock before you rely on them')).toBeOnTheScreen();
-    expect(useMapScene.getState().markers.every((m) => m.tone === MarkerTone.Muted)).toBe(true);
+    const muted = expect.objectContaining({ tone: MarkerTone.Muted });
+    expect(useMapScene.getState().markers).toEqual(stations.map(() => muted));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh station data' }));
     await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(2));

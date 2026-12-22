@@ -17,6 +17,12 @@ export enum MarkerTone {
   Empty = 'empty',
 }
 
+/** The side of its pin a station's count pill opens to. */
+export enum PillSide {
+  Left = 'left',
+  Right = 'right',
+}
+
 export enum RouteStyle {
   Walk = 'walk',
   Ride = 'ride',
@@ -33,19 +39,26 @@ export enum CameraKind {
   Fit = 'fit',
 }
 
-export interface SceneMarker {
-  kind: MarkerKind;
-  id: string;
-  at: LatLng;
-  /** Bikes or docks shown on station markers. */
-  count?: number;
-  /** E-bike subset of count for pickup and nearby station markers. */
-  ebikes?: number;
-  tone?: MarkerTone;
-  icon?: CommuteIcon;
-  /** Commute origins only: text in a glass pill beside the marker. */
-  label?: string;
+export interface BikePill {
+  /** All bikes, including e-bikes. */
+  count: number;
+  ebikes: number;
+  side: PillSide;
 }
+
+export interface DockPill {
+  count: number;
+  side: PillSide;
+}
+
+export type SceneMarker = { id: string; at: LatLng } & (
+  | { kind: MarkerKind.NearbyStation; count: number; ebikes: number; tone: MarkerTone }
+  | { kind: MarkerKind.Pickup; pill?: BikePill }
+  | { kind: MarkerKind.Dropoff; pill?: DockPill }
+  | { kind: MarkerKind.Destination; icon?: CommuteIcon }
+  /** The label is text in a glass pill beside the marker. */
+  | { kind: MarkerKind.CommuteOrigin; icon?: CommuteIcon; label?: string }
+);
 
 export interface SceneRoute {
   id: string;

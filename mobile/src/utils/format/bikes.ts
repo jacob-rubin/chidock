@@ -13,22 +13,19 @@ const bikeLabels: Record<BikeKind, string> = {
   [BikeKind.Electric]: 'e-bike',
 };
 
-export function bikeCountItems(bikes: number, ebikes = 0): BikeCount[] {
-  const total = Math.max(0, bikes);
-  if (total === 0) {
-    return [{ kind: BikeKind.Classic, count: 0 }];
-  }
+/** Classic then electric, leaving out a type with none unless the station is empty. */
+export function bikeCountItems(bikes: number, ebikes: number): BikeCount[] {
   // Clamp so a malformed feed count can never produce negative classic bikes.
-  const electric = Math.min(Math.max(0, ebikes), total);
-  const classic = total - electric;
-  const items: BikeCount[] = [];
-  if (classic > 0) items.push({ kind: BikeKind.Classic, count: classic });
-  if (electric > 0) items.push({ kind: BikeKind.Electric, count: electric });
-  return items;
+  const electric = Math.min(ebikes, bikes);
+  const items = [
+    { kind: BikeKind.Classic, count: bikes - electric },
+    { kind: BikeKind.Electric, count: electric },
+  ].filter(({ count }) => count > 0);
+  return items.length > 0 ? items : [{ kind: BikeKind.Classic, count: 0 }];
 }
 
-export function formatBikeSummary(bikes: number, ebikes = 0): string {
-  if (bikes <= 0) {
+export function formatBikeSummary(bikes: number, ebikes: number): string {
+  if (bikes === 0) {
     return '0 bikes';
   }
   return bikeCountItems(bikes, ebikes)

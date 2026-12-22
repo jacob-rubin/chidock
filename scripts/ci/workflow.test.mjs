@@ -1,25 +1,11 @@
 import assert from 'node:assert/strict';
-import {
-  existsSync,
-  readFileSync,
-  realpathSync,
-  mkdtempSync,
-  mkdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { readFileSync, realpathSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import process from 'node:process';
 
 import test from 'node:test';
-
-test('worktrees start without copies of ignored local files', () => {
-  const file = '.worktreeinclude';
-  const rules = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  assert.doesNotMatch(rules, /^[ \t]*[^#\s]/m, 'Automatic worktree copies are disabled');
-});
 
 test('Claude Code loads the same skills and area guides as other agents', () => {
   assert.equal(realpathSync('.claude/skills'), realpathSync('.agents/skills'));

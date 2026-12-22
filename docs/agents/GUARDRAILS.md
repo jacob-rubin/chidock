@@ -22,10 +22,6 @@ Do not add on/off switches to Terraform: no boolean `*_enabled` inputs, no `coun
 
 Never commit secrets, `.env` files, Terraform state, or `*.tfvars` files with real values (`*.tfvars.example` is fine).
 
-### Fresh worktrees
-
-Start with tracked files and `pnpm install`. Use `.env.example`, `mobile/.env.example` and the relevant Terraform root's `terraform.tfvars.example` for setup. A person supplies any required private values locally. Leave automatic copying disabled in `.worktreeinclude`. Never transfer another checkout's environment, variable files or secrets.
-
 ## Service boundaries
 
 The API service only reads the database and never calls Divvy; only the refresh service writes station data or calls Divvy. See [ARCHITECTURE.md](../ARCHITECTURE.md).

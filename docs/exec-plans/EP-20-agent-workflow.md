@@ -29,6 +29,7 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Decision Log
 
+- **Decision** — Restore the original `.worktreeinclude` at the owner's request, and remove the test and guardrail that required copying to be off. This reverses the copying change in step 2. **Rationale** — Owner decision. **Date** — 2026-12-22.
 - **Decision** — Remove the Terraform history suite and keep its style rules in `terraform/tests/test_style.py`. This replaces step 7's history requirement. **Rationale** — The suite compared the current configuration with two old commits and listed every expected difference, so an ordinary new resource would fail CI and block backend delivery. A person reviews live plans. **Date** — 2026-12-22.
 - **Decision** — Load the shared skills and area guides in Claude Code with `.claude/skills` and a one-line `CLAUDE.md` beside each area guide. **Rationale** — Version 2.1.323 loaded no project skills, and a root `CLAUDE.md` turns off its own `AGENTS.md` discovery. **Date** — 2026-12-22.
 - **Decision** — Mark TD-22 to TD-26, TD-28 and TD-29 accepted. **Rationale** — The app and API already implement them, and agents are told to read accepted decisions. **Date** — 2026-12-22.

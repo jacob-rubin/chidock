@@ -1,1 +1,5 @@
-# Leave ignored files in the original checkout. See docs/agents/GUARDRAILS.md.
+# Gitignored local files to copy into new worktrees.
+.env
+.env.*
+*.tfvars
+secrets/

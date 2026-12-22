@@ -26,6 +26,7 @@ const expectedDevPaths = [
   "package.json",
   "tsconfig.base.json",
   ".github/workflows/deploy-dev.yml",
+  ".github/workflows/promote-prod.yml",
   ".github/workflows/ci.yml",
 ];
 for (const p of expectedDevPaths) {
@@ -36,6 +37,52 @@ const forbiddenDevPaths = ["mobile/**", "codemagic.yaml", "docs/**", "terraform/
 for (const p of forbiddenDevPaths) {
   assert.ok(!devPaths.includes(p), `deploy-dev.yml paths must not include ${p}`);
 }
+
+const job = (workflow, id) => workflow.match(new RegExp(`^  ${id}:\\n((?:    .*\\n|\\n)+)`, "m"))?.[1] ?? "";
+const group = (text) => text.match(/concurrency:\s*\n\s+group:\s*(\S+)/)?.[1];
+
+const linkedProd = job(deployDev, "deploy-prod");
+assert.match(linkedProd, /^    needs: deploy$/m, "prod must wait for dev to pass");
+assert.match(linkedProd, /^    uses: \.\/\.github\/workflows\/promote-prod\.yml$/m);
+assert.match(linkedProd, /^      id-token: write$/m);
+
+const promoteProd = fs.readFileSync(".github/workflows/promote-prod.yml", "utf8");
+const prodTriggers = promoteProd.match(/^on:\n((?:  .*\n)+)/m)?.[1];
+assert.equal(prodTriggers, "  workflow_call:\n", "promote-prod.yml must run only from deploy-dev.yml");
+assert.doesNotMatch(deployDev + promoteProd, /:verified/);
+assert.ok(group(promoteProd), "promote-prod.yml must set a concurrency group");
+assert.notEqual(group(promoteProd), group(job(deployDev, "deploy")), "a waiting prod job must not cancel a dev deployment");
+
+const prodSteps = promoteProd.split(/^      - /m).slice(1).flatMap((step) => {
+  const name = step.match(/^name: (.*)/)?.[1];
+  return name ? [[name, step]] : [];
+});
+assert.deepEqual(prodSteps.map(([name]) => name), [
+  "Deploy the new API without traffic",
+  "Test the new API",
+  "Save the current refresh version",
+  "Deploy the new refresh service",
+  "Test the new refresh service",
+  "Send traffic to the new API",
+  "Put the old refresh service back",
+]);
+const [deployApi, testApi, saveRefresh, deployRefresh, testRefresh, sendTraffic, undoRefresh] = prodSteps.map(([, step]) => step);
+const has = (step, ...lines) => lines.forEach((line) => assert.ok(step.includes(line + "\n"), `promote-prod.yml must have: ${line}`));
+
+has(deployApi, "service: chidock-api", "/api:${{ github.sha }}", "tag: candidate", "no_traffic: true", "skip_default_labels: true");
+has(deployRefresh, "service: chidock-refresh", "/refresh-job:${{ github.sha }}", "revision_traffic: LATEST=100", "skip_default_labels: true");
+for (const step of [testApi, testRefresh]) {
+  has(step, "API_URL: ${{ steps.api.outputs.url }}", "run: pnpm --filter @chidock/api smoke");
+}
+has(testRefresh, "SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300");
+has(saveRefresh, "echo \"version=$version\" >>\"$GITHUB_OUTPUT\"");
+has(sendTraffic, "run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet");
+has(
+  undoRefresh,
+  "if: (failure() || cancelled()) && steps.refresh.outcome != \x27skipped\x27",
+  "OLD_VERSION: ${{ steps.old_refresh.outputs.version }}",
+  "run: gcloud run services update-traffic chidock-refresh --to-revisions=\"$OLD_VERSION=100\" --quiet",
+);
 
 assert.ok(fs.existsSync("codemagic.yaml"), "codemagic.yaml must exist");
 const codemagic = fs.readFileSync("codemagic.yaml", "utf8");

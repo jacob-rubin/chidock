@@ -1,7 +1,7 @@
 name: Deploy to production
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ defaults:
 
 jobs:
   deploy:
-    name: Deploy to production
+    name: deploy-prod
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
@@ -20,12 +20,10 @@ jobs:
       contents: read
       id-token: write
     concurrency:
-      group: deploy
+      group: deploy-prod
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      API_IMAGE: ${{ vars.AR_REPO }}/api:verified
-      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:verified
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
       SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
@@ -45,24 +43,47 @@ jobs:
           service_account: ${{ vars.DEPLOYER_SA }}
           project_id: ${{ vars.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      - name: Deploy the API candidate
-        run: |
-          gcloud run deploy chidock-api \
-            --image="$API_IMAGE" \
-            --no-traffic \
-            --tag=candidate \
-            --quiet
-          candidate_url=$(gcloud run services describe chidock-api --format=json |
-            jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
-          echo "API_URL=$candidate_url" >>"$GITHUB_ENV"
-      - name: Deploy the refresh service
-        run: |
-          gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
-          gcloud run services update-traffic chidock-refresh --to-latest --quiet
-      - name: Smoke test the candidate
+
+      - name: Deploy the new API without traffic
+        id: api
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-api
+          image: ${{ vars.AR_REPO }}/api:${{ github.sha }}
+          region: ${{ vars.GCP_REGION }}
+          tag: candidate
+          no_traffic: true
+          skip_default_labels: true
+      - name: Test the new API
+        env:
+          API_URL: ${{ steps.api.outputs.url }}
         run: pnpm --filter @chidock/api smoke
-      - name: Move traffic to the candidate
+
+      - name: Save the current refresh version
+        id: old_refresh
         run: |
-          # Releases a revision pinned by an earlier manual rollback.
-          gcloud run services update-traffic chidock-api --to-latest --quiet
-          gcloud run services update-traffic chidock-api --remove-tags=candidate --quiet
+          version=$(gcloud run services describe chidock-refresh --format='value(status.traffic[0].revisionName)')
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - name: Deploy the new refresh service
+        id: refresh
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-refresh
+          image: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
+          region: ${{ vars.GCP_REGION }}
+          revision_traffic: LATEST=100
+          skip_default_labels: true
+      - name: Test the new refresh service
+        env:
+          API_URL: ${{ steps.api.outputs.url }}
+          SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300
+        run: pnpm --filter @chidock/api smoke
+
+      - name: Send traffic to the new API
+        run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet
+
+      - name: Put the old refresh service back
+        if: (failure() || cancelled()) && steps.refresh.outcome != 'skipped'
+        env:
+          OLD_VERSION: ${{ steps.old_refresh.outputs.version }}
+        run: gcloud run services update-traffic chidock-refresh --to-revisions="$OLD_VERSION=100" --quiet

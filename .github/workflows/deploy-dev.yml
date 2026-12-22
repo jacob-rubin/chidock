@@ -1,4 +1,4 @@
-name: Deploy to development
+name: Deploy backend
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'tsconfig.base.json'
       - '.github/workflows/deploy-dev.yml'
+      - '.github/workflows/promote-prod.yml'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -65,7 +66,6 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.DEPLOYER_SA }}
-          # Also the default project for every gcloud command below.
           project_id: ${{ vars.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
       - name: Build and push the images
@@ -95,8 +95,10 @@ jobs:
           CLOUD_RUN_LOCATION: ${{ vars.GCP_REGION }}
           APP_VERSION: ${{ github.sha }}
         run: bash scripts/ci/run-deployed-e2e.sh
-      - name: Mark the images as verified
-        run: |
-          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/api:verified" "$API_IMAGE"
-          docker buildx imagetools create --prefer-index=false --tag "$AR_REPO/refresh-job:verified" "$REFRESH_IMAGE"
-          echo "[Deploy to production]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/promote-prod.yml)" >>"$GITHUB_STEP_SUMMARY"
+
+  deploy-prod:
+    needs: deploy
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/promote-prod.yml

@@ -179,7 +179,6 @@ check 'api passes .gcloudignore' calls_have '--ignore-file=.gcloudignore'
 check 'api packs dev-cli/api with pinned builder and APP_VERSION' calls_have "--pack=image=us-central1-docker.pkg.dev/chidock-dev-ef32/dev-cli/api:cli-abc123def456-"
 check 'api pack uses pinned builder digest' calls_have "builder=$EXPECTED_BUILDER"
 check 'api pack sets entrypoint with dev-<sha>' calls_have 'env=GOOGLE_ENTRYPOINT=env NODE_ENV=production APP_VERSION=dev-abc123def456 node services/api/dist/server.js'
-check 'api never uses verified tag' calls_lack ':verified'
 check 'api deploys chidock-api' calls_have 'gcloud run deploy chidock-api --project=chidock-dev-ef32 --region=us-central1 --impersonate-service-account=cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com --image=us-central1-docker.pkg.dev/chidock-dev-ef32/dev-cli/api:cli-abc123def456-'
 check 'api routes traffic to latest' calls_have 'gcloud run services update-traffic chidock-api --project=chidock-dev-ef32 --region=us-central1 --impersonate-service-account=cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com --to-latest --quiet'
 check 'api describes status.url for smoke' calls_have 'gcloud run services describe chidock-api --project=chidock-dev-ef32 --region=us-central1 --impersonate-service-account=cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com --format=value(status.url)'

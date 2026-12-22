@@ -124,12 +124,12 @@ terraform apply
 
 | Identity | Can do |
 | --- | --- |
-| `github-deploy-dev` | Runs `deploy-dev.yml` on `main`, pushes and verifies images, deploys Cloud Run, acts as the dev runtime accounts, and mints App Check smoke tokens; it has no database access |
-| `github-deploy-prod` | Runs manual `promote-prod.yml` deployments with the equivalent prod grants and no database access |
+| `github-deploy-dev` | Runs the dev job in `deploy-dev.yml` on `main`, pushes images, deploys Cloud Run, acts as the dev runtime accounts, and mints App Check smoke tokens; it has no database access |
+| `github-deploy-prod` | Runs the prod job that `deploy-dev.yml` calls after dev passes, with the equivalent prod grants and no database access |
 
-Each GitHub deployer is bound only to its own pool, `gh-deploy-dev` or `gh-deploy-prod`, through `roles/iam.workloadIdentityUser` on `principalSet://.../attribute.repository_id/<github_repository_id>`. Each pool has one provider, `github`, whose condition checks the numeric repository and owner IDs, the exact workflow on `main`, and the matching GitHub environment. Dev accepts `push` and prod accepts `workflow_dispatch` (see `terraform/ops/deployers.tf`). Separate pools mean a dev token can never match the prod binding. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The deployers' environment-project grants live in the environment module; registry grants live in the ops root.
+Each GitHub deployer is bound only to its own pool, `gh-deploy-dev` or `gh-deploy-prod`, through `roles/iam.workloadIdentityUser` on `principalSet://.../attribute.repository_id/<github_repository_id>`. Each pool has one provider, `github`, whose condition checks the numeric repository and owner IDs, a push run of `deploy-dev.yml` on `main`, and the matching GitHub environment (see `terraform/ops/deployers.tf`). GitHub reports `deploy-dev.yml` as the workflow for the prod job too, because it calls `promote-prod.yml`; the environment tells the two apart. Separate pools mean a dev token can never match the prod binding. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The deployers' environment-project grants live in the environment module; registry grants live in the ops root.
 
-Artifact Registry keeps mutable tags with three cleanup policies: untagged versions older than 14 days are deleted, the 20 most recent versions of each image are always kept, and other tagged versions older than 30 days are deleted. A serving Cloud Run revision keeps running after its image is deleted, but a deleted image cannot be promoted or redeployed.
+Artifact Registry keeps mutable tags with three cleanup policies: untagged versions older than 14 days are deleted, the 20 most recent versions of each image are always kept, and other tagged versions older than 30 days are deleted. A serving Cloud Run revision keeps running after its image is deleted, but a deleted image cannot be redeployed.
 
 ## Environments
 
@@ -213,10 +213,10 @@ Use `ROLL_ENV=prod` for production. Install the schema before deploying the imag
 
 Each environment has a BigQuery dataset `chidock` with one table, `history`, partitioned by month on `fetched_at`. Only `chidock-refresh` can write to it, and the refresh service receives `HISTORY_TABLE=chidock.history`. After each snapshot write, the service inserts the changed stations once. A failed insert logs a `history_write_failed` warning, and the refresh still succeeds; there is no alert.
 
-The first apply after EP-18 moves history out of Cloud SQL. Do dev completely, then prod. The old Cloud SQL rows are not copied.
+The first apply after EP-18 moves history out of Cloud SQL. Apply both environments before merging, because one merge deploys dev and then prod. The old Cloud SQL rows are not copied.
 
 1. Apply the environment with `terraform/scripts/apply.sh dev`. For dev, apply from the branch before merging, because a push to `main` deploys dev. Expect the BigQuery API, dataset, table, and dataset IAM member to be created, and `chidock-refresh` to be updated in place with `HISTORY_TABLE`.
-2. Deploy the new image. Dev: merge and wait for **Deploy to development**. Prod: run **Deploy to production**.
+2. Deploy the new image by merging. **Deploy backend** deploys dev and then prod, so apply step 1 to both environments before merging.
 3. One refresh interval later, confirm rows arrive:
 
    ```sh
@@ -290,12 +290,23 @@ Prod enables Cloud SQL and Cloud Run deletion protection. A deliberate configura
 
 ## GitHub Actions delivery
 
-Image builds, dev deployment, dev verification, and prod promotion run in GitHub Actions. Terraform stays manually applied and owns every Cloud Run setting except images and traffic.
+Image builds, dev deployment, dev verification, and prod deployment run in one GitHub Actions workflow, **Deploy backend**. Terraform stays manually applied and owns every Cloud Run setting except images and traffic.
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` | Push to `main` (backend/shared paths) | **Deploy to development** runs checks, builds and deploys both images, then runs smoke and dev e2e. When everything passes, it moves `api:verified` and `refresh-job:verified` to the deployed images, and the summary links to the production workflow. Frontend-only changes deploy via `codemagic.yaml` instead. |
-| `promote-prod.yml` | Manual **Run workflow** on `main` | **Deploy to production** takes no input. It deploys the verified API image as a no-traffic candidate, deploys the refresh service image, runs smoke, then moves API traffic. Both workflows share one concurrency group, so the tags never move during a promotion. |
+| `deploy-dev.yml` | Push to `main` (backend/shared paths) | Runs checks, builds and deploys both images to dev, then runs smoke and dev e2e. If everything passes, it calls `promote-prod.yml`. Frontend-only changes deploy via `codemagic.yaml` instead. |
+| `promote-prod.yml` | Called by `deploy-dev.yml` after dev passes; it has no manual start | Deploys the two images that just passed dev, without rebuilding. If a step fails or the run is cancelled, it puts the old refresh service back; the API has not changed yet. |
+
+The prod job changes production in this order:
+
+1. Deploy the new API with no traffic, tagged `candidate`, and run smoke against its own address.
+2. Save the current refresh revision, then deploy the new refresh service and send it traffic.
+3. Wait up to five minutes for station data fetched at least 60 seconds after that switch. Earlier data could come from a request the previous version was still running. This is the smoke test with `SMOKE_WAIT_FOR_NEW_DATA_SECONDS` set.
+4. Send traffic to the new API.
+
+If a step fails or someone cancels the run, the last step puts the old refresh revision back, and the merge's run turns red. The API needs no undo step, because it gets traffic only after everything else passes. A failed `chidock.history` write does not fail the deployment. Each environment has its own concurrency group, so a waiting prod job never cancels a newer dev deployment.
+
+**Database and Terraform changes.** A merge deploys to prod even when it includes these changes, and rollback restores images only. Before merging, apply what the new images need to prod as well as dev, and make sure the old images still work with it. Apply changes that would break the old images, such as dropping a table, after the new images are live in prod.
 
 Smoke and dev e2e use the existing snapshot and require station data no more than ten minutes old. If the first deployment against an empty database reaches smoke before the scheduler has populated it, wait for the first successful scheduled refresh and rerun the workflow.
 
@@ -313,7 +324,7 @@ For fast backend iteration against dev without pushing a PR to `main`, `terrafor
 - Cloud Build staging and logs bucket `chidock-dev-cli-build-ef32` (`US-CENTRAL1`, uniform bucket-level access, public access prevention enforced, 7-day deletion lifecycle rule).
 - Least-privilege dev IAM: `roles/run.developer`, `roles/cloudbuild.builds.editor`, and `roles/logging.logWriter` on `chidock-dev-ef32`; `roles/iam.serviceAccountTokenCreator` for the configured owner; and `roles/iam.serviceAccountUser` for `cli-deploy-dev` on itself, `chidock-api`, and `chidock-refresh`.
 
-The CLI deployer has no access to `chidock-ops-ef32` or `chidock-prod-ef32`, so it cannot change the verified images. Production continues promoting only CI-verified images from `chidock-ops-ef32/chidock`.
+The CLI deployer has no access to `chidock-ops-ef32` or `chidock-prod-ef32`, so it cannot change the images that reach production. Production deploys only images from `chidock-ops-ef32/chidock` that passed dev in the same workflow run.
 
 For a first CLI deployment, complete the [layout review](#human-steps-for-existing-deployments-after-the-layout-change) first. Once the dev plan has been reviewed, a person can use the wrapper for routine updates.
 
@@ -333,7 +344,7 @@ Pass `--skip-smoke` to skip the API smoke check or `--skip-checks` to skip local
 
 ### Human steps for adopting the GitHub settings
 
-Use your Google credentials for the state bucket and run `gh auth login` first. The import and plan commands call Terraform directly, so export `GITHUB_TOKEN` for them, for example from `gh auth token`. `terraform/scripts/apply.sh` runs `gh auth token` itself when `GITHUB_TOKEN` is unset, and keeps one you already exported. A repository-scoped fine-grained token also works if it has **Administration**, **Environments**, and **Variables** write access. For the policy lookup, use a GitHub CLI login with **Actions** read access. Review the ops plan before applying. The production provider should switch to manual runs on `main`.
+Use your Google credentials for the state bucket and run `gh auth login` first. The import and plan commands call Terraform directly, so export `GITHUB_TOKEN` for them, for example from `gh auth token`. `terraform/scripts/apply.sh` runs `gh auth token` itself when `GITHUB_TOKEN` is unset, and keeps one you already exported. A repository-scoped fine-grained token also works if it has **Administration**, **Environments**, and **Variables** write access. For the policy lookup, use a GitHub CLI login with **Actions** read access. Review the ops plan before applying. The production provider should accept only push runs of `deploy-dev.yml` on `main` in the `production` environment.
 
 ```sh
 terraform -chdir=terraform/ops plan
@@ -366,14 +377,29 @@ terraform -chdir=terraform/github plan
 
 Review the plan. It should replace the production `v*` rule with the `main` branch rule and keep the environments and variables in place. Apply it with `terraform/scripts/apply.sh github`, then require a no-change plan. From then on, a plain `terraform/scripts/apply.sh` includes GitHub. Existing Git release tags remain in repository history.
 
-### Human deployment verification
+### Human steps: link prod to the dev workflow (EP-19)
 
-1. Watch the dev run for the first merge that contains these workflows. Confirm smoke and e2e pass, then confirm both images carry the `verified` tag. Rerun that run and confirm the tags moved to the rerun's images.
-2. Follow the **Deploy to production** link in the dev summary and choose **Run workflow** on `main`. Confirm the candidate and the refresh service run the `verified` digests and smoke passes before traffic moves.
-3. Run `terraform/scripts/verify-env.sh dev` and `terraform/scripts/verify-env.sh prod`. Record run IDs, digests, and no-change plans in EP-15.
+Do this once, just before merging EP-19. The apply changes only the prod provider's condition. From then on the old manual prod workflow cannot sign in.
 
 ```sh
-gcloud artifacts docker images list "$(terraform -chdir=terraform/ops output -raw artifact_registry_repo)" --include-tags --filter='tags:verified'
+terraform -chdir=terraform/ops init
+terraform -chdir=terraform/ops plan    # expect one in-place change: the gh-deploy-prod provider's attribute_condition
+terraform/scripts/apply.sh ops
+```
+
+If the merge happens first, the prod job fails at sign-in and changes nothing. Apply ops, then rerun the failed job.
+
+### Human deployment verification
+
+1. Watch the **Deploy backend** run for a merge. Confirm the checks, dev, and prod jobs pass in that order without a manual step.
+2. Confirm both prod services run images tagged with the merged commit.
+3. Run `terraform/scripts/verify-env.sh dev` and `terraform/scripts/verify-env.sh prod`. Record the run ID and results in EP-19.
+
+```sh
+for ROLL_SERVICE in chidock-api chidock-refresh; do
+  gcloud run services describe "$ROLL_SERVICE" --region=us-central1 --project=chidock-prod-ef32 \
+    --format='value(spec.template.spec.containers[0].image)'
+done
 ```
 
 ### Refresh schedule and alerts
@@ -419,9 +445,13 @@ done
 
 ### GitHub Actions path
 
-Production always deploys the latest `verified` images, so rolling back uses the manual commands below. The previous digests are in the earlier production run's step logs and in `gcloud run revisions list`.
+**Automatic.** If a prod deployment fails or is cancelled, the API stays on its old revision, and the **Put the old refresh service back** step restores refresh if its deployment had started. Rollback does not undo database or Terraform changes. If that step itself fails, use the manual commands below.
 
-If prod's smoke check fails, prod's API traffic stays on the previous revision, but `chidock-refresh` already serves the new image; pin the previous refresh revision with the command below. Dev deploys with traffic, so a failed dev check leaves dev serving the new revision; the `verified` tags stay on the last images that passed, so prod is unaffected. Merge a fix, or roll dev back by hand. To undo a deployment by hand, find the previous revisions:
+After a failed deployment, traffic stays pinned to the old revisions until the next successful deployment. A Terraform apply that changes a pinned service creates a revision that receives no traffic until then.
+
+**Dev.** Dev is not rolled back. A failed dev check leaves dev serving the new revision, and prod does not start. Merge a fix.
+
+**Manual.** For a problem found after a deployment passed, find the previous revisions and restore them:
 
 ```sh
 ROLL_PROJECT=$(terraform -chdir=terraform/prod output -raw project_id)   # or terraform/dev
@@ -431,11 +461,11 @@ gcloud run services update-traffic chidock-api --to-revisions=<previous-revision
 gcloud run services update-traffic chidock-refresh --to-revisions=<previous>=100 --region=us-central1 --project="$ROLL_PROJECT"
 ```
 
-The next successful deployment's `--to-latest` releases both traffic pins. A previous refresh image can be restored only while the registry still holds it. Then run `terraform/scripts/verify-env.sh <env>`.
+The next successful deployment's `--to-latest` releases both traffic pins, so revert or fix the problem before merging anything else. A previous refresh image can be restored only while the registry still holds it. Then run `terraform/scripts/verify-env.sh <env>`.
 
-**Retry.** Rerun the failed `deploy-dev` or `promote-prod` run (`gh run rerun <run-id>`). A dev rerun builds, pushes, and deploys again, and moves `verified` only if every check passes; a prod rerun deploys whatever `verified` points to.
+**Retry.** Open the merge's run and choose **Re-run failed jobs**, or run `gh run rerun <run-id> --failed`. If only prod failed, this deploys the same images to prod again without touching dev. Rerun only the newest run: rerunning the prod job of an older run puts its older images back in prod.
 
-**Stop deployments.** `gh workflow disable deploy-dev.yml --repo jacob-rubin/chidock` (or `promote-prod.yml`); enable it again the same way. To cut one environment's federation off completely, disable its `github` provider in the console; the next ops apply restores it.
+**Stop deployments.** `gh workflow disable deploy-dev.yml --repo jacob-rubin/chidock` stops both dev and prod; enable it again the same way. To stop only prod, disable the `github` provider of `gh-deploy-prod` in the console. The prod job then fails at sign-in without changing anything, and the next ops apply restores the provider.
 
 **Pause refresh.** Pause station-refresh-every-minute in the console or with gcloud scheduler jobs pause. The next apply of that environment resumes it.
 
@@ -444,9 +474,9 @@ The next successful deployment's `--to-latest` releases both traffic pins. A pre
 Never paste or log access tokens, OAuth tokens, or credential files while debugging.
 
 - **A step fails on an empty value (for example `google-github-actions/auth` reports a missing `workload_identity_provider`, or smoke reports invalid or missing configuration):** a GitHub variable is unset. Review and apply `terraform/github`, then rerun. Environment variables apply only to jobs that name the environment. A missing `APPCHECK_SIGNER_SA` or `FIREBASE_IOS_APP_ID` fails only at smoke, after the deploy; see Rollback.
-- **`google-github-actions/auth` fails with `unauthorized_client` or a rejected attribute condition:** the token did not match the pool's condition. Check that the job runs in the right GitHub environment, from a `deploy-dev.yml` push or a `promote-prod.yml` dispatch on `main`, and that `github_repository_id` and `github_owner_id` in the ops tfvars are the numeric IDs.
-- **Production's candidate deploy fails with an image not found error:** no dev run has passed since the `verified` tags were introduced. Let a dev run finish, then run production again.
-- **Prod smoke reports invalid or missing `API_URL`:** the candidate deploy did not create the `candidate` tag; check the step's `gcloud run deploy` output and rerun.
+- **`google-github-actions/auth` fails with `unauthorized_client` or a rejected attribute condition:** the token did not match the pool's condition. Check that the job runs in the right GitHub environment, from a push run of `deploy-dev.yml` on `main`, and that `github_repository_id` and `github_owner_id` in the ops tfvars are the numeric IDs.
+- **Production's candidate deploy fails with an image not found error:** the registry no longer holds that commit's images, usually because the run is old. Merge a new change instead of rerunning it.
+- **The prod job reports no fresh station data:** the new refresh service saved nothing within five minutes, and the previous version was restored. Check the `chidock-refresh` logs for `refresh_failed`. If Divvy, the database, or the scheduler was down, rerun the failed job once it recovers. If prod is missing a schema or Terraform change, apply it and rerun.
 - **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
 - **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ `google.ops` provider alias use ops through `billing_project`; the environment roots' default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets and Artifact Registry IAM use the ops alias. An explicit provider setting takes precedence over the ADC quota project.

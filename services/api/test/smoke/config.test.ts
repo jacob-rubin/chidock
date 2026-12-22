@@ -84,6 +84,17 @@ describe('loadSmokeConfig', () => {
     }
   });
 
+  it('waits for new data only when asked and rejects invalid waits', () => {
+    expect(loadSmokeConfig(APP_CHECK_ENV).newDataTimeoutSeconds).toBeUndefined();
+    expect(
+      loadSmokeConfig({ ...APP_CHECK_ENV, SMOKE_WAIT_FOR_NEW_DATA_SECONDS: '300' })
+        .newDataTimeoutSeconds,
+    ).toBe(300);
+    expect(configError({ ...APP_CHECK_ENV, SMOKE_WAIT_FOR_NEW_DATA_SECONDS: '0' }).message).toBe(
+      'Invalid or missing configuration: SMOKE_WAIT_FOR_NEW_DATA_SECONDS',
+    );
+  });
+
   it('rejects an SMOKE_EXPECT_APP_CHECK value other than true or false', () => {
     expect(configError({ ...APP_CHECK_ENV, SMOKE_EXPECT_APP_CHECK: 'yes' }).message).toBe(
       'Invalid or missing configuration: SMOKE_EXPECT_APP_CHECK',

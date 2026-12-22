@@ -37,6 +37,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-16](EP-16-cloud-sql-storage.md) | Cloud SQL storage | EP-15 | `packages/shared/**`, API source and tests (except smoke), `services/refresh-job/**`, `e2e/**`, `db/**`, `firebase.json` (removed), the cloud-sql, firestore, environment, cloud-run, apis, monitoring, and budget modules, `terraform/scripts/**`, `AGENTS.md`, `docs/agents/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/PRODUCT_SPEC.md`, `docs/DIVVY_API.md`, `docs/README.md`, `docs/specs/**` | Y | in progress (single-release implementation; Docker replaces Java for integration tests) |
 | [EP-17](EP-17-refresh-service.md) | Refresh as a Cloud Run service | EP-16 | `services/refresh-job/**`, the cloud-run, scheduler, monitoring, and environment modules, `terraform/tests/**`, `terraform/scripts/verify-env.sh` and its test; the refresh step in both deploy workflows and refresh wording in the docs | Y | in progress (service implemented; apply, verify, and the one-day cost check remain) |
 | [EP-18](EP-18-bigquery-history.md) | BigQuery station history | EP-17 | `services/refresh-job/**`, `db/**`, the schema integration test, the new bigquery module, the environment module, `terraform/tests/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `terraform/README.md` | Y | in progress (implemented; dev and prod applies, deployment, and the schema rerun remain) |
+| [EP-19](EP-19-automatic-prod-delivery.md) | Automatic production delivery | EP-15, EP-17 | `.github/workflows/deploy-dev.yml`, `.github/workflows/promote-prod.yml`, the smoke wait option, `scripts/ci/test-deploy-triggers.sh`, `terraform/ops/deployers.tf`, `terraform/tests/test_roots.py`, delivery and rollback wording in the docs | Y | in progress (implemented and ops applied; the first live run remains) |
 
 ## Dependencies
 
@@ -61,6 +62,7 @@ flowchart LR
     EP16["EP-16 Cloud SQL storage"]
     EP17["EP-17 Refresh service"]
     EP18["EP-18 BigQuery history"]
+    EP19["EP-19 Automatic prod delivery"]
 
     EP00 --> EP01
     EP01 --> EP02
@@ -95,6 +97,8 @@ flowchart LR
     EP16 --> EP17
     EP16 --> EP18
     EP17 --> EP18
+    EP15 --> EP19
+    EP17 --> EP19
 ```
 
 **Tracks.** After EP-00, two tracks run in parallel:
@@ -105,6 +109,10 @@ flowchart LR
 EP-08 joins both tracks; EP-09 follows EP-08 once Apple Maps credentials exist.
 
 EP-12 can start as soon as EP-11's pull request merges, but its deployed suite runs only through EP-13's Cloud Deploy dev verification. EP-13 supersedes the remaining rollout work in EP-05 through EP-08 and EP-12's live acceptance; the owner has approved starting it from their merged implementations while those plans remain `in progress`. EP-14 runs last, with no other plan in flight, because its fixes may touch any path. Its first milestone is a review that stops for the owner's triage. EP-09 may remain `blocked`; the backend MVP counts as complete when every other plan is `done`. EP-15 and then EP-16 run after EP-14, one at a time, because EP-16 owns several paths that EP-15 also edits. EP-17 runs after EP-16, and EP-18 runs after EP-17 because both own `services/refresh-job/**`.
+
+## Automatic production delivery added — 2026-12-22
+
+The owner asked for prod to deploy automatically when dev passes, and to roll back when its tests fail. EP-19 links both deployments in one workflow run, removes the manual production start and the `verified` image tags, and restores the previous versions when a prod deployment fails. It supersedes the manual promotion in EP-15, so remaining production steps in earlier plans now happen through a merge. No other plan's status changes.
 
 ## Refresh service plan added — 2026-12-13
 

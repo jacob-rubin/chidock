@@ -28,12 +28,15 @@ async function build(options: TestAppOptions = {}): Promise<TestApp> {
 }
 
 function countingStore(): StationRepository & { reads: number } {
+  const fail = () => {
+    store.reads += 1;
+    return Promise.reject(new Error('not called'));
+  };
   const store = {
     reads: 0,
-    read: () => {
-      store.reads += 1;
-      return Promise.reject(new Error('not called'));
-    },
+    read: fail,
+    nearby: fail,
+    byId: fail,
   };
   return store;
 }
@@ -122,7 +125,7 @@ describe('FirebaseAppCheckVerifier', () => {
     expect(await new FirebaseAppCheckVerifier('demo-chidock', client).verify('t')).toBe(false);
   });
 
-  it('initializes firebase-admin lazily and rejects a malformed token', async () => {
+  it('initializes firebase-admin eagerly and rejects a malformed token', async () => {
     const verifier = new FirebaseAppCheckVerifier('demo-chidock');
     expect(await verifier.verify('not-a-jwt')).toBe(false);
     expect(await new FirebaseAppCheckVerifier('demo-chidock').verify('not-a-jwt')).toBe(false);

@@ -188,14 +188,14 @@ describe('PostgresStationRepository', () => {
       limit: 10,
       now: FIXTURE_NOW,
     };
+    const nearby = (await repository.nearby(query)).stations;
+    expect(nearby.map((row) => row.station.id)).toEqual(expected.nearby.map(([id]) => id));
+    nearby.forEach((row, index) => {
+      const meters = expected.nearby[index]![1];
+      expect(Math.abs(row.distanceMeters - meters)).toBeLessThanOrEqual(meters * 0.005);
+    });
     await repository.read(async (reader) => {
-      const nearby = await reader.nearby(query);
       const selection = chooseSelection(expected.mode, await reader.selectionCandidates(query));
-      expect(nearby.map((row) => row.station.id)).toEqual(expected.nearby.map(([id]) => id));
-      nearby.forEach((row, index) => {
-        const meters = expected.nearby[index]![1];
-        expect(Math.abs(row.distanceMeters - meters)).toBeLessThanOrEqual(meters * 0.005);
-      });
       expect([selection?.station.id, selection?.warning]).toEqual(expected.selection);
       expect(await reader.inServiceArea(expected.point)).toBe(expected.inServiceArea);
     });
@@ -207,10 +207,15 @@ describe('PostgresStationRepository', () => {
       `INSERT INTO snapshots SELECT 'new', 'New', location, capacity, bikes, ebikes, docks,
          is_renting, is_returning, last_reported, '2026-12-10T12:00:00Z' FROM snapshots WHERE station_id = 'old'`,
     );
-    await repository.read(async (reader, fetchedAt) => {
-      expect(fetchedAt).toEqual(new Date('2026-12-10T12:00:00Z'));
-      expect(await reader.byId('old')).toBeNull();
-      expect((await reader.byId('new'))?.id).toBe('new');
+    const fetchedAt = new Date('2026-12-10T12:00:00Z');
+    expect(await repository.byId('old')).toEqual({ station: null, fetchedAt });
+    expect(await repository.byId('new')).toMatchObject({ station: { id: 'new' }, fetchedAt });
+    const query = { point: LOOP, mode: StationMode.Pickup, min: 0, limit: 10 };
+    const nearby = await repository.nearby({ ...query, now: FIXTURE_NOW });
+    expect(nearby.fetchedAt).toEqual(fetchedAt);
+    expect(nearby.stations.map((row) => row.station.id)).toEqual(['new']);
+    await repository.read(async (reader, readAt) => {
+      expect(readAt).toEqual(fetchedAt);
       expect(await reader.inServiceArea(LOOP)).toBe(true);
       expect(await reader.inServiceArea(offsetMeters(LOOP, 3000, 0))).toBe(false);
     });
@@ -234,16 +239,17 @@ describe('PostgresStationRepository', () => {
       { ...fresh, id: 'stale', lastReported: cutoff - 1 },
     ];
     await load(makeSnapshot(stations, FIXTURE_NOW));
-    await repository.read(async (reader) => {
-      const rows = await reader.nearby({
-        point: LOOP,
-        mode: StationMode.Pickup,
-        min: 2,
-        limit: 10,
-        now: new Date(FIXTURE_NOW.getTime() + 500),
-      });
-      expect(rows.map((row) => row.station.id)).toEqual(['a', 'b']);
-    });
+    const query = {
+      point: LOOP,
+      mode: StationMode.Pickup,
+      min: 2,
+      limit: 10,
+      now: new Date(FIXTURE_NOW.getTime() + 500),
+    };
+    const { stations: rows } = await repository.nearby(query);
+    expect(rows.map((row) => row.station.id)).toEqual(['a', 'b']);
+    const candidates = await repository.read((reader) => reader.selectionCandidates(query));
+    expect(candidates.nearest?.station.id).toBe('a');
   });
 
   it('returns working empty stations for min 0 and skips closed ones', async () => {
@@ -253,9 +259,13 @@ describe('PostgresStationRepository', () => {
         makeStation({ id: 'closed', bikes: 0, renting: false, ...offsetMeters(LOOP, 50, 0) }),
       ]),
     );
-    const rows = await repository.read((reader) =>
-      reader.nearby({ point: LOOP, mode: StationMode.Pickup, min: 0, limit: 10, now: FIXTURE_NOW }),
-    );
+    const { stations: rows } = await repository.nearby({
+      point: LOOP,
+      mode: StationMode.Pickup,
+      min: 0,
+      limit: 10,
+      now: FIXTURE_NOW,
+    });
     expect(rows.map((row) => row.station.id)).toEqual(['empty']);
   });
 
@@ -266,31 +276,32 @@ describe('PostgresStationRepository', () => {
         makeStation({ id: 'north', ...offsetMeters(LOOP, 1001, 0) }),
       ]),
     );
-    await repository.read(async (reader) => {
-      const query = { point: LOOP, mode: StationMode.Pickup, min: 2, limit: 2, now: FIXTURE_NOW };
-      const rows = await reader.nearby(query);
-      expect(rows.map((row) => row.station.id)).toEqual(['north', 'east']);
-      expect(rows[0]!.distanceMeters).toBeLessThan(rows[1]!.distanceMeters);
-      expect(await reader.nearby({ ...query, limit: 1 })).toEqual(rows.slice(0, 1));
-    });
+    const query = { point: LOOP, mode: StationMode.Pickup, min: 2, limit: 2, now: FIXTURE_NOW };
+    const { stations: rows } = await repository.nearby(query);
+    expect(rows.map((row) => row.station.id)).toEqual(['north', 'east']);
+    expect(rows[0]!.distanceMeters).toBeLessThan(rows[1]!.distanceMeters);
+    expect((await repository.nearby({ ...query, limit: 1 })).stations).toEqual(rows.slice(0, 1));
   });
 
   it('keeps station queries on one snapshot while refresh data changes', async () => {
     const station = makeStation({ id: 'current' });
     await load(makeSnapshot([station]));
+    const query = { point: LOOP, mode: StationMode.Pickup, min: 0, now: FIXTURE_NOW };
     await repository.read(async (reader) => {
-      expect((await reader.byId(station.id))?.bikes).toBe(station.bikes);
+      const before = await reader.selectionCandidates(query);
+      expect(before.nearest?.station.bikes).toBe(station.bikes);
       await admin.query(
         "UPDATE snapshots SET bikes = 0, fetched_at = fetched_at + interval '1 second'",
       );
-      expect((await reader.byId(station.id))?.bikes).toBe(station.bikes);
+      expect(await reader.selectionCandidates(query)).toEqual(before);
     });
-    expect(await repository.read(async (reader) => (await reader.byId(station.id))?.bikes)).toBe(0);
+    expect((await repository.byId(station.id)).station?.bikes).toBe(0);
   });
 
   it('rejects empty snapshots and API writes', async () => {
     await load(makeSnapshot([]));
     await expect(repository.read(async () => undefined)).rejects.toThrow('No current');
+    await expect(repository.byId('1001')).rejects.toThrow('No current');
     const api = new pg.Pool({ connectionString: database.apiUrl });
     await expect(api.query('DELETE FROM snapshots')).rejects.toMatchObject({ code: '42501' });
     await api.end();

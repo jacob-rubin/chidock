@@ -44,6 +44,18 @@ export async function requestPermission(): Promise<LocationPermission> {
   }
 }
 
+export async function readLastKnownPosition(): Promise<{
+  position: LatLng;
+  fixedAt: number;
+} | null> {
+  try {
+    const last = await getLastKnownPositionAsync();
+    return last ? { position: toLatLng(last), fixedAt: last.timestamp } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Reports each position with the epoch ms it was fixed; the first may be a cached fix. */
 export function watchPosition(
   onPosition: (at: LatLng, fixedAt: number) => void,
@@ -53,11 +65,9 @@ export function watchPosition(
   let subscription: LocationSubscription | undefined;
   let receivedFix = false;
 
-  getLastKnownPositionAsync()
-    .then((last) => {
-      if (!cancelled && last && !receivedFix) onPosition(toLatLng(last), last.timestamp);
-    })
-    .catch(() => undefined);
+  void readLastKnownPosition().then((cached) => {
+    if (!cancelled && cached && !receivedFix) onPosition(cached.position, cached.fixedAt);
+  });
 
   watchPositionAsync(navigation ? watchOptions.navigation : watchOptions.everyday, (location) => {
     if (cancelled) return;

@@ -6,6 +6,7 @@ import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
+import { DistanceUnit } from '@/types/distanceUnit';
 import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -132,6 +133,27 @@ test('shows an empty row with no saved commutes', async () => {
   await renderSettings();
 
   expect(screen.getByText('No saved commutes yet')).toBeOnTheScreen();
+});
+
+test('toggles distance units between Miles and Kilometers and persists it', async () => {
+  await renderSettings();
+
+  expect(screen.getByText('Units')).toBeOnTheScreen();
+  const miles = screen.getByRole('radio', { name: 'Miles' });
+  const kilometers = screen.getByRole('radio', { name: 'Kilometers' });
+  expect(miles.props.accessibilityState).toMatchObject({ checked: true });
+  expect(kilometers.props.accessibilityState).toMatchObject({ checked: false });
+
+  await fireEvent.press(kilometers);
+  expect(useSettings.getState().distanceUnit).toBe(DistanceUnit.Metric);
+  expect(screen.getByRole('radio', { name: 'Kilometers' }).props.accessibilityState).toMatchObject({
+    checked: true,
+  });
+  const stored = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? 'null');
+  expect(stored.state.distanceUnit).toBe('metric');
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'Miles' }));
+  expect(useSettings.getState().distanceUnit).toBe(DistanceUnit.Imperial);
 });
 
 test('Done closes the sheet', async () => {

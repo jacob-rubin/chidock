@@ -4,14 +4,16 @@ import { Stack, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryProvider } from '@/components/providers/QueryProvider';
-import { initAppCheck } from '@/services/app-check/appCheck';
+import { getAppCheckToken, initAppCheck } from '@/services/app-check/appCheck';
 import { getAppConfig } from '@/config/runtimeConfig';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { useTripResume } from '@/hooks/useTripResume';
 import { colors } from '@/theme/colors';
 
 // A failed setup surfaces through getAppCheckToken as the "Can't verify this app" card.
-initAppCheck(getAppConfig()).catch(() => undefined);
+initAppCheck(getAppConfig())
+  .then(() => getAppCheckToken())
+  .catch(() => undefined);
 
 const formSheet: NativeStackNavigationOptions = {
   presentation: 'formSheet',

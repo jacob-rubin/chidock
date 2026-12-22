@@ -142,7 +142,8 @@ describe('GET /v1/stations/:id', () => {
 });
 
 describe('snapshot availability and age', () => {
-  const failing = { read: () => Promise.reject(new StationRepositoryError('unavailable')) };
+  const fail = () => Promise.reject(new StationRepositoryError('unavailable'));
+  const failing = { read: fail, nearby: fail, byId: fail };
 
   it.each([
     ['missing', { snapshot: null }],

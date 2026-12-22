@@ -76,9 +76,9 @@ describe('request logging', () => {
   });
 
   it('keeps coordinates, tokens, and IPs out of logs on every station path', async () => {
-    const failing = {
-      read: () => Promise.reject(new StationRepositoryError('read failed near 41.8781,-87.6298')),
-    };
+    const fail = () =>
+      Promise.reject(new StationRepositoryError('read failed near 41.8781,-87.6298'));
+    const failing = { read: fail, nearby: fail, byId: fail };
     const requests: [string, Record<string, string>, string, number][] = [
       [
         '/v1/stations/nearby?lat=41.8781&lng=-87.6298&mode=pickup',

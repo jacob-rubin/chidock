@@ -7,6 +7,7 @@ import { OriginKind, type JourneyRequest, type SelectedTrip } from '@/types/jour
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import { TripTopBar } from '@/components/trip/TripTopBar';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -35,10 +36,11 @@ export function RouteScreen() {
 function Route({ request, selected }: { request: JourneyRequest; selected: SelectedTrip }) {
   const { trip, plannedAt } = selected;
   const permission = useLocationPermission();
+  const distanceUnit = useDistanceUnit();
   // Saving from the star sets the journey's commuteId.
   useRouteScene(trip, request);
 
-  const { rows, arrival } = legRows(trip, request, plannedAt);
+  const { rows, arrival } = legRows(trip, request, plannedAt, distanceUnit);
   const locationOff =
     permission === LocationPermission.Denied || permission === LocationPermission.Undetermined;
 
@@ -62,7 +64,7 @@ function Route({ request, selected }: { request: JourneyRequest; selected: Selec
             {`arrive ${arrival}`}
           </AppText>
           <AppText variant={TextVariant.Secondary}>
-            {formatDistance(trip.totals.distanceMeters)}
+            {formatDistance(trip.totals.distanceMeters, distanceUnit)}
           </AppText>
         </View>
         <LegList rows={rows} onOpen={locationOff ? openLeg : undefined} />

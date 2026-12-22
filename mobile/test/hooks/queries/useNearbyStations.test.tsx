@@ -78,3 +78,21 @@ test('stops refreshing while another screen covers home', async () => {
   });
   expect(nearbyStations).toHaveBeenCalledTimes(1);
 });
+
+test('waits until a center is provided and keeps previous data when moving to a new cell', async () => {
+  const { result, rerender } = await renderHook(
+    ({ center }: { center: { lat: number; lng: number } | null }) => useNearbyStations(center),
+    { wrapper, initialProps: { center: null as { lat: number; lng: number } | null } },
+  );
+
+  expect(nearbyStations).not.toHaveBeenCalled();
+
+  await rerender({ center: LOOP });
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  const initialData = result.current.data;
+
+  nearbyStations.mockImplementationOnce(() => new Promise(() => undefined));
+  await rerender({ center: { lat: 41.892, lng: -87.609 } });
+  await waitFor(() => expect(result.current.isPlaceholderData).toBe(true));
+  expect(result.current.data).toBe(initialData);
+});

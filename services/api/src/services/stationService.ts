@@ -5,7 +5,7 @@ import { ApiError, ErrorCode } from '../errors.js';
 import { toSnapshotMeta, toStationDto } from '../presenters.js';
 import type { SnapshotMeta, StationDto } from '../schemas.js';
 import type { StationRepository } from '../stations/repository.js';
-import { readStationData } from './stationData.js';
+import { runStationRead } from './stationData.js';
 
 export interface StationServiceDeps {
   stationRepository: StationRepository;
@@ -51,8 +51,14 @@ export function createStationService({
   return {
     async findNearby({ lat, lng, mode, min, limit }, log) {
       const at = now();
-      return readStationData(stationRepository, log, async (reader, fetchedAt) => {
-        const stations = await reader.nearby({ point: { lat, lng }, mode, min, limit, now: at });
+      return runStationRead(log, async () => {
+        const { stations, fetchedAt } = await stationRepository.nearby({
+          point: { lat, lng },
+          mode,
+          min,
+          limit,
+          now: at,
+        });
         return {
           stations: stations.map(({ station, distanceMeters }) =>
             toStationDto(station, { distanceMeters, mode, min, now: at }),
@@ -64,8 +70,8 @@ export function createStationService({
 
     async getStation(id, { mode, min }, log) {
       const at = now();
-      return readStationData(stationRepository, log, async (reader, fetchedAt) => {
-        const station = await reader.byId(id);
+      return runStationRead(log, async () => {
+        const { station, fetchedAt } = await stationRepository.byId(id);
         if (!station) throw new ApiError(404, ErrorCode.StationNotFound, 'Station not found');
         return {
           station: mode ? toStationDto(station, { mode, min, now: at }) : toStationDto(station),

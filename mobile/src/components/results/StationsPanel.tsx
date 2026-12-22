@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { SelectionWarning, StationMode, type Station, type Trip } from '@/services/api/types';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import { formatClock, formatDistance, formatMinutes } from '@/utils/format';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { commuteIconStyles } from '@/components/commute/iconStyles';
@@ -53,6 +54,7 @@ export function StationsPanel({
   onClose,
   onStartHere,
 }: StationsPanelProps) {
+  const unit = useDistanceUnit();
   const { origin, destination } = request;
   const warnings = trip.warnings as SelectionWarning[];
   const warnedModes = new Set(warnings.map((warning) => warningModes[warning]));
@@ -89,11 +91,11 @@ export function StationsPanel({
     }
     return away
       ? `${formatMinutes(firstWalk.durationSeconds)} walk from ${origin.label} · ${reportAge(station, now)}`
-      : `${formatMinutes(firstWalk.durationSeconds)} walk · ${formatDistance(firstWalk.distanceMeters)}`;
+      : `${formatMinutes(firstWalk.durationSeconds)} walk · ${formatDistance(firstWalk.distanceMeters, unit)}`;
   };
 
   const dropoffWalk = lastWalk
-    ? `${formatMinutes(lastWalk.durationSeconds)} walk to ${destination.label} · ${formatDistance(lastWalk.distanceMeters)}`
+    ? `${formatMinutes(lastWalk.durationSeconds)} walk to ${destination.label} · ${formatDistance(lastWalk.distanceMeters, unit)}`
     : null;
 
   const arrival = formatClock(new Date(now.getTime() + trip.totals.durationSeconds * 1000));
@@ -131,7 +133,7 @@ export function StationsPanel({
           tone={BannerTone.Info}
           icon={commuteIconStyles[commuteIcon(origin.label)].icon}
           title={`Pickup is near ${origin.label},`}
-          body={`where this commute starts. You're ${formatDistance(away.distanceMeters)} away.`}
+          body={`where this commute starts. You're ${formatDistance(away.distanceMeters, unit)} away.`}
           linkLabel="Start from my location instead"
           onLink={onStartHere}
         />

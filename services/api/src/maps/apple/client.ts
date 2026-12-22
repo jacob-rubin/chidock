@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
 
 import { MapsProviderKind } from '../../config.js';
-import { CHICAGO_BOUNDS as chicago, chicagoSuggestions } from '../placeSearch.js';
+import { CHICAGO_BOUNDS as chicago, MAX_PLACES, inChicagoArea } from '../placeSearch.js';
 import {
   MapsOperation,
   MapsUpstreamError,
@@ -28,7 +28,22 @@ export interface AppleMapsProviderOptions {
 
 const searchRegion = [chicago.north, chicago.east, chicago.south, chicago.west].join(',');
 
+// The app gives up on a search after 10 seconds, so gaps get only one more round of lookups.
+const MAX_LOOKUP_BATCHES = 2;
+
 const LocationSchema = z.object({ latitude: z.number(), longitude: z.number() });
+
+const AutocompleteResponseSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        displayLines: z.array(z.string()).default([]),
+        completionUrl: z.string(),
+        location: LocationSchema.optional(),
+      }),
+    )
+    .default([]),
+});
 
 const SearchResponseSchema = z.object({
   results: z
@@ -66,6 +81,38 @@ const DirectionsResponseSchema = z.object({
 
 const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 
+/** An autocomplete result without a location, which costs one more request to place. */
+interface Completion {
+  completionUrl: string;
+}
+
+const isPlace = (candidate: Place | Completion): candidate is Place => 'lat' in candidate;
+
+/** The best unique Chicago candidates in rank order, counting each completion as a likely match. */
+function topCandidates<T extends Place | Completion>(candidates: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const top: T[] = [];
+  for (const candidate of candidates) {
+    if (top.length === MAX_PLACES) break;
+    if (isPlace(candidate)) {
+      const key = `${candidate.name.trim().toLowerCase()}|${candidate.lat.toFixed(5)},${candidate.lng.toFixed(5)}`;
+      if (!inChicagoArea(candidate) || seen.has(key)) continue;
+      seen.add(key);
+    }
+    top.push(candidate);
+  }
+  return top;
+}
+
+function toSearchPlace(result: z.output<typeof SearchResponseSchema>['results'][number]): Place {
+  return {
+    name: result.name,
+    address: result.formattedAddressLines?.length ? result.formattedAddressLines.join(', ') : null,
+    lat: result.coordinate.latitude,
+    lng: result.coordinate.longitude,
+  };
+}
+
 /** Apple Maps Server API client. Docs: https://developer.apple.com/documentation/applemapsserverapi */
 export class AppleMapsProvider implements MapsProvider {
   readonly name = MapsProviderKind.Apple;
@@ -75,27 +122,76 @@ export class AppleMapsProvider implements MapsProvider {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  search(q: string, _near: LatLng): Promise<Place[]> {
+  search(q: string, near: LatLng): Promise<Place[]> {
     return logMapsRequest(this.options.log, this.name, MapsOperation.Search, async () => {
-      const response = await this.get(MapsOperation.Search, '/v1/search', {
+      const response = await this.get(MapsOperation.Search, '/v1/searchAutocomplete', {
+        q,
+        searchRegion,
+        searchRegionPriority: 'required',
+        userLocation: coordinate(near),
+        resultTypeFilter: 'Address,Poi',
+        limitToCountries: 'US',
+        lang: 'en-US',
+      });
+      const { results } = await parseBody(
+        response,
+        AutocompleteResponseSchema,
+        MapsOperation.Search,
+      );
+
+      const places = await this.locate(
+        results.map(({ displayLines, completionUrl, location }) =>
+          location
+            ? {
+                name: displayLines[0]?.trim() || q.trim(),
+                address: displayLines.slice(1).join(', ') || null,
+                lat: location.latitude,
+                lng: location.longitude,
+              }
+            : { completionUrl },
+        ),
+      );
+      if (places.length > 0) return places;
+
+      const fallbackResponse = await this.get(MapsOperation.Search, '/v1/search', {
         q,
         searchRegion,
         searchRegionPriority: 'required',
         limitToCountries: 'US',
         lang: 'en-US',
       });
-      const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
-      return chicagoSuggestions(
-        results.map((result) => ({
-          name: result.name,
-          address: result.formattedAddressLines?.length
-            ? result.formattedAddressLines.join(', ')
-            : null,
-          lat: result.coordinate.latitude,
-          lng: result.coordinate.longitude,
-        })),
+      const fallback = await parseBody(
+        fallbackResponse,
+        SearchResponseSchema,
+        MapsOperation.Search,
       );
+      return topCandidates(fallback.results.map(toSearchPlace));
     });
+  }
+
+  /** Looks up only the completions the list still needs, so a gap can take a second batch. */
+  private async locate(ranked: ReadonlyArray<Place | Completion>): Promise<Place[]> {
+    let candidates = ranked;
+    for (let batch = 0; batch < MAX_LOOKUP_BATCHES; batch += 1) {
+      const needed = new Set(topCandidates(candidates).filter((entry) => !isPlace(entry)));
+      if (needed.size === 0) break;
+      const located = await Promise.all(
+        candidates.map((entry) =>
+          !isPlace(entry) && needed.has(entry)
+            ? this.resolveCompletion(entry.completionUrl)
+            : entry,
+        ),
+      );
+      candidates = located.filter((entry) => entry !== null);
+    }
+    return topCandidates(candidates.filter(isPlace));
+  }
+
+  private async resolveCompletion(completionUrl: string): Promise<Place | null> {
+    const response = await this.get(MapsOperation.Search, completionUrl, { lang: 'en-US' });
+    const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+    const first = results[0];
+    return first ? toSearchPlace(first) : null;
   }
 
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {
@@ -115,7 +211,7 @@ export class AppleMapsProvider implements MapsProvider {
   private async get(
     operation: MapsOperation,
     path: string,
-    params: Record<string, string>,
+    params?: Record<string, string>,
   ): Promise<Response> {
     const { tokens } = this.options;
     const send = async () =>

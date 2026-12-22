@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createSettingsStore, DEFAULT_SETTINGS, SETTINGS_KEY } from '@/stores/settingsStore';
+import { DistanceUnit } from '@/types/distanceUnit';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -12,19 +13,29 @@ async function loadStore() {
 }
 
 function data(store: Awaited<ReturnType<typeof loadStore>>) {
-  const { minBikes, minDocks, welcomeSeen } = store.getState();
-  return { minBikes, minDocks, welcomeSeen };
+  const { minBikes, minDocks, welcomeSeen, distanceUnit } = store.getState();
+  return { minBikes, minDocks, welcomeSeen, distanceUnit };
 }
 
 beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-test('starts with both minimums at 2 and the welcome unseen', async () => {
+test('starts with both minimums at 2, welcome unseen, and imperial units', async () => {
   const store = await loadStore();
 
-  expect(data(store)).toEqual({ minBikes: 2, minDocks: 2, welcomeSeen: false });
-  expect(DEFAULT_SETTINGS).toEqual({ minBikes: 2, minDocks: 2, welcomeSeen: false });
+  expect(data(store)).toEqual({
+    minBikes: 2,
+    minDocks: 2,
+    welcomeSeen: false,
+    distanceUnit: DistanceUnit.Imperial,
+  });
+  expect(DEFAULT_SETTINGS).toEqual({
+    minBikes: 2,
+    minDocks: 2,
+    welcomeSeen: false,
+    distanceUnit: DistanceUnit.Imperial,
+  });
 });
 
 test('clamps and rounds minimums to 1 through 20', async () => {
@@ -44,12 +55,36 @@ test('persists values so a rebuilt store reads them back', async () => {
   first.getState().setMinBikes(3);
   first.getState().setMinDocks(1);
   first.getState().markWelcomeSeen();
+  first.getState().setDistanceUnit(DistanceUnit.Metric);
 
   const stored = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? 'null');
-  expect(stored).toEqual({ version: 1, state: { minBikes: 3, minDocks: 1, welcomeSeen: true } });
+  expect(stored).toEqual({
+    version: 1,
+    state: { minBikes: 3, minDocks: 1, welcomeSeen: true, distanceUnit: 'metric' },
+  });
 
   const second = await loadStore();
-  expect(data(second)).toEqual({ minBikes: 3, minDocks: 1, welcomeSeen: true });
+  expect(data(second)).toEqual({
+    minBikes: 3,
+    minDocks: 1,
+    welcomeSeen: true,
+    distanceUnit: DistanceUnit.Metric,
+  });
+});
+
+test('upgrades persisted v1 settings without distanceUnit to imperial without losing fields', async () => {
+  await AsyncStorage.setItem(
+    SETTINGS_KEY,
+    JSON.stringify({ version: 1, state: { minBikes: 4, minDocks: 5, welcomeSeen: true } }),
+  );
+
+  const store = await loadStore();
+  expect(data(store)).toEqual({
+    minBikes: 4,
+    minDocks: 5,
+    welcomeSeen: true,
+    distanceUnit: DistanceUnit.Imperial,
+  });
 });
 
 test.each([

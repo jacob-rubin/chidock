@@ -71,13 +71,13 @@ test('shows the total, the arrival, and a row per leg with its start time', asyn
 
   expect(screen.getByText('14 min')).toBeOnTheScreen();
   expect(screen.getByText(/^arrive \d{1,2}:\d{2}/)).toBeOnTheScreen();
-  expect(screen.getByText('2.8 km')).toBeOnTheScreen();
+  expect(screen.getByText('1.7 mi')).toBeOnTheScreen();
   expect(screen.getByText('Walk to Clinton St & Monroe St')).toBeOnTheScreen();
-  expect(screen.getByText('3 min · 210 m · 8 bikes')).toBeOnTheScreen();
+  expect(screen.getByText('3 min · 0.1 mi · 8 bikes')).toBeOnTheScreen();
   expect(screen.getByText('Ride to Wells St & Hubbard St')).toBeOnTheScreen();
-  expect(screen.getByText('9 min · 2.4 km · 6 open docks')).toBeOnTheScreen();
+  expect(screen.getByText('9 min · 1.5 mi · 6 open docks')).toBeOnTheScreen();
   expect(screen.getByText('Walk to Work')).toBeOnTheScreen();
-  expect(screen.getByText('2 min · 180 m')).toBeOnTheScreen();
+  expect(screen.getByText('2 min · 0.1 mi')).toBeOnTheScreen();
   expect(screen.getAllByText(/^\d{1,2}:\d{2}$/)).toHaveLength(3);
   expect(screen.getByText('My location')).toBeOnTheScreen();
 });

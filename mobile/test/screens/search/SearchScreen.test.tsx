@@ -125,7 +125,7 @@ test('lists places with address and distance, and the footer', async () => {
   await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
   expect(screen.getByText('Places')).toBeOnTheScreen();
   expect(screen.getByText('225 S Canal St')).toBeOnTheScreen();
-  expect(screen.getByText('870 m')).toBeOnTheScreen();
+  expect(screen.getByText('0.5 mi')).toBeOnTheScreen();
   expect(screen.getByText('Union Park')).toBeOnTheScreen();
   expect(screen.getByText('Results near Chicago')).toBeOnTheScreen();
 });
@@ -138,7 +138,7 @@ test('filters saved places and shows their detail and distance', async () => {
 
   expect(screen.queryByText('Home')).toBeNull();
   expect(screen.getByText('Work')).toBeOnTheScreen();
-  expect(screen.getByText('River North · 1.6 km')).toBeOnTheScreen();
+  expect(screen.getByText('River North · 1.0 mi')).toBeOnTheScreen();
 });
 
 test('a new query shows Searching instead of the previous places', async () => {

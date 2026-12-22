@@ -114,6 +114,7 @@ module "cloud_run" {
 
   api = {
     service_account = local.accounts["api"]
+    min_instances   = var.api_min_instances
     max_instances   = var.api_max_instances
     image           = var.api_placeholder_image
     env             = local.api_env

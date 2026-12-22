@@ -202,7 +202,7 @@ test('shows the next turn and the steps around it', async () => {
   await render(<TripScreen />);
 
   // The banner counts down to the turn; the step row shows the step's length.
-  expect(screen.getAllByText('290 m')).toHaveLength(2);
+  expect(screen.getAllByText('0.2 mi')).toHaveLength(2);
   expect(screen.getAllByText('Head north on Clark St')).toHaveLength(2);
   expect(screen.getByText('Turn left onto Monroe St')).toBeOnTheScreen();
   expect(screen.getByText('Station is on your left')).toBeOnTheScreen();
@@ -363,7 +363,7 @@ test('the last walk starts at the dock', async () => {
   await moveTo(north(DROPOFF_AT, 10));
 
   expect(screen.getByText('Dock your bike')).toBeOnTheScreen();
-  expect(screen.getByText('Ride done · 9 min, 2.4 km')).toBeOnTheScreen();
+  expect(screen.getByText('Ride done · 9 min, 1.5 mi')).toBeOnTheScreen();
   expect(screen.getByText('LEG 3 OF 3 · WALK TO WORK')).toBeOnTheScreen();
   expect(screen.getByText('Dock at Wells St & Hubbard St')).toBeOnTheScreen();
   expect(screen.getByText('6 open')).toBeOnTheScreen();

@@ -22,6 +22,7 @@ variable "api" {
   description = "API service settings; GitHub Actions changes only the image afterwards."
   type = object({
     service_account = string
+    min_instances   = number
     max_instances   = number
     image           = string
     env             = map(string)

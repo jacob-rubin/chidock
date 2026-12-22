@@ -1,3 +1,4 @@
+import { SERVICE_AREA_RADIUS_METERS } from '@chidock/shared/mobile';
 import { Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -62,6 +63,7 @@ interface ResultsProps {
 function Results({ request }: ResultsProps) {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
+  const distanceUnit = useSettings((state) => state.distanceUnit);
   const position = useCurrentPosition();
   const permission = useLocationPermission();
   const plan = useTripPlan(request, minBikes, minDocks);
@@ -122,7 +124,7 @@ function Results({ request }: ResultsProps) {
         <NoticePanel
           icon={IconName.Walk}
           title={`Just walk — ${formatMinutes(loaded.totals.durationSeconds)}`}
-          subtitle={`${formatDistance(loaded.totals.distanceMeters)} · arrive ${formatClock(
+          subtitle={`${formatDistance(loaded.totals.distanceMeters, distanceUnit)} · arrive ${formatClock(
             new Date(now.getTime() + loaded.totals.durationSeconds * 1000),
           )}`}
           body={WALK_INSTEAD_BODY}
@@ -139,7 +141,7 @@ function Results({ request }: ResultsProps) {
           icon={IconName.PinOff}
           title="No stations out there"
           subtitle={withDetail(request.destination)}
-          body="This destination is outside the bike-share service area. There's no station within 1.5 km of it, so there's nowhere to dock."
+          body={`This destination is outside the bike-share service area. There's no station within ${formatDistance(SERVICE_AREA_RADIUS_METERS, distanceUnit)} of it, so there's nowhere to dock.`}
           primary={{ label: 'Search somewhere else', icon: IconName.Search, onPress: searchAgain }}
           secondary={{ label: 'Get directions in Apple Maps', onPress: openDirections }}
         />
@@ -149,7 +151,7 @@ function Results({ request }: ResultsProps) {
           icon={IconName.PinOff}
           title="No stations near your start"
           subtitle={withDetail(request.origin)}
-          body="Your starting point is outside the bike-share service area. There's no station within 1.5 km of it, so there's nowhere to pick up a bike."
+          body={`Your starting point is outside the bike-share service area. There's no station within ${formatDistance(SERVICE_AREA_RADIUS_METERS, distanceUnit)} of it, so there's nowhere to pick up a bike.`}
           primary={{ label: 'Search somewhere else', icon: IconName.Search, onPress: searchAgain }}
           secondary={{ label: 'Get directions in Apple Maps', onPress: openDirections }}
         />

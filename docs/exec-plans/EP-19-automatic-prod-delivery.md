@@ -20,7 +20,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - [x] (2026-12-22 00:59Z) Updated the delivery, rollback, and decision documents.
 - [x] (2026-12-22 01:01Z) Ran every command under Validation and Acceptance; all passed.
 - [x] (2026-12-22 01:02Z) Opened the pull request.
-- [ ] (Human) Apply `terraform/ops` just before merging.
+- [x] (2026-12-22 01:17Z) (Human) Applied `terraform/ops`. A read-only check shows the live `gh-deploy-prod` condition accepts only `push` runs of `deploy-dev.yml` on `main` in the `production` environment.
 - [ ] (Human) Merge, watch the first linked run, and record the live results here.
 
 ## Surprises & Discoveries
@@ -46,7 +46,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 
 ## Outcomes & Retrospective
 
-The workflow, rollback, sign-in rule, tests, and documents are implemented. The ops apply and the first live run remain.
+The workflow, rollback, sign-in rule, tests, and documents are implemented, and the ops apply is done. The first live run remains.
 
 ## Context and Orientation
 

@@ -1,17 +1,28 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useIsFocused } from 'expo-router';
+import { useHomeMapLocation } from '@/hooks/map/useHomeMapLocation';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useRouteScene } from '@/hooks/map/useRouteScene';
 import type { Station } from '@/services/api/types';
+import { useLocationStore } from '@/stores/locationStore';
 import { useMapScene } from '@/stores/mapStore';
 import { LOOP, fromMyLocation, okTrip, pickupStation } from '@/test/fixtures/trip';
+import { LocationPermission } from '@/types/locationPermission';
 
 jest.mock('expo-router', () => ({ useIsFocused: jest.fn(() => true) }));
 
-const home = { stations: [], minBikes: 2, position: LOOP, stale: false, failed: false };
+beforeEach(() => {
+  useLocationStore.setState({ status: LocationPermission.Granted, position: LOOP });
+});
+
+function useHomeMap(stations: Station[]) {
+  const { camera, recenter } = useHomeMapLocation();
+  useHomeScene({ stations, camera, minBikes: 2, stale: false, failed: false });
+  return recenter;
+}
 
 test('late Home updates, recenter and cleanup leave the current route alone', async () => {
-  const previous = await renderHook(() => useHomeScene({ ...home, stations: [] }));
+  const previous = await renderHook(() => useHomeMap([]));
   jest.mocked(useIsFocused).mockReturnValue(false);
   await previous.rerender({});
   jest.mocked(useIsFocused).mockReturnValue(true);
@@ -31,10 +42,9 @@ test('late Home updates, recenter and cleanup leave the current route alone', as
 test('opening a sheet preserves the scene and a nearby refresh preserves a pan', async () => {
   jest.mocked(useIsFocused).mockReturnValue(true);
   const initialProps: { stations: Station[] } = { stations: [] };
-  const screen = await renderHook(
-    ({ stations }: { stations: Station[] }) => useHomeScene({ ...home, stations }),
-    { initialProps },
-  );
+  const screen = await renderHook(({ stations }: { stations: Station[] }) => useHomeMap(stations), {
+    initialProps,
+  });
   const scene = useMapScene.getState();
   jest.mocked(useIsFocused).mockReturnValue(false);
   await screen.rerender(initialProps);

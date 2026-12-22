@@ -46,15 +46,15 @@ run "api_runtime_contract" {
     condition = (
       try(one(one(google_cloud_run_v2_service.api.template).containers).image == var.api.image &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).ports).container_port == 8080 &&
-        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).period_seconds == 1 &&
-        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).timeout_seconds == 1 &&
-        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).failure_threshold == 30 &&
-        one(one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).http_get).path == "/healthz" &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).period_seconds == 240 &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).timeout_seconds == 240 &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).failure_threshold == 1 &&
+        one(one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).tcp_socket).port == 8080 &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).resources).limits == tomap({ cpu = "1", memory = "512Mi" }) &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).resources).cpu_idle &&
       one(one(one(google_cloud_run_v2_service.api.template).containers).resources).startup_cpu_boost, false)
     )
-    error_message = "Image, health probe, port, CPU and memory, idle CPU, and startup boost must match the runtime contract."
+    error_message = "Image, default TCP startup probe, port, CPU and memory, idle CPU, and startup boost must match the runtime contract."
   }
   assert {
     condition     = output.api.env == var.api.env && output.api.service_account == var.api.service_account && output.api.min_instances == 0 && output.api.max_instances == 2

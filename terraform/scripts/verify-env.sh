@@ -18,7 +18,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tf_root="$repo_root/terraform"
 # Matches the API's ten-minute stale flag.
 SMOKE_MAX_AGE_SECONDS=600
-CHECK_COUNT=4
+CHECK_COUNT=5
 
 failures=0
 pass() { printf 'PASS %s (%s)\n' "$1" "$2"; }
@@ -122,6 +122,27 @@ check_database() {
   fi
 }
 
+check_api_startup() {
+  local json minimum=0
+  if [ "$target_env" = prod ]; then minimum=1; fi
+  json="$(gcloud run services describe chidock-api --project="$project_id" --region="$region" \
+    --format=json 2>/dev/null)" || {
+    fail api-startup 'cannot describe the API service'
+    return
+  }
+  if jq -e --arg min "$minimum" '
+    .spec.template |
+    (.metadata.annotations["autoscaling.knative.dev/minScale"] // "0") == $min and
+    (.spec.containers[0].startupProbe |
+      .tcpSocket.port == 8080 and .periodSeconds == 240 and
+      .timeoutSeconds == 240 and .failureThreshold == 1)
+  ' >/dev/null 2>&1 <<<"$json"; then
+    pass api-startup "minimum $minimum, default TCP probe on 8080"
+  else
+    fail api-startup "expected minimum $minimum and the default TCP startup probe on 8080"
+  fi
+}
+
 check_smoke() {
   if API_URL="$api_url" GCP_PROJECT_ID="$project_id" FIREBASE_IOS_APP_ID="$app_id" \
     SMOKE_SERVICE_ACCOUNT="$signer" SMOKE_EXPECT_APP_CHECK=true \
@@ -136,6 +157,7 @@ check_smoke() {
 check_scheduler
 check_refresh
 check_database
+check_api_startup
 check_smoke
 
 if [ "$failures" -eq 0 ]; then

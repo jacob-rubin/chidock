@@ -1,6 +1,7 @@
+import type { LatLng } from '@chidock/shared/mobile';
 import * as Location from 'expo-location';
 
-function coords({ lat, lng }: { lat: number; lng: number }): Location.LocationObject {
+export function locationAt({ lat, lng }: LatLng, timestamp = Date.now()): Location.LocationObject {
   return {
     coords: {
       latitude: lat,
@@ -11,15 +12,15 @@ function coords({ lat, lng }: { lat: number; lng: number }): Location.LocationOb
       heading: null,
       speed: null,
     },
-    timestamp: 0,
+    timestamp,
   };
 }
 
-export function grantLocation(at: { lat: number; lng: number }) {
+export function grantLocation(at: LatLng | null) {
   jest
     .mocked(Location.getForegroundPermissionsAsync)
     .mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
-  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(coords(at));
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(at ? locationAt(at) : null);
 }
 
 export function denyLocation() {

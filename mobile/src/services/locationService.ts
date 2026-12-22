@@ -22,6 +22,9 @@ function toLatLng({ coords }: LocationObject): LatLng {
   return { lat: coords.latitude, lng: coords.longitude };
 }
 
+const MAX_FIX_AGE_MS = 60_000;
+const MAX_CACHED_ACCURACY_METERS = 200;
+
 // Trip mode checks arrival within 30 m, so it needs fixes every few metres.
 const watchOptions = {
   everyday: { accuracy: Accuracy.Balanced, distanceInterval: 25 },
@@ -44,35 +47,44 @@ export async function requestPermission(): Promise<LocationPermission> {
   }
 }
 
-export async function readLastKnownPosition(): Promise<{
+interface PositionFix {
   position: LatLng;
   fixedAt: number;
-} | null> {
-  try {
-    const last = await getLastKnownPositionAsync();
-    return last ? { position: toLatLng(last), fixedAt: last.timestamp } : null;
-  } catch {
-    return null;
-  }
+  isCached: boolean;
 }
 
-/** Reports each position with the epoch ms it was fixed; the first may be a cached fix. */
 export function watchPosition(
-  onPosition: (at: LatLng, fixedAt: number) => void,
+  onPosition: (fix: PositionFix) => void,
   navigation = false,
 ): () => void {
   let cancelled = false;
   let subscription: LocationSubscription | undefined;
-  let receivedFix = false;
+  const startedAt = Date.now();
+  let latestFix = 0;
 
-  void readLastKnownPosition().then((cached) => {
-    if (!cancelled && cached && !receivedFix) onPosition(cached.position, cached.fixedAt);
-  });
+  function report(location: LocationObject, isCached: boolean) {
+    const { timestamp, coords } = location;
+    if (cancelled || timestamp < latestFix || Date.now() - timestamp > MAX_FIX_AGE_MS) return;
+    if (isCached) {
+      if (timestamp === latestFix) return;
+      if (coords.accuracy === null || coords.accuracy > MAX_CACHED_ACCURACY_METERS) return;
+    }
+    latestFix = timestamp;
+    onPosition({ position: toLatLng(location), fixedAt: timestamp, isCached });
+  }
+
+  void getLastKnownPositionAsync({
+    maxAge: MAX_FIX_AGE_MS,
+    requiredAccuracy: MAX_CACHED_ACCURACY_METERS,
+  })
+    .then((cached) => {
+      if (cached) report(cached, true);
+    })
+    .catch(() => undefined);
 
   watchPositionAsync(navigation ? watchOptions.navigation : watchOptions.everyday, (location) => {
-    if (cancelled) return;
-    receivedFix = true;
-    onPosition(toLatLng(location), location.timestamp);
+    // Core Location can replay an earlier fix as the first watch event.
+    report(location, location.timestamp < startedAt);
   })
     .then((started) => {
       if (cancelled) started.remove();

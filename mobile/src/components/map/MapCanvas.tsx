@@ -1,5 +1,5 @@
 import { StationMode } from '@chidock/shared/mobile';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { commuteIconStyles } from '@/components/commute/iconStyles';
@@ -48,10 +48,13 @@ const routeLabels: Record<RouteStyle, { icon?: IconName; color: string }> = {
   [RouteStyle.Ride]: { icon: IconName.Bike, color: colors.accentText },
 };
 
-function applyCamera(map: MapView, camera: SceneCamera): void {
+function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void {
   switch (camera.kind) {
     case CameraKind.Center:
-      map.animateToRegion(regionFor(camera.at, camera.spanMeters), CAMERA_ANIMATION_MS);
+      map.animateToRegion(
+        regionFor(camera.at, camera.spanMeters),
+        animated ? CAMERA_ANIMATION_MS : 0,
+      );
       return;
     case CameraKind.Fit:
       map.fitToCoordinates(camera.points.map(toMapLatLng), {
@@ -67,18 +70,28 @@ export function MapCanvas() {
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
 
+  const [ready, setReady] = useState(false);
+  const moved = useRef(false);
+  const initialRegion =
+    camera?.kind === CameraKind.Center
+      ? regionFor(camera.at, camera.spanMeters)
+      : regionFor(LOOP, DEFAULT_SPAN_METERS);
+
+  // MapKit applies initialRegion as rendering starts, overwriting earlier camera commands.
   useEffect(() => {
-    if (camera && map.current) {
-      applyCamera(map.current, camera);
+    if (ready && camera && map.current) {
+      applyCamera(map.current, camera, moved.current);
+      moved.current = true;
     }
-  }, [camera]);
+  }, [camera, ready]);
 
   return (
     <View className="absolute inset-0">
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        initialRegion={regionFor(LOOP, DEFAULT_SPAN_METERS)}
+        initialRegion={initialRegion}
+        onMapReady={() => setReady(true)}
         userInterfaceStyle="dark"
         showsUserLocation={granted}
         showsCompass={false}

@@ -60,7 +60,12 @@ class EnvironmentRootsTest(unittest.TestCase):
                     self.assertEqual(runtime["deletion_protection"], env == "prod")
                 self.assertEqual(api["template"][0]["scaling"][0]["min_instance_count"], 0 if env == "dev" else 1)
                 self.assertEqual(api["template"][0]["scaling"][0]["max_instance_count"], 2 if env == "dev" else 5)
-                self.assertEqual(api["template"][0]["containers"][0]["startup_probe"][0]["period_seconds"], 1)
+                probe = api["template"][0]["containers"][0]["startup_probe"][0]
+                self.assertEqual(probe["http_get"], [])
+                self.assertEqual(probe["tcp_socket"][0]["port"], 8080)
+                self.assertEqual(probe["failure_threshold"], 1)
+                self.assertEqual(probe["timeout_seconds"], 240)
+                self.assertEqual(probe["period_seconds"], 240)
                 self.assertEqual(refresh["name"], "chidock-refresh")
                 self.assertEqual(refresh["ingress"], "INGRESS_TRAFFIC_INTERNAL_ONLY")
                 template = refresh["template"][0]

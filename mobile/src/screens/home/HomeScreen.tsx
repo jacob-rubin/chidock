@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
+import { useHomeMapLocation } from '@/hooks/map/useHomeMapLocation';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
-import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
@@ -29,20 +28,18 @@ const NO_STATIONS: readonly Station[] = [];
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const permission = useLocationPermission();
-  const position = useCurrentPosition();
+  const { permission, position, nearbyCenter, camera, recenter } = useHomeMapLocation();
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
-  const center = position ?? (permission !== null ? LOOP : null);
-  const nearby = useNearbyStations(center);
+  const nearby = useNearbyStations(nearbyCenter);
 
   const stations = nearby.data?.stations ?? NO_STATIONS;
   const snapshot = nearby.data?.snapshot ?? null;
   const failure = nearby.isError ? toApiFailure({ thrown: nearby.error }) : null;
-  const recenter = useHomeScene({
+  useHomeScene({
     stations,
-    position,
+    camera,
     minBikes,
     stale: snapshot?.stale ?? false,
     failed: failure !== null,

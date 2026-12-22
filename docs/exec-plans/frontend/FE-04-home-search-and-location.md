@@ -14,6 +14,14 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Progress
 
+- [x] (2026-12-22 14:09Z) Reproduced the map and first-load regressions, corrected launch and resume, tested an experimental API build in dev and tested the rollout checks.
+- [x] (2026-12-22 14:13Z) Replaced the custom HTTP probe with Cloud Run’s TCP defaults in Terraform and verified the rollout checks against fixtures.
+- [x] (2026-12-22 14:15Z) Verified the owner’s infrastructure rollout in both environments and removed the legacy API health alias.
+- [x] (2026-12-22 14:18Z) Restored the original Secret Manager import and TypeScript build after review.
+- [x] (2026-12-22 14:28Z) Extracted the Home location and camera rules into `useHomeMapLocation` and verified the existing behavior.
+- [x] (2026-12-22 14:32Z) Applied the accuracy limit to cached watch readings and preserved the last fix for active trips. Ran the full workspace and Terraform checks.
+- [ ] Measure launch to visible station counts on an iPhone.
+
 - [x] (2026-11-27 23:57Z) FE-03 is `done` (pull request #34 merged; local `main` fast-forwarded to `01d2c43`). FE-01's code is merged (pull request #32) but its index row is `in progress` for its human steps; see the Decision Log. Created `codex/fe-04-home-search-and-location`. Baseline `pnpm test` passes (app 26 suites / 174 tests; shared 156, e2e 81, refresh job 64, API 275).
 - [x] (2026-11-27 23:59Z) Installed `react-native-maps` 1.29.11 and `expo-location` 58.0.23 with `expo install`. Location permission text: red 1 failed / 1 passed (`test/location/appConfig.test.ts`; the no-background-modes guard passes before the change), green 2 passed. Added `test/setup.ts` (maps, location, and safe-area mocks) to `setupFiles`.
 - [x] (2026-11-28 00:01Z) Location permission and position hooks: red 8 failed / 1 passed ("is null until the status has been read" matches the stub); green 9 passed.
@@ -33,6 +41,9 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Surprises & Discoveries
 
+- The iOS map applies its initial region when rendering starts. That can undo a camera command sent before the map is ready. The location watch itself can also replay a cached fix.
+- On 2026-12-22 the live startup probes ran every ten seconds in both environments. The serving production revision took 10.02 seconds to become healthy and had a minimum of zero. Before the TCP change, the repository specified a one-second HTTP probe in both environments and one warm production instance.
+
 - The `expo-location` config plugin writes default `NSLocationAlwaysAndWhenInUseUsageDescription` and `NSLocationAlwaysUsageDescription` strings unless those options are `false` (`createPermissionsPlugin` in `plugin/build/withLocation.js`). The config now sets them to `false`, and the prebuilt Info.plist has only the When In Use key (plus the plugin's temporary full-accuracy dictionary).
 - TanStack Query clients created inside tests left garbage-collection timers running, so Jest printed "Jest did not exit one second after the test run has completed" and hung. Test clients now use `gcTime: Infinity` and are cleared after each test.
 - `react-native-safe-area-context` needs its Jest mock (`jest/mock`, default export) for screens that read insets; it is in `test/setup.ts`.
@@ -44,6 +55,13 @@ The edge states around the home screen work too: first launch asks for location 
 - Metro logs "(ADVICE) View … has a shadow set but cannot calculate shadow efficiently" for `GlassSurface` containers (FE-00). Harmless; not changed here.
 
 ## Decision Log
+
+- On 2026-12-22 review showed that the trip controller rechecks stations immediately on return. Keep the last fix during a trip so its existing 30-second freshness check can use it. Home still starts a new location session on return.
+- On 2026-12-22 the owner asked to keep centering logic out of Home. `useHomeMapLocation` owns the fallback timer, the one-time correction of a cached center and the Locate me action. It returns separate centers for the camera and nearby queries so new readings can update bike counts without moving the map.
+- On 2026-12-22 the owner asked to focus the backend performance fix on the HTTP startup delay. Restored the original Secret Manager import and removed the experimental bundle and its file-count check. The ten-second delay persisted with the bundled API while the HTTP probe was active.
+- On 2026-12-22 the owner requested Cloud Run’s default TCP startup check. The shared Cloud Run module declares those defaults explicitly because the provider can retain the current HTTP probe when the block is omitted. After verifying that both services had switched to TCP, removed the hidden `/healthz` alias and updated the API route and database startup tests at the owner’s request. Smoke tests continue to use `/health`.
+- On 2026-12-22 the owner requested fixes to both centering and initial bike load. This follow-up also covers location tracking, Home camera publication, App Check and environment verification. Keep dev at zero and prod at one as requested. Check the live settings because deploying an image alone left the old startup interval in place.
+- On 2026-12-22 we chose to start the watch and cached lookup together. A cached fix up to one minute old can start the station query, and the first live fix corrects a center over 100 m away. If permission is granted but no fix arrives within one second, show the Loop until a fix arrives. This limits the wait while preserving later manual pans.
 
 - Decision: The `(map)` route group's layout draws one persistent `MapCanvas` and renders the active screen over it with Expo Router's `Slot` (no native stack inside the group); screens describe what the map shows through a scene store. Rationale: home, results, route, and trip all share one map whose camera and overlays change; a native stack would mount a map per screen or block map gestures with opaque screen containers. Date: 2026-11-26.
 - Decision: Home map markers come from `/v1/stations/nearby?mode=pickup&min=1&limit=20` around the user (or the Loop), refreshed every 60 seconds while the home screen is visible and whenever the app returns to the foreground. Stations below the user's minimum show in gray; empty stations are not shown. Rationale: the endpoint returns only stations meeting `min` (at least 1), so the design's gray "0" markers cannot be drawn without an API change that v1 does not need. Date: 2026-11-26. Superseded on 2026-12-20 by FE-09: the home map now asks for `min=0` and marks empty stations with a dashed outline.
@@ -74,6 +92,8 @@ The edge states around the home screen work too: first launch asks for location 
 - Decision: `PlanPurpose` lives in `src/search/purpose.ts`. Home and Settings pass `PlanPurpose.Commute`. Rationale: the enum value is the route param, and importing it from `PlanScreen` pulled the API client into Settings. Date: 2026-11-28.
 
 ## Outcomes & Retrospective
+
+The December follow-up passes the workspace and Terraform checks. Dev smoke tests ran on the earlier experimental build. The iOS changes are JavaScript only. End-to-end iPhone latency after rollout remains unmeasured. Cloud Run reported 2.25 seconds to become healthy in dev and 3.94 seconds in prod on the sampled TCP revisions. These are container startup times only.
 
 (2026-11-28) The home map, location, journey store, map primitives, welcome, search, Plan a ride / Add commute, and the Settings additions are built and covered by 99 new tests (app suite 41 suites / 273 tests); `scripts/ci/check.sh` and `ios:check` pass. A later pass the same day moved location side effects into one `LocationBinder`, split map publishing from the home camera, and fixed the pending-permission footer and placeholder search results (app suite 42 suites / 279 tests). On the simulator the first launch, home, stale, and unreachable states match their designs. What remains is part 2 of the walkthrough, which needs a person because this machine cannot tap or type in the simulator: the permission prompt, the Plan a ride and search screens, and the paths into the results placeholder. Lesson: plan device walkthroughs around the input tools that actually exist. Driving state through `simctl privacy`, `simctl location`, separate Metro instances per `API_BASE_URL`, and `exp+chidock://` URLs covered every state that needs no input.
 
@@ -136,6 +156,12 @@ Earlier frontend plans provide, inside `app`:
 
 ## Concrete Steps
 
+**Human steps for the December startup fix**
+
+The owner applied Terraform. Read-only service checks confirmed TCP on port 8080 with a minimum of zero in dev and one in prod.
+
+After the app update, grant location away from the Loop and time launch to visible counts. Repeat after backgrounding and changing location. Confirm the rider is centered, manual panning survives a refresh, and counts appear within a few seconds with a target under one second. Record durations only.
+
 ```sh
 git switch main && git pull --ff-only && git switch -c codex/fe-04-home-search-and-location
 cd app && pnpm exec expo install react-native-maps expo-location && cd ../..
@@ -167,6 +193,18 @@ For the stale state, run the local API (`SNAPSHOT_WRITER=file pnpm job:run`, the
 All steps repeat safely. `xcrun simctl privacy booted reset location com.jacobrubin.chidock` and deleting the app reset the first-launch state. If the map does not receive gestures under the `Slot` overlay, make overlay containers `pointerEvents="box-none"` and record it.
 
 ## Artifacts and Notes
+
+December follow-up evidence from the repository root
+
+- `pnpm --filter @chidock/mobile test --watchman=false --runInBand useLocationTracking locationService` exposed two review issues. A coarse cached watch event reached Home and an active trip lost its last fix on background. Both cases passed after the fixes. Final checks passed with `pnpm lint`, `pnpm typecheck`, `pnpm test` (546 mobile and 508 other tests), `sh scripts/ci/terraform-check.sh`, the mocked Terraform tests and the verification script tests.
+- Before the extraction, `pnpm --filter @chidock/mobile test --watchman=false --runInBand HomeScreen usePublishedScene MapLayout MapCanvas useLocationTracking locationService` passed 42 tests. A characterization test for a small first correction followed by a larger move passed before and after extraction. This was a behavior-preserving refactor. The full mobile suite (`pnpm --filter @chidock/mobile test --watchman=false --runInBand`) passed all 543 tests, including a fresh fallback timer on resume. `pnpm lint` and `pnpm typecheck` passed.
+- `terraform -chdir=terraform/modules/cloud-run test` initially failed the API contract, all four mocked root scenarios still showed HTTP, and `bash terraform/scripts/test-verify-env.sh` rejected healthy TCP fixtures. After the switch, all three module tests, all twelve mocked root tests, and the verification script tests passed. Terraform formatting and validation passed for the module and both environments.
+- `pnpm --filter @chidock/api test test/app.test.ts test/stations/deferredRepository.test.ts` initially failed because `/healthz` returned 200. After removal, all nine focused tests passed, including a 404 for the old alias and 200 for `/health` during database startup. All 282 API tests, API typecheck and build, and lint passed.
+- `pnpm --filter @chidock/mobile test --watchman=false --runInBand HomeScreen MapCanvas useLocationTracking appCheck.test` initially failed six assertions covering early camera moves, cached centering, unnecessary Loop requests, delayed tracking and duplicate token work. Later tests exposed two resume and old-fix failures and two initial map and watch replay failures. All passed in the final run.
+- After restoring the original build, `pnpm build`, `pnpm --filter @chidock/api typecheck`, `pnpm --filter @chidock/api test` (282 passed), and `pnpm lint` passed.
+- Dev health took 10.99 s cold and 63 ms warm before deployment. `pnpm deploy:dev api` passed all smoke checks. On the ready service about one second elapsed between the missing-token check and the successful nearby check, including test token creation. This excludes device startup and location acquisition.
+- `bash terraform/scripts/test-verify-env.sh` missed both simulated configuration errors before the new check and passed afterward. `python3 -B -m unittest terraform.tests.test_roots.EnvironmentRootsTest` passed all 12 mocked tests with backends disabled.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (541 mobile and 508 other tests), `pnpm test:integration` (33 tests against throwaway PostGIS), and `pnpm --filter @chidock/mobile exec expo export --platform ios` passed.
 
 `summaryFor` cases (position at the Loop, `minBikes` 2, age 43 s, not stale):
 

@@ -14,6 +14,7 @@ export enum AppleAppCheckProvider {
 }
 
 let appCheck: Promise<AppCheck> | null = null;
+let pendingToken: Promise<string> | null = null;
 
 /** App Attest does not run in the simulator, so development builds use a registered debug token. */
 export function appleProviderFor(appEnv: AppEnv): AppleAppCheckProvider {
@@ -40,6 +41,11 @@ export async function getAppCheckToken(): Promise<string> {
   if (!appCheck) {
     throw new AppCheckTokenError();
   }
-  const { token } = await getToken(await appCheck, false);
-  return token;
+  pendingToken ??= appCheck
+    .then((instance) => getToken(instance, false))
+    .then(({ token }) => token)
+    .finally(() => {
+      pendingToken = null;
+    });
+  return pendingToken;
 }

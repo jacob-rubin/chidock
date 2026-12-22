@@ -414,14 +414,28 @@ gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 
 
 ## Verify
 
-`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all four checks pass. It reads environment outputs and fails invalid or missing outputs before any Google call. It prints check names, counts, and ages only.
+`terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all five checks pass. It reads environment outputs and fails invalid or missing outputs before any Google call. It prints check names, counts, and ages only.
 
 | Check | Passes when | dev | prod |
 | --- | --- | --- | --- |
 | `scheduler` | the job named by `scheduler_job_name` is `ENABLED` with cron `*/<interval> * * * *` | `*/5 * * * *` | `*/1 * * * *` |
 | `refresh` | the newest `snapshot_written` log from `chidock-refresh` is less than interval + 2 minutes old | < 7 min | < 3 min |
 | `database` | `gcloud sql instances describe` reports `RUNNABLE` | same | same |
+| `api-startup` | The deployed API uses the default TCP startup probe on port 8080 and has the expected minimum instance count | 0 | 1 |
 | `smoke` | `pnpm --filter @chidock/api smoke` passes with App Check required, signing through your ADC as that environment's `appcheck-smoke` | same | same |
+
+The API declares [Cloud Run’s TCP startup defaults](https://cloud.google.com/run/docs/configuring/healthchecks) explicitly. The [Google provider](https://github.com/hashicorp/terraform-provider-google/blob/v7.46.2/google/services/cloudrunv2/resource_cloud_run_v2_service.go#L480-L484) can retain the existing HTTP probe if the block is omitted. Cloud Run allows one TCP check up to 240 seconds to connect. It can serve requests as soon as the port opens. The smoke tests still use `/health`.
+
+**Human steps for switching from HTTP to TCP**
+
+Review the dev and prod plans for an in-place API update. Expect the HTTP probe to be replaced by TCP, with the minimums shown above. The apply script auto-approves all changes in the selected environment. Verify dev before applying prod.
+
+```sh
+terraform/scripts/apply.sh dev
+terraform/scripts/verify-env.sh dev
+terraform/scripts/apply.sh prod
+terraform/scripts/verify-env.sh prod
+```
 
 Future refresh timestamps fail. The stale alert threshold must exceed the refresh interval (dev uses 900 seconds, prod 300).
 

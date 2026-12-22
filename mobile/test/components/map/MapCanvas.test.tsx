@@ -1,5 +1,5 @@
 import { useLocationStore } from '@/stores/locationStore';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
@@ -102,6 +102,22 @@ test('dims the map when the scene asks', async () => {
   expect(screen.getByTestId('map-dim')).toHaveStyle({ backgroundColor: 'rgba(0,0,0,0.4)' });
 });
 
+test('applies the latest rider camera when the native map is ready', async () => {
+  await render(<MapCanvas />);
+  const camera = { kind: CameraKind.Center, at: NAVY_PIER, spanMeters: 1200 } as const;
+  await act(async () => useMapScene.setState({ camera }));
+  expect(latestMap().animateToRegion).not.toHaveBeenCalled();
+  const view = screen.getByTestId('map-view');
+  expect(view.props.initialRegion.latitude === NAVY_PIER.lat).toBe(true);
+  await fireEvent(view, 'mapReady');
+  expect(latestMap().animateToRegion).toHaveBeenCalledWith(
+    expect.objectContaining({ latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng }),
+    0,
+  );
+  await act(async () => useMapScene.setState({ markers: [] }));
+  expect(latestMap().animateToRegion).toHaveBeenCalledTimes(1);
+});
+
 test('moves the camera when the scene camera changes', async () => {
   await render(
     <>
@@ -110,6 +126,7 @@ test('moves the camera when the scene camera changes', async () => {
     </>,
   );
 
+  await fireEvent(screen.getByTestId('map-view'), 'mapReady');
   await act(async () =>
     useMapScene.setState({ camera: { kind: CameraKind.Center, at: LOOP, spanMeters: 1200 } }),
   );

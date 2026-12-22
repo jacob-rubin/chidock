@@ -15,6 +15,7 @@ import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { ResultsScreen } from '@/screens/results/ResultsScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
+import { DistanceUnit } from '@/types/distanceUnit';
 import { IconName } from '@/components/ui/Icon';
 import {
   dropoffStation,
@@ -109,13 +110,13 @@ describe('ready', () => {
     expect(screen.getAllByText('Work')).toHaveLength(2);
     expect(screen.getByText(/^14 min by bike · arrive \d{1,2}:\d{2}/)).toBeOnTheScreen();
     expect(screen.getByText('PICKUP')).toBeOnTheScreen();
-    expect(screen.getByText('3 min walk · 210 m')).toBeOnTheScreen();
+    expect(screen.getByText('3 min walk · 0.1 mi')).toBeOnTheScreen();
     expect(screen.getByText('8')).toBeOnTheScreen();
     expect(screen.getByText('bikes')).toBeOnTheScreen();
     expect(screen.getByText('5 classic · 3 e-bike · updated 40 s ago')).toBeOnTheScreen();
     expect(screen.getByText('DROPOFF')).toBeOnTheScreen();
     expect(screen.getByText('Wells St & Hubbard St')).toBeOnTheScreen();
-    expect(screen.getByText('2 min walk to Work · 180 m')).toBeOnTheScreen();
+    expect(screen.getByText('2 min walk to Work · 0.1 mi')).toBeOnTheScreen();
     expect(screen.getByText('6')).toBeOnTheScreen();
     expect(screen.getByText('open docks')).toBeOnTheScreen();
     expect(screen.getByText('of 19 docks · updated 1 min ago')).toBeOnTheScreen();
@@ -269,19 +270,19 @@ describe('commute opened away from its start', () => {
     await renderResults(homeToWorkCommute());
 
     await waitFor(() => expect(screen.getByText('Pickup is near Home,')).toBeOnTheScreen());
-    expect(screen.getByText("where this commute starts. You're 3.1 km away.")).toBeOnTheScreen();
+    expect(screen.getByText("where this commute starts. You're 1.9 mi away.")).toBeOnTheScreen();
     expect(screen.getByText('Home → Work')).toBeOnTheScreen();
     expect(screen.getByText('· saved commute')).toBeOnTheScreen();
     expect(screen.getByText('PICKUP NEAR HOME')).toBeOnTheScreen();
     expect(screen.getByText('3 min walk from Home · updated 40 s ago')).toBeOnTheScreen();
-    expect(screen.queryByText('2 min walk to Work · 180 m')).toBeNull();
+    expect(screen.queryByText('2 min walk to Work · 0.1 mi')).toBeNull();
     expect(screen.getByRole('button', { name: 'See route from Home' })).toBeOnTheScreen();
     expect(useMapScene.getState().markers).toContainEqual({
       kind: MarkerKind.CommuteOrigin,
       id: 'origin',
       at: LOOP,
       icon: IconName.Home,
-      label: "↓ You're 3.1 km south",
+      label: "↓ You're 1.9 mi south",
     });
   });
 
@@ -304,7 +305,7 @@ describe('commute opened away from its start', () => {
     grantLocation({ lat: LOOP.lat - 300 / METERS_PER_DEGREE_LAT, lng: LOOP.lng });
     await renderResults(homeToWorkCommute());
 
-    await waitFor(() => expect(screen.getByText('3 min walk · 210 m')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByText('3 min walk · 0.1 mi')).toBeOnTheScreen());
     expect(screen.queryByText('Pickup is near Home,')).toBeNull();
     expect(screen.getByRole('button', { name: 'See route' })).toBeOnTheScreen();
   });
@@ -316,7 +317,7 @@ describe('walk instead', () => {
     await renderResults(fromMyLocation());
 
     await waitFor(() => expect(screen.getByText('Just walk — 4 min')).toBeOnTheScreen());
-    expect(screen.getByText(/^320 m · arrive \d{1,2}:\d{2}/)).toBeOnTheScreen();
+    expect(screen.getByText(/^0\.2 mi · arrive \d{1,2}:\d{2}/)).toBeOnTheScreen();
     expect(
       screen.getByText(
         "The best pickup and the best dropoff are the same station, so a bike wouldn't save you any time.",
@@ -345,7 +346,7 @@ describe('outside the service area', () => {
     expect(screen.getByText('Work · Navy Pier')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        "This destination is outside the bike-share service area. There's no station within 1.5 km of it, so there's nowhere to dock.",
+        "This destination is outside the bike-share service area. There's no station within 0.9 mi of it, so there's nowhere to dock.",
       ),
     ).toBeOnTheScreen();
     expect(useMapScene.getState().camera).toEqual({
@@ -382,7 +383,7 @@ describe('outside the service area', () => {
     expect(screen.getByText('Oakbrook Center · Oak Brook, IL')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        "Your starting point is outside the bike-share service area. There's no station within 1.5 km of it, so there's nowhere to pick up a bike.",
+        "Your starting point is outside the bike-share service area. There's no station within 0.9 mi of it, so there's nowhere to pick up a bike.",
       ),
     ).toBeOnTheScreen();
 
@@ -393,6 +394,20 @@ describe('outside the service area', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Search somewhere else' }));
     expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('uses 1.5 km copy when distance units are set to metric', async () => {
+    useSettings.setState({ distanceUnit: DistanceUnit.Metric });
+    trip.mockResolvedValue(outsideTrip(TripOutcome.DestinationOutsideServiceArea));
+    await renderResults(fromMyLocation());
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "This destination is outside the bike-share service area. There's no station within 1.5 km of it, so there's nowhere to dock.",
+        ),
+      ).toBeOnTheScreen(),
+    );
   });
 });
 

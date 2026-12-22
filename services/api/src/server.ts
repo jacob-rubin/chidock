@@ -2,21 +2,23 @@ import { createPool } from '@chidock/shared/db';
 import { Severity, log } from '@chidock/shared/log';
 
 import { buildApp } from './app.js';
-import { PostgresStationRepository } from './stations/repository.js';
 import { appCheckVerifier, listeningPort, loadStartupConfig } from './startup.js';
+import { createDeferredStationRepository } from './stations/deferredRepository.js';
 
 async function main(): Promise<void> {
   const startup = loadStartupConfig();
   if (!startup) return;
   const { config, databaseSettings } = startup;
 
-  const database = await createPool(databaseSettings, { max: 3 });
+  const stationRepository = createDeferredStationRepository(() =>
+    createPool(databaseSettings, { max: 3 }),
+  );
   const app = await buildApp({
     config,
-    stationRepository: new PostgresStationRepository(database.pool),
+    stationRepository,
     appCheck: appCheckVerifier(config),
   });
-  app.addHook('onClose', async () => database.close());
+  app.addHook('onClose', async () => stationRepository.close());
 
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {

@@ -1,19 +1,14 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import { ApiError, ErrorCode } from '../errors.js';
-import {
-  StationRepositoryError,
-  type StationReader,
-  type StationRepository,
-} from '../stations/repository.js';
+import { StationRepositoryError } from '../stations/repository.js';
 
-export async function readStationData<T>(
-  repository: StationRepository,
+export async function withSnapshotErrors<T>(
   log: FastifyBaseLogger,
-  work: (reader: StationReader, fetchedAt: Date) => Promise<T>,
+  run: () => Promise<T>,
 ): Promise<T> {
   try {
-    return await repository.read(work);
+    return await run();
   } catch (error) {
     if (!(error instanceof StationRepositoryError)) throw error;
     log.error(

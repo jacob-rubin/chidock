@@ -20,6 +20,7 @@ import {
   offsetMeters,
 } from '@chidock/shared/testing';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import { vi } from 'vitest';
 
 import type { AppCheckVerifier } from '../src/appCheck.js';
 import { buildApp } from '../src/app.js';
@@ -39,23 +40,21 @@ export const AUTH = { 'x-firebase-appcheck': VALID_TOKEN };
 const byDistanceThenId = (a: NearbyStation, b: NearbyStation): number =>
   a.distanceMeters - b.distanceMeters || compareIds(a.station.id, b.station.id);
 
+function nearbyInSnapshot(snapshot: Snapshot, query: SelectionQuery): NearbyStation[] {
+  const nowSeconds = Math.floor(query.now.getTime() / 1000);
+  return snapshot.stations
+    .filter((station) => isUsable(station, query.mode, nowSeconds))
+    .filter((station) => availableCount(station, query.mode) >= query.min)
+    .map((station) => ({ station, distanceMeters: haversineMeters(query.point, station) }))
+    .sort(byDistanceThenId);
+}
+
 /** A unit-test fixture; the PostGIS integration tests check the SQL against recorded values. */
 export function readerForSnapshot(snapshot: Snapshot): StationReader {
-  const nearby = (query: SelectionQuery, min: number): NearbyStation[] => {
-    const nowSeconds = Math.floor(query.now.getTime() / 1000);
-    return snapshot.stations
-      .filter((station) => isUsable(station, query.mode, nowSeconds))
-      .filter((station) => availableCount(station, query.mode) >= min)
-      .map((station) => ({ station, distanceMeters: haversineMeters(query.point, station) }))
-      .sort(byDistanceThenId);
-  };
   return {
-    async nearby(query) {
-      return nearby(query, query.min).slice(0, query.limit);
-    },
     async selectionCandidates(query) {
-      const nearest = nearby(query, query.min)[0] ?? null;
-      const lowAvailability = nearby(query, 1)
+      const nearest = nearbyInSnapshot(snapshot, query)[0] ?? null;
+      const lowAvailability = nearbyInSnapshot(snapshot, { ...query, min: 1 })
         .filter((candidate) => candidate.distanceMeters <= NEAR_RADIUS_METERS)
         .sort(
           (a, b) =>
@@ -69,18 +68,42 @@ export function readerForSnapshot(snapshot: Snapshot): StationReader {
         (station) => haversineMeters(point, station) <= SERVICE_AREA_RADIUS_METERS,
       );
     },
-    async byId(id) {
-      return snapshot.stations.find((station) => station.id === id) ?? null;
-    },
   };
+}
+
+/** Every method shares one mock, so checking any of them covers all three. */
+export function failingStationRepository(error: Error = new StationRepositoryError('unavailable')) {
+  const fail = vi.fn(() => Promise.reject(error));
+  return { read: fail, nearby: fail, byId: fail } satisfies StationRepository;
 }
 
 export class InMemoryStationRepository implements StationRepository {
   constructor(public snapshot: Snapshot | null = null) {}
 
   async read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T> {
+    const snapshot = this.current();
+    return work(readerForSnapshot(snapshot), snapshot.fetchedAt);
+  }
+
+  async nearby(query: Parameters<StationRepository['nearby']>[0]) {
+    const snapshot = this.current();
+    return {
+      stations: nearbyInSnapshot(snapshot, query).slice(0, query.limit),
+      fetchedAt: snapshot.fetchedAt,
+    };
+  }
+
+  async byId(id: string) {
+    const snapshot = this.current();
+    return {
+      station: snapshot.stations.find((station) => station.id === id) ?? null,
+      fetchedAt: snapshot.fetchedAt,
+    };
+  }
+
+  private current(): Snapshot {
     if (!this.snapshot) throw new StationRepositoryError('No current station snapshot');
-    return work(readerForSnapshot(this.snapshot), this.snapshot.fetchedAt);
+    return this.snapshot;
   }
 }
 

@@ -48,7 +48,7 @@ test('shows the time, distance, and arrival with the save form', async () => {
   await showArrival();
 
   expect(screen.getByText("You've arrived")).toBeOnTheScreen();
-  expect(screen.getByText(/^15 min · 2\.8 km · arrived \d{1,2}:\d{2}/)).toBeOnTheScreen();
+  expect(screen.getByText(/^15 min · 1\.7 mi · arrived \d{1,2}:\d{2}/)).toBeOnTheScreen();
   expect(screen.getByText('Save this trip as a commute')).toBeOnTheScreen();
 });
 

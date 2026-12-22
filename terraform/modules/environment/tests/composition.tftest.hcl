@@ -187,6 +187,7 @@ run "prod_database_is_protected" {
   variables {
     env                            = "prod"
     deployer_service_account_email = "github-deploy-prod@chidock-ops-abcd.iam.gserviceaccount.com"
+    api_min_instances              = 1
     api_max_instances              = 5
     database_deletion_protection   = true
   }
@@ -202,7 +203,7 @@ run "prod_database_is_protected" {
     error_message = "Prod retains separate database access and deploys as the prod deployer."
   }
   assert {
-    condition     = module.cloud_run.api.max_instances == 5
-    error_message = "Prod allows five API instances."
+    condition     = module.cloud_run.api.min_instances == 1 && module.cloud_run.api.max_instances == 5
+    error_message = "Prod keeps one warm API instance and allows five."
   }
 }

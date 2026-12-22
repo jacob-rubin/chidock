@@ -26,13 +26,13 @@ function firebaseAppCheck(projectId: string): AppCheckTokenClient {
 }
 
 export class FirebaseAppCheckVerifier implements AppCheckVerifier {
-  constructor(
-    private readonly projectId: string,
-    private client?: AppCheckTokenClient,
-  ) {}
+  private readonly client: AppCheckTokenClient;
+
+  constructor(projectId: string, client?: AppCheckTokenClient) {
+    this.client = client ?? firebaseAppCheck(projectId);
+  }
 
   async verify(token: string): Promise<boolean> {
-    this.client ??= firebaseAppCheck(this.projectId);
     try {
       await this.client.verifyToken(token);
       return true;

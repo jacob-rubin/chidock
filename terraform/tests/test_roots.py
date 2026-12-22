@@ -58,7 +58,9 @@ class EnvironmentRootsTest(unittest.TestCase):
                     self.assertEqual(runtime["project"], f"chidock-{env}-ef32")
                     self.assertEqual(runtime["location"], "us-central1")
                     self.assertEqual(runtime["deletion_protection"], env == "prod")
+                self.assertEqual(api["template"][0]["scaling"][0]["min_instance_count"], 0 if env == "dev" else 1)
                 self.assertEqual(api["template"][0]["scaling"][0]["max_instance_count"], 2 if env == "dev" else 5)
+                self.assertEqual(api["template"][0]["containers"][0]["startup_probe"][0]["period_seconds"], 1)
                 self.assertEqual(refresh["name"], "chidock-refresh")
                 self.assertEqual(refresh["ingress"], "INGRESS_TRAFFIC_INTERNAL_ONLY")
                 template = refresh["template"][0]

@@ -6,6 +6,7 @@ import {
   formatMinutes,
   type FormatClockOptions,
 } from '@/utils/format';
+import { DistanceUnit } from '@/types/distanceUnit';
 import type { JourneyRequest } from '@/types/journeyTypes';
 
 export interface LegRow {
@@ -61,6 +62,7 @@ export function legRows(
   trip: Trip,
   request: JourneyRequest,
   now: Date,
+  unit: DistanceUnit,
   clock?: FormatClockOptions,
 ): LegRows {
   let startMs = now.getTime();
@@ -69,7 +71,11 @@ export function legRows(
     const row: LegRow = {
       kind: leg.kind as LegKind,
       title,
-      subtitle: [formatMinutes(leg.durationSeconds), formatDistance(leg.distanceMeters), extra]
+      subtitle: [
+        formatMinutes(leg.durationSeconds),
+        formatDistance(leg.distanceMeters, unit),
+        extra,
+      ]
         .filter((part) => part !== null)
         .join(' · '),
       startsAt: shortClock(new Date(startMs), clock),

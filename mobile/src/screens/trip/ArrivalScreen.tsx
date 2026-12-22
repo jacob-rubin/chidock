@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useJourney } from '@/stores/journeyStore';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import { useActiveTrip } from '@/stores/tripStore';
 import { TripEventType, TripPhase, type ActiveTrip } from '@/types/trip/tripTypes';
 import { colors } from '@/theme/colors';
@@ -29,9 +30,13 @@ function end() {
 
 function Arrival({ trip, arrivedAt }: { trip: ActiveTrip; arrivedAt: number }) {
   useArrivalScene(trip);
+  const distanceUnit = useDistanceUnit();
 
   const elapsed = formatMinutes((arrivedAt - trip.startedAt) / 1000);
-  const distance = formatDistance(trip.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0));
+  const distance = formatDistance(
+    trip.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0),
+    distanceUnit,
+  );
 
   const saved = (commuteId: string) => {
     useJourney.getState().associateCommute(commuteId);

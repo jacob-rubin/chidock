@@ -23,14 +23,14 @@ export interface NearbyQuery extends SelectionQuery {
 }
 
 export interface StationReader {
-  nearby(query: NearbyQuery): Promise<NearbyStation[]>;
   selectionCandidates(query: SelectionQuery): Promise<SelectionCandidates>;
   inServiceArea(point: LatLng): Promise<boolean>;
-  byId(id: string): Promise<CompactStation | null>;
 }
 
 export interface StationRepository {
   read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T>;
+  nearby(query: NearbyQuery): Promise<{ stations: NearbyStation[]; fetchedAt: Date }>;
+  byId(id: string): Promise<{ station: CompactStation | null; fetchedAt: Date }>;
 }
 
 export class StationRepositoryError extends Error {
@@ -60,10 +60,13 @@ interface StationRow {
   last_reported: Date | null;
 }
 
-const STATION_COLUMNS = `
+const STATION_FIELDS = `
   station_id, name, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng,
-  capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported,
-  ST_Distance(location, ST_MakePoint($1, $2)::geography) AS meters
+  capacity, bikes, ebikes, docks, is_renting, is_returning, last_reported
+`;
+
+const STATION_COLUMNS_WITH_DISTANCE = `
+  ${STATION_FIELDS}, ST_Distance(location, ST_MakePoint($1, $2)::geography) AS meters
 `;
 
 const MODE_COLUMNS = {
@@ -72,7 +75,7 @@ const MODE_COLUMNS = {
 } as const;
 
 async function runQuery<Row extends pg.QueryResultRow>(
-  client: pg.PoolClient,
+  client: Pick<pg.PoolClient, 'query'>,
   text: string,
   values: unknown[] = [],
 ): Promise<pg.QueryResult<Row>> {
@@ -111,8 +114,72 @@ const toNearby = (row: NearbyRow): NearbyStation => ({
 const reportCutoff = (now: Date) =>
   new Date((Math.floor(now.getTime() / 1000) - FRESHNESS_SECONDS) * 1000);
 
+/** Selects usable stations by distance; nearbyValues fills $1 to $5. */
+const nearbySql = (mode: StationMode, fetchedAtSql: string) => `
+  SELECT ${STATION_COLUMNS_WITH_DISTANCE} FROM snapshots
+  WHERE fetched_at = ${fetchedAtSql}
+    AND ${MODE_COLUMNS[mode].open} AND ${MODE_COLUMNS[mode].count} >= $3
+    AND last_reported >= $4
+  ORDER BY meters, station_id COLLATE "C"
+  LIMIT $5
+`;
+
+const nearbyValues = ({ point, min, now, limit }: NearbyQuery): unknown[] => [
+  point.lng,
+  point.lat,
+  min,
+  reportCutoff(now),
+  limit,
+];
+
+/** A row joined to the latest fetch time; station_id is null when no station matched. */
+type LatestRow<Row extends StationRow> = { fetched_at: Date | null } & (Row | { station_id: null });
+
+function requireFetchedAt(row: { fetched_at: Date | null } | undefined): Date {
+  const fetchedAt = row?.fetched_at;
+  if (!fetchedAt) throw new StationRepositoryError('No current station snapshot');
+  return fetchedAt;
+}
+
 export class PostgresStationRepository implements StationRepository {
   constructor(private readonly pool: pg.Pool) {}
+
+  async nearby(query: NearbyQuery): Promise<{ stations: NearbyStation[]; fetchedAt: Date }> {
+    const { rows } = await runQuery<LatestRow<NearbyRow>>(
+      this.pool,
+      `WITH latest AS (
+         SELECT max(fetched_at) AS current FROM snapshots
+       ),
+       matched AS (${nearbySql(query.mode, '(SELECT current FROM latest)')})
+       SELECT latest.current AS fetched_at, matched.*
+       FROM latest
+       LEFT JOIN matched ON true
+       ORDER BY matched.meters, matched.station_id COLLATE "C"`,
+      nearbyValues(query),
+    );
+    return {
+      fetchedAt: requireFetchedAt(rows[0]),
+      stations: rows.flatMap((row) => (row.station_id === null ? [] : [toNearby(row)])),
+    };
+  }
+
+  async byId(id: string): Promise<{ station: CompactStation | null; fetchedAt: Date }> {
+    const { rows } = await runQuery<LatestRow<StationRow>>(
+      this.pool,
+      `WITH latest AS (
+         SELECT max(fetched_at) AS current FROM snapshots
+       )
+       SELECT latest.current AS fetched_at, ${STATION_FIELDS}
+       FROM latest
+       LEFT JOIN snapshots ON station_id = $1 AND snapshots.fetched_at = latest.current`,
+      [id],
+    );
+    const row = rows[0];
+    return {
+      fetchedAt: requireFetchedAt(row),
+      station: row && row.station_id !== null ? toStation(row) : null,
+    };
+  }
 
   async read<T>(work: (reader: StationReader, fetchedAt: Date) => Promise<T>): Promise<T> {
     try {
@@ -134,28 +201,16 @@ export class PostgresStationRepository implements StationRepository {
   }
 
   private reader(client: pg.PoolClient, fetchedAt: Date): StationReader {
-    const nearbyRows = async (query: SelectionQuery, limit: number): Promise<NearbyStation[]> => {
-      const columns = MODE_COLUMNS[query.mode];
-      const result = await runQuery<NearbyRow>(
-        client,
-        `SELECT ${STATION_COLUMNS} FROM snapshots
-         WHERE fetched_at = $3 AND ${columns.open} AND ${columns.count} >= $4
-           AND last_reported >= $5
-         ORDER BY meters, station_id COLLATE "C"
-         LIMIT $6`,
-        [query.point.lng, query.point.lat, fetchedAt, query.min, reportCutoff(query.now), limit],
-      );
-      return result.rows.map(toNearby);
-    };
-
     return {
-      nearby: (query) => nearbyRows(query, query.limit),
       async selectionCandidates(query) {
-        const nearest = (await nearbyRows(query, 1))[0] ?? null;
+        const nearest = await runQuery<NearbyRow>(client, nearbySql(query.mode, '$6'), [
+          ...nearbyValues({ ...query, limit: 1 }),
+          fetchedAt,
+        ]);
         const columns = MODE_COLUMNS[query.mode];
         const fallback = await runQuery<NearbyRow>(
           client,
-          `SELECT ${STATION_COLUMNS} FROM snapshots
+          `SELECT ${STATION_COLUMNS_WITH_DISTANCE} FROM snapshots
            WHERE fetched_at = $3 AND ${columns.open} AND ${columns.count} >= 1
              AND last_reported >= $4
              AND ST_DWithin(location, ST_MakePoint($1, $2)::geography, $5)
@@ -169,8 +224,12 @@ export class PostgresStationRepository implements StationRepository {
             NEAR_RADIUS_METERS,
           ],
         );
+        const near = nearest.rows[0];
         const low = fallback.rows[0];
-        return { nearest, lowAvailability: low ? toNearby(low) : null };
+        return {
+          nearest: near ? toNearby(near) : null,
+          lowAvailability: low ? toNearby(low) : null,
+        };
       },
       async inServiceArea(point) {
         const result = await runQuery<{ present: boolean }>(
@@ -182,17 +241,6 @@ export class PostgresStationRepository implements StationRepository {
           [point.lng, point.lat, fetchedAt, SERVICE_AREA_RADIUS_METERS],
         );
         return result.rows[0]?.present ?? false;
-      },
-      async byId(id) {
-        const result = await runQuery<StationRow>(
-          client,
-          `SELECT station_id, name, ST_Y(location::geometry) AS lat,
-             ST_X(location::geometry) AS lng, capacity, bikes, ebikes, docks,
-             is_renting, is_returning, last_reported
-           FROM snapshots WHERE station_id = $1 AND fetched_at = $2`,
-          [id, fetchedAt],
-        );
-        return result.rows[0] ? toStation(result.rows[0]) : null;
       },
     };
   }

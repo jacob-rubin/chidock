@@ -64,6 +64,12 @@ variable "budget_amount_usd" {
   default     = 25
 }
 
+variable "api_min_instances" {
+  description = "Minimum number of warm API instances."
+  type        = number
+  default     = 0
+}
+
 variable "api_max_instances" {
   description = "Maximum number of API instances."
   type        = number

@@ -46,9 +46,29 @@ function requestOf(fetchMock: ReturnType<typeof setup>['fetchMock'], call = 0) {
   };
 }
 
-const searchResult = (name: string, lines?: string[]) => ({
+const autocompleteResult = (
+  displayLines: string[],
+  completionUrl: string,
+  location?: { latitude: number; longitude: number },
+) => ({
+  displayLines,
+  completionUrl,
+  ...(location ? { location } : {}),
+});
+
+const unlocated = (name: string) => autocompleteResult([name], '/v1/search?q=place');
+
+const located = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    autocompleteResult([`Located ${i}`], '/v1/search?q=place', {
+      latitude: 41.88 + i * 0.001,
+      longitude: -87.62,
+    }),
+  );
+
+const searchResult = (name: string, lines?: string[], coordinate = NAVY_PIER) => ({
   name,
-  coordinate: { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
+  coordinate: { latitude: coordinate.lat, longitude: coordinate.lng },
   ...(lines ? { formattedAddressLines: lines } : {}),
   poiCategory: 'Marina',
   country: 'United States',
@@ -106,18 +126,24 @@ function expectScrubbed(error: unknown): void {
 }
 
 describe('AppleMapsProvider.search', () => {
-  it('calls /v1/search with the Chicago region and limited to the US', async () => {
-    const { maps, fetchMock } = setup(jsonResponse({ results: [] }));
+  it('calls /v1/searchAutocomplete with Chicago region, userLocation, and Address,Poi filter', async () => {
+    const { maps, fetchMock } = setup(jsonResponse({ results: [] }), jsonResponse({ results: [] }));
     await maps.search('navy pier', LOOP);
     const request = requestOf(fetchMock);
-    expect(request.url.origin + request.url.pathname).toBe('https://maps-api.apple.com/v1/search');
+    expect(request.url.origin + request.url.pathname).toBe(
+      'https://maps-api.apple.com/v1/searchAutocomplete',
+    );
     expect(request.url.search).toContain('searchRegion=42.08,-87.52,41.64,-87.94');
+    expect(request.url.search).toContain(`userLocation=${LOOP.lat},${LOOP.lng}`);
+    expect(request.url.search).toContain('resultTypeFilter=Address,Poi');
     expect(request.url.search).not.toContain('searchLocation=');
     expect(request.url.search).not.toContain('%2C');
     expect(request.params).toEqual({
       q: 'navy pier',
       searchRegion: '42.08,-87.52,41.64,-87.94',
       searchRegionPriority: 'required',
+      userLocation: `${LOOP.lat},${LOOP.lng}`,
+      resultTypeFilter: 'Address,Poi',
       limitToCountries: 'US',
       lang: 'en-US',
     });
@@ -125,33 +151,194 @@ describe('AppleMapsProvider.search', () => {
     expect(request.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('maps results to places, joining address lines, and caps local matches at 5', async () => {
+  it('returns 3-5 Chicago places directly in 1 call when inline locations are present', async () => {
     const results = [
-      ...Array.from({ length: 8 }, () => ({
-        name: 'Outside',
-        coordinate: { latitude: 55.68, longitude: 12.57 },
-      })),
-      searchResult('Navy Pier', ['600 E Grand Ave', 'Chicago, IL 60611', 'United States']),
-      searchResult('Navy Pier Park'),
-      searchResult('Navy Pier Ferris Wheel', []),
-      ...Array.from({ length: 7 }, (_, i) => searchResult(`Extra ${i}`)),
+      autocompleteResult(['Outside Place', 'Copenhagen, Denmark'], '/v1/search?q=outside', {
+        latitude: 55.68,
+        longitude: 12.57,
+      }),
+      autocompleteResult(
+        ['600 E Grand Ave', 'Chicago, IL 60611', 'United States'],
+        '/v1/search?q=600%20E%20Grand',
+        { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
+      ),
+      autocompleteResult(['600 E Randolph St'], '/v1/search?q=600%20E%20Randolph', {
+        latitude: 41.8846,
+        longitude: -87.6138,
+      }),
+      autocompleteResult(
+        ['600 E Grand Ave', 'Chicago, IL 60611', 'United States'],
+        '/v1/search?q=600%20E%20Grand%20dup',
+        { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
+      ),
+      ...Array.from({ length: 6 }, (_, i) =>
+        autocompleteResult([`Extra ${i}`, 'Chicago, IL'], `/v1/search?q=extra-${i}`, {
+          latitude: 41.88 + i * 0.001,
+          longitude: -87.62,
+        }),
+      ),
     ];
-    const { maps } = setup(jsonResponse({ results, displayMapRegion: {} }));
-    const places = await maps.search('navy', LOOP);
+    const { maps, fetchMock } = setup(jsonResponse({ results }));
+    const places = await maps.search('600 e', LOOP);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(places).toHaveLength(5);
-    expect(places.slice(0, 3)).toEqual([
+    expect(places.slice(0, 2)).toEqual([
       {
-        name: 'Navy Pier',
-        address: '600 E Grand Ave, Chicago, IL 60611, United States',
+        name: '600 E Grand Ave',
+        address: 'Chicago, IL 60611, United States',
         ...NAVY_PIER,
       },
-      { name: 'Navy Pier Park', address: null, ...NAVY_PIER },
-      { name: 'Navy Pier Ferris Wheel', address: null, ...NAVY_PIER },
+      { name: '600 E Randolph St', address: null, lat: 41.8846, lng: -87.6138 },
+    ]);
+  });
+
+  it('resolves completionUrl in parallel preserving query params and rank order when location is omitted', async () => {
+    const p1 = { lat: 41.8917, lng: -87.6086 };
+    const p2 = { lat: 41.8789, lng: -87.6359 };
+    const p3 = { lat: 41.8826, lng: -87.6226 };
+    const autocomplete = [
+      autocompleteResult(['First Unlocated', 'Chicago, IL'], '/v1/search?q=first&metadata=m1'),
+      autocompleteResult(['Second Inline', 'Chicago, IL'], '/v1/search?q=second', {
+        latitude: p2.lat,
+        longitude: p2.lng,
+      }),
+      autocompleteResult(
+        ['Third Unlocated', 'Chicago, IL'],
+        '/v1/search?q=third&metadata=m3&lang=en-US',
+      ),
+    ];
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: autocomplete }),
+      jsonResponse({
+        results: [searchResult('First Unlocated', ['100 Main St', 'Chicago, IL'], p1)],
+      }),
+      jsonResponse({
+        results: [searchResult('Third Unlocated', ['300 State St', 'Chicago, IL'], p3)],
+      }),
+    );
+    const places = await maps.search('chi', LOOP);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(requestOf(fetchMock, 1).url.pathname).toBe('/v1/search');
+    expect(requestOf(fetchMock, 1).params).toEqual({ q: 'first', metadata: 'm1', lang: 'en-US' });
+    expect(requestOf(fetchMock, 2).params).toEqual({ q: 'third', metadata: 'm3', lang: 'en-US' });
+    expect(places.map((p) => p.name)).toEqual([
+      'First Unlocated',
+      'Second Inline',
+      'Third Unlocated',
+    ]);
+  });
+
+  it('does not resolve completionUrl when 5 inline Chicago matches are already present', async () => {
+    const results = [
+      ...Array.from({ length: 5 }, (_, i) =>
+        autocompleteResult([`Located ${i}`], `/v1/search?q=loc-${i}`, {
+          latitude: 41.88 + i * 0.001,
+          longitude: -87.62,
+        }),
+      ),
+      autocompleteResult(['Unlocated 6'], '/v1/search?q=unloc-6'),
+    ];
+    const { maps, fetchMock } = setup(jsonResponse({ results }));
+    const places = await maps.search('loc', LOOP);
+    expect(places).toHaveLength(5);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves an unlocated top result ahead of 5 inline Chicago matches', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: [unlocated('Willis Tower'), ...located(5)] }),
+      jsonResponse({ results: [searchResult('Willis Tower')] }),
+    );
+    const places = await maps.search('willis', LOOP);
+    expect(places.map((place) => place.name)).toEqual([
+      'Willis Tower',
+      'Located 0',
+      'Located 1',
+      'Located 2',
+      'Located 3',
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks up only as many unlocated results as the list still needs', async () => {
+    const holes = Array.from({ length: 6 }, (_, i) => unlocated(`Hole ${i}`));
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: [...located(4), ...holes] }),
+      ...holes.map((_, i) => jsonResponse({ results: [searchResult(`Hole ${i}`)] })),
+    );
+    const places = await maps.search('loc', LOOP);
+    expect(places).toHaveLength(5);
+    expect(places.at(-1)?.name).toBe('Hole 0');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fills a gap with one more batch, then stops with the places it has', async () => {
+    const resolved = (name: string, lat: number, lng: number) =>
+      jsonResponse({ results: [searchResult(name, undefined, { lat, lng })] });
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: Array.from({ length: 10 }, (_, i) => unlocated(`Hole ${i}`)) }),
+      resolved('Hole 0', 41.88, -87.62),
+      resolved('Gary', 41.6, -87.34),
+      resolved('Hole 2', 41.882, -87.62),
+      resolved('Hole 3', 41.883, -87.62),
+      resolved('Hole 4', 41.884, -87.62),
+      resolved('Hammond', 41.58, -87.5),
+    );
+    const places = await maps.search('hole', LOOP);
+    expect(places.map((place) => place.name)).toEqual(['Hole 0', 'Hole 2', 'Hole 3', 'Hole 4']);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+  });
+
+  it('fails the search when one completion lookup fails', async () => {
+    const { maps } = setup(
+      jsonResponse({ results: [unlocated('Willis Tower'), ...located(2)] }),
+      new Response(null, { status: 500 }),
+    );
+    expectScrubbed(await maps.search('willis', LOOP).catch((e: unknown) => e));
+  });
+
+  it.each([
+    ['off-origin', 'https://evil.example/v1/search?q=x'],
+    ['malformed', 'https://'],
+  ])('rejects an %s completionUrl without sending a request to it', async (_kind, url) => {
+    const autocomplete = [autocompleteResult(['Evil'], url)];
+    const { maps, fetchMock } = setup(jsonResponse({ results: autocomplete }));
+    const error = await maps.search('evil', LOOP).catch((e: unknown) => e);
+    expectScrubbed(error);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to /v1/search when /v1/searchAutocomplete yields no Chicago matches', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({
+        results: [
+          autocompleteResult(['Outside'], '/v1/search?q=outside', {
+            latitude: 55.68,
+            longitude: 12.57,
+          }),
+        ],
+      }),
+      jsonResponse({
+        results: [searchResult('Navy Pier', ['600 E Grand Ave', 'Chicago, IL 60611'])],
+      }),
+    );
+    const places = await maps.search('navy', LOOP);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestOf(fetchMock, 1).url.pathname).toBe('/v1/search');
+    expect(requestOf(fetchMock, 1).params).toEqual({
+      q: 'navy',
+      searchRegion: '42.08,-87.52,41.64,-87.94',
+      searchRegionPriority: 'required',
+      limitToCountries: 'US',
+      lang: 'en-US',
+    });
+    expect(places).toEqual([
+      { name: 'Navy Pier', address: '600 E Grand Ave, Chicago, IL 60611', ...NAVY_PIER },
     ]);
   });
 
   it('treats a response without results as no places', async () => {
-    const { maps } = setup(jsonResponse({}));
+    const { maps } = setup(jsonResponse({}), jsonResponse({}));
     expect(await maps.search('navy', LOOP)).toEqual([]);
   });
 });
@@ -307,7 +494,11 @@ describe('AppleMapsProvider errors', () => {
   });
 
   it('logs each call as a maps_request event without the query or coordinates', async () => {
-    const { maps, logs } = setup(jsonResponse({ results: [] }), jsonResponse({}, 500));
+    const { maps, logs } = setup(
+      jsonResponse({ results: [] }),
+      jsonResponse({ results: [] }),
+      jsonResponse({}, 500),
+    );
     await maps.search('navy', LOOP);
     await maps.directions(LOOP, NAVY_PIER, TransportType.Walking).catch(() => undefined);
     expect(logs.entries().filter((e) => e.event === 'maps_request')).toEqual([

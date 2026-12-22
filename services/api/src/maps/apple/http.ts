@@ -7,6 +7,7 @@ export const DEFAULT_TIMEOUT_MS = 5000;
 
 export interface AppleRequest {
   path: string;
+  /** Skipped when the path already sets them, as Apple's completion URLs can. */
   params?: Record<string, string>;
   bearer: string;
   timeoutMs: number;
@@ -27,13 +28,20 @@ export function appleQuery(params: Record<string, string> = {}): string {
 /** Network failures and timeouts become MapsUpstreamError without the URL or the cause. */
 export async function appleGet({
   path,
-  params,
+  params = {},
   bearer,
   timeoutMs,
   label,
 }: AppleRequest): Promise<Response> {
-  const url = new URL(path, APPLE_MAPS_BASE_URL);
-  url.search = appleQuery(params);
+  const url = URL.parse(path, APPLE_MAPS_BASE_URL);
+  if (url?.origin !== APPLE_MAPS_BASE_URL || !url.pathname.startsWith('/v1/')) {
+    throw new MapsUpstreamError(`Apple Maps ${label} response was malformed`);
+  }
+  const missing = Object.entries(params).filter(([name]) => !url.searchParams.has(name));
+  const extra = appleQuery(Object.fromEntries(missing));
+  if (extra) {
+    url.search = url.search ? `${url.search.slice(1)}&${extra}` : extra;
+  }
   try {
     return await fetch(url, {
       method: 'GET',

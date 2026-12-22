@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import { StepRowState, type WindowRow } from '@/types/trip/tripTypes';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
@@ -33,12 +34,14 @@ const rowStyles: Record<StepRowState, RowStyle> = {
 
 /** The previous, current, and next steps of the leg, finished ones struck through. */
 export function StepList({ rows }: { rows: readonly WindowRow[] }) {
+  const unit = useDistanceUnit();
   return (
     <View className="gap-[14px] px-[6px] py-[4px]">
       {rows.map((row) => {
         const style = rowStyles[row.state];
         const trailing =
-          row.detail ?? (row.distanceMeters !== null ? formatDistance(row.distanceMeters) : null);
+          row.detail ??
+          (row.distanceMeters !== null ? formatDistance(row.distanceMeters, unit) : null);
         return (
           <View key={`${row.pathIndex}-${row.text}`} className="flex-row items-center gap-[12px]">
             <Icon

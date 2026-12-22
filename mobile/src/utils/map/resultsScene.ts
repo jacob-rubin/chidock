@@ -2,6 +2,7 @@ import type { LatLng } from '@chidock/shared/mobile';
 import type { EdgePadding } from 'react-native-maps';
 import { LegKind, SelectionWarning, type Trip, type TripLeg } from '@/services/api/types';
 import { formatDistance } from '@/utils/format';
+import { DistanceUnit } from '@/types/distanceUnit';
 import { CompassDirection } from '@/utils/geo/compassDirection';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { layout } from '@/theme/layout';
@@ -58,8 +59,8 @@ function point({ lat, lng }: LatLng): LatLng {
   return { lat, lng };
 }
 
-export function awayLabel({ distanceMeters, direction }: CommuteAway): string {
-  return `${arrows[direction]} You're ${formatDistance(distanceMeters)} ${direction}`;
+export function awayLabel({ distanceMeters, direction }: CommuteAway, unit: DistanceUnit): string {
+  return `${arrows[direction]} You're ${formatDistance(distanceMeters, unit)} ${direction}`;
 }
 
 function stationMarkers(trip: Trip): SceneMarker[] {

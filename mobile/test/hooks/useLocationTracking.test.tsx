@@ -100,6 +100,22 @@ test('records when each position was fixed, including the cached one', async () 
   expect(useLocationStore.getState()).toMatchObject({ position: LOOP, fixedAt: 5_000 });
 });
 
+test('publishes permission without a cached fix once 250 ms pass', async () => {
+  jest.useFakeTimers();
+  try {
+    getPermission.mockResolvedValue(permissionResponse('granted'));
+    jest.mocked(Location.getLastKnownPositionAsync).mockReturnValueOnce(new Promise(() => {}));
+    await render(<LocationBinder />);
+
+    await act(async () => jest.advanceTimersByTimeAsync(249));
+    expect(useLocationStore.getState().status).toBeNull();
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+    expect(useLocationStore.getState().status).toBe('granted');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('one binder reads permission once and every reader sees a foreground change', async () => {
   const listeners: ((status: AppStateStatus) => void)[] = [];
   jest.mocked(AppState.addEventListener).mockImplementation((_type, listener) => {

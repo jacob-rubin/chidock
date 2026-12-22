@@ -12,7 +12,7 @@ resource "google_cloud_run_v2_service" "api" {
     timeout                          = "30s"
 
     scaling {
-      min_instance_count = 0
+      min_instance_count = var.api.min_instances
       max_instance_count = var.api.max_instances
     }
 
@@ -38,6 +38,9 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       startup_probe {
+        period_seconds    = 1
+        timeout_seconds   = 1
+        failure_threshold = 30
         http_get {
           path = "/healthz"
           port = 8080

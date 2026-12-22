@@ -13,16 +13,19 @@ import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SheetBackground } from '@/components/ui/SheetBackground';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
+import { UnitRow } from '@/components/settings/UnitRow';
 import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { useCommutes } from '@/stores/commutesStore';
-import { useSettings } from '@/stores/settingsStore';
+import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
 
 export function SettingsScreen() {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
+  const distanceUnit = useDistanceUnit();
   const setMinBikes = useSettings((state) => state.setMinBikes);
   const setMinDocks = useSettings((state) => state.setMinDocks);
+  const setDistanceUnit = useSettings((state) => state.setDistanceUnit);
   const commutes = useCommutes();
 
   return (
@@ -51,6 +54,12 @@ export function SettingsScreen() {
             color={colors.dropoffText}
             onChange={setMinDocks}
           />
+        </SettingsSection>
+        <SettingsSection
+          title="Units"
+          caption="Shows distances in miles and yards, or kilometers and meters."
+        >
+          <UnitRow value={distanceUnit} onChange={setDistanceUnit} />
         </SettingsSection>
         <SettingsSection
           title="Saved commutes"

@@ -1,4 +1,5 @@
 import { commuteIconStyles } from '@/components/commute/iconStyles';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import type { SavedPlace } from '@/types/commuteTypes';
 import { commuteIcon } from '@/utils/commutes/commuteName';
 import { formatDistance } from '@/utils/format';
@@ -12,8 +13,12 @@ export interface SavedPlaceRowProps {
 }
 
 export function SavedPlaceRow({ place, distanceMeters, onPress }: SavedPlaceRowProps) {
+  const unit = useDistanceUnit();
   const { icon, backgroundClass } = commuteIconStyles[commuteIcon(place.label)];
-  const parts = [place.detail, distanceMeters === null ? null : formatDistance(distanceMeters)];
+  const parts = [
+    place.detail,
+    distanceMeters === null ? null : formatDistance(distanceMeters, unit),
+  ];
   const subtitle = parts.filter((part) => part !== null).join(' · ') || null;
 
   return (

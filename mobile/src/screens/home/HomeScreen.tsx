@@ -34,7 +34,8 @@ export function HomeScreen() {
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
-  const nearby = useNearbyStations(position ?? LOOP);
+  const center = position ?? (permission !== null ? LOOP : null);
+  const nearby = useNearbyStations(center);
 
   const stations = nearby.data?.stations ?? NO_STATIONS;
   const snapshot = nearby.data?.snapshot ?? null;
@@ -46,7 +47,7 @@ export function HomeScreen() {
     stale: snapshot?.stale ?? false,
     failed: failure !== null,
   });
-  const summary = failure ? null : summaryFor({ stations, position, minBikes, snapshot });
+  const summary = summaryFor({ stations, position, minBikes, snapshot });
   const refetch = () => void nearby.refetch();
 
   const openSearch = () =>

@@ -8,9 +8,10 @@ export async function renderOpenApi(): Promise<string> {
     APP_CHECK_ENFORCED: 'false',
     LOG_LEVEL: LogLevel.Silent,
   });
+  const unused = () => Promise.reject(new Error('OpenAPI does not read stations'));
   const app = await buildApp({
     config,
-    stationRepository: { read: () => Promise.reject(new Error('OpenAPI does not read stations')) },
+    stationRepository: { read: unused, nearby: unused, byId: unused },
     appCheck: new AllowAllAppCheckVerifier(),
   });
   try {

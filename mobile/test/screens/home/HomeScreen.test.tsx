@@ -238,6 +238,73 @@ describe('map scene and summary', () => {
     expect(after).toEqual({ kind: CameraKind.Center, at: LOOP, spanMeters: 1200 });
     expect(after).not.toBe(before);
   });
+
+  test('fetches nearby stations once using a non-Loop rider position', async () => {
+    grantLocation(NAVY_PIER);
+    await renderHome();
+
+    await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(1));
+    expect(nearbyStations).toHaveBeenCalledWith({
+      at: { lat: 41.892, lng: -87.609 },
+      mode: 'pickup',
+      min: 0,
+      limit: 20,
+    });
+  });
+
+  test('shows a loading pill while initial station data is pending', async () => {
+    grantLocation(LOOP);
+    nearbyStations.mockImplementation(() => new Promise(() => undefined));
+    await renderHome();
+
+    expect(screen.getByText('Loading nearby stations…')).toBeOnTheScreen();
+    expect(screen.getByText('Checking live bike counts')).toBeOnTheScreen();
+  });
+
+  test('without location, shows the loading pill only until station data arrives', async () => {
+    denyLocation();
+    let respond!: (data: Awaited<ReturnType<typeof api.nearbyStations>>) => void;
+    nearbyStations.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          respond = resolve;
+        }),
+    );
+    await renderHome();
+    await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Loading nearby stations…')).toBeOnTheScreen();
+
+    await act(async () => respond({ stations, snapshot }));
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    expect(screen.queryByText('Loading nearby stations…')).toBeNull();
+  });
+
+  test('waits for a slow permission check and cached fix instead of loading the Loop', async () => {
+    jest.useFakeTimers();
+    try {
+      grantLocation(NAVY_PIER);
+      const permission = await Location.getForegroundPermissionsAsync();
+      const cached = await Location.getLastKnownPositionAsync();
+      jest
+        .mocked(Location.getForegroundPermissionsAsync)
+        .mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve(permission), 100)),
+        );
+      jest
+        .mocked(Location.getLastKnownPositionAsync)
+        .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(cached), 200)));
+      await renderHome();
+      // Two steps, so anything rendered before the cached fix arrives is seen.
+      await act(async () => jest.advanceTimersByTimeAsync(275));
+      await act(async () => jest.advanceTimersByTimeAsync(125));
+
+      expect(nearbyStations.mock.calls.map(([query]) => query.at)).toEqual([
+        { lat: 41.892, lng: -87.609 },
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('edge states', () => {

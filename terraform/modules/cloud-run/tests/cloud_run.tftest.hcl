@@ -7,6 +7,7 @@ variables {
   deletion_protection = false
   api = {
     service_account = "chidock-api@chidock-dev-abcd.iam.gserviceaccount.com"
+    min_instances   = 0
     max_instances   = 2
     image           = "us-docker.pkg.dev/cloudrun/container/hello"
     env             = { GCP_PROJECT_ID = "chidock-dev-abcd", APP_CHECK_ENFORCED = "true" }
@@ -45,6 +46,9 @@ run "api_runtime_contract" {
     condition = (
       try(one(one(google_cloud_run_v2_service.api.template).containers).image == var.api.image &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).ports).container_port == 8080 &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).period_seconds == 1 &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).timeout_seconds == 1 &&
+        one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).failure_threshold == 30 &&
         one(one(one(one(google_cloud_run_v2_service.api.template).containers).startup_probe).http_get).path == "/healthz" &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).resources).limits == tomap({ cpu = "1", memory = "512Mi" }) &&
         one(one(one(google_cloud_run_v2_service.api.template).containers).resources).cpu_idle &&
@@ -53,8 +57,8 @@ run "api_runtime_contract" {
     error_message = "Image, health probe, port, CPU and memory, idle CPU, and startup boost must match the runtime contract."
   }
   assert {
-    condition     = output.api.env == var.api.env && output.api.service_account == var.api.service_account && output.api.max_instances == 2
-    error_message = "The API environment must be exactly the configured map."
+    condition     = output.api.env == var.api.env && output.api.service_account == var.api.service_account && output.api.min_instances == 0 && output.api.max_instances == 2
+    error_message = "The API environment and scaling must match the configured values."
   }
   assert {
     condition = (
@@ -120,9 +124,20 @@ run "refresh_runtime_contract" {
 run "protects_production" {
   variables {
     deletion_protection = true
+    api = {
+      service_account = "chidock-api@chidock-dev-abcd.iam.gserviceaccount.com"
+      min_instances   = 1
+      max_instances   = 2
+      image           = "us-docker.pkg.dev/cloudrun/container/hello"
+      env             = { GCP_PROJECT_ID = "chidock-dev-abcd", APP_CHECK_ENFORCED = "true" }
+    }
   }
   assert {
     condition     = google_cloud_run_v2_service.api.deletion_protection && google_cloud_run_v2_service.refresh.deletion_protection
     error_message = "Protection applies to both services."
+  }
+  assert {
+    condition     = one(one(google_cloud_run_v2_service.api.template).scaling).min_instance_count == 1 && output.api.min_instances == 1
+    error_message = "Production API keeps one warm instance."
   }
 }

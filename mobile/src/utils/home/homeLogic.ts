@@ -16,6 +16,12 @@ export interface SummaryInput {
   snapshot: Pick<SnapshotMeta, 'ageSeconds' | 'stale'> | null;
 }
 
+const LOADING_SUMMARY: Summary = {
+  title: 'Loading nearby stations…',
+  subtitle: 'Checking live bike counts',
+  showClock: false,
+};
+
 export function markerTone(
   station: Pick<Station, 'bikes'>,
   minBikes: number,
@@ -35,14 +41,17 @@ function summaryTitle(count: number): string {
   return count === 1 ? '1 station with bikes nearby' : `${count} stations with bikes nearby`;
 }
 
-/** Null without a position: "nearby" means near the rider, not near the Loop. */
+/** Null once loaded without a position: "nearby" means near the rider, not near the Loop. */
 export function summaryFor({
   stations,
   position,
   minBikes,
   snapshot,
 }: SummaryInput): Summary | null {
-  if (!position || !snapshot) {
+  if (!snapshot) {
+    return LOADING_SUMMARY;
+  }
+  if (!position) {
     return null;
   }
   if (snapshot.stale) {

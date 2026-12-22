@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openAppleMaps, TravelMode } from '@/services/appleMapsService';
 import { openDivvy } from '@/services/divvyService';
 import { useJourney } from '@/stores/journeyStore';
+import { useDistanceUnit } from '@/stores/settingsStore';
 import { useActiveTrip, useTripStore } from '@/stores/tripStore';
+import type { DistanceUnit } from '@/types/distanceUnit';
 import {
   HandoffTarget,
   NoticeKind,
@@ -182,7 +184,13 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
   return showUnlock ? [unlock, navigate] : [navigate, save];
 }
 
-function legHeader(trip: ActiveTrip, phase: LegPhase, progress: LegProgress, now: number) {
+function legHeader(
+  trip: ActiveTrip,
+  phase: LegPhase,
+  progress: LegProgress,
+  now: number,
+  distanceUnit: DistanceUnit,
+) {
   const arriveAt = `arrive ${formatClock(new Date(now + progress.remainingSeconds * 1000))}`;
   const header: Record<LegPhase, { title: string; details: (string | null)[] }> = {
     [TripPhase.WalkToPickup]: {
@@ -204,7 +212,7 @@ function legHeader(trip: ActiveTrip, phase: LegPhase, progress: LegProgress, now
     [TripPhase.WalkToDestination]: {
       title: trip.request.destination.label,
       details: [
-        formatDistance(progress.remainingMeters),
+        formatDistance(progress.remainingMeters, distanceUnit),
         formatMinutes(progress.remainingSeconds),
         arriveAt,
       ],
@@ -236,6 +244,7 @@ export function TripScreen() {
 
 function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   const position = useTripController();
+  const distanceUnit = useDistanceUnit();
   const insets = useSafeAreaInsets();
   const now = useClock();
   useTripScene(trip, position);
@@ -271,7 +280,7 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
     progress.alongMeters,
   );
 
-  const { title, details } = legHeader(trip, phase, progress, now);
+  const { title, details } = legHeader(trip, phase, progress, now, distanceUnit);
   const newDropoff = phase === TripPhase.Ride && trip.replaced.dropoff;
 
   const warningMode = phase === TripPhase.Ride ? StationMode.Dropoff : StationMode.Pickup;
@@ -293,13 +302,13 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
             tone={TripBannerTone.Dock}
             icon={IconName.Dock}
             title="Dock your bike"
-            subtitle={`Ride done · ${formatMinutes(trip.legs[1].durationSeconds)}, ${formatDistance(trip.legs[1].distanceMeters)}`}
+            subtitle={`Ride done · ${formatMinutes(trip.legs[1].durationSeconds)}, ${formatDistance(trip.legs[1].distanceMeters, distanceUnit)}`}
           />
         ) : currentRow ? (
           <TripBanner
             tone={TripBannerTone.Maneuver}
             icon={stepIcons[currentRow.icon]}
-            title={formatDistance(toNext)}
+            title={formatDistance(toNext, distanceUnit)}
             subtitle={currentRow.text}
           />
         ) : null}

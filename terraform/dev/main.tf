@@ -24,6 +24,7 @@ module "environment" {
   billing_account_id              = var.billing_account_id
   alert_email                     = var.alert_email
   appcheck_smoke_owner_email      = var.appcheck_smoke_owner_email
+  api_min_instances               = 0
   api_max_instances               = 2
   database_deletion_protection    = false
   refresh_interval_minutes        = 5

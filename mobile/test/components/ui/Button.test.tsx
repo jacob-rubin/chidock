@@ -64,3 +64,12 @@ test('a secondary Button in a glass panel is gray, not the system blue', async (
 
   expect(screen.getByRole('button', { name: 'Skip' }).props.tint).toBe(colors.textPrimary);
 });
+
+test('Button keeps its label on one line', async () => {
+  await render(<Button label="Unlock in Divvy" onPress={jest.fn()} />);
+
+  expect(screen.getByText('Unlock in Divvy').props).toMatchObject({
+    numberOfLines: 1,
+    minimumFontScale: 0.8,
+  });
+});

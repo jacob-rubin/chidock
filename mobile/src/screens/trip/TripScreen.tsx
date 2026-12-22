@@ -34,7 +34,7 @@ import { dispatchTrip, startTripFromJourney, useTripController } from '@/hooks/u
 import { useTripScene } from '@/hooks/map/useTripScene';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone, type BannerProps } from '@/components/ui/Banner';
-import { Button, ButtonKind } from '@/components/ui/Button';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
@@ -143,16 +143,26 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
   });
 }
 
-function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
+interface TripActions {
+  primary: Action;
+  secondary: Action;
+  retryUnlock: Action | null;
+}
+
+function tripActions(trip: ActiveTrip, phase: LegPhase): TripActions {
+  const showPrimaryUnlock =
+    phase === TripPhase.WalkToPickup ||
+    (phase === TripPhase.Ride && trip.nearPickup && !trip.divvyOpened);
+  const showRetryUnlock = phase === TripPhase.Ride && trip.nearPickup && trip.divvyOpened;
   const unlock: Action = {
-    label: trip.divvyOpened ? 'Try unlocking again' : 'Unlock in Divvy',
+    label: 'Unlock in Divvy',
     icon: IconName.Unlock,
     onPress: () => openHandoff(HandoffTarget.Divvy, openDivvy),
   };
   const navigate: Action =
     phase === TripPhase.Ride
       ? {
-          label: 'Navigate by bike',
+          label: showPrimaryUnlock ? 'Navigate' : 'Navigate by bike',
           icon: IconName.Locate,
           onPress: () =>
             openHandoff(HandoffTarget.AppleMaps, () =>
@@ -179,9 +189,13 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
     disabled: saved,
     onPress: () => router.push('/save-commute'),
   };
-  const showUnlock =
-    phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
-  return showUnlock ? [unlock, navigate] : [navigate, save];
+  return showPrimaryUnlock
+    ? { primary: unlock, secondary: navigate, retryUnlock: null }
+    : {
+        primary: navigate,
+        secondary: save,
+        retryUnlock: showRetryUnlock ? unlock : null,
+      };
 }
 
 function legHeader(
@@ -286,7 +300,7 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   const warningMode = phase === TripPhase.Ride ? StationMode.Dropoff : StationMode.Pickup;
   const warning = trip.notice ? null : warningCopy(trip, now);
 
-  const [primary, secondary] = tripActions(trip, phase);
+  const { primary, secondary, retryUnlock } = tripActions(trip, phase);
 
   return (
     <View className="flex-1" pointerEvents="box-none">
@@ -349,17 +363,28 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
           />
         </View>
         <StepList rows={stepWindow(rows, current)} />
-        <View className="flex-row gap-[10px]">
-          <View className="flex-1">
-            <Button label={primary.label} icon={primary.icon} onPress={primary.onPress} />
+        <View className="gap-[4px]">
+          <View className="flex-row gap-[10px]">
+            <View className="flex-1">
+              <Button label={primary.label} icon={primary.icon} onPress={primary.onPress} />
+            </View>
+            <Button
+              kind={ButtonKind.Secondary}
+              label={secondary.label}
+              icon={secondary.icon}
+              disabled={secondary.disabled}
+              onPress={secondary.onPress}
+            />
           </View>
-          <Button
-            kind={ButtonKind.Secondary}
-            label={secondary.label}
-            icon={secondary.icon}
-            disabled={secondary.disabled}
-            onPress={secondary.onPress}
-          />
+          {retryUnlock ? (
+            <Button
+              kind={ButtonKind.Text}
+              size={ButtonSize.Compact}
+              label={retryUnlock.label}
+              icon={retryUnlock.icon}
+              onPress={retryUnlock.onPress}
+            />
+          ) : null}
         </View>
       </Panel>
     </View>

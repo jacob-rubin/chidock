@@ -220,8 +220,15 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 20));
 
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Unlock in Divvy' })).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Unlock in Divvy' }).props.buttonStyle).toBe(
+    'borderedProminent',
+  );
+  const navigate = screen.getByRole('button', { name: 'Navigate' });
+  expect(navigate.props.buttonStyle).toBe('bordered');
+  await fireEvent.press(navigate);
+  expect(Linking.openURL).toHaveBeenLastCalledWith(
+    'https://maps.apple.com/directions?destination=41.889900%2C-87.634300&mode=cycling',
+  );
   await waitFor(() =>
     expect(api.station).toHaveBeenCalledWith('dropoff-1', { mode: StationMode.Dropoff, min: 2 }),
   );
@@ -229,7 +236,10 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 100));
 
   expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Navigate by bike' }).props.buttonStyle).toBe(
+    'borderedProminent',
+  );
+  expect(screen.getByRole('button', { name: 'Save trip' }).props.buttonStyle).toBe('bordered');
 });
 
 test('a cached position does not move the trip forward', async () => {
@@ -258,10 +268,23 @@ test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and
     ),
   ).toBeOnTheScreen();
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Try unlocking again' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Navigate by bike' }).props.buttonStyle).toBe(
+    'borderedProminent',
+  );
+  expect(screen.getByRole('button', { name: 'Save trip' }).props.buttonStyle).toBe('bordered');
+  const retry = screen.getByRole('button', { name: 'Unlock in Divvy' });
+  expect(retry.props).toMatchObject({ buttonStyle: 'borderless', controlSize: 'regular' });
+
+  await fireEvent.press(retry);
+  expect(Linking.openURL).toHaveBeenLastCalledWith('https://chi.lft.to/lastmile_qr_scan');
 
   await fireEvent.press(screen.getByRole('button', { name: 'OK' }));
   expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
+
+  await moveTo(north(PICKUP_AT, 100));
+  expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
 });
 
 test('Navigate opens Apple Maps walking to the pickup, then cycling to the dropoff', async () => {

@@ -61,6 +61,7 @@ A blur before a press removed the result row. A frozen install also restored the
 
 ## Decision Log
 
+- Decision: After returning from Divvy while still near the pickup, keep "Navigate by bike" and "Save trip" in the main button row and render "Unlock in Divvy" as a compact text link underneath (no separate "Try unlocking again" copy); when the ride starts before opening Divvy, label the secondary cycling button "Navigate" beside "Unlock in Divvy" so both fit on one line. Rationale: "Navigate by bike" left too little width for a side-by-side primary label, causing SwiftUI `Button` text to wrap into a tall circle; keeping "Unlock in Divvy" everywhere is simpler and matching `04b-back-from-divvy.png` keeps the retry accessible without crowding the row. Date: 2026-12-22.
 - Decision: Scope requests to a unique in-memory trip session and retain the last fresh guidance position only for that session. Rationale: responses and progress must never carry into the next trip. Date: 2026-12-21.
 - Decision: Keep recording handoffs before iOS can suspend the app and undo the handoff if the launch fails. Treat a stale nearby list as a failed replacement lookup. Rationale: a failed launch cannot confirm an unlock, and outdated availability cannot justify switching stations. Date: 2026-12-21.
 
@@ -220,7 +221,7 @@ For a dropoff replacement, after the ride starts run `pnpm db:psql` and `UPDATE 
 2. `ios:check` prints `PASS ios build`.
 3. Simulated walkthrough: the overline moves from "LEG 1 OF 3 · WALK TO PICKUP" to "LEG 2 OF 3 · RIDE TO DROPOFF" within 30 m of the pickup, the dock banner appears at the dropoff, "LEG 3 OF 3 · WALK TO NAVY PIER" follows, and "You've arrived" appears within 30 m of the destination. Screenshots compared with `04-trip-walk-to-pickup.png`, `04c-riding.png`, `04d-at-the-dock.png`, `04e-last-walk.png`, and `06-arrived-save-trip.png`.
 4. Handoffs: "Unlock in Divvy" opens the Divvy link (Safari in the simulator); returning shows "Welcome back — you're riding" with the dropoff's dock count (`04b-back-from-divvy.png`). "Navigate by bike" opens Apple Maps in cycling mode; returning while still mid-ride keeps the ride leg and re-checks the dropoff.
-   Near the pickup the button then reads "Try unlocking again" and disappears once the rider is more than 60 m away.
+   Near the pickup "Unlock in Divvy" appears as a compact text link below "Navigate by bike" and "Save trip" and disappears once the rider is more than 60 m away.
 5. Replacement: with the dropoff's docks set to 0, returning to the app shows "Dropoff changed" with the new station, the overline "RIDE TO NEW DROPOFF", and a redrawn route (`05-dropoff-rerouted.png`).
 6. Resume: during the ride, `xcrun simctl terminate booted com.jacobrubin.chidock` and relaunch; trip mode reopens on the ride leg.
 7. "End trip" returns home and the trip does not resume at the next launch.

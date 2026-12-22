@@ -56,7 +56,17 @@ export function Host({ children, style }: Pick<ViewProps, 'children' | 'style'>)
 
 export function Text({ children, modifiers }: PropsWithChildren<Modified>) {
   const maxWidth = argument<{ maxWidth?: number }>(modifiers, 'frame')?.maxWidth;
-  return <NativeText style={{ maxWidth }}>{children}</NativeText>;
+  const numberOfLines = argument<number>(modifiers, 'lineLimit');
+  const minimumFontScale = argument<number>(modifiers, 'minimumScaleFactor');
+  return (
+    <NativeText
+      numberOfLines={numberOfLines}
+      minimumFontScale={minimumFontScale}
+      style={{ maxWidth }}
+    >
+      {children}
+    </NativeText>
+  );
 }
 
 export function Section({
@@ -95,6 +105,7 @@ export function Button({
       {...accessibility(modifiers)}
       {...{
         buttonStyle: argument<string>(modifiers, 'buttonStyle'),
+        controlSize: argument<string>(modifiers, 'controlSize'),
         tint: argument<string>(modifiers, 'tint'),
       }}
       accessibilityRole="button"

@@ -8,6 +8,8 @@ import {
   disabled as disabledModifier,
   font,
   frame,
+  lineLimit,
+  minimumScaleFactor,
   shapes,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
@@ -117,7 +119,7 @@ export function Button({
           ]}
         >
           {icon ? <Image systemName={symbols[icon]} modifiers={[labelFont]} /> : null}
-          <Text modifiers={[labelFont]}>{label}</Text>
+          <Text modifiers={[labelFont, lineLimit(1), minimumScaleFactor(0.8)]}>{label}</Text>
           {trailingIcon ? (
             <Image systemName={symbols[trailingIcon]} modifiers={[labelFont]} />
           ) : null}

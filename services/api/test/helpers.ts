@@ -139,8 +139,9 @@ export class LogCapture extends Writable {
     callback();
   }
 
+  /** Omits log times, whose digits can look like a coordinate (02:01:41.861 contains 41.8). */
   get text(): string {
-    return this.lines.join('\n');
+    return this.lines.join('\n').replaceAll(/"time":"\d{4}-\d\d-\d\dT[\d:.]+Z",?/g, '');
   }
 
   entries(): Record<string, unknown>[] {

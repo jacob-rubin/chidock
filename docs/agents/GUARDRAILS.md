@@ -8,7 +8,7 @@ Never log coordinates, search queries, destinations, or full request URLs, in co
 
 ## Cloud credentials
 
-Never run commands that need Google Cloud, GitHub, Apple, or billing credentials to create, change, or delete anything: `terraform apply`, `terraform init` against the GCS backend, `gcloud` commands that create, update, delete, or set IAM, secret changes, pushing release tags, or `gh` commands that change GitHub state other than opening your own pull request. Write such commands into a clearly marked **Human steps** block in the ExecPlan (and in `terraform/README.md` where relevant) for a person to run.
+Never run commands that need Google Cloud, GitHub, Apple, or billing credentials to create, change, or delete anything: `terraform apply`, `terraform init` against the GCS backend, `gcloud` commands that create, update, delete, or set IAM, secret changes, pushing release tags, or `gh` commands that change GitHub state other than opening your own pull request. Write such commands into a clearly marked **Human steps** block in the plan or handoff (and in `terraform/README.md` where relevant) for a person to run.
 
 **Exception for dev CLI deployments:** Coding agents may run `pnpm deploy:dev <api|refresh|all>` without asking. Prod deployments, `terraform apply`, IAM/secret changes, and all other mutating `gcloud` or `gh` commands remain forbidden, even when the signed-in account has permission to run them. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -21,6 +21,10 @@ Do not add on/off switches to Terraform: no boolean `*_enabled` inputs, no `coun
 ## Secrets
 
 Never commit secrets, `.env` files, Terraform state, or `*.tfvars` files with real values (`*.tfvars.example` is fine).
+
+### Fresh worktrees
+
+Start with tracked files and `pnpm install`. Use `.env.example`, `mobile/.env.example` and the relevant Terraform root's `terraform.tfvars.example` for setup. A person supplies any required private values locally. Leave automatic copying disabled in `.worktreeinclude`. Never transfer another checkout's environment, variable files or secrets.
 
 ## Service boundaries
 

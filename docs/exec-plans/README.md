@@ -1,6 +1,6 @@
 # ExecPlan Index
 
-Implementation plans for the ChiDock backend MVP. The format and rules are in [PLANS.md](PLANS.md); the decisions they rely on are in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md).
+Implementation plans for the ChiDock backend and repository workflows. The format and rules are in [PLANS.md](PLANS.md); the decisions they rely on are in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md).
 
 The iOS app plans (`FE-00` to `FE-07`) have their own index in [frontend/README.md](frontend/README.md). They start after EP-14.
 
@@ -38,6 +38,7 @@ Status values: `not started`, `in progress`, `done`, `blocked`.
 | [EP-17](EP-17-refresh-service.md) | Refresh as a Cloud Run service | EP-16 | `services/refresh-job/**`, the cloud-run, scheduler, monitoring, and environment modules, `terraform/tests/**`, `terraform/scripts/verify-env.sh` and its test; the refresh step in both deploy workflows and refresh wording in the docs | Y | in progress (service implemented; apply, verify, and the one-day cost check remain) |
 | [EP-18](EP-18-bigquery-history.md) | BigQuery station history | EP-17 | `services/refresh-job/**`, `db/**`, the schema integration test, the new bigquery module, the environment module, `terraform/tests/**`, `docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `terraform/README.md` | Y | in progress (implemented; dev and prod applies, deployment, and the schema rerun remain) |
 | [EP-19](EP-19-automatic-prod-delivery.md) | Automatic production delivery | EP-15, EP-17 | `.github/workflows/deploy-dev.yml`, `.github/workflows/promote-prod.yml`, the smoke wait option, `scripts/ci/test-deploy-triggers.sh`, `terraform/ops/deployers.tf`, `terraform/tests/test_roots.py`, delivery and rollback wording in the docs | Y | in progress (implemented and ops applied; the first live run remains) |
+| [EP-20](EP-20-agent-workflow.md) | Simplify agent instructions and planning | — | Agent guides, decisions, plan rules, template and indexes, skills, worktree settings, package scripts, CI checks and documentation links | Y | in progress |
 
 ## Dependencies
 
@@ -63,6 +64,7 @@ flowchart LR
     EP17["EP-17 Refresh service"]
     EP18["EP-18 BigQuery history"]
     EP19["EP-19 Automatic prod delivery"]
+    EP20["EP-20 Agent workflow"]
 
     EP00 --> EP01
     EP01 --> EP02

@@ -1,0 +1,121 @@
+# EP-20: Simplify agent instructions and planning
+
+- **Depends on:** none. The workflow and test suites this changes are already on main.
+- **Branch:** `codex/ep-20-agent-workflow`
+- **Owns:** `AGENTS.md`, `mobile/AGENTS.md`, `terraform/AGENTS.md`, `docs/agents/*.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/exec-plans/{PLANS,TEMPLATE,README}.md`, `docs/exec-plans/frontend/README.md`, `.agents/skills/cleanup/SKILL.md`, `.agents/skills/mobile-ui-check/SKILL.md`, `.worktreeinclude`, `scripts/ci/{check.sh,terraform-check.sh,test-terraform-check.sh,check-docs.mjs,workflow.test.mjs}`
+- **May also edit:** `docs/README.md`, `mobile/README.md`, `terraform/README.md`, `docs/exec-plans/frontend/FE-07-device-builds-and-testflight.md`, root `package.json` scripts, the Terraform job in `.github/workflows/ci.yml` and this file.
+- **Human steps:** Yes. A person reviews and merges. No manual provisioning or deployment.
+
+## Purpose / Big Picture
+
+A routine bug fix should require a focused failing test, a passing result and one concise handoff. A risky migration should still leave another engineer enough information to resume and recover. Deliver both workflows and the supporting checks on one branch in one pull request (PR). Leave product behavior, Terraform resources and deployment triggers unchanged.
+
+## Progress
+
+- [x] (2026-12-22 22:35Z) 1. Create the branch, carry over EP-20 and establish baselines.
+- [x] (2026-12-22 22:35Z) 2. Protect fresh worktrees and preserve deployment boundaries.
+- [ ] 3. Shorten the root instructions and scope area guidance.
+- [ ] 4. Adopt proportional planning and reconcile existing work.
+- [ ] 5. Update cleanup and add mobile UI verification.
+- [ ] 6. Add contract regeneration and documentation checks.
+- [ ] 7. Run isolated Terraform tests locally and in PR checks.
+- [ ] 8. Exercise representative tasks, run acceptance checks and prepare one PR.
+
+## Surprises & Discoveries
+
+At `81405cc`, the root README already links to `mobile/README.md`. The newer deployment guide forbids pushing or merging to main and rerunning backend deployments. A merge touching `scripts/ci/**`, root `package.json` or `.github/workflows/ci.yml` triggers backend delivery even when the application is unchanged.
+
+## Decision Log
+
+- **Decision** — Use the existing twelve sections for EP-20 and the shorter template for future plans. **Rationale** — This plan must remain executable across the rule change. **Date** — 2026-12-22.
+- **Decision** — Keep policy in versioned guides, interactive procedures in skills and repeatable checks in commands. **Rationale** — Privacy and deployment restrictions must apply even when a skill never runs. **Date** — 2026-12-22.
+
+## Outcomes & Retrospective
+
+Implementation has not started. At handoff, record actual verification, outstanding human checks and any departure from the steps below.
+
+## Context and Orientation
+
+Start with `AGENTS.md`, the linked agent guides, `docs/TECHNICAL_DECISIONS.md` and `docs/exec-plans/PLANS.md`. TD-20 currently assumes a plan per branch. Both plan indexes conflate merged work and pending acceptance. FE-04 through FE-06 record exceptions. TD-34 and TD-35 describe Codemagic for TestFlight and GitHub Actions for backend delivery. FE-07 still includes obsolete EAS build steps. TD-36 explains why native SwiftUI controls require simulator checks.
+
+The two existing contract tests are `services/api/test/openapi.test.ts` and `mobile/test/services/api/schema.test.ts`. The Terraform procedure is under “Credential-free validation” in `terraform/README.md`. The current PR workflow runs format and validation, but omits the mocked Terraform and Python suites.
+
+## Plan of Work
+
+1. **Start cleanly.** Inspect the working tree and current main. Carry the local plan and its index entry onto the branch. Preserve unrelated edits separately without staging them. Record existing failures before changing rules or tooling. Keep the eight checkpoints in this order, using small reviewable commits on the same branch.
+2. **Restrict worktree copying.** Check tracked setup instructions and scripts for dependencies on copied files. Remove the blanket `.env`, `.env.*`, `*.tfvars` and `secrets/` entries from `.worktreeinclude`. Default to no automatic copies. Document setup using tracked examples and explicit local configuration. Never inspect secret values or modify existing local files. Keep credential rules in GUARDRAILS and deployment authority in DEPLOYMENT. Preserve dev deployment without approval through `pnpm deploy:dev`, GitHub Actions alone for prod, and all existing human-only restrictions.
+3. **Reduce startup reading.** Target roughly 300 words in root AGENTS. Keep privacy, credentials, deployment, service boundaries, test-first work, deployed e2e restrictions and task routing prominent. Replace inventories with links to package scripts and docs. Keep `CLAUDE.md` pointing to the root. Move the mobile and Terraform guides into their area AGENTS files, link both explicitly from the root and leave short redirects at the old paths for historical links. Fix relative links. Refer to relevant accepted decisions by area. Keep mobile dark-only, iPhone-only, generated native files, Expo install rules, SwiftUI checks and Terraform restrictions intact. Separate current tooling from proposed additions.
+4. **Change the planning contract together.** Update TD-20, GIT, TESTING, PLANS, TEMPLATE and both indexes. Routine work gets PR or handoff evidence. A bounded multi-step task gets a checklist. Use a committed plan for risky delivery, migration, parallel ownership or cross-session handoff. Retain red-green-refactor and green baselines for refactors. Record evidence once, linking to it elsewhere. Replace per-step timestamps with milestone updates. Use five headings covering outcome and acceptance, scope and dependencies, checkpoints, decisions and evidence, and optional rollout and recovery.
+
+   In each index separate implementation (planned, active, merged, superseded or unknown) from remaining verification (owner, check and what it blocks). Verify merges against Git history. Preserve unresolved items, including blocked work, without assuming that a merge proves live acceptance. Reconcile EP-14's contradictory status in the index. Mark FE-07's obsolete instructions superseded at the top, point to `docs/runbooks/ios-release.md` and retain only outstanding device and App Attest checks as actionable. Freeze other historical narratives. Remove duplicate live ownership and dependency listings that can drift. Keep old plan links stable.
+5. **Give skills narrow jobs.** Preserve cleanup's duplicate-PR check, limits, exclusions and green baseline. Exempt routine cleanup from a full plan. Update its guide links and verification commands. Add a mobile UI skill for visible iPhone changes. Select a representative screen, small viewport, default and large text, and realistic edge states. Inspect clipping, native controls and accessibility. Use synthetic data and safe screenshots only. Report simulator observations separately from mocked Jest results and flag anything unavailable. Check whether a native rebuild is needed. Avoid adding a second planning system as a skill.
+6. **Automate repeatable steps.** Add `pnpm api:sync` as `pnpm openapi && pnpm --filter @chidock/mobile run api:types`. Preserve both existing drift tests. Add `pnpm docs:check` for local relative links in active Markdown, including nested guides, skills, runbooks, plan rules, template and indexes. Validate plan links and IDs against existing files. Ignore external URLs, code examples, fragments and frozen plan bodies. Report the source path and line for failures. Run the checker and its tests from `scripts/ci/check.sh`. Avoid enforcing word counts or historical formatting.
+7. **Make Terraform checks reproducible.** Keep `sh scripts/ci/terraform-check.sh` as the shared entry point. Run formatting, backend-disabled initialization, validation, mocked root and module tests and `terraform/tests/test_roots.py` in a temporary clean copy. Exclude cached Terraform directories, real values, state and overrides, unset inherited Terraform data paths and clean up on failure. Preserve test fixtures and lockfiles. Run `python3 terraform/tests/test_state_moves.py` as a separate Terraform CI step from the original checkout with both historical commits available. Give only the Terraform job full Git history, keep checkout credentials disabled, and preserve job names and read-only permissions. Keep existing shell tests. Replace the duplicated manual recipe with the tested commands. Never initialize a live backend or use cloud credentials.
+8. **Review the combined result.** Walk through the cases below from a fresh reader's perspective. Check all changed paths, including `git diff --check origin/main...HEAD` after committing, report baseline failures separately, update this plan and its index entry and prepare a single PR with Summary, Changes and Testing. Explicitly flag the normal deployment triggered by a human merge. Do not mark the branch merged in advance.
+
+## Concrete Steps
+
+Run from the repository root. Verify current main against the fetched remote before branching. If these plan edits are still local and main is current, switching branches carries them along.
+
+```sh
+git status --short --branch
+git diff -- docs/exec-plans/README.md
+git fetch origin main
+git rev-parse HEAD origin/main
+git switch -c codex/ep-20-agent-workflow origin/main
+git cat-file -e '077a799^{commit}'
+git cat-file -e 'ab8b615^{commit}'
+bash scripts/ci/test-deploy-triggers.sh
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+Expect matching revisions on main, both historical commits present, and green checks. If main advanced, start from the new tip and carry over only the planned changes. If the branch exists, resume it after checking its base.
+
+For each behavior below, write the focused assertion first, run the indicated command, record the intended failure, implement, rerun and refactor with tests green. Documentation-only edits need review and link checks. No artificial failing test is required for prose.
+
+| Step | Focused command | Expected failure and passing result |
+| --- | --- | --- |
+| 2 | `node --test --test-name-pattern=worktree scripts/ci/workflow.test.mjs` | Current sensitive copy patterns fail the policy check. Empty or absent rules pass. Synthetic unsafe patterns still fail. |
+| 6 | `node --test --test-name-pattern=sync scripts/ci/workflow.test.mjs` | The root scripts lack ordered regeneration. Verify order and failure propagation with stub commands. |
+| 6 | `node --test --test-name-pattern=docs scripts/ci/workflow.test.mjs` | Assert the missing CI check first. Then test valid, broken, duplicate-ID and ignored-link examples in temporary fixtures. |
+| 7 | `bash scripts/ci/test-terraform-check.sh` | Stub tools expose skipped suites and in-place initialization. Require isolation, correct test calls, history availability, failure propagation and scratch cleanup. Run this test in the Terraform CI job too. |
+
+## Validation and Acceptance
+
+Run all commands below after the focused tests. Expect zero exits and no generated contract diff. Confirm CI invokes the new checks and a deliberately failing fixture exits nonzero. Resolve regressions before handoff. If a prerequisite is unavailable, record the affected check and remaining verification explicitly.
+
+```sh
+node --test scripts/ci/workflow.test.mjs
+pnpm docs:check
+pnpm api:sync
+pnpm api:sync
+git diff --exit-code HEAD -- docs/api/openapi.json mobile/src/services/api/schema.d.ts
+bash scripts/ci/test-terraform-check.sh
+sh scripts/ci/terraform-check.sh
+python3 terraform/tests/test_state_moves.py
+bash scripts/ci/check.sh
+git diff --check HEAD
+git status --short
+```
+
+The final CI script requires local Docker/PostGIS or an isolated test database. It includes workspace checks, integration tests and shell regressions. Never run the deployed e2e suite locally. Review the branch diff against main including new files.
+
+- A label fix leads to a failing regression test, the mobile UI skill and a concise handoff without editing an old plan.
+- A cleanup starts with green tests and retains its scope restrictions. A migration starts with the new template and names the human gate and recovery action.
+- A merged dependency can unblock development while required device acceptance remains visibly pending. No active guide routes an agent to EAS release, direct prod actions or credential copying.
+
+**Human steps** — Review the combined PR and deployment impact. Only a person merges. Observe normal GitHub Actions results after merge. No agent pushes to main, reruns delivery, applies Terraform or deploys prod.
+
+## Idempotence and Recovery
+
+Rerun checks without touching live resources. Use a new scratch directory per Terraform run. Never reset unrelated work. If a checkpoint regresses, fix or revert its isolated change on the feature branch and rerun affected checks. Keep the previous guides discoverable until replacement links pass. After merge, use a reviewed corrective PR for workflow regressions.
+
+## Artifacts and Notes
+
+- At `81405cc` both historical commits were present. Trigger checks, lint, types and 1,057 baseline tests passed. Localhost tests first hit sandbox EPERM and passed with local network access. The focused worktree test rejected the previous copy patterns and passed with comment-only rules. No tracked setup script required automatic copies.
+
+## Interfaces and Dependencies
+
+New interfaces are `pnpm api:sync`, `pnpm docs:check` and the `mobile-ui-check` skill. Reuse Node 24, pnpm 11, Bash, Python 3, rsync, Git and the existing Terraform version in CI. No new runtime libraries, application interfaces, cloud resources, secrets or environment variables are required.

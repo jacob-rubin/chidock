@@ -22,6 +22,8 @@ To see it working: start a trip in the simulator, then run `mobile/scripts/simul
 
 ## Progress
 
+- [x] (2026-12-22) Kept "Unlock in Divvy" as the label for retries and shortened the button beside it: red, then green.
+
 - [x] (2026-12-21 00:50Z) Fixed review findings 1–5 and verified trip guidance, launch failures, notice handling and station checks with regression tests.
 
 - [x] (2026-12-21 00:11Z) Verified station marker alignment and count label framing on the iPhone simulator.
@@ -94,6 +96,7 @@ A blur before a press removed the result row. A frozen install also restored the
 - Decision: Patch `react-native-maps` so a custom marker's center stays on its coordinate while the map zooms. Rationale: the owner saw the start and end markers slide off the route. Apple Maps was moving each marker's center to keep its bottom fixed, including while a pinch made the view's frame unreliable. The patch is outside this plan's paths; the owner asked for it on this branch. Date: 2026-12-20.
 - Decision: Give the `(map)` screen an explicit `presentation: 'card'`. Rationale: without it, expo-router groups the base map with the `welcome` transparent modal above it and treats the map as a modal, printing a dev warning. The edit is inside this plan's `_layout.tsx` May-also-edit list; the owner asked for it on this branch. Date: 2026-12-20.
 - Decision: Choosing a search or plan result calls `router.dismissTo('/results')`, and those sheets slide up instead of fading. Rationale: the faded modal stayed over the map, so tapping a result looked like it did nothing. Date: 2026-12-20.
+- Decision: The unlock button always reads "Unlock in Divvy", including after a return from Divvy, and the ride's "Navigate by bike" reads "Navigate" while the unlock button is beside it. Rationale: the owner asked for one label; "Try unlocking again" wrapped to four lines, and the longer navigate label leaves too little width for either unlock label. This replaces the retry label in the 2026-12-20 unlock decision. Date: 2026-12-22.
 
 ## Outcomes & Retrospective
 
@@ -121,7 +124,7 @@ Inside `mobile/src`, earlier plans provide:
 
 - Panel overline: "LEG 1 OF 3 · WALK TO PICKUP", "LEG 2 OF 3 · RIDE TO DROPOFF", "LEG 2 OF 3 · RIDE TO NEW DROPOFF" (in `dropoffText`), "LEG 3 OF 3 · WALK TO WORK" (the destination label, uppercased).
 - Subtitles: "8 bikes · re-checked just now · 1 min away"; "6 open docks · re-checked 4 min ago · arrive 8:44 AM"; "180 m · 2 min · arrive 8:46 AM".
-- Buttons: "Unlock in Divvy" and "Navigate" (walk to pickup); "Navigate by bike" and "Save trip" (ride); "Navigate" and "Save trip" (last walk).
+- Buttons: "Unlock in Divvy" and "Navigate" (walk to pickup, and the ride while still near the pickup); "Navigate by bike" and "Save trip" (rest of the ride); "Navigate" and "Save trip" (last walk).
 - Notices: "Welcome back — you're riding" / "Your dock is still free: Wells St & Hubbard St has 6 open docks, checked just now." / "OK"; "Dropoff changed" / "Wells St & Hubbard St filled up. New dropoff: Franklin St & Illinois St, 4 open docks, about 1 min more walking." / "Got it".
 - Dock banner: "Dock your bike" / "Ride done · 9 min, 2.4 km"; first row of leg 3: "Dock at Wells St & Hubbard St" with "6 open".
 - Arrival: "You've arrived", "15 min · 2.8 km · arrived 8:47 AM", then the FE-05 save form ("Save commute", "Not now").
@@ -220,7 +223,7 @@ For a dropoff replacement, after the ride starts run `pnpm db:psql` and `UPDATE 
 2. `ios:check` prints `PASS ios build`.
 3. Simulated walkthrough: the overline moves from "LEG 1 OF 3 · WALK TO PICKUP" to "LEG 2 OF 3 · RIDE TO DROPOFF" within 30 m of the pickup, the dock banner appears at the dropoff, "LEG 3 OF 3 · WALK TO NAVY PIER" follows, and "You've arrived" appears within 30 m of the destination. Screenshots compared with `04-trip-walk-to-pickup.png`, `04c-riding.png`, `04d-at-the-dock.png`, `04e-last-walk.png`, and `06-arrived-save-trip.png`.
 4. Handoffs: "Unlock in Divvy" opens the Divvy link (Safari in the simulator); returning shows "Welcome back — you're riding" with the dropoff's dock count (`04b-back-from-divvy.png`). "Navigate by bike" opens Apple Maps in cycling mode; returning while still mid-ride keeps the ride leg and re-checks the dropoff.
-   Near the pickup the button then reads "Try unlocking again" and disappears once the rider is more than 60 m away.
+   Near the pickup the buttons still read "Unlock in Divvy" and "Navigate", each on one line at the default text size on a 402-point-wide iPhone; once the rider is more than 60 m away they become "Navigate by bike" and "Save trip".
 5. Replacement: with the dropoff's docks set to 0, returning to the app shows "Dropoff changed" with the new station, the overline "RIDE TO NEW DROPOFF", and a redrawn route (`05-dropoff-rerouted.png`).
 6. Resume: during the ride, `xcrun simctl terminate booted com.jacobrubin.chidock` and relaunch; trip mode reopens on the ride leg.
 7. "End trip" returns home and the trip does not resume at the next launch.
@@ -232,6 +235,8 @@ For a dropoff replacement, after the ride starts run `pnpm db:psql` and `UPDATE 
 All steps repeat safely. A stuck saved trip is removed by ending it, waiting 3 hours, or deleting the app. Stop a running location simulation with `xcrun simctl location booted clear`. Restore the snapshot file by rerunning `SNAPSHOT_WRITER=file pnpm job:run`.
 
 ## Artifacts and Notes
+
+Unlock button (2026-12-22). Before the change, `jest --watchman=false test/screens/trip/TripScreen.test.tsx` failed because the ride leg had no "Navigate" button beside the unlock button. Afterward all 532 mobile tests, mobile type checking and lint passed. A throwaway SwiftUI app with the same button styles on the iPhone 17 simulator showed "Unlock in Divvy" wrapping beside "Navigate by bike" and fitting on one line beside "Navigate" at the 357-point panel width. It still takes two lines at a 330-point width (375-point phones) or at the largest text size. The full app was not run.
 
 Review follow-up (2026-12-21). Before each fix, `pnpm --filter @chidock/mobile test --watchman=false --runInBand stationRecheck TripScreen tripMachine divvyService` reproduced stale reroutes, a skipped pickup check, retained failed handoffs, outdated notices and reset turn guidance. All 63 focused tests passed after the fixes. `pnpm lint`, `pnpm typecheck` and `pnpm test` passed (501 mobile tests, 985 workspace tests).
 

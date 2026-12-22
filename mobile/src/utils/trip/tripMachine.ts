@@ -94,7 +94,6 @@ export function startTrip(
       startedAt: now,
       arrivedAt: null,
       pendingHandoff: null,
-      divvyOpened: false,
       nearPickup: false,
       awaitingRideConfirmation: false,
       checks: { [StationMode.Pickup]: null, [StationMode.Dropoff]: null },
@@ -263,16 +262,10 @@ function reduce(trip: ActiveTrip, event: TripEvent, effects: TripEffect[]): Acti
       return applyPosition(trip, event.position, event.at, effects);
 
     case TripEventType.HandoffOpened:
-      return {
-        ...trip,
-        pendingHandoff: event.target,
-        divvyOpened: trip.divvyOpened || event.target === HandoffTarget.Divvy,
-      };
+      return { ...trip, pendingHandoff: event.target };
 
     case TripEventType.HandoffFailed:
-      return trip.pendingHandoff === event.target
-        ? { ...trip, pendingHandoff: null, divvyOpened: event.divvyOpened }
-        : trip;
+      return trip.pendingHandoff === event.target ? { ...trip, pendingHandoff: null } : trip;
 
     case TripEventType.Foregrounded: {
       let next: ActiveTrip = trip.pendingHandoff ? { ...trip, pendingHandoff: null } : trip;

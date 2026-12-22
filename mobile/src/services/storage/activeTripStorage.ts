@@ -92,7 +92,6 @@ const activeTrip = z.object({
   startedAt: z.number(),
   arrivedAt: z.number().nullable(),
   pendingHandoff: z.enum(HandoffTarget).nullable(),
-  divvyOpened: z.boolean(),
   nearPickup: z.boolean(),
   awaitingRideConfirmation: z.boolean(),
   checks: perStation(

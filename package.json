@@ -17,6 +17,8 @@
     "dev:api": "pnpm --filter @chidock/api run dev",
     "deploy:dev": "bash scripts/deploy-dev.sh",
     "job:run": "pnpm --filter @chidock/refresh-job run start:local",
+    "docs:check": "node scripts/ci/check-docs.mjs",
+    "api:sync": "pnpm openapi && pnpm --filter @chidock/mobile run api:types",
     "openapi": "pnpm --filter @chidock/api run openapi",
     "postman": "pnpm --filter @chidock/api run postman",
     "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token",

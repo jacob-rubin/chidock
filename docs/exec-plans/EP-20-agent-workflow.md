@@ -17,7 +17,7 @@ A routine bug fix should require a focused failing test, a passing result and on
 - [x] (2026-12-22 22:35Z) 3. Shorten the root instructions and scope area guidance.
 - [x] (2026-12-22 22:37Z) 4. Adopt proportional planning and reconcile existing work.
 - [x] (2026-12-22 22:37Z) 5. Update cleanup and add mobile UI verification.
-- [ ] 6. Add contract regeneration and documentation checks.
+- [x] (2026-12-22 22:39Z) 6. Add contract regeneration and documentation checks.
 - [ ] 7. Run isolated Terraform tests locally and in PR checks.
 - [ ] 8. Exercise representative tasks, run acceptance checks and prepare one PR.
 
@@ -118,6 +118,7 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 - Root instructions link to both scoped guides and retain production, privacy and test restrictions. The original guide paths redirect to the scoped copies.
 - Checked first-parent merges through #81. PR #48 changed agent rules and the cleanup skill only, so EP-14 review completion remains unknown. Pending rollout and device checks are separate from merge evidence.
 - Both skills passed quick_validate.py with locally available PyYAML. Walkthroughs route label changes to simulator checks, cleanup to green baselines, and migrations to the new template.
+- Sync and docs checks first failed on missing scripts and CI wiring. Duplicate plan filenames also reproduced a missed case. All four workflow tests now pass. The live scan caught a bad mobile guide path in the new frontend index, now fixed. Two api:sync runs left both generated files unchanged.
 
 ## Interfaces and Dependencies
 

@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 pnpm install --frozen-lockfile
+node --test scripts/ci/workflow.test.mjs
+pnpm docs:check
 pnpm lint
 pnpm typecheck
 pnpm test

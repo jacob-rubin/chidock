@@ -1,6 +1,6 @@
 # Frontend ExecPlans
 
-[Planning rules](../PLANS.md) · [Backend and repository](../README.md) · [Mobile guide](../../mobile/AGENTS.md)
+[Planning rules](../PLANS.md) · [Backend and repository](../README.md) · [Mobile guide](../../../mobile/AGENTS.md)
 
 PR numbers identify changes on main. The project owner owns pending checks unless indicated. A dash means no outstanding check was recorded. Historical plan instructions may be obsolete. Use current guides and runbooks for operations.
 

@@ -46,7 +46,7 @@ terraform/
   scripts/               apply and verification scripts and their tests
 ```
 
-Keep a module when multiple callers use it or it groups resources that benefit from their own tests. Declare simple resources and IAM grants with their caller. See [Terraform conventions](../docs/agents/TERRAFORM.md).
+Keep a module when multiple callers use it or it groups resources that benefit from their own tests. Declare simple resources and IAM grants with their caller. See [Terraform conventions](AGENTS.md).
 
 ### Human steps for existing deployments after the layout change
 

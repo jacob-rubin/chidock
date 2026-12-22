@@ -1,7 +1,7 @@
 import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { newCommute } from '@/utils/commutes/newCommute';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { type JourneyRequest } from '@/types/journeyTypes';
 import { validateName } from '@/utils/commutes/commuteName';
 import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
@@ -10,6 +10,7 @@ import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { Icon, IconName } from '@/components/ui/Icon';
+import { TextField } from '@/components/ui/TextField';
 
 export interface SaveCommuteFormProps {
   request: JourneyRequest;
@@ -45,20 +46,18 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
         <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
           Name
         </AppText>
-        <TextInput
-          accessibilityLabel="Commute name"
-          autoCapitalize="words"
-          autoCorrect={false}
-          keyboardAppearance="dark"
-          placeholder="Home → Work"
-          placeholderTextColor={colors.textTertiary}
-          returnKeyType="done"
-          selectionColor={colors.accent}
-          value={name}
-          onChangeText={setName}
-          onSubmitEditing={() => valid && save()}
-          className="h-[48px] rounded-[14px] bg-fillControl px-[14px] font-normal text-[17px] text-textPrimary"
-        />
+        <View className="rounded-[14px] bg-fillControl px-[14px]">
+          <TextField
+            accessibilityLabel="Commute name"
+            autoCapitalize="words"
+            height={48}
+            placeholder="Home → Work"
+            returnKey="done"
+            value={name}
+            onChangeText={setName}
+            onSubmit={() => valid && save()}
+          />
+        </View>
         <AppText variant={TextVariant.Caption}>
           Saves your start and destination. Stations are picked fresh from live data each time you
           tap it.

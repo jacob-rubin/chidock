@@ -3,7 +3,7 @@ import { newCommute } from '@/utils/commutes/newCommute';
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/constants/mapCenter';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
@@ -17,13 +17,14 @@ import {
   useLocationStore,
 } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
-import { SheetBackground } from '@/components/ui/SheetBackground';
+import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { validateName } from '@/utils/commutes/commuteName';
 import { CommuteStoreError, useCommutes, useCommutesStore } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
+import { TextField } from '@/components/ui/TextField';
 import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
 import { PlaceResults } from '@/components/search/PlaceResults';
@@ -115,7 +116,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   };
 
   return (
-    <SheetBackground>
+    <FullScreenBackground>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -126,11 +127,12 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
             {title}
           </AppText>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
-            <AppText color={colors.accentText} className="text-[17px]">
-              Cancel
-            </AppText>
-          </Pressable>
+          <Button
+            kind={ButtonKind.Text}
+            size={ButtonSize.Compact}
+            label="Cancel"
+            onPress={() => router.back()}
+          />
         </View>
 
         {locationOff ? (
@@ -185,20 +187,18 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
         {purpose === PlanPurpose.Commute ? (
           <>
             <SettingsSection title="Name">
-              <TextInput
-                accessibilityLabel="Commute name"
-                autoCapitalize="words"
-                autoCorrect={false}
-                keyboardAppearance="dark"
-                placeholder="Home → Work"
-                placeholderTextColor={colors.textTertiary}
-                returnKeyType="done"
-                selectionColor={colors.accent}
-                value={name}
-                onFocus={() => setActiveField(null)}
-                onChangeText={setName}
-                className="h-[52px] px-[16px] font-normal text-[17px] text-textPrimary"
-              />
+              <View className="px-[16px]">
+                <TextField
+                  accessibilityLabel="Commute name"
+                  autoCapitalize="words"
+                  height={52}
+                  placeholder="Home → Work"
+                  returnKey="done"
+                  value={name}
+                  onFocus={() => setActiveField(null)}
+                  onChangeText={setName}
+                />
+              </View>
             </SettingsSection>
             {limitReached ? (
               <AppText variant={TextVariant.Caption} color={colors.danger} className="mx-[16px]">
@@ -218,6 +218,6 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           </AppText>
         ) : null}
       </ScrollView>
-    </SheetBackground>
+    </FullScreenBackground>
   );
 }

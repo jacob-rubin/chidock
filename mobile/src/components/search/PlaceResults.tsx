@@ -30,7 +30,7 @@ export function PlaceResults({ places, from, onChoose }: PlaceResultsProps) {
       {places.isError ? (
         <View className="px-[16px] pt-[16px]">
           <AppText color={colors.textSecondary}>Search isn&apos;t available right now.</AppText>
-          <View className="items-start">
+          <View className="flex-row">
             <Button
               kind={ButtonKind.Text}
               label="Try again"

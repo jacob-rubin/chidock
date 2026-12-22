@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { IconName } from '@/components/ui/Icon';
+import { colors } from '@/theme/colors';
 
 test('Banner renders its title, body, and action', async () => {
   await render(
@@ -60,4 +61,24 @@ test('an icon-only Banner action uses its accessibility label', async () => {
 
   expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: IconName.Close })).toBeNull();
+});
+
+test.each([
+  ['labeled', { actionLabel: 'Got it' }, 'Got it'],
+  ['icon-only', { actionIcon: IconName.Close, actionAccessibilityLabel: 'Dismiss' }, 'Dismiss'],
+])('a Banner action is solid (%s)', async (_kind, action, name) => {
+  await render(
+    <Banner
+      tone={BannerTone.Info}
+      icon={IconName.CloudOff}
+      title="Offline"
+      onAction={() => undefined}
+      {...action}
+    />,
+  );
+
+  expect(screen.getByRole('button', { name }).props).toMatchObject({
+    buttonStyle: 'bordered',
+    tint: colors.textPrimary,
+  });
 });

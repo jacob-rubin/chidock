@@ -55,6 +55,12 @@ test('saves a new name and closes', async () => {
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
+test('Save is solid on the glass sheet', async () => {
+  await render(<CommuteEditScreen />);
+
+  expect(saveButton().props.buttonStyle).toBe('borderedProminent');
+});
+
 test('an empty name disables Save and says "Enter a name"', async () => {
   await render(<CommuteEditScreen />);
 

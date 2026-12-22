@@ -20,7 +20,7 @@ function point({ lat, lng }: LatLng): string {
   return encodeURIComponent(`${lat.toFixed(6)},${lng.toFixed(6)}`);
 }
 
-/** iOS 18.4+ opens these links in Apple Maps, including cycling directions (TD-23). */
+/** iOS opens these links in Apple Maps, including cycling directions. */
 function appleMapsDirectionsUrl({ destination, source, mode }: DirectionsRequest): string {
   const params = [
     source ? `source=${point(source)}` : null,

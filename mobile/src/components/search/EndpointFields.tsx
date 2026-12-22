@@ -1,6 +1,7 @@
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
+import { TextField } from '@/components/ui/TextField';
 import { PlanField } from '@/types/planTypes';
 
 const fieldStyles: Record<
@@ -56,19 +57,15 @@ export function EndpointFields({
                   focused === field ? 'border-b-accent' : 'border-b-transparent'
                 }`}
               >
-                <TextInput
+                <TextField
                   accessibilityLabel={label}
-                  autoCorrect={false}
-                  keyboardAppearance="dark"
+                  height={42}
                   placeholder={placeholder}
-                  placeholderTextColor={colors.textTertiary}
-                  returnKeyType="search"
-                  selectionColor={colors.accent}
+                  returnKey="search"
                   value={values[field]}
                   onChangeText={(text) => onChangeText(field, text)}
                   onFocus={() => onFocus(field)}
                   onBlur={() => onBlur(field)}
-                  className="h-[42px] font-normal text-[17px] text-textPrimary"
                 />
               </View>
             </View>

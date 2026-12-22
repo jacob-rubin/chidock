@@ -14,7 +14,7 @@ import { useJourney } from '@/stores/journeyStore';
 
 import { CameraKind, MarkerKind, MarkerTone } from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTE_NAME_LENGTH, MAX_COMMUTES } from '@/constants/commuteLimits';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
 import type { Commute } from '@/types/commuteTypes';
@@ -115,6 +115,14 @@ describe('commute chips', () => {
       }),
     );
     expect(screen.queryByRole('button', { name: 'Add commute' })).toBeNull();
+  });
+
+  test('limit the width of a long commute name', async () => {
+    const name = 'x'.repeat(MAX_COMMUTE_NAME_LENGTH);
+    useCommutesStore.setState({ commutes: [{ ...homeToWork, name }] });
+    await renderHome();
+
+    expect(screen.getByText(name)).toHaveStyle({ maxWidth: 220 });
   });
 });
 

@@ -1,13 +1,13 @@
-import { Pressable, View } from 'react-native';
-import { commuteIconStyles } from '@/components/commute/iconStyles';
+import { Image, Text } from '@expo/ui/swift-ui';
+import { font, foregroundStyle, frame, lineLimit } from '@expo/ui/swift-ui/modifiers';
+import { View } from 'react-native';
+import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
+import { GlassButton } from '@/components/ui/GlassButton';
 import { commuteIcon } from '@/utils/commutes/commuteName';
 import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import type { Commute } from '@/types/commuteTypes';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
-import { AppText } from '@/components/ui/AppText';
-import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, IconName } from '@/components/ui/Icon';
 
 export interface CommuteChipsProps {
   commutes: readonly Commute[];
@@ -18,39 +18,41 @@ export interface CommuteChipsProps {
 export function CommuteChips({ commutes, onOpen, onAdd }: CommuteChipsProps) {
   return (
     <View className="flex-row flex-wrap gap-[8px]" pointerEvents="box-none">
-      {commutes.map((commute) => {
-        const { icon, backgroundClass } = commuteIconStyles[commuteIcon(commute.origin.label)];
-        return (
-          <GlassSurface key={commute.id} radius={layout.chipHeight / 2}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={commute.name}
-              onPress={() => onOpen(commute)}
-              className="h-[40px] flex-row items-center gap-[8px] pl-[8px] pr-[14px] active:opacity-70"
-            >
-              <View
-                className={`h-[24px] w-[24px] items-center justify-center rounded-[12px] ${backgroundClass}`}
-              >
-                <Icon name={icon} size={14} color={colors.white} strokeWidth={2.6} />
-              </View>
-              <AppText className="max-w-[220px] text-[15px] font-semibold" numberOfLines={1}>
-                {commute.name}
-              </AppText>
-            </Pressable>
-          </GlassSurface>
-        );
-      })}
-      {commutes.length < MAX_COMMUTES ? (
-        <GlassSurface radius={layout.chipHeight / 2}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add commute"
-            onPress={onAdd}
-            className="h-[40px] w-[40px] items-center justify-center active:opacity-70"
+      {commutes.map((commute) => (
+        <GlassButton
+          key={commute.id}
+          height={layout.chipHeight}
+          paddingLeading={8}
+          paddingTrailing={14}
+          accessibilityLabel={commute.name}
+          onPress={() => onOpen(commute)}
+        >
+          <CommuteSymbol icon={commuteIcon(commute.origin.label)} size={24} />
+          <Text
+            modifiers={[
+              font({ textStyle: 'subheadline', weight: 'semibold' }),
+              foregroundStyle(colors.textPrimary),
+              lineLimit(1),
+              frame({ maxWidth: 220, alignment: 'leading' }),
+            ]}
           >
-            <Icon name={IconName.Plus} size={20} />
-          </Pressable>
-        </GlassSurface>
+            {commute.name}
+          </Text>
+        </GlassButton>
+      ))}
+      {commutes.length < MAX_COMMUTES ? (
+        <GlassButton
+          height={layout.chipHeight}
+          width={layout.chipHeight}
+          accessibilityLabel="Add commute"
+          onPress={onAdd}
+        >
+          <Image
+            systemName="plus"
+            color={colors.textPrimary}
+            modifiers={[font({ size: 17, weight: 'semibold' })]}
+          />
+        </GlassButton>
       ) : null}
     </View>
   );

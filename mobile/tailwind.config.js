@@ -26,7 +26,6 @@ module.exports = {
         fillCard: 'rgba(80,82,90,0.42)',
         separator: 'rgba(84,84,88,0.6)',
         grabber: 'rgba(235,235,245,0.3)',
-        warningBorder: 'rgba(255,190,140,0.22)',
       },
       borderRadius: {
         panel: 42,

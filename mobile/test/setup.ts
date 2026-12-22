@@ -58,6 +58,17 @@ jest.mock('@react-native-firebase/app-check', () => ({
   getToken: jest.fn(async () => ({ token: 'test-app-check-token', expireTimeMillis: 0 })),
 }));
 
+jest.mock('@expo/ui/swift-ui', () => jest.requireActual('./mocks/swiftUi'));
+jest.mock(
+  '@expo/ui/swift-ui/modifiers',
+  () => jest.requireActual<typeof import('./mocks/swiftUi')>('./mocks/swiftUi').modifiersMock,
+);
+
+jest.mock('expo-glass-effect', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { GlassView: View };
+});
+
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
 // Register the views we style.
 const { cssInterop } = require('nativewind') as typeof import('nativewind');

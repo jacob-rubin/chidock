@@ -37,7 +37,7 @@ import { Banner, BannerTone, type BannerProps } from '@/components/ui/Banner';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
-import { EndTripButton } from '@/components/trip/EndTripButton';
+import { PanelIconButton } from '@/components/ui/PanelIconButton';
 import { StepList } from '@/components/trip/StepList';
 import { stepIcons } from '@/components/trip/stepIcons';
 import { TripBanner, TripBannerTone } from '@/components/trip/TripBanner';
@@ -342,7 +342,11 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
               {details.filter((detail) => detail !== null).join(' · ')}
             </AppText>
           </View>
-          <EndTripButton onPress={confirmEnd} />
+          <PanelIconButton
+            icon={IconName.Close}
+            accessibilityLabel="End trip"
+            onPress={confirmEnd}
+          />
         </View>
         <StepList rows={stepWindow(rows, current)} />
         <View className="flex-row gap-[10px]">

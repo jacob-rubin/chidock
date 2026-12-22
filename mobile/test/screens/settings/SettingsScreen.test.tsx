@@ -52,6 +52,12 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+test('Done is solid on the glass sheet', async () => {
+  await renderSettings();
+
+  expect(screen.getByRole('button', { name: 'Done' }).props.buttonStyle).toBe('borderedProminent');
+});
+
 test('shows the title, both minimums, and the design copy', async () => {
   useSettings.setState({ minBikes: 4, minDocks: 7 });
   await renderSettings();
@@ -63,11 +69,9 @@ test('shows the title, both minimums, and the design copy', async () => {
   expect(screen.getByText('4')).toBeOnTheScreen();
   expect(screen.getByText('7')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toHaveAccessibilityValue({
-    now: 4,
     text: '4',
   });
   expect(screen.getByRole('button', { name: 'Decrease minimum docks' })).toHaveAccessibilityValue({
-    now: 7,
     text: '7',
   });
   expect(
@@ -90,7 +94,7 @@ test('"+" raises minimum bikes to 3 and persists it', async () => {
 
   expect(useSettings.getState().minBikes).toBe(3);
   expect(screen.getByRole('button', { name: 'Increase minimum bikes' })).toHaveAccessibilityValue({
-    now: 3,
+    text: '3',
   });
   const stored = JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY)) ?? 'null');
   expect(stored.state.minBikes).toBe(3);

@@ -82,11 +82,11 @@ Observed on 2026-11-26: Node 26, pnpm 11, Google Cloud CLI, and Xcode are instal
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license accept
-xcodebuild -downloadPlatform iOS      # iOS simulator runtime, 18.4 or newer
+xcodebuild -downloadPlatform iOS      # iOS simulator runtime, 26 or newer
 brew install cocoapods watchman
 ```
 
-- **Xcode with an iOS 18.4+ simulator runtime:** builds and runs the app (FE-00 onward). `xcodebuild` and the simulator do not run inside the agent sandbox; run them outside it, as EP-11 recorded for port binding.
+- **Xcode with an iOS 26+ simulator runtime:** builds and runs the app (FE-00 onward). `xcodebuild` and the simulator do not run inside the agent sandbox; run them outside it, as EP-11 recorded for port binding.
 - **CocoaPods:** `expo prebuild` installs the native iOS dependencies with it.
 - **Firebase CLI:** `pnpm exec firebase` from the repo root (it is a root dev dependency), used only in human steps to download Firebase config files (FE-01, FE-07).
 - **Apple Developer Program membership and an Expo account:** needed only for physical-device builds, App Attest, and TestFlight (FE-07). The EAS CLI runs through `pnpm dlx eas-cli`.

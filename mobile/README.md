@@ -12,7 +12,7 @@ Use `@/` imports from `src/`. Components and hooks cannot import screens or rout
 
 ## One-time Mac setup
 
-Install Node 24 or newer and pnpm, then install Xcode with an iOS 18.4 or newer simulator runtime. Select Xcode and install CocoaPods and Watchman:
+Install Node 24 or newer and pnpm, then install Xcode with an iOS 26 or newer simulator runtime. Select Xcode and install CocoaPods and Watchman:
 
 ```sh
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -74,7 +74,7 @@ Use an Expo development build in **Debug** configuration and keep Metro running.
    open mobile/ios/ChiDock.xcworkspace
    ```
 
-3. Open `ChiDock.xcworkspace`, not `ChiDock.xcodeproj`. In Xcode, select the **ChiDock** scheme and an iPhone simulator running iOS 18.4 or newer, then choose **Product → Run** (⌘R). Use the normal Debug run, not an Archive or Release build.
+3. Open `ChiDock.xcworkspace`, not `ChiDock.xcodeproj`. In Xcode, select the **ChiDock** scheme and an iPhone simulator running iOS 26 or newer, then choose **Product → Run** (⌘R). Use the normal Debug run, not an Archive or Release build.
 
 4. Wait for the app to launch and connect to the Metro terminal. Leave both Metro and the simulator running while you edit source files. You do not need to rerun `pnpm ios`, prebuild, or Xcode for ordinary JavaScript and component changes.
 

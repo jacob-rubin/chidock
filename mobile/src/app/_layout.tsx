@@ -19,6 +19,8 @@ const formSheet: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetGrabberVisible: true,
   sheetAllowedDetents: [1],
+  // Overrides the Stack's solid background, which would hide the iOS glass sheet.
+  contentStyle: { backgroundColor: 'transparent' },
 };
 
 // The first-launch card floats over the live map.

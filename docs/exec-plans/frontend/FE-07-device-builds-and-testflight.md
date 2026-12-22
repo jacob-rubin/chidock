@@ -18,7 +18,7 @@ Concretely:
 - `app/eas.json` defines development (device and simulator) and production profiles; EAS Build signs and builds, EAS Submit uploads to TestFlight.
 - `docs/runbooks/ios-release.md` explains how to cut and ship the next build.
 
-To see it working: install the TestFlight build on an iPhone running iOS 18.4 or later, allow location, search a destination, and get a result. A rejected App Check token would show "Can't verify this app" instead.
+To see it working: install the TestFlight build on an iPhone running iOS 26 or later, allow location, search a destination, and get a result. A rejected App Check token would show "Can't verify this app" instead.
 
 ## Progress
 
@@ -143,7 +143,7 @@ Agent checks:
 3. `sips -g hasAlpha mobile/assets/icon.png` prints `hasAlpha: no`; the icon matches the first-launch tile.
 4. The production export contains no debug token.
 
-Human checks on an iPhone with iOS 18.4 or later, from the TestFlight build (record pass or fail for each):
+Human checks on an iPhone with iOS 26 or later, from the TestFlight build (record pass or fail for each):
 
 1. First launch shows the welcome card; "Use my location" shows the permission prompt with the FE-04 text.
 2. Home shows live counts near the phone; the summary pill's age is under two minutes (prod refreshes every minute).

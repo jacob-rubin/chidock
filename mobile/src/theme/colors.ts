@@ -20,7 +20,5 @@ export const colors = {
   fillCard: 'rgba(80,82,90,0.42)',
   separator: 'rgba(84,84,88,0.6)',
   grabber: 'rgba(235,235,245,0.3)',
-  warningSurfaceTop: 'rgba(98,48,14,0.8)',
-  warningSurfaceBottom: 'rgba(72,35,10,0.7)',
-  warningBorder: 'rgba(255,190,140,0.22)',
+  warningSurface: 'rgba(98,48,14,0.8)',
 } as const;

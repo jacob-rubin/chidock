@@ -1,7 +1,9 @@
-import { Pressable } from 'react-native';
+import { Image } from '@expo/ui/swift-ui';
+import { font } from '@expo/ui/swift-ui/modifiers';
 import { colors } from '@/theme/colors';
-import { GlassSurface } from './GlassSurface';
-import { Icon, type IconName } from './Icon';
+import { GlassButton } from './GlassButton';
+import type { IconName } from './Icon';
+import { symbols } from './symbols';
 
 export interface IconButtonProps {
   icon: IconName;
@@ -12,18 +14,17 @@ export interface IconButtonProps {
 
 export function IconButton({ icon, size = 54, onPress, accessibilityLabel }: IconButtonProps) {
   return (
-    <GlassSurface
-      radius={size / 2}
-      className={size === 54 ? 'h-[54px] w-[54px]' : 'h-[50px] w-[50px]'}
+    <GlassButton
+      height={size}
+      width={size}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        onPress={onPress}
-        className="flex-1 items-center justify-center active:opacity-70"
-      >
-        <Icon name={icon} color={colors.textPrimary} />
-      </Pressable>
-    </GlassSurface>
+      <Image
+        systemName={symbols[icon]}
+        color={colors.textPrimary}
+        modifiers={[font({ size: 20, weight: 'semibold' })]}
+      />
+    </GlassButton>
   );
 }

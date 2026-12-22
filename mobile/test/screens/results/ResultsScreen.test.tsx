@@ -290,7 +290,7 @@ describe('commute opened away from its start', () => {
     await renderResults(homeToWorkCommute());
     await waitFor(() => expect(screen.getByText('Pickup is near Home,')).toBeOnTheScreen());
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Start from my location instead' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start from my location instead' }));
 
     expect(useJourney.getState().request).toEqual({
       origin: { kind: OriginKind.CurrentLocation, label: 'My location', detail: null, ...away },

@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
-import { SheetBackground } from '@/components/ui/SheetBackground';
+import { Alert, View } from 'react-native';
 import { CommuteNameError } from '@/types/commuteTypes';
 import { validateName } from '@/utils/commutes/commuteName';
 import { useCommute, useCommutesStore } from '@/stores/commutesStore';
@@ -9,8 +8,9 @@ import { useHydrated } from '@/hooks/useHydrated';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { GlassSurface } from '@/components/ui/GlassSurface';
+import { Button, ButtonKind } from '@/components/ui/Button';
+import { GlassSheet } from '@/components/ui/GlassSurface';
+import { TextField } from '@/components/ui/TextField';
 
 const nameErrorCopy: Record<CommuteNameError, string> = {
   [CommuteNameError.Empty]: 'Enter a name',
@@ -32,7 +32,7 @@ export function CommuteEditScreen() {
   }, [hydrated, commute]);
 
   if (!commute) {
-    return <SheetBackground />;
+    return null;
   }
 
   const draft = edited ?? commute.name;
@@ -56,7 +56,7 @@ export function CommuteEditScreen() {
     ]);
 
   return (
-    <SheetBackground>
+    <GlassSheet>
       <View className="gap-[16px] px-[16px] pt-[28px]">
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
           Edit commute
@@ -65,20 +65,17 @@ export function CommuteEditScreen() {
           <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
             Name
           </AppText>
-          <GlassSurface radius={16} className="h-[50px] justify-center">
-            <TextInput
+          <View className="rounded-[16px] bg-fillControl px-[16px]">
+            <TextField
               accessibilityLabel="Commute name"
+              autoCapitalize="words"
+              height={50}
+              returnKey="done"
               value={draft}
               onChangeText={setEdited}
-              onSubmitEditing={() => !error && !unchanged && save()}
-              autoCapitalize="words"
-              autoCorrect={false}
-              keyboardAppearance="dark"
-              returnKeyType="done"
-              selectionColor={colors.accent}
-              className="h-full px-[16px] text-[16px] font-normal text-textPrimary"
+              onSubmit={() => !error && !unchanged && save()}
             />
-          </GlassSurface>
+          </View>
           {error ? (
             <AppText variant={TextVariant.Caption} color={colors.danger}>
               {nameErrorCopy[error]}
@@ -89,17 +86,8 @@ export function CommuteEditScreen() {
           {`${commute.origin.label} to ${commute.destination.label}`}
         </AppText>
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Delete commute"
-          onPress={confirmDelete}
-          className="min-h-[44px] items-center justify-center active:opacity-70"
-        >
-          <AppText color={colors.danger} className="font-semibold">
-            Delete commute
-          </AppText>
-        </Pressable>
+        <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
       </View>
-    </SheetBackground>
+    </GlassSheet>
   );
 }

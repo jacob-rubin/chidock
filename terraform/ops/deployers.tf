@@ -15,16 +15,8 @@ module "github_deployers" {
 module "workload_identity" {
   source = "../modules/workload-identity"
   for_each = {
-    dev = {
-      event       = "push"
-      workflow    = "deploy-dev.yml"
-      environment = "development"
-    }
-    prod = {
-      event       = "workflow_dispatch"
-      workflow    = "promote-prod.yml"
-      environment = "production"
-    }
+    dev  = "development"
+    prod = "production"
   }
 
   project_id   = local.ops_project_id
@@ -35,9 +27,9 @@ module "workload_identity" {
     "assertion.repository_id == '${var.github_repository_id}'",
     "assertion.repository_owner_id == '${var.github_owner_id}'",
     "assertion.ref == 'refs/heads/main'",
-    "assertion.event_name == '${each.value.event}'",
-    "assertion.workflow_ref == '${local.github_repository}/.github/workflows/${each.value.workflow}@refs/heads/main'",
-    "assertion.environment == '${each.value.environment}'",
+    "assertion.event_name == 'push'",
+    "assertion.workflow_ref == '${local.github_repository}/.github/workflows/deploy-dev.yml@refs/heads/main'",
+    "assertion.environment == '${each.value}'",
   ])
 
   attribute_mapping = {

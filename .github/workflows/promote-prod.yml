@@ -1,7 +1,7 @@
 name: Deploy to production
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ defaults:
 
 jobs:
   deploy:
-    name: Deploy to production
+    name: deploy-prod
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
@@ -20,12 +20,13 @@ jobs:
       contents: read
       id-token: write
     concurrency:
-      group: deploy
+      group: deploy-prod
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      API_IMAGE: ${{ vars.AR_REPO }}/api:verified
-      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:verified
+      # The images that just passed dev in this run.
+      API_IMAGE: ${{ vars.AR_REPO }}/api:${{ github.sha }}
+      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
       SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
@@ -47,6 +48,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3.0.1
       - name: Deploy the API candidate
         run: |
+          bash scripts/ci/prod-release.sh record chidock-api
           gcloud run deploy chidock-api \
             --image="$API_IMAGE" \
             --no-traffic \
@@ -55,14 +57,20 @@ jobs:
           candidate_url=$(gcloud run services describe chidock-api --format=json |
             jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
           echo "API_URL=$candidate_url" >>"$GITHUB_ENV"
-      - name: Deploy the refresh service
-        run: |
-          gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
-          gcloud run services update-traffic chidock-refresh --to-latest --quiet
       - name: Smoke test the candidate
         run: pnpm --filter @chidock/api smoke
+      - name: Deploy the refresh service
+        run: |
+          bash scripts/ci/prod-release.sh record chidock-refresh
+          gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
+          gcloud run services update-traffic chidock-refresh --to-latest --quiet
+      - name: Wait for fresh station data
+        run: bash scripts/ci/prod-release.sh wait-for-fresh-data
       - name: Move traffic to the candidate
         run: |
-          # Releases a revision pinned by an earlier manual rollback.
-          gcloud run services update-traffic chidock-api --to-latest --quiet
           gcloud run services update-traffic chidock-api --remove-tags=candidate --quiet
+          # Releases a revision pinned by an earlier rollback.
+          gcloud run services update-traffic chidock-api --to-latest --quiet
+      - name: Restore the previous versions
+        if: failure() || cancelled()
+        run: bash scripts/ci/prod-release.sh restore

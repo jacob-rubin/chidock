@@ -464,8 +464,8 @@ class OpsFederationTest(unittest.TestCase):
         "dev": COMMON + " && assertion.event_name == 'push'"
                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
                         " && assertion.environment == 'development'",
-        "prod": COMMON + " && assertion.event_name == 'workflow_dispatch'"
-                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/promote-prod.yml@refs/heads/main'"
+        "prod": COMMON + " && assertion.event_name == 'push'"
+                         " && assertion.workflow_ref == 'jacob-rubin/chidock/.github/workflows/deploy-dev.yml@refs/heads/main'"
                          " && assertion.environment == 'production'",
     }
 

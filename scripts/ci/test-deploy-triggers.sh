@@ -26,6 +26,7 @@ const expectedDevPaths = [
   "package.json",
   "tsconfig.base.json",
   ".github/workflows/deploy-dev.yml",
+  ".github/workflows/promote-prod.yml",
   ".github/workflows/ci.yml",
 ];
 for (const p of expectedDevPaths) {
@@ -36,6 +37,39 @@ const forbiddenDevPaths = ["mobile/**", "codemagic.yaml", "docs/**", "terraform/
 for (const p of forbiddenDevPaths) {
   assert.ok(!devPaths.includes(p), `deploy-dev.yml paths must not include ${p}`);
 }
+
+const job = (workflow, id) => workflow.match(new RegExp(`^  ${id}:\\n((?:    .*\\n|\\n)+)`, "m"))?.[1] ?? "";
+const group = (text) => text.match(/concurrency:\s*\n\s+group:\s*(\S+)/)?.[1];
+
+const linkedProd = job(deployDev, "deploy-prod");
+assert.match(linkedProd, /^    needs: deploy$/m, "prod must wait for dev to pass");
+assert.match(linkedProd, /^    uses: \.\/\.github\/workflows\/promote-prod\.yml$/m);
+assert.match(linkedProd, /^      id-token: write$/m);
+
+const promoteProd = fs.readFileSync(".github/workflows/promote-prod.yml", "utf8");
+const prodTriggers = promoteProd.match(/^on:\n((?:  .*\n)+)/m)?.[1];
+assert.equal(prodTriggers, "  workflow_call:\n", "promote-prod.yml must run only from deploy-dev.yml");
+assert.match(promoteProd, /API_IMAGE: .*\/api:\${{ github\.sha }}$/m);
+assert.match(promoteProd, /REFRESH_IMAGE: .*\/refresh-job:\${{ github\.sha }}$/m);
+assert.doesNotMatch(deployDev + promoteProd, /:verified/);
+assert.ok(group(promoteProd), "promote-prod.yml must set a concurrency group");
+assert.notEqual(group(promoteProd), group(job(deployDev, "deploy")), "a waiting prod job must not cancel a dev deployment");
+
+const prodSteps = [
+  "prod-release.sh record chidock-api",
+  "gcloud run deploy chidock-api",
+  "pnpm --filter @chidock/api smoke",
+  "prod-release.sh record chidock-refresh",
+  "gcloud run deploy chidock-refresh",
+  "gcloud run services update-traffic chidock-refresh --to-latest",
+  "prod-release.sh wait-for-fresh-data",
+  "gcloud run services update-traffic chidock-api --to-latest",
+  "prod-release.sh restore",
+].map((step) => [step, promoteProd.indexOf(step)]);
+for (const [index, [step, position]] of prodSteps.entries()) {
+  assert.ok(position > (prodSteps[index - 1]?.[1] ?? -1), `promote-prod.yml must run in order: ${step}`);
+}
+assert.match(promoteProd, /if: failure\(\) \|\| cancelled\(\)\n\s+run: bash scripts\/ci\/prod-release\.sh restore/);
 
 assert.ok(fs.existsSync("codemagic.yaml"), "codemagic.yaml must exist");
 const codemagic = fs.readFileSync("codemagic.yaml", "utf8");

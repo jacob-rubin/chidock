@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy ChiDock API and/or refresh service to dev (chidock-dev-ef32) via Cloud Build buildpacks.
-# Impersonates cli-deploy-dev, which has no access to chidock-ops-ef32, :verified tags, or prod.
+# Impersonates cli-deploy-dev, which has no access to chidock-ops-ef32 or prod.
 set -euo pipefail
 
 PROJECT_ID="chidock-dev-ef32"

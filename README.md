@@ -7,6 +7,7 @@
 **Find a Divvy bike near you and an open dock near your destination in Chicago.**
 
 [![CI](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml/badge.svg)](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml)
+[![Codemagic build status](https://api.codemagic.io/apps/6b234c618d16f12771e1ca5c/ios-testflight/status_badge.svg)](https://codemagic.io/app/6b234c618d16f12771e1ca5c/ios-testflight/latest_build)
 ![iOS 26+](https://img.shields.io/badge/iOS-26%2B-1A73E8)
 ![Expo + Fastify](https://img.shields.io/badge/stack-Expo%20%2B%20Fastify-1C1F25)
 ![Google Cloud](https://img.shields.io/badge/cloud-Google%20Cloud-4285F4)

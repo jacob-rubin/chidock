@@ -253,34 +253,18 @@ From another terminal:
 
 ### Credential-free validation
 
-Run from the repository root with Terraform, Python 3 and rsync. Use a clean copy because a previous `init` can leave a live backend in `.terraform` even when the next command uses `-backend=false`.
+Run from the repository root with Terraform, Python 3, rsync and Git. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks. The separate history suite reads commits `077a799` and `ab8b615` from the original checkout. CI fetches full history for that job.
 
 ```sh
-(
-  set -eu
-  unset TF_DATA_DIR
-  scratch=$(mktemp -d)
-  trap 'rm -rf "$scratch"' EXIT
-  mkdir -p "$scratch/scripts/ci"
-  cp scripts/ci/terraform-check.sh "$scratch/scripts/ci/"
-  rsync -a --exclude='.terraform' --exclude='*.tfvars*' --exclude='*.tfstate*' \
-    --exclude='*override.tf*' terraform "$scratch/"
-  cd "$scratch"
-  sh scripts/ci/terraform-check.sh
-  for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terraform/github terraform/modules/*; do
-    [ -f "$root/main.tf" ] || continue
-    terraform -chdir="$root" init -backend=false -input=false >/dev/null
-    terraform -chdir="$root" test
-  done
-  python3 terraform/tests/test_roots.py
-)
-python3 terraform/tests/test_state_moves.py
+bash scripts/ci/test-terraform-check.sh
+sh scripts/ci/terraform-check.sh
+(unset TF_DATA_DIR && python3 terraform/tests/test_state_moves.py)
 bash terraform/scripts/test-apply.sh
 bash terraform/scripts/test-verify-env.sh
 bash scripts/ci/test-deploy-dev.sh
 ```
 
-The Terraform tests use mocked providers. The root checks inspect nested resources, backend prefixes, and provider quota projects. Run the historical state checks from the original checkout so they can read the baseline commits. The shell tests use stub commands.
+The shell tests stub external commands. The history suite compares mocked resources and never needs live state.
 
 ### Recovery and teardown
 

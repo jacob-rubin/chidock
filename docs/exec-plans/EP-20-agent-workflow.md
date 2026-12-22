@@ -3,7 +3,7 @@
 - **Depends on:** none. The workflow and test suites this changes are already on main.
 - **Branch:** `codex/ep-20-agent-workflow`
 - **Owns:** `AGENTS.md`, `mobile/AGENTS.md`, `terraform/AGENTS.md`, `docs/agents/*.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/exec-plans/{PLANS,TEMPLATE,README}.md`, `docs/exec-plans/frontend/README.md`, `.agents/skills/cleanup/SKILL.md`, `.agents/skills/mobile-ui-check/SKILL.md`, `.worktreeinclude`, `scripts/ci/{check.sh,terraform-check.sh,test-terraform-check.sh,check-docs.mjs,workflow.test.mjs}`
-- **May also edit:** `docs/README.md`, `mobile/README.md`, `terraform/README.md`, `docs/exec-plans/frontend/FE-07-device-builds-and-testflight.md`, root `package.json` scripts, the Terraform job in `.github/workflows/ci.yml` and this file.
+- **May also edit:** `docs/README.md`, `mobile/README.md`, `terraform/README.md`, `docs/exec-plans/frontend/FE-07-device-builds-and-testflight.md`, root `package.json` scripts, the Terraform job in `.github/workflows/ci.yml`, `terraform/tests/test_state_moves.py` (approved scope extension) and this file.
 - **Human steps:** Yes. A person reviews and merges. No manual provisioning or deployment.
 
 ## Purpose / Big Picture
@@ -18,14 +18,18 @@ A routine bug fix should require a focused failing test, a passing result and on
 - [x] (2026-12-22 22:37Z) 4. Adopt proportional planning and reconcile existing work.
 - [x] (2026-12-22 22:37Z) 5. Update cleanup and add mobile UI verification.
 - [x] (2026-12-22 22:39Z) 6. Add contract regeneration and documentation checks.
-- [ ] 7. Run isolated Terraform tests locally and in PR checks.
+- [x] (2026-12-22 22:42Z) 7. Run isolated Terraform tests locally and in PR checks.
 - [ ] 8. Exercise representative tasks, run acceptance checks and prepare one PR.
 
 ## Surprises & Discoveries
 
+The environment module declares the `google.ops` alias, which its parent supplies. Standalone validation failed with “Provider configuration not present.” Validate all five roots and run mocked tests in all roots and modules. The shell fixture reproduces the alias limitation.
+
 At `81405cc`, the root README already links to `mobile/README.md`. The newer deployment guide forbids pushing or merging to main and rerunning backend deployments. A merge touching `scripts/ci/**`, root `package.json` or `.github/workflows/ci.yml` triggers backend delivery even when the application is unchanged.
 
 ## Decision Log
+
+- **Decision** — The owner authorized extending scope to `terraform/tests/test_state_moves.py`. **Rationale** — The mocked ops suite failed on the single production provider condition update required by EP-19. Assert both workflow changes and equality of every other field. **Date** — 2026-12-22.
 
 - **Decision** — Use the existing twelve sections for EP-20 and the shorter template for future plans. **Rationale** — This plan must remain executable across the rule change. **Date** — 2026-12-22.
 - **Decision** — Keep policy in versioned guides, interactive procedures in skills and repeatable checks in commands. **Rationale** — Privacy and deployment restrictions must apply even when a skill never runs. **Date** — 2026-12-22.
@@ -119,6 +123,7 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 - Checked first-parent merges through #81. PR #48 changed agent rules and the cleanup skill only, so EP-14 review completion remains unknown. Pending rollout and device checks are separate from merge evidence.
 - Both skills passed quick_validate.py with locally available PyYAML. Walkthroughs route label changes to simulator checks, cleanup to green baselines, and migrations to the new template.
 - Sync and docs checks first failed on missing scripts and CI wiring. Duplicate plan filenames also reproduced a missed case. All four workflow tests now pass. The live scan caught a bad mobile guide path in the new frontend index, now fixed. Two api:sync runs left both generated files unchanged.
+- The isolation harness failed 13 checks on the old script. It now passes, including injected failure and cleanup. Isolated validation passed for 5 roots, 65 Terraform tests and 27 Python wiring checks. The history suite went from one unexpected update to 5 passing tests after checking the exact EP-19 change. No Terraform resources changed.
 
 ## Interfaces and Dependencies
 

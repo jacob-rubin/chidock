@@ -373,6 +373,17 @@ class DeliveryRemovalTest(unittest.TestCase):
             "google_artifact_registry_repository_iam_member.dev_writer",
             "google_artifact_registry_repository_iam_member.prod_reader",
         })
+        # EP-19 moved prod delivery into the push workflow. Only its trigger and workflow changed.
+        prod = 'module.workload_identity["prod"].google_iam_workload_identity_pool_provider.this'
+        self.assertEqual(actions.pop(("update",), set()), {prod})
+        change = next(item["change"] for item in changes if item["address"] == prod)
+        expected = change["before"].copy()
+        expected["attribute_condition"] = (
+            expected["attribute_condition"]
+            .replace("assertion.event_name == 'workflow_dispatch'", "assertion.event_name == 'push'")
+            .replace("/workflows/promote-prod.yml@", "/workflows/deploy-dev.yml@")
+        )
+        self.assertEqual(change["after"], expected)
         self.assertEqual(set(actions), {("no-op",)}, "every remaining resource must be unchanged")
 
     def test_environments_retire_delivery_and_switch_storage(self):

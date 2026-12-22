@@ -220,15 +220,17 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 20));
 
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Unlock in Divvy' }).props.buttonStyle).toBe(
-    'borderedProminent',
-  );
-  const navigate = screen.getByRole('button', { name: 'Navigate' });
-  expect(navigate.props.buttonStyle).toBe('bordered');
+  const navigate = screen.getByRole('button', { name: 'Navigate by bike' });
+  expect(navigate.props.buttonStyle).toBe('borderedProminent');
   await fireEvent.press(navigate);
   expect(Linking.openURL).toHaveBeenLastCalledWith(
     'https://maps.apple.com/directions?destination=41.889900%2C-87.634300&mode=cycling',
   );
+  expect(screen.getByRole('button', { name: 'Save trip' }).props.buttonStyle).toBe('bordered');
+  expect(screen.getByRole('button', { name: 'Unlock in Divvy' }).props).toMatchObject({
+    buttonStyle: 'borderless',
+    controlSize: 'regular',
+  });
   await waitFor(() =>
     expect(api.station).toHaveBeenCalledWith('dropoff-1', { mode: StationMode.Dropoff, min: 2 }),
   );

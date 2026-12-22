@@ -69,7 +69,6 @@ export interface ActiveTrip {
   startedAt: number;
   arrivedAt: number | null;
   pendingHandoff: HandoffTarget | null;
-  divvyOpened: boolean;
   nearPickup: boolean;
   awaitingRideConfirmation: boolean;
   checks: PerStation<StationCheck | null>;
@@ -98,7 +97,7 @@ export enum TripEventType {
 export type TripEvent =
   | { type: TripEventType.PositionUpdated; position: LatLng; at: number }
   | { type: TripEventType.HandoffOpened; target: HandoffTarget }
-  | { type: TripEventType.HandoffFailed; target: HandoffTarget; divvyOpened: boolean }
+  | { type: TripEventType.HandoffFailed; target: HandoffTarget }
   | { type: TripEventType.Foregrounded; position: LatLng | null; at: number }
   | {
       type: TripEventType.StationChecked;

@@ -137,7 +137,7 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
   dispatchTrip({ type: TripEventType.HandoffOpened, target });
   void open().catch(() => {
     if (useTripStore.getState().session !== session) return;
-    dispatchTrip({ type: TripEventType.HandoffFailed, target, divvyOpened: trip.divvyOpened });
+    dispatchTrip({ type: TripEventType.HandoffFailed, target });
     const app = target === HandoffTarget.Divvy ? 'Divvy' : 'Apple Maps';
     Alert.alert(`Couldn't open ${app}`, 'Your trip is still active. Tap the button to try again.');
   });
@@ -146,14 +146,10 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
 interface TripActions {
   primary: Action;
   secondary: Action;
-  retryUnlock: Action | null;
+  unlockLink: Action | null;
 }
 
 function tripActions(trip: ActiveTrip, phase: LegPhase): TripActions {
-  const showPrimaryUnlock =
-    phase === TripPhase.WalkToPickup ||
-    (phase === TripPhase.Ride && trip.nearPickup && !trip.divvyOpened);
-  const showRetryUnlock = phase === TripPhase.Ride && trip.nearPickup && trip.divvyOpened;
   const unlock: Action = {
     label: 'Unlock in Divvy',
     icon: IconName.Unlock,
@@ -162,7 +158,7 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): TripActions {
   const navigate: Action =
     phase === TripPhase.Ride
       ? {
-          label: showPrimaryUnlock ? 'Navigate' : 'Navigate by bike',
+          label: 'Navigate by bike',
           icon: IconName.Locate,
           onPress: () =>
             openHandoff(HandoffTarget.AppleMaps, () =>
@@ -189,12 +185,12 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): TripActions {
     disabled: saved,
     onPress: () => router.push('/save-commute'),
   };
-  return showPrimaryUnlock
-    ? { primary: unlock, secondary: navigate, retryUnlock: null }
+  return phase === TripPhase.WalkToPickup
+    ? { primary: unlock, secondary: navigate, unlockLink: null }
     : {
         primary: navigate,
         secondary: save,
-        retryUnlock: showRetryUnlock ? unlock : null,
+        unlockLink: phase === TripPhase.Ride && trip.nearPickup ? unlock : null,
       };
 }
 
@@ -300,7 +296,7 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   const warningMode = phase === TripPhase.Ride ? StationMode.Dropoff : StationMode.Pickup;
   const warning = trip.notice ? null : warningCopy(trip, now);
 
-  const { primary, secondary, retryUnlock } = tripActions(trip, phase);
+  const { primary, secondary, unlockLink } = tripActions(trip, phase);
 
   return (
     <View className="flex-1" pointerEvents="box-none">
@@ -376,13 +372,13 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
               onPress={secondary.onPress}
             />
           </View>
-          {retryUnlock ? (
+          {unlockLink ? (
             <Button
               kind={ButtonKind.Text}
               size={ButtonSize.Compact}
-              label={retryUnlock.label}
-              icon={retryUnlock.icon}
-              onPress={retryUnlock.onPress}
+              label={unlockLink.label}
+              icon={unlockLink.icon}
+              onPress={unlockLink.onPress}
             />
           ) : null}
         </View>

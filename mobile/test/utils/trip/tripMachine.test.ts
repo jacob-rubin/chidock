@@ -233,7 +233,7 @@ test('arrives within 30 m of the destination', () => {
 
 test('starts the ride on return from Divvy', () => {
   const trip = run(begin(), opened(HandoffTarget.Divvy)).trip;
-  expect(trip).toMatchObject({ pendingHandoff: HandoffTarget.Divvy, divvyOpened: true });
+  expect(trip.pendingHandoff).toBe(HandoffTarget.Divvy);
 
   const result = reduceTrip(trip, back());
 

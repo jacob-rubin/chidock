@@ -32,7 +32,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('reopens a saved trip, restores the journey, and catches up as a return from Divvy', async () => {
   const saved = activeTrip(
-    { pendingHandoff: HandoffTarget.Divvy, divvyOpened: true, startedAt: Date.now() - 600_000 },
+    { pendingHandoff: HandoffTarget.Divvy, startedAt: Date.now() - 600_000 },
     homeToWorkCommute(),
   );
   await saveActiveTrip(saved);

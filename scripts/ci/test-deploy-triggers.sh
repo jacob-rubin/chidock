@@ -26,7 +26,6 @@ const expectedDevPaths = [
   "package.json",
   "tsconfig.base.json",
   ".github/workflows/deploy-dev.yml",
-  ".github/workflows/promote-prod.yml",
   ".github/workflows/ci.yml",
 ];
 for (const p of expectedDevPaths) {
@@ -41,19 +40,25 @@ for (const p of forbiddenDevPaths) {
 const job = (workflow, id) => workflow.match(new RegExp(`^  ${id}:\\n((?:    .*\\n|\\n)+)`, "m"))?.[1] ?? "";
 const group = (text) => text.match(/concurrency:\s*\n\s+group:\s*(\S+)/)?.[1];
 
-const linkedProd = job(deployDev, "deploy-prod");
-assert.match(linkedProd, /^    needs: deploy$/m, "prod must wait for dev to pass");
-assert.match(linkedProd, /^    uses: \.\/\.github\/workflows\/promote-prod\.yml$/m);
-assert.match(linkedProd, /^      id-token: write$/m);
+const ci = fs.readFileSync(".github/workflows/ci.yml", "utf8");
+const jobName = (workflow, id) => job(workflow, id).match(/^    name: (.*)$/m)?.[1];
+assert.equal(jobName(deployDev, "checks"), "Checks");
+assert.equal(jobName(ci, "node-checks"), "Node");
+assert.equal(jobName(ci, "terraform-checks"), "Terraform");
+assert.equal(jobName(deployDev, "deploy"), "Deploy Dev");
+assert.equal(jobName(deployDev, "deploy-prod"), "Deploy Prod");
 
-const promoteProd = fs.readFileSync(".github/workflows/promote-prod.yml", "utf8");
-const prodTriggers = promoteProd.match(/^on:\n((?:  .*\n)+)/m)?.[1];
-assert.equal(prodTriggers, "  workflow_call:\n", "promote-prod.yml must run only from deploy-dev.yml");
-assert.doesNotMatch(deployDev + promoteProd, /:verified/);
-assert.ok(group(promoteProd), "promote-prod.yml must set a concurrency group");
-assert.notEqual(group(promoteProd), group(job(deployDev, "deploy")), "a waiting prod job must not cancel a dev deployment");
+const prodJob = job(deployDev, "deploy-prod");
+// GitHub shows a called workflow as "caller / job", so prod must be a direct job.
+assert.doesNotMatch(prodJob, /^    uses:/m, "prod must be a direct job");
+assert.match(prodJob, /^    needs: deploy$/m, "prod must wait for dev to pass");
+assert.match(prodJob, /^    environment: production$/m);
+assert.match(prodJob, /^      id-token: write$/m);
+assert.doesNotMatch(deployDev, /:verified/);
+assert.ok(group(prodJob), "prod must set a concurrency group");
+assert.notEqual(group(prodJob), group(job(deployDev, "deploy")), "a waiting prod job must not cancel a dev deployment");
 
-const prodSteps = promoteProd.split(/^      - /m).slice(1).flatMap((step) => {
+const prodSteps = prodJob.split(/^      - /m).slice(1).flatMap((step) => {
   const name = step.match(/^name: (.*)/)?.[1];
   return name ? [[name, step]] : [];
 });
@@ -67,7 +72,7 @@ assert.deepEqual(prodSteps.map(([name]) => name), [
   "Put the old refresh service back",
 ]);
 const [deployApi, testApi, saveRefresh, deployRefresh, testRefresh, sendTraffic, undoRefresh] = prodSteps.map(([, step]) => step);
-const has = (step, ...lines) => lines.forEach((line) => assert.ok(step.includes(line + "\n"), `promote-prod.yml must have: ${line}`));
+const has = (step, ...lines) => lines.forEach((line) => assert.ok(step.includes(line + "\n"), `the prod job must have: ${line}`));
 
 has(deployApi, "service: chidock-api", "/api:${{ github.sha }}", "tag: candidate", "no_traffic: true", "skip_default_labels: true");
 has(deployRefresh, "service: chidock-refresh", "/refresh-job:${{ github.sha }}", "revision_traffic: LATEST=100", "skip_default_labels: true");

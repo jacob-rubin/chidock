@@ -23,6 +23,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - [x] (2026-12-22 01:35Z) At the owner's request, moved the deployment and restore steps from `prod-release.sh` into `promote-prod.yml`, moved the wait into the smoke test, and deleted the script. Red, then green; see Artifacts and Notes.
 - [x] (2026-12-22 01:43Z) At the owner's request, cut the prod job from nine named steps to seven. Red, then green.
 - [x] (2026-12-22 01:17Z) (Human) Applied `terraform/ops`. A read-only check shows the live `gh-deploy-prod` condition accepts only `push` runs of `deploy-dev.yml` on `main` in the `production` environment.
+- [x] (2026-12-22) At the owner's request, gave the workflow jobs readable names and moved the prod job from `promote-prod.yml` into `deploy-dev.yml`. Red, then green; see Artifacts and Notes.
 - [ ] (Human) Merge, watch the first linked run, and record the live results here.
 
 ## Surprises & Discoveries
@@ -52,6 +53,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - Decision: give prod its own concurrency group. Rationale: GitHub keeps one pending job per group, so in a shared group a waiting prod job could cancel a newer dev deployment. Date: 2026-12-22.
 - Decision: no dev rollback and no monitoring after a deployment. Rationale: owner choice; a dev failure already stops prod. Date: 2026-12-22.
 - Decision: prove the rollback with automated tests only, with no rehearsal. Rationale: owner choice. The restore commands first run against Google Cloud at the first real failure. Date: 2026-12-22.
+- Decision: move the prod job into `deploy-dev.yml` and delete `promote-prod.yml`. Rationale: owner request for a job named **Deploy Prod**. GitHub always shows a called workflow's job as `caller / job`, and prod had only one caller. The sign-in condition already names `deploy-dev.yml`, so ops needs no apply. `ci.yml` stays a called workflow because pull requests use it too; its jobs show as **Checks / Node** and **Checks / Terraform**. This replaces earlier mentions of `promote-prod.yml` in this plan. Date: 2026-12-22.
 
 ## Outcomes & Retrospective
 
@@ -136,11 +138,13 @@ Moving the steps into the workflow, on 2026-12-22:
 
 Cutting the job to seven steps, on 2026-12-22: `test-deploy-triggers.sh` failed on the old step names, then passed.
 
+Readable job names and one workflow file, on 2026-12-22: `test-deploy-triggers.sh` failed because the `checks` job had no name (`undefined` instead of `Checks`), then passed. `actionlint` reported no problems.
+
 On a fresh worktree, `test_roots.py` first needs `terraform -chdir=terraform/modules/environment init -backend=false`.
 
 ## Interfaces and Dependencies
 
 - `SMOKE_WAIT_FOR_NEW_DATA_SECONDS` (optional) makes `pnpm --filter @chidock/api smoke` repeat its checks every 15 seconds until they pass with new data, or fail at the limit. Without it, smoke runs once as before.
 - `google-github-actions/deploy-cloudrun@v3.0.1` deploys both prod services.
-- `promote-prod.yml` has only a `workflow_call` trigger and takes no inputs. It reads the `production` environment's variables.
+- The `deploy-prod` job in `deploy-dev.yml` runs only after the `deploy` job passes. It reads the `production` environment's variables.
 - No library, Google Cloud permission, or API runtime code changes.

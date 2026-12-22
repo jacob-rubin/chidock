@@ -127,7 +127,7 @@ terraform apply
 | `github-deploy-dev` | Runs the dev job in `deploy-dev.yml` on `main`, pushes images, deploys Cloud Run, acts as the dev runtime accounts, and mints App Check smoke tokens; it has no database access |
 | `github-deploy-prod` | Runs the prod job that `deploy-dev.yml` calls after dev passes, with the equivalent prod grants and no database access |
 
-Each GitHub deployer is bound only to its own pool, `gh-deploy-dev` or `gh-deploy-prod`, through `roles/iam.workloadIdentityUser` on `principalSet://.../attribute.repository_id/<github_repository_id>`. Each pool has one provider, `github`, whose condition checks the numeric repository and owner IDs, a push run of `deploy-dev.yml` on `main`, and the matching GitHub environment (see `terraform/ops/deployers.tf`). GitHub reports `deploy-dev.yml` as the workflow for the prod job too, because it calls `promote-prod.yml`; the environment tells the two apart. Separate pools mean a dev token can never match the prod binding. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The deployers' environment-project grants live in the environment module; registry grants live in the ops root.
+Each GitHub deployer is bound only to its own pool, `gh-deploy-dev` or `gh-deploy-prod`, through `roles/iam.workloadIdentityUser` on `principalSet://.../attribute.repository_id/<github_repository_id>`. Each pool has one provider, `github`, whose condition checks the numeric repository and owner IDs, a push run of `deploy-dev.yml` on `main`, and the matching GitHub environment (see `terraform/ops/deployers.tf`). Both deploy jobs are in `deploy-dev.yml`; the environment tells the two apart. Separate pools mean a dev token can never match the prod binding. No deployment identity has owner or editor roles, Terraform state access, or an exported key. The deployers' environment-project grants live in the environment module; registry grants live in the ops root.
 
 Artifact Registry keeps mutable tags with three cleanup policies: untagged versions older than 14 days are deleted, the 20 most recent versions of each image are always kept, and other tagged versions older than 30 days are deleted. A serving Cloud Run revision keeps running after its image is deleted, but a deleted image cannot be redeployed.
 
@@ -294,8 +294,8 @@ Image builds, dev deployment, dev verification, and prod deployment run in one G
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `deploy-dev.yml` | Push to `main` (backend/shared paths) | Runs checks, builds and deploys both images to dev, then runs smoke and dev e2e. If everything passes, it calls `promote-prod.yml`. Frontend-only changes deploy via `codemagic.yaml` instead. |
-| `promote-prod.yml` | Called by `deploy-dev.yml` after dev passes; it has no manual start | Deploys the two images that just passed dev, without rebuilding. If a step fails or the run is cancelled, it puts the old refresh service back; the API has not changed yet. |
+| `deploy-dev.yml`, **Deploy Dev** job | Push to `main` (backend/shared paths) | Runs after the checks pass. Builds and deploys both images to dev, then runs smoke and dev e2e. Frontend-only changes deploy via `codemagic.yaml` instead. |
+| `deploy-dev.yml`, **Deploy Prod** job | After the **Deploy Dev** job passes; it has no manual start | Deploys the two images that just passed dev, without rebuilding. If a step fails or the run is cancelled, it puts the old refresh service back; the API has not changed yet. |
 
 The prod job changes production in this order:
 

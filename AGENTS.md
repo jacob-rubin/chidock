@@ -31,7 +31,7 @@ terraform/              Terraform; a person applies ops, dev, prod, then github 
   github/               GitHub deployment environments, branch rules, and Actions variables
   modules/              Shared environment, reusable resources, and related resources tested together
   tests/  scripts/      Root-wiring and state-move checks; apply.sh, verify-env.sh, and their tests
-.github/workflows/      GitHub Actions: ci.yml, deploy-dev.yml, and promote-prod.yml
+.github/workflows/      GitHub Actions: ci.yml and deploy-dev.yml (dev, then prod)
 scripts/ci/             Shared checks, Terraform validation, and the deployed e2e log filter
 docs/                   Spec, architecture, decisions, exec plans (frontend plans in exec-plans/frontend/), iOS design (design/), agent guides (agents/), generated OpenAPI (api/)
 ```

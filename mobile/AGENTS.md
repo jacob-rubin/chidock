@@ -41,6 +41,7 @@ Run these from the repo root.
 | Build and run on a physical iPhone            | `pnpm --filter @chidock/mobile exec expo run:ios -- --device`                                            |
 | Install a package                             | `pnpm --filter @chidock/mobile exec expo install <pkg>`                                                  |
 | Fix package versions after an SDK upgrade     | `pnpm --filter @chidock/mobile exec expo install --fix`                                                  |
+| Diagnose local toolchain and launch failures | `pnpm run doctor mobile` and [mobile diagnostics](../.agents/skills/debug-mobile/SKILL.md) |
 | Check project health                          | `pnpm --filter @chidock/mobile run doctor`                                                               |
 | Lint                                          | `pnpm lint`                                                                                              |
 | Type-check                                    | `pnpm --filter @chidock/mobile typecheck`                                                                |
@@ -134,8 +135,6 @@ SwiftUI takes precedence over hand-built controls, and the whole app uses Liquid
 
 ## Before finishing a task
 
-1. `pnpm --filter @chidock/mobile typecheck` passes.
-2. `pnpm lint` passes.
-3. `pnpm --filter @chidock/mobile test` passes for the areas you touched. A behavior change still starts from a failing test, as [TESTING.md](../docs/agents/TESTING.md) describes.
-4. If packages changed, `pnpm --filter @chidock/mobile run doctor` passes.
-5. For visible changes, use the [mobile UI check](../.agents/skills/mobile-ui-check/SKILL.md). Report whether the development client needs a rebuild or Fast Refresh suffices.
+1. Run `pnpm check mobile` for lint, type checks and Jest after the focused test cycle.
+2. If packages changed, `pnpm --filter @chidock/mobile run doctor` passes.
+3. For visible changes, use the [mobile UI check](../.agents/skills/mobile-ui-check/SKILL.md). Report whether the development client needs a rebuild or Fast Refresh suffices.

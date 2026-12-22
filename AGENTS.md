@@ -19,4 +19,4 @@ ChiDock helps Chicago riders find a Divvy bike and an open dock. See [docs](docs
 
 ## Verification
 
-Prove a focused test fails for the intended reason before each behavior change. Start refactors with green tests. Run affected checks from the root (`pnpm lint`, `pnpm typecheck`, `pnpm test`, integration tests for database work). See [scripts](package.json). Report evidence once, including skipped checks and why.
+Prove a focused test fails for the intended reason before each behavior change. Start refactors with green tests. Use `pnpm check --changed` from the repo root for affected checks or `pnpm check` for the full suite. Diagnose setup with `pnpm run doctor`. See [testing](docs/agents/TESTING.md) for scope and prerequisites. Report evidence once, including skipped checks and why.

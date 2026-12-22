@@ -29,6 +29,8 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Decision Log
 
+- **Decision** — At the owner's request, extend this branch with local check selection, a setup doctor, disposable database tests, plan generation and two debugging skills. **Rationale** — Extract repeated execution steps into tools and keep diagnosis in targeted skills. The pinned pnpm reserves `doctor`, so use `pnpm run doctor`. **Date** — 2026-12-22.
+
 - **Decision** — Remove the cleanup skill at the owner’s request. **Rationale** — The testing and Git guides cover routine refactors. No local schedule or repository workflow referenced the skill. **Date** — 2026-12-22.
 
 - **Decision** — The owner authorized extending scope to `terraform/tests/test_state_moves.py`. **Rationale** — The mocked ops suite failed on the single production provider condition update required by EP-19. Assert both workflow changes and equality of every other field. **Date** — 2026-12-22.
@@ -38,7 +40,7 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Outcomes & Retrospective
 
-All eight steps are implemented and locally verified. Root guidance shrank from 926 to 271 words. Routine work keeps evidence in its handoff, while complex plans use four core sections and optional recovery. CI now checks active links and isolated Terraform behavior. The historical suite exposed a stale expectation that would have failed on main.
+All eight steps are implemented and locally verified. Root guidance shrank from 926 to 282 words. Routine work keeps evidence in its handoff, while complex plans use four core sections and optional recovery. CI now checks active links and isolated Terraform behavior. The historical suite exposed a stale expectation that would have failed on main.
 
 The owner still reviews and merges the PR, then checks normal delivery. The mobile skill was validated as guidance. No app UI changed or simulator verification was claimed.
 
@@ -129,7 +131,9 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 - Sync and docs checks first failed on missing scripts and CI wiring. Duplicate plan filenames also reproduced a missed case. All four workflow tests now pass. The live scan caught a bad mobile guide path in the new frontend index, now fixed. Two api:sync runs left both generated files unchanged.
 - The isolation harness failed 13 checks on the old script. It now passes, including injected failure and cleanup. Isolated validation passed for 5 roots, 65 Terraform tests and 27 Python wiring checks. The history suite went from one unexpected update to 5 passing tests after checking the exact EP-19 change. No Terraform resources changed.
 - An active plan with a broken link initially escaped detection. The regression fixture now checks active and frozen states separately. Final `bash scripts/ci/check.sh` passed with a disposable PostGIS container, including 4 workflow tests, lint, types, 1,057 unit tests, 33 integration tests and the shell suites. `actionlint`, `pnpm docs:check` and `git diff --check` passed. No deployed tests or live operations ran.
+- The follow-up tests failed on four absent commands and missing CI wiring. All eight new tooling tests passed, including database startup and test failure cleanup. `pnpm check --changed` selected and passed the full suite. Separate mobile and API runs passed 549 and 282 unit tests respectively. The API scope also passed all 33 integration tests.
+- The doctor reported all 11 checks passing with local Docker and Simulator access. A fresh fixture correctly reported missing dependencies. Both plan types generated in a temporary project. The two debugging skills passed the skill validator and link checks. No simulator or live deployment incident was exercised.
 
 ## Interfaces and Dependencies
 
-New interfaces are `pnpm api:sync`, `pnpm docs:check` and the `mobile-ui-check` skill. Reuse Node 24, pnpm 11, Bash, Python 3, rsync, Git and the existing Terraform version in CI. No new runtime libraries, application interfaces, cloud resources, secrets or environment variables are required.
+New commands are `pnpm api:sync`, `pnpm docs:check`, `pnpm check`, `pnpm run doctor`, `pnpm db:test` and `pnpm plan:new`. Skills cover `mobile-ui-check`, `debug-mobile` and `debug-deployment`. Reuse Node 24, pnpm 11, Bash, Python 3, rsync, Git and the existing Terraform version in CI. No new runtime libraries, application interfaces, cloud resources, secrets or environment variables are required.

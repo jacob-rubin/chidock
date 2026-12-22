@@ -253,7 +253,7 @@ From another terminal:
 
 ### Credential-free validation
 
-Run from the repository root with Terraform, Python 3, rsync and Git. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks. The separate history suite reads commits `077a799` and `ab8b615` from the original checkout. CI fetches full history for that job.
+Run `pnpm run doctor terraform` for prerequisites and `pnpm check terraform` for the Terraform suite. To run individual steps, use the repository root with Terraform, Python 3, rsync and Git. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks. The separate history suite reads commits `077a799` and `ab8b615` from the original checkout. CI fetches full history for that job.
 
 ```sh
 bash scripts/ci/test-terraform-check.sh

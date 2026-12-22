@@ -183,11 +183,15 @@ For daily JS/TS development with Fast Refresh once the dev client is installed, 
 
 | Command | Description |
 | --- | --- |
+| `pnpm run doctor` | Diagnose the local setup. Add `mobile`, `api` or `terraform` to focus on one area |
+| `pnpm check` | Run local PR checks with isolated PostGIS and mocked Terraform. [Scope options](docs/agents/TESTING.md#local-checks) include `mobile`, `api`, `terraform` and `--changed` |
+| `pnpm db:test` | Start disposable PostGIS, run integration tests and stop the container |
+| `pnpm plan:new "Title"` | Scaffold a [plan](docs/exec-plans/PLANS.md) and index row. Use `--frontend` before the title for iOS |
 | `pnpm test` | Run unit tests across all workspaces (Vitest and Jest) |
-| `pnpm test:integration` | Run PostGIS integration tests (requires Docker) |
+| `pnpm test:integration` | Run integration tests against an already running test database |
 | `pnpm typecheck` | Type-check every workspace package |
 | `pnpm lint` | Run ESLint and Prettier checks |
-| `pnpm openapi` | Regenerate `docs/api/openapi.json` from the API routes |
+| `pnpm api:sync` | Regenerate OpenAPI and the mobile client types |
 | `pnpm db:psql` / `pnpm db:down` | Open a `psql` shell or delete the local PostGIS container |
 
 ## Documentation

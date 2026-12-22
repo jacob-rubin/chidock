@@ -12,7 +12,9 @@ Use the smallest record that lets someone finish and verify the change.
 
 Read [AGENTS.md](../../AGENTS.md), applicable area guides, [Git](../agents/GIT.md), [testing](../agents/TESTING.md) and the relevant [technical decisions](../TECHNICAL_DECISIONS.md). Read the full plan before implementing it. Explain the outcome, context, dependencies, stable interfaces and verification commands well enough to resume without chat history. Define unfamiliar terms. Link maintained guides for shared procedures.
 
-Use one branch and PR per plan. Take the next ID in the [backend and repository index](README.md) or [frontend index](frontend/README.md). Save `EP-NN-<slug>.md` beside its index on `codex/ep-NN-<slug>`, substituting FE and fe for frontend plans. Add a row and keep status there. Name exclusive paths and integration points for concurrent work.
+Run `pnpm plan:new "Title"` for the [backend and repository index](README.md) or `pnpm plan:new --frontend "Title"` for the [frontend index](frontend/README.md). The command chooses the next ID from files and index rows, creates a draft from the template and appends a planned row. It prints the suggested branch and leaves Git untouched.
+
+Use one branch and PR per plan. Fill in the draft, name exclusive paths and integration points for concurrent work, update status in the index and run `pnpm docs:check`.
 
 ## Check prerequisites
 

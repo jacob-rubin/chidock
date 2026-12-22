@@ -14,6 +14,7 @@ cd "$scratch"
 export TF_PLUGIN_CACHE_DIR="$PWD/providers"
 mkdir "$TF_PLUGIN_CACHE_DIR"
 terraform fmt -check -recursive terraform
+python3 terraform/tests/test_style.py
 for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terraform/github terraform/modules/*; do
   [ -f "$root/main.tf" ] || continue
   echo "Checking $root"

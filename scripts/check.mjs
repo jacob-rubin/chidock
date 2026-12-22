@@ -82,7 +82,6 @@ if (full || areas.has('terraform')) {
   delete process.env.TF_DATA_DIR;
   run('bash', 'scripts/ci/test-terraform-check.sh');
   run('sh', 'scripts/ci/terraform-check.sh');
-  run('python3', 'terraform/tests/test_state_moves.py');
   if (!full) {
     run('bash', 'terraform/scripts/test-apply.sh');
     run('bash', 'terraform/scripts/test-verify-env.sh');

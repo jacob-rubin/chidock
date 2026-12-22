@@ -3,7 +3,7 @@
 - **Depends on:** none. The workflow and test suites this changes are already on main.
 - **Branch:** `codex/ep-20-agent-workflow`
 - **Owns:** `AGENTS.md`, `mobile/AGENTS.md`, `terraform/AGENTS.md`, `docs/agents/*.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/exec-plans/{PLANS,TEMPLATE,README}.md`, `docs/exec-plans/frontend/README.md`, `.agents/skills/cleanup/SKILL.md`, `.agents/skills/mobile-ui-check/SKILL.md`, `.worktreeinclude`, `scripts/ci/{check.sh,terraform-check.sh,test-terraform-check.sh,check-docs.mjs,workflow.test.mjs}`
-- **May also edit:** `docs/README.md`, `mobile/README.md`, `terraform/README.md`, `docs/exec-plans/frontend/FE-07-device-builds-and-testflight.md`, root `package.json` scripts, the Terraform job in `.github/workflows/ci.yml`, `terraform/tests/test_state_moves.py` (approved scope extension) and this file.
+- **May also edit:** `docs/README.md`, `mobile/README.md`, `terraform/README.md`, `docs/exec-plans/frontend/FE-07-device-builds-and-testflight.md`, root `package.json` scripts, the Terraform job in `.github/workflows/ci.yml`, `terraform/tests/`, `.claude/skills`, `mobile/CLAUDE.md`, `terraform/CLAUDE.md`, `.gcloudignore` (approved scope extensions) and this file.
 - **Human steps:** Yes. A person reviews and merges. No manual provisioning or deployment.
 
 ## Purpose / Big Picture
@@ -29,6 +29,12 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Decision Log
 
+- **Decision** — Remove the Terraform history suite and keep its style rules in `terraform/tests/test_style.py`. This replaces step 7's history requirement. **Rationale** — The suite compared the current configuration with two old commits and listed every expected difference, so an ordinary new resource would fail CI and block backend delivery. A person reviews live plans. **Date** — 2026-12-22.
+- **Decision** — Load the shared skills and area guides in Claude Code with `.claude/skills` and a one-line `CLAUDE.md` beside each area guide. **Rationale** — Version 2.1.323 loaded no project skills, and a root `CLAUDE.md` turns off its own `AGENTS.md` discovery. **Date** — 2026-12-22.
+- **Decision** — Mark TD-22 to TD-26, TD-28 and TD-29 accepted. **Rationale** — The app and API already implement them, and agents are told to read accepted decisions. **Date** — 2026-12-22.
+
+- **Decision** — Add one `create-plan` skill for both indexes at the owner's request. **Rationale** — The skill investigates the change and writes the plan. The existing generator owns IDs, paths and index rows. **Date** — 2026-12-22.
+
 - **Decision** — At the owner's request, extend this branch with local check selection, a setup doctor, disposable database tests, plan generation and two debugging skills. **Rationale** — Extract repeated execution steps into tools and keep diagnosis in targeted skills. The pinned pnpm reserves `doctor`, so use `pnpm run doctor`. **Date** — 2026-12-22.
 
 - **Decision** — Remove the cleanup skill at the owner’s request. **Rationale** — The testing and Git guides cover routine refactors. No local schedule or repository workflow referenced the skill. **Date** — 2026-12-22.
@@ -40,7 +46,7 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Outcomes & Retrospective
 
-All eight steps are implemented and locally verified. Root guidance shrank from 926 to 282 words. Routine work keeps evidence in its handoff, while complex plans use four core sections and optional recovery. CI now checks active links and isolated Terraform behavior. The historical suite exposed a stale expectation that would have failed on main.
+All eight steps are implemented and locally verified. Root guidance shrank from 926 to 284 words. Routine work keeps evidence in its handoff, while complex plans use four core sections and optional recovery. CI now checks active links and isolated Terraform behavior. The historical suite exposed a stale expectation that would have failed on main.
 
 The owner still reviews and merges the PR, then checks normal delivery. The mobile skill was validated as guidance. No app UI changed or simulator verification was claimed.
 
@@ -104,7 +110,6 @@ pnpm api:sync
 git diff --exit-code HEAD -- docs/api/openapi.json mobile/src/services/api/schema.d.ts
 bash scripts/ci/test-terraform-check.sh
 sh scripts/ci/terraform-check.sh
-python3 terraform/tests/test_state_moves.py
 bash scripts/ci/check.sh
 git diff --check HEAD
 git status --short
@@ -133,7 +138,9 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 - An active plan with a broken link initially escaped detection. The regression fixture now checks active and frozen states separately. Final `bash scripts/ci/check.sh` passed with a disposable PostGIS container, including 4 workflow tests, lint, types, 1,057 unit tests, 33 integration tests and the shell suites. `actionlint`, `pnpm docs:check` and `git diff --check` passed. No deployed tests or live operations ran.
 - The follow-up tests failed on four absent commands and missing CI wiring. All eight new tooling tests passed, including database startup and test failure cleanup. `pnpm check --changed` selected and passed the full suite. Separate mobile and API runs passed 549 and 282 unit tests respectively. The API scope also passed all 33 integration tests.
 - The doctor reported all 11 checks passing with local Docker and Simulator access. A fresh fixture correctly reported missing dependencies. Both plan types generated in a temporary project. The two debugging skills passed the skill validator and link checks. No simulator or live deployment incident was exercised.
+- The planning skill passed the skill validator. Both generator commands produced a unique plan, branch suggestion and planned row in a disposable checkout. Documentation links and all 12 workflow and tooling tests passed. No draft was added to either live index.
+- Final review fixes. New checks first failed on the missing `.claude/skills` link, missing style step, remaining history suite and missing upload exclusion, then passed. In an offline run Claude Code went from 0 to 4 project skills. The moved style rules reject a fixture with a comment, two `locals` blocks and a `moved` block. The mobile guide went from 1,877 to 884 words, and its names and paths match the code. The full Terraform suite was not rerun locally because approval review was unavailable, so CI must confirm it.
 
 ## Interfaces and Dependencies
 
-New commands are `pnpm api:sync`, `pnpm docs:check`, `pnpm check`, `pnpm run doctor`, `pnpm db:test` and `pnpm plan:new`. Skills cover `mobile-ui-check`, `debug-mobile` and `debug-deployment`. Reuse Node 24, pnpm 11, Bash, Python 3, rsync, Git and the existing Terraform version in CI. No new runtime libraries, application interfaces, cloud resources, secrets or environment variables are required.
+New commands are `pnpm api:sync`, `pnpm docs:check`, `pnpm check`, `pnpm run doctor`, `pnpm db:test` and `pnpm plan:new`. Skills cover `create-plan`, `mobile-ui-check`, `debug-mobile` and `debug-deployment`. Reuse Node 24, pnpm 11, Bash, Python 3, rsync, Git and the existing Terraform version in CI. No new runtime libraries, application interfaces, cloud resources, secrets or environment variables are required.

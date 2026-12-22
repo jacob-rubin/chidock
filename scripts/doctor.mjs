@@ -74,13 +74,6 @@ if (includes('terraform')) {
   );
   check('Python 3', probe('python3', '--version'), 'Install Python 3.');
   check('rsync', probe('rsync', '--version'), 'Install rsync.');
-  check(
-    'Git history',
-    ['077a799', 'ab8b615'].every(
-      (ref) => spawnSync('git', ['cat-file', '-e', ref + '^{commit}']).status === 0,
-    ),
-    'Fetch the baseline commits for the history suite.',
-  );
 }
 if (includes('mobile')) {
   check('Xcode', probe('xcodebuild', '-version'), 'Select the full Xcode developer directory.');

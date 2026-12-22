@@ -51,6 +51,7 @@ for root in dev modules/sample; do
     check "$command $root" grep -Fq -- "-chdir=terraform/$root $command" "$WORK/calls"
   done
 done
+check 'style rules' grep -Fxq 'terraform/tests/test_style.py' "$WORK/calls"
 check 'root wiring' grep -Fxq 'terraform/tests/test_roots.py' "$WORK/calls"
 check 'scratch removed after success' cleaned
 export FAIL_TEST=1
@@ -60,7 +61,5 @@ check 'scratch removed after failure' cleaned
 
 ci=.github/workflows/ci.yml
 job=$(sed -n '/^  terraform-checks:/,$p' "$ci")
-check 'history available' grep -q 'fetch-depth: 0' <<< "$job"
-check 'mocked history checks run' grep -q 'python3 terraform/tests/test_state_moves.py' <<< "$job"
 check 'isolation checks run' grep -q 'bash scripts/ci/test-terraform-check.sh' <<< "$job"
 finish terraform

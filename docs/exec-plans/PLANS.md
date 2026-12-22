@@ -8,13 +8,11 @@ Use the smallest record that lets someone finish and verify the change.
 | Several bounded steps in one session | Task or PR checklist and evidence |
 | Risky rollout, migration, parallel ownership or a handoff across sessions | Committed ExecPlan using [the template](TEMPLATE.md) |
 
-## Start
+## Create or resume a plan
 
-Read [AGENTS.md](../../AGENTS.md), applicable area guides, [Git](../agents/GIT.md), [testing](../agents/TESTING.md) and the relevant [technical decisions](../TECHNICAL_DECISIONS.md). Read the full plan before implementing it. Explain the outcome, context, dependencies, stable interfaces and verification commands well enough to resume without chat history. Define unfamiliar terms. Link maintained guides for shared procedures.
+Use [`$create-plan`](../../.agents/skills/create-plan/SKILL.md) to investigate and draft a plan. For a blank template and index row, run `pnpm plan:new "Title"` for [backend or repository work](README.md) or `pnpm plan:new --frontend "Title"` for [iOS](frontend/README.md).
 
-Run `pnpm plan:new "Title"` for the [backend and repository index](README.md) or `pnpm plan:new --frontend "Title"` for the [frontend index](frontend/README.md). The command chooses the next ID from files and index rows, creates a draft from the template and appends a planned row. It prints the suggested branch and leaves Git untouched.
-
-Use one branch and PR per plan. Fill in the draft, name exclusive paths and integration points for concurrent work, update status in the index and run `pnpm docs:check`.
+Before implementation, read [AGENTS.md](../../AGENTS.md), applicable area guides, the full plan and its prerequisites. Use one branch and PR per plan.
 
 ## Check prerequisites
 
@@ -22,7 +20,7 @@ Implementation is **planned**, **active**, **merged**, **superseded** or **unkno
 
 ## Implement and hand off
 
-- Follow red-green-refactor. Use the planned behavior as the contract. Record consequential deviations and their rationale. Pause for an unresolved product decision or scope conflict.
+- Follow [red-green-refactor](../agents/TESTING.md). Record consequential deviations and their rationale. Pause for an unresolved product decision or scope conflict.
 - Update checkpoints at milestones, blockers and handoffs. Keep the next action obvious. No per-step timestamps required.
 - Run acceptance checks and record observed evidence once, linking to the PR or tests where appropriate. Distinguish local success from live acceptance. Keep [restricted operations](../agents/DEPLOYMENT.md) in a **Human steps** section and link the current runbook.
 - Commit the plan with the work. Follow [Git](../agents/GIT.md) for publication. Keep recovery instructions for risky changes. Omit rollout and recovery when irrelevant.

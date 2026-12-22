@@ -20,7 +20,7 @@ Before installing, `node scripts/doctor.mjs` checks a fresh worktree without tri
 | `pnpm check` | Workflow and docs checks, lint, types, unit tests, isolated integration tests, shell regressions and Terraform checks |
 | `pnpm check mobile` | Repo lint, mobile types and Jest. Follow the [mobile guide](../../mobile/AGENTS.md) for native and visual checks |
 | `pnpm check api` | Repo lint, API types and unit tests, then all PostGIS integration tests |
-| `pnpm check terraform` | [Isolated validation](../../terraform/README.md#credential-free-validation), mocked tests, history and Terraform shell regressions. Needs provider downloads and Git history |
+| `pnpm check terraform` | [Isolated validation](../../terraform/README.md#credential-free-validation), style rules, mocked tests and Terraform shell regressions. Needs provider downloads |
 | `pnpm db:test` | Docker publishes PostGIS on a random loopback port, overrides the test database URL for this run and stops its own container on exit |
 
 `pnpm check --changed` compares commits since the merge base with local `origin/main` (fallback `main`) and includes staged, unstaged and untracked paths. Package changes include downstream workspace consumers. Database changes include shared and its consumers. Contract changes check API and mobile. Markdown selects the documentation check. Unknown paths or missing history select the full suite. CI still runs its complete checks against the provided PostGIS service.

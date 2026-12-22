@@ -91,7 +91,6 @@ test('doctor checks versions, workspace installs, Docker and available iOS runti
   for (const dir of ['mobile', 'services/api', 'services/refresh-job', 'e2e', 'packages/shared'])
     write(dir + '/package.json', '{}');
   stub('pnpm', 'echo ' + manifest.engines.pnpm);
-  stub('git', 'exit 0');
   stub('terraform', 'echo "Terraform v1.17.1"');
   stub('docker', 'echo private-detail >&2; exit 1');
   for (const name of ['pod', 'watchman', 'xcodebuild', 'rsync', 'python3'])
@@ -197,7 +196,6 @@ test('check runs full checks for unknown inputs and confines Terraform checks to
   stub('pnpm', 'echo "$*"');
   const tf = run('check', 'terraform');
   assert.equal(tf.status, 0, tf.stderr);
-  assert.match(tf.stdout, /test_state_moves.py/);
   assert.match(tf.stdout, /terraform-check.sh/);
   assert.doesNotMatch(tf.stdout, /db:test|deploy:dev|scripts\/apply.sh/);
   for (const args of [[], ['--changed']]) {

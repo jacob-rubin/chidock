@@ -253,18 +253,17 @@ From another terminal:
 
 ### Credential-free validation
 
-Run `pnpm run doctor terraform` for prerequisites and `pnpm check terraform` for the Terraform suite. To run individual steps, use the repository root with Terraform, Python 3, rsync and Git. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks. The separate history suite reads commits `077a799` and `ab8b615` from the original checkout. CI fetches full history for that job.
+Run `pnpm run doctor terraform` for prerequisites and `pnpm check terraform` for the Terraform suite. To run individual steps, use the repository root with Terraform, Python 3 and rsync. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, the style rules, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks.
 
 ```sh
 bash scripts/ci/test-terraform-check.sh
 sh scripts/ci/terraform-check.sh
-(unset TF_DATA_DIR && python3 terraform/tests/test_state_moves.py)
 bash terraform/scripts/test-apply.sh
 bash terraform/scripts/test-verify-env.sh
 bash scripts/ci/test-deploy-dev.sh
 ```
 
-The shell tests stub external commands. The history suite compares mocked resources and never needs live state.
+The shell tests stub external commands.
 
 ### Recovery and teardown
 

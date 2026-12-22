@@ -32,7 +32,7 @@ if [ -f "$DEPLOY_SCRIPT" ]; then
 fi
 
 if [ -f "$GCLOUDIGNORE" ]; then
-  for pattern in 'secrets/' '.env' '.env.*' '*.tfvars' '*.p8' 'mobile/firebase/dev/' 'mobile/firebase/prod/' 'mobile/.env' 'node_modules/' '.git/'; do
+  for pattern in 'secrets/' '.env' '.env.*' '*.tfvars' '*.p8' 'mobile/firebase/dev/' 'mobile/firebase/prod/' 'mobile/.env' 'node_modules/' '.git/' '.claude/'; do
     check ".gcloudignore excludes $pattern" grep -qxF -- "$pattern" "$GCLOUDIGNORE"
   done
 fi

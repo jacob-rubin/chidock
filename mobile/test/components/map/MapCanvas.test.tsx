@@ -5,8 +5,16 @@ import * as Location from 'expo-location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { MapCanvas } from '@/components/map/MapCanvas';
-import { CameraKind, MarkerKind, MarkerTone, RouteState, RouteStyle } from '@/types/mapTypes';
+import {
+  CameraKind,
+  MarkerKind,
+  MarkerTone,
+  PillSide,
+  RouteState,
+  RouteStyle,
+} from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { layout } from '@/theme/layout';
 
 interface MockMap {
   animateToRegion: jest.Mock;
@@ -63,7 +71,14 @@ test('shows the user location once location is granted', async () => {
 test('renders scene markers, routes, and route labels', async () => {
   useMapScene.setState({
     markers: [
-      { kind: MarkerKind.NearbyStation, id: 's1', at: LOOP, count: 8, tone: MarkerTone.Normal },
+      {
+        kind: MarkerKind.NearbyStation,
+        id: 's1',
+        at: LOOP,
+        count: 8,
+        ebikes: 3,
+        tone: MarkerTone.Normal,
+      },
       { kind: MarkerKind.Destination, id: 'dest', at: NAVY_PIER },
     ],
     routes: [
@@ -83,7 +98,9 @@ test('renders scene markers, routes, and route labels', async () => {
     </>,
   );
 
-  expect(screen.getByText('8')).toBeOnTheScreen();
+  expect(screen.getByText('5')).toBeOnTheScreen();
+  expect(screen.getByText('3')).toBeOnTheScreen();
+  expect(screen.getByLabelText('bolt')).toBeOnTheScreen();
   expect(screen.getByTestId('destination-marker')).toBeOnTheScreen();
   expect(screen.getAllByTestId('map-polyline')).toHaveLength(2);
   expect(screen.getByText('9 min')).toBeOnTheScreen();
@@ -93,6 +110,28 @@ test('renders scene markers, routes, and route labels', async () => {
     { latitude: LOOP.lat, longitude: LOOP.lng },
     { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
   ]);
+});
+
+test('shows the classic and e-bike counts beside the pickup pin', async () => {
+  const pill = { count: 8, ebikes: 3, side: PillSide.Right };
+  useMapScene.setState({ markers: [{ kind: MarkerKind.Pickup, id: 'p1', at: LOOP, pill }] });
+  await render(<MapCanvas />);
+
+  expect(screen.getByLabelText('5 classic · 3 e-bike')).toBeOnTheScreen();
+});
+
+test('keeps a nearby station centered when a refresh removes a bike type', async () => {
+  const station = { kind: MarkerKind.NearbyStation, id: 's1', at: LOOP, count: 5 } as const;
+  const tone = MarkerTone.Normal;
+  const frameStyle = { width: layout.stationPillWidth, alignItems: 'center' } as const;
+  useMapScene.setState({ markers: [{ ...station, tone, ebikes: 3 }] });
+  await render(<MapCanvas />);
+  expect(screen.getByTestId('nearby-station')).toHaveProp('collapsable', false);
+  expect(screen.getByTestId('nearby-station')).toHaveStyle(frameStyle);
+
+  await act(async () => useMapScene.setState({ markers: [{ ...station, tone, ebikes: 0 }] }));
+  expect(screen.queryByLabelText('bolt')).toBeNull();
+  expect(screen.getByTestId('nearby-station')).toHaveStyle(frameStyle);
 });
 
 test('dims the map when the scene asks', async () => {

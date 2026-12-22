@@ -1,12 +1,21 @@
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
-import { MarkerKind, RouteState, RouteStyle } from '@/types/mapTypes';
+import { MarkerKind, MarkerTone, RouteState, RouteStyle, type SceneMarker } from '@/types/mapTypes';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 
 beforeEach(() => useMapScene.setState(EMPTY_SCENE));
 
 test('publish replaces the scene and only the current owner can clear it', () => {
-  const markers = [{ kind: MarkerKind.NearbyStation, id: 's1', at: LOOP, count: 3 }];
+  const markers: SceneMarker[] = [
+    {
+      kind: MarkerKind.NearbyStation,
+      id: 's1',
+      at: LOOP,
+      count: 3,
+      ebikes: 1,
+      tone: MarkerTone.Normal,
+    },
+  ];
   const routes = [
     { id: 'r1', style: RouteStyle.Walk, state: RouteState.Active, points: [LOOP, LOOP] },
   ];

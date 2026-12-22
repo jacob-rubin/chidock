@@ -10,7 +10,15 @@ import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
-import { CameraKind, MarkerKind, MarkerTone, RouteState, RouteStyle } from '@/types/mapTypes';
+import {
+  CameraKind,
+  MarkerKind,
+  MarkerTone,
+  PillSide,
+  RouteState,
+  RouteStyle,
+} from '@/types/mapTypes';
+import { layout } from '@/theme/layout';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { ResultsScreen } from '@/screens/results/ResultsScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
@@ -129,8 +137,18 @@ describe('ready', () => {
     await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(3));
     const { markers, routes, camera, dimmed } = useMapScene.getState();
     expect(markers).toEqual([
-      { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT, count: 8 },
-      { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT, count: 6 },
+      {
+        kind: MarkerKind.Pickup,
+        id: 'pickup-1',
+        at: PICKUP_AT,
+        pill: { count: 8, ebikes: 3, side: PillSide.Right },
+      },
+      {
+        kind: MarkerKind.Dropoff,
+        id: 'dropoff-1',
+        at: DROPOFF_AT,
+        pill: { count: 6, side: PillSide.Left },
+      },
       { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
     ]);
     expect(routes).toEqual([]);
@@ -138,7 +156,11 @@ describe('ready', () => {
     expect(camera).toMatchObject({
       kind: CameraKind.Fit,
       points: [LOOP, PICKUP_AT, DROPOFF_AT, NAVY_PIER],
-      padding: { left: 134, right: 134, bottom: 460 },
+      padding: {
+        left: layout.stationPinHalfWidth,
+        right: layout.stationPinHalfWidth,
+        bottom: 460,
+      },
     });
   });
 
@@ -203,7 +225,7 @@ describe('warnings', () => {
       liveTrip({
         pickup: pickupStation({
           bikes: 1,
-          ebikes: 0,
+          ebikes: 1,
           lastReportedAt: reportedBefore(new Date(), 65),
         }),
         warnings: [SelectionWarning.LowAvailabilityPickup],
@@ -227,6 +249,7 @@ describe('warnings', () => {
       id: 'pickup-1',
       at: PICKUP_AT,
       count: 1,
+      ebikes: 1,
       tone: MarkerTone.Low,
     });
     expect(routes).toEqual([

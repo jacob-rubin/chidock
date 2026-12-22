@@ -38,7 +38,7 @@ const homeToWork: Commute = {
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
-function station(id: string, bikes: number, step: number): Station {
+function station(id: string, bikes: number, step: number, ebikes = 0): Station {
   return {
     id,
     name: `Station ${id}`,
@@ -46,7 +46,7 @@ function station(id: string, bikes: number, step: number): Station {
     lng: LOOP.lng,
     capacity: 20,
     bikes,
-    ebikes: 0,
+    ebikes,
     docks: 20 - bikes,
     renting: true,
     returning: true,
@@ -54,7 +54,9 @@ function station(id: string, bikes: number, step: number): Station {
   };
 }
 
-const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) => station(`s${i}`, bikes, i));
+const stations = [2, 5, 3, 8, 11, 14].map((bikes, i) =>
+  station(`s${i}`, bikes, i, i === 0 ? 1 : 0),
+);
 const snapshot = { fetchedAt: '2026-11-27T12:00:00Z', ageSeconds: 43, stale: false };
 let nearbyStations: jest.SpiedFunction<typeof api.nearbyStations>;
 let client: QueryClient;
@@ -179,9 +181,10 @@ describe('map scene and summary', () => {
       id: 's0',
       at: { lat: stations[0]!.lat, lng: stations[0]!.lng },
       count: 2,
+      ebikes: 1,
       tone: MarkerTone.Muted,
     });
-    expect(markers[1]?.tone).toBe(MarkerTone.Normal);
+    expect(markers[1]).toMatchObject({ tone: MarkerTone.Normal });
     expect(camera).toEqual({ kind: CameraKind.Center, at: LOOP, spanMeters: 1200 });
     expect(dimmed).toBe(false);
   });
@@ -408,7 +411,8 @@ describe('edge states', () => {
     expect(screen.getByText('Data may be outdated')).toBeOnTheScreen();
     expect(screen.getByText('Station counts last updated 14 min ago')).toBeOnTheScreen();
     expect(screen.getByText('Check the dock before you rely on them')).toBeOnTheScreen();
-    expect(useMapScene.getState().markers.every((m) => m.tone === MarkerTone.Muted)).toBe(true);
+    const muted = expect.objectContaining({ tone: MarkerTone.Muted });
+    expect(useMapScene.getState().markers).toEqual(stations.map(() => muted));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh station data' }));
     await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(2));

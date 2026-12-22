@@ -11,6 +11,7 @@ import {
   CameraKind,
   MarkerKind,
   MarkerTone,
+  PillSide,
   RouteState,
   RouteStyle,
   type SceneCamera,
@@ -63,20 +64,29 @@ export function awayLabel({ distanceMeters, direction }: CommuteAway, unit: Dist
   return `${arrows[direction]} You're ${formatDistance(distanceMeters, unit)} ${direction}`;
 }
 
+function isMostlyEast(from: LatLng, to: LatLng): boolean {
+  const north = to.lat - from.lat;
+  const east = (to.lng - from.lng) * Math.cos((from.lat * Math.PI) / 180);
+  return east > Math.abs(north);
+}
+
 function stationMarkers(trip: Trip): SceneMarker[] {
   const { pickup, dropoff } = trip;
+  // The pills face each other as designed, unless they would meet between side-by-side pins.
+  const faceAway = pickup && dropoff && isMostlyEast(pickup, dropoff);
   const markers: SceneMarker[] = [];
   if (pickup) {
+    const { id, bikes: count, ebikes } = pickup;
+    const at = point(pickup);
     markers.push(
       hasPickupWarning(trip)
-        ? {
-            kind: MarkerKind.NearbyStation,
-            id: pickup.id,
-            at: point(pickup),
-            count: pickup.bikes,
-            tone: MarkerTone.Low,
-          }
-        : { kind: MarkerKind.Pickup, id: pickup.id, at: point(pickup), count: pickup.bikes },
+        ? { kind: MarkerKind.NearbyStation, id, at, count, ebikes, tone: MarkerTone.Low }
+        : {
+            kind: MarkerKind.Pickup,
+            id,
+            at,
+            pill: { count, ebikes, side: faceAway ? PillSide.Left : PillSide.Right },
+          },
     );
   }
   if (dropoff) {
@@ -84,7 +94,7 @@ function stationMarkers(trip: Trip): SceneMarker[] {
       kind: MarkerKind.Dropoff,
       id: dropoff.id,
       at: point(dropoff),
-      count: dropoff.docks,
+      pill: { count: dropoff.docks, side: faceAway ? PillSide.Right : PillSide.Left },
     });
   }
   return markers;

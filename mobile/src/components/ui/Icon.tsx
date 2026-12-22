@@ -3,6 +3,7 @@ import { colors } from '@/theme/colors';
 
 export enum IconName {
   Bike = 'bike',
+  Bolt = 'bolt',
   Dock = 'dock',
   Walk = 'walk',
   Search = 'search',
@@ -54,6 +55,7 @@ const iconElements: Record<IconName, readonly IconElement[]> = {
     circle(18, 16, 3.5),
     path('M6 16l4-7h5l3 7M10 9l3 7H6M14 6h3'),
   ],
+  [IconName.Bolt]: [path('M13 2L4.5 13.5h6L9.5 22 19.5 10.5h-6L13 2z', true)],
   [IconName.Dock]: [path('M5 20V9a7 7 0 0 1 14 0v11M9 20v-7M15 20v-7')],
   [IconName.Walk]: [circle(13, 4.5, 1.8), path('M10 21l2-6 3 3v3M12 15l1-6-3 1-2 3M13 9l2 3h3')],
   [IconName.Search]: [circle(11, 11, 7), path('M20 20l-4-4')],

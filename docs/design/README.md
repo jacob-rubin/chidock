@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. One exception: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills.
 
 ## Files
 
@@ -100,10 +100,10 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | Element | Style |
 | --- | --- |
 | User location | Native iOS location puck (the board draws a 22-point `accent` dot with a 3.5-point white border) |
-| Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; glass count pill "8 bikes" in `accentText` |
-| Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText` |
+| Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; the nearby-station pill in `accentText` beside it |
+| Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText`. The two pills face each other, or open outward when the dropoff is mostly east of the pickup |
 | Destination | 32-point `textPrimary` circle with a 3-point `inkRaised` border and a small icon (home, briefcase, or none) |
-| Nearby station (home map) | Glass pill with a bike icon and the count in `accentText`; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a `textTertiary` "0", even when data is stale |
+| Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |
 | Walking legs | `textMuted` dots: line 5 wide, dash pattern 0 / 9, round caps |
 | Route stop rings | 10-point circles: pickup ring `accentText` on `#2C2C2E`, dropoff ring `dropoffRoute` |
@@ -112,11 +112,12 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 
 ## Icons
 
-All icons are 24 × 24 line drawings: no fill, `currentColor` stroke 2.2–2.6 wide, round caps and joins, except **locate**, which is filled. FE-00 draws them with `react-native-svg` from these paths.
+All icons are 24 × 24 line drawings: no fill, `currentColor` stroke 2.2–2.6 wide, round caps and joins, except **locate** and **bolt**, which are filled. FE-00 draws them with `react-native-svg` from these paths.
 
 | Name | SVG elements |
 | --- | --- |
 | `bike` | `circle(6,16,r3.5)`, `circle(18,16,r3.5)`, `M6 16l4-7h5l3 7M10 9l3 7H6M14 6h3` |
+| `bolt` (filled) | `M13 2L4.5 13.5h6L9.5 22 19.5 10.5h-6L13 2z` |
 | `dock` | `M5 20V9a7 7 0 0 1 14 0v11M9 20v-7M15 20v-7` |
 | `walk` | `circle(13,4.5,r1.8)`, `M10 21l2-6 3 3v3M12 15l1-6-3 1-2 3M13 9l2 3h3` |
 | `search` | `circle(11,11,r7)`, `M20 20l-4-4` |

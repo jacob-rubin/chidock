@@ -7,6 +7,7 @@ type SymbolName = NonNullable<ComponentProps<typeof Image>['systemName']>;
 /** The SF Symbol that stands for each icon inside SwiftUI controls. */
 export const symbols: Record<IconName, SymbolName> = {
   [IconName.Bike]: 'bicycle',
+  [IconName.Bolt]: 'bolt.fill',
   [IconName.Dock]: 'parkingsign',
   [IconName.Walk]: 'figure.walk',
   [IconName.Search]: 'magnifyingglass',

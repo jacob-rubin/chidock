@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { SelectionWarning, StationMode, type Station, type Trip } from '@/services/api/types';
 import { useDistanceUnit } from '@/stores/settingsStore';
 import { formatClock, formatDistance, formatMinutes } from '@/utils/format';
@@ -10,8 +10,9 @@ import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
+import { PanelIconButton } from '@/components/ui/PanelIconButton';
 import { reportAge, stationCardLines } from '@/utils/results/stationCardLines';
 import { StationCard } from './StationCard';
 import { ResultViewKind, warningCopy, type ResultView } from '@/utils/results/resultView';
@@ -117,15 +118,7 @@ export function StationsPanel({
               {`${formatMinutes(trip.totals.durationSeconds)} by bike · arrive ${arrival}`}
             </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            onPress={onClose}
-            hitSlop={8}
-            className="h-[32px] w-[32px] items-center justify-center rounded-[16px] bg-fillControl active:opacity-70"
-          >
-            <Icon name={IconName.Close} size={16} color={colors.textSecondary} />
-          </Pressable>
+          <PanelIconButton icon={IconName.Close} accessibilityLabel="Close" onPress={onClose} />
         </View>
       ) : null}
       {away ? (

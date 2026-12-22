@@ -1,20 +1,18 @@
-import { Pressable, View } from 'react-native';
+import { Button, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  accessibilityLabel,
+  accessibilityValue,
+  buttonStyle,
+  contentShape,
+  font,
+  foregroundStyle,
+  lineLimit,
+  shapes,
+} from '@expo/ui/swift-ui/modifiers';
+import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
+import { colors } from '@/theme/colors';
 import { commuteIcon, commuteSubtitle } from '@/utils/commutes/commuteName';
 import type { Commute } from '@/types/commuteTypes';
-import { colors } from '@/theme/colors';
-import { TextVariant } from '@/theme/type';
-import { AppText } from '@/components/ui/AppText';
-import { commuteIconStyles } from '@/components/commute/iconStyles';
-import { Icon, IconName } from '@/components/ui/Icon';
-import { ROW_PADDING } from '@/components/ui/SettingsSection';
-
-const ICON_SIZE = 30;
-const ICON_GAP = 12;
-
-/** Separator inset that lines up with the row text. */
-export const COMMUTE_ROW_TEXT_INSET = ROW_PADDING + ICON_SIZE + ICON_GAP;
-
-const rowClassName = 'min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px]';
 
 export interface CommuteRowProps {
   commute: Commute;
@@ -22,41 +20,38 @@ export interface CommuteRowProps {
 }
 
 export function CommuteRow({ commute, onPress }: CommuteRowProps) {
-  const { icon, backgroundClass } = commuteIconStyles[commuteIcon(commute.origin.label)];
   const subtitle = commuteSubtitle(commute);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={commute.name}
-      accessibilityValue={{ text: subtitle }}
+    <Button
       onPress={onPress}
-      className={`${rowClassName} active:opacity-60`}
+      modifiers={[
+        buttonStyle('plain'),
+        accessibilityLabel(commute.name),
+        accessibilityValue(subtitle),
+      ]}
     >
-      <View
-        className={`h-[30px] w-[30px] items-center justify-center rounded-[15px] ${backgroundClass}`}
-      >
-        <Icon name={icon} size={16} color={colors.white} />
-      </View>
-      <View className="flex-1 gap-[2px]">
-        <AppText variant={TextVariant.Headline} numberOfLines={1}>
-          {commute.name}
-        </AppText>
-        <AppText variant={TextVariant.Secondary} numberOfLines={1}>
-          {subtitle}
-        </AppText>
-      </View>
-      <Icon name={IconName.Chevron} size={16} color={colors.textTertiary} />
-    </Pressable>
+      <HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+        <CommuteSymbol icon={commuteIcon(commute.origin.label)} size={30} />
+        <VStack alignment="leading" spacing={2}>
+          <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1)]}>{commute.name}</Text>
+          <Text
+            modifiers={[
+              font({ textStyle: 'subheadline' }),
+              foregroundStyle(colors.textSecondary),
+              lineLimit(1),
+            ]}
+          >
+            {subtitle}
+          </Text>
+        </VStack>
+        <Spacer />
+        <Image systemName="chevron.right" size={14} color={colors.textTertiary} />
+      </HStack>
+    </Button>
   );
 }
 
 export function EmptyCommutesRow() {
-  return (
-    <View className={rowClassName}>
-      <AppText color={colors.textSecondary} className="!text-[17px]">
-        No saved commutes yet
-      </AppText>
-    </View>
-  );
+  return <Text modifiers={[foregroundStyle(colors.textSecondary)]}>No saved commutes yet</Text>;
 }

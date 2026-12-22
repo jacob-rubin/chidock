@@ -1,10 +1,19 @@
+import { isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import { glass } from '@/theme/glass';
 
-/** The glass gradient over the map color, as the design's sheets show. */
-export function SheetBackground({ children }: PropsWithChildren) {
+export interface SheetBackgroundProps extends PropsWithChildren {
+  /** Full-screen modals have nothing behind them to show through. */
+  fullScreen?: boolean;
+}
+
+/** Clear where iOS draws a glass sheet, and the glass gradient over the map color elsewhere. */
+export function SheetBackground({ fullScreen = false, children }: SheetBackgroundProps) {
+  if (isGlassEffectAPIAvailable() && !fullScreen) {
+    return <View className="flex-1">{children}</View>;
+  }
   return (
     <View className="flex-1 bg-mapBase">
       <LinearGradient

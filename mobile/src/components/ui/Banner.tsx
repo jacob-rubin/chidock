@@ -1,11 +1,12 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
 import { TextVariant } from '@/theme/type';
 import { AppText } from './AppText';
+import { Button, ButtonKind, ButtonSize } from './Button';
 import { GlassSurface } from './GlassSurface';
-import { Icon, IconName } from './Icon';
+import { Icon, type IconName } from './Icon';
+import { PanelIconButton } from './PanelIconButton';
 
 export enum BannerTone {
   Info = 'info',
@@ -30,29 +31,26 @@ export interface BannerProps {
 interface BannerToneStyle {
   iconBackgroundClass: string;
   iconColor: string;
-  surface: 'glass' | 'warning';
+  tintColor?: string;
 }
 
 const toneStyles: Record<BannerTone, BannerToneStyle> = {
   [BannerTone.Info]: {
     iconBackgroundClass: 'bg-fillControl',
     iconColor: colors.white,
-    surface: 'glass',
   },
   [BannerTone.Warning]: {
     iconBackgroundClass: 'bg-warning',
     iconColor: colors.ink,
-    surface: 'warning',
+    tintColor: colors.warningSurface,
   },
   [BannerTone.Riding]: {
     iconBackgroundClass: 'bg-riding',
     iconColor: colors.white,
-    surface: 'glass',
   },
   [BannerTone.Dropoff]: {
     iconBackgroundClass: 'bg-dropoff',
     iconColor: colors.white,
-    surface: 'glass',
   },
 };
 
@@ -62,40 +60,27 @@ function BannerAction({
   actionAccessibilityLabel,
   onAction,
 }: Pick<BannerProps, 'actionLabel' | 'actionIcon' | 'actionAccessibilityLabel' | 'onAction'>) {
+  if (!onAction) {
+    return null;
+  }
   if (actionLabel) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={actionLabel}
+      <Button
+        kind={ButtonKind.Secondary}
+        size={ButtonSize.Compact}
+        label={actionLabel}
+        icon={actionIcon}
         onPress={onAction}
-        className="min-h-[32px] flex-row items-center justify-center gap-[4px] rounded-[16px] bg-fillControl px-[12px] py-[6px] active:opacity-70"
-      >
-        {actionIcon ? <Icon name={actionIcon} size={16} /> : null}
-        <AppText
-          variant={TextVariant.Secondary}
-          color={colors.textPrimary}
-          className="font-semibold"
-        >
-          {actionLabel}
-        </AppText>
-      </Pressable>
+      />
     );
   }
-
-  if (actionIcon) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={actionAccessibilityLabel}
-        onPress={onAction}
-        className="h-[36px] w-[36px] items-center justify-center rounded-[18px] bg-fillControl active:opacity-70"
-      >
-        <Icon name={actionIcon} size={20} />
-      </Pressable>
-    );
-  }
-
-  return null;
+  return actionIcon ? (
+    <PanelIconButton
+      icon={actionIcon}
+      accessibilityLabel={actionAccessibilityLabel ?? ''}
+      onPress={onAction}
+    />
+  ) : null;
 }
 
 export function Banner({
@@ -111,8 +96,13 @@ export function Banner({
   onLink,
 }: BannerProps) {
   const toneStyle = toneStyles[tone];
-  const content = (
-    <>
+
+  return (
+    <GlassSurface
+      radius={layout.cardRadius}
+      tintColor={toneStyle.tintColor}
+      className="gap-[8px] px-[14px] py-[12px]"
+    >
       <View className="flex-row items-center gap-[12px]">
         <View
           className={`h-[36px] w-[36px] items-center justify-center rounded-[18px] ${toneStyle.iconBackgroundClass}`}
@@ -134,40 +124,16 @@ export function Banner({
           onAction={onAction}
         />
       </View>
-      {linkLabel ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={onLink}
-          className="ml-[48px] min-h-[32px] justify-center self-start"
-        >
-          <AppText
-            variant={TextVariant.Secondary}
-            color={colors.accentText}
-            className="font-semibold"
-          >
-            {linkLabel}
-          </AppText>
-        </Pressable>
+      {linkLabel && onLink ? (
+        <View className="ml-[48px] flex-row">
+          <Button
+            kind={ButtonKind.Text}
+            size={ButtonSize.Compact}
+            label={linkLabel}
+            onPress={onLink}
+          />
+        </View>
       ) : null}
-    </>
-  );
-
-  if (toneStyle.surface === 'warning') {
-    return (
-      <View className="gap-[8px] overflow-hidden rounded-card border border-warningBorder px-[14px] py-[12px]">
-        <LinearGradient
-          pointerEvents="none"
-          colors={[colors.warningSurfaceTop, colors.warningSurfaceBottom]}
-          className="absolute inset-0"
-        />
-        {content}
-      </View>
-    );
-  }
-
-  return (
-    <GlassSurface radius={layout.cardRadius} className="gap-[8px] px-[14px] py-[12px]">
-      {content}
     </GlassSurface>
   );
 }

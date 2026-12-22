@@ -1,8 +1,9 @@
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { LocationPermission } from '@/types/locationPermission';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Icon, IconName } from '@/components/ui/Icon';
 
@@ -28,11 +29,14 @@ export function LocationOffCard({ permission, onRequest }: LocationOffCardProps)
           </AppText>{' '}
           Tell us where you&apos;re starting and we&apos;ll find bikes near there.
         </AppText>
-        <Pressable accessibilityRole="link" onPress={link.onPress} hitSlop={8}>
-          <AppText variant={TextVariant.BodySmall} color={colors.accentText} className="font-bold">
-            {link.label}
-          </AppText>
-        </Pressable>
+        <View className="flex-row">
+          <Button
+            kind={ButtonKind.Text}
+            size={ButtonSize.Compact}
+            label={link.label}
+            onPress={link.onPress}
+          />
+        </View>
       </View>
     </Card>
   );

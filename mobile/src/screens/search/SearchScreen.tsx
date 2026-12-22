@@ -1,7 +1,7 @@
 import { haversineMeters } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/constants/mapCenter';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
@@ -13,8 +13,7 @@ import { useJourney } from '@/stores/journeyStore';
 import type { JourneyEndpoint } from '@/types/journeyTypes';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SheetBackground } from '@/components/ui/SheetBackground';
-import { colors } from '@/theme/colors';
-import { AppText } from '@/components/ui/AppText';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { matchSavedPlaces } from '@/utils/search/searchLogic';
 import { PlaceResults } from '@/components/search/PlaceResults';
 import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
@@ -57,17 +56,18 @@ function DestinationSearch({
   };
 
   return (
-    <SheetBackground>
+    <SheetBackground fullScreen>
       <View
         className="flex-row items-center gap-[14px] px-[16px]"
         style={{ paddingTop: insets.top + 4 }}
       >
         <SearchField value={text} onChangeText={setText} />
-        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
-          <AppText color={colors.accentText} className="text-[17px]">
-            Cancel
-          </AppText>
-        </Pressable>
+        <Button
+          kind={ButtonKind.Text}
+          size={ButtonSize.Compact}
+          label="Cancel"
+          onPress={() => router.back()}
+        />
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"

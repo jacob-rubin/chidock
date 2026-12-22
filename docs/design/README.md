@@ -61,12 +61,11 @@ Values are taken from the board's markup. FE-00 puts them in `mobile/lib/theme/c
 | `fillCard` | `rgba(80,82,90,0.42)` | Cards inside sheets |
 | `separator` | `rgba(84,84,88,0.6)` | List separators |
 | `grabber` | `rgba(235,235,245,0.3)` | Native sheet grabber tint |
-| `warningSurfaceTop` / `warningSurfaceBottom` | `rgba(98,48,14,0.8)` / `rgba(72,35,10,0.7)` | Warning banner gradient |
-| `warningBorder` | `rgba(255,190,140,0.22)` | Warning banner border |
+| `warningSurface` | `rgba(98,48,14,0.8)` | Warning banner tint |
 
 The board's color picker also offers `#0E8C96`, `#6B5BE6`, and `#48484A` as alternative accents. They are not used.
 
-**Glass surface.** Floating bars, pills, sheets, and banners use one "glass" style: a vertical gradient from `rgba(62,64,70,0.64)` to `rgba(34,36,42,0.52)` over a 26-point background blur, a 1-point border of `rgba(255,255,255,0.13)`, and a shadow of `0 12 34 rgba(0,0,0,0.5)`. Filled buttons add a lighter shadow (`0 8 22 rgba(0,0,0,0.45)`).
+**Glass surface.** Floating bars, pills, sheets, and banners use native Liquid Glass on iOS 26 and later (TD-35), so their appearance comes from iOS and not from the screenshots. Warning banners tint the glass with `warningSurface`. Cards inside a panel use `fillCard`. On earlier versions, a vertical gradient from `rgba(62,64,70,0.64)` to `rgba(34,36,42,0.52)` over a background blur, with a 1-point border of `rgba(255,255,255,0.13)`, stands in for it. Buttons, text fields, pickers, and steppers are SwiftUI controls and keep their system sizes.
 
 ## Type
 

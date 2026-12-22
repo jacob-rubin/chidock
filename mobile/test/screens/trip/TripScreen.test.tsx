@@ -306,7 +306,7 @@ test('a longer detour waits for the rider; keeping the dock leaves a warning wit
   await waitFor(() => expect(screen.getByText('Switch dropoff?')).toBeOnTheScreen());
   expect(screen.getByText('Wells St & Hubbard St')).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByRole('link', { name: 'Keep this dock' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Keep this dock' }));
 
   expect(screen.getByText('No open docks at your dropoff')).toBeOnTheScreen();
   const checks = jest.mocked(api.station).mock.calls.length;

@@ -1,6 +1,8 @@
 import type { ViewStyle } from 'react-native';
 
 export const glass = {
+  // Keeps gray text readable where the map behind the glass is bright.
+  tint: 'rgba(21,23,27,0.55)',
   gradientColors: ['rgba(62,64,70,0.64)', 'rgba(34,36,42,0.52)'] as const,
   borderColor: 'rgba(255,255,255,0.13)',
   borderWidth: 1,

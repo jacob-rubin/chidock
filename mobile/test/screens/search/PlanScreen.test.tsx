@@ -106,7 +106,7 @@ describe('Plan a ride', () => {
     expect(fromField()).toHaveProp('placeholder', 'Starting address');
     expect(toField()).toHaveProp('placeholder', 'Where to?');
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Turn on in Settings' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Turn on in Settings' }));
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -115,9 +115,9 @@ describe('Plan a ride', () => {
     await renderPlan();
 
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Turn on location' })).toBeOnTheScreen(),
+      expect(screen.getByRole('button', { name: 'Turn on location' })).toBeOnTheScreen(),
     );
-    await fireEvent.press(screen.getByRole('link', { name: 'Turn on location' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Turn on location' }));
     expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 

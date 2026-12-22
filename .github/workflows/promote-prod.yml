@@ -82,7 +82,6 @@ jobs:
       - name: Send traffic to the new API
         run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet
 
-      # The API needs no undo step: it gets traffic only after everything else passes.
       - name: Put the old refresh service back
         if: (failure() || cancelled()) && steps.refresh.outcome != 'skipped'
         env:

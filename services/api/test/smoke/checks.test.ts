@@ -277,4 +277,58 @@ describe('runSmokeFromEnv', () => {
     ).resolves.toBe(0);
     expect(lines).toHaveLength(4);
   });
+
+  describe('waiting for new data', () => {
+    const CUTOVER_MS = Date.parse('2026-12-22T00:00:00Z');
+
+    /** Runs the wait on a fake clock; snapshots are fetched at these seconds after the cutover. */
+    async function waitForSnapshots(...fetchedAtSeconds: number[]) {
+      let elapsedSeconds = 0;
+      const nearby = () => {
+        const newest = Math.max(...fetchedAtSeconds.filter((at) => at <= elapsedSeconds));
+        return json(200, {
+          stations: [{ id: 'a' }],
+          snapshot: { ageSeconds: elapsedSeconds - newest },
+        });
+      };
+      fakeApi({ enforce: false, routes: { '/v1/stations/nearby': nearby } });
+      const { smokeDeps, lines } = deps({
+        now: () => CUTOVER_MS + elapsedSeconds * 1000,
+        sleep: (ms) => {
+          elapsedSeconds += ms / 1000;
+          return Promise.resolve();
+        },
+      });
+      const status = await runSmokeFromEnv(
+        { API_URL, SMOKE_EXPECT_APP_CHECK: 'false', SMOKE_WAIT_FOR_NEW_DATA_SECONDS: '300' },
+        smokeDeps,
+      );
+      expectSanitized(lines);
+      return { status, lines, elapsedSeconds };
+    }
+
+    it('passes within two minutes when the next scheduled refresh works', async () => {
+      const result = await waitForSnapshots(-5, 65);
+
+      expect(result.status).toBe(0);
+      expect(result.elapsedSeconds).toBeLessThanOrEqual(120);
+      expect(result.lines.at(-1)).toBe('PASS new-data');
+    });
+
+    it('keeps waiting for a late refresh inside the limit', async () => {
+      await expect(waitForSnapshots(-5, 245)).resolves.toMatchObject({ status: 0 });
+    });
+
+    it('fails within the limit when only older data exists', async () => {
+      const result = await waitForSnapshots(-5);
+
+      expect(result.status).toBe(1);
+      expect(result.elapsedSeconds).toBeLessThanOrEqual(300);
+      expect(result.lines.at(-1)).toBe('FAIL new-data: no new station data within 300s');
+    });
+
+    it('rejects data that a request to the previous version could have saved', async () => {
+      await expect(waitForSnapshots(-5, 50)).resolves.toMatchObject({ status: 1 });
+    });
+  });
 });

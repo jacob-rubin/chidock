@@ -46,31 +46,56 @@ jobs:
           service_account: ${{ vars.DEPLOYER_SA }}
           project_id: ${{ vars.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      - name: Deploy the API candidate
+      - name: Record the versions serving now
+        id: before
+        # Ignores tagged revisions with no traffic, such as a failed candidate.
         run: |
-          bash scripts/ci/prod-release.sh record chidock-api
-          gcloud run deploy chidock-api \
-            --image="$API_IMAGE" \
-            --no-traffic \
-            --tag=candidate \
-            --quiet
-          candidate_url=$(gcloud run services describe chidock-api --format=json |
-            jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
-          echo "API_URL=$candidate_url" >>"$GITHUB_ENV"
+          serving='[.status.traffic[] | select(.percent) | "\(.revisionName)=\(.percent)"] | join(",") | select(. != "")'
+          api=$(gcloud run services describe chidock-api --format=json | jq -er "$serving")
+          refresh=$(gcloud run services describe chidock-refresh --format=json | jq -er "$serving")
+          echo "api=$api" >>"$GITHUB_OUTPUT"
+          echo "refresh=$refresh" >>"$GITHUB_OUTPUT"
+      - name: Deploy the API candidate without traffic
+        id: candidate
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-api
+          image: ${{ env.API_IMAGE }}
+          region: ${{ vars.GCP_REGION }}
+          tag: candidate
+          no_traffic: true
+          skip_default_labels: true
+      - name: Stop if the candidate has no address of its own
+        # The action falls back to the live address, which would test the old version.
+        if: ${{ !startsWith(steps.candidate.outputs.url, 'https://candidate---') }}
+        run: echo "::error::The API candidate has no address to test." && exit 1
       - name: Smoke test the candidate
+        env:
+          API_URL: ${{ steps.candidate.outputs.url }}
         run: pnpm --filter @chidock/api smoke
       - name: Deploy the refresh service
-        run: |
-          bash scripts/ci/prod-release.sh record chidock-refresh
-          gcloud run deploy chidock-refresh --image="$REFRESH_IMAGE" --quiet
-          gcloud run services update-traffic chidock-refresh --to-latest --quiet
+        id: refresh
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-refresh
+          image: ${{ env.REFRESH_IMAGE }}
+          region: ${{ vars.GCP_REGION }}
+          revision_traffic: LATEST=100
+          skip_default_labels: true
       - name: Wait for fresh station data
-        run: bash scripts/ci/prod-release.sh wait-for-fresh-data
-      - name: Move traffic to the candidate
-        run: |
-          gcloud run services update-traffic chidock-api --remove-tags=candidate --quiet
-          # Releases a revision pinned by an earlier rollback.
-          gcloud run services update-traffic chidock-api --to-latest --quiet
-      - name: Restore the previous versions
-        if: failure() || cancelled()
-        run: bash scripts/ci/prod-release.sh restore
+        env:
+          API_URL: ${{ steps.candidate.outputs.url }}
+          SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300
+        run: pnpm --filter @chidock/api smoke
+      - name: Move API traffic to the candidate
+        run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet
+      - name: Restore the refresh service
+        if: (failure() || cancelled()) && steps.refresh.outcome != 'skipped'
+        env:
+          PREVIOUS: ${{ steps.before.outputs.refresh }}
+        run: gcloud run services update-traffic chidock-refresh --to-revisions="$PREVIOUS" --quiet
+      - name: Restore the API
+        if: (failure() || cancelled()) && steps.candidate.outcome != 'skipped'
+        env:
+          PREVIOUS: ${{ steps.before.outputs.api }}
+        run: gcloud run services update-traffic chidock-api --to-revisions="$PREVIOUS" --remove-tags=candidate --quiet

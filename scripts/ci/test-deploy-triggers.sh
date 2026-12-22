@@ -5,7 +5,10 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 node -e '
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const deployDev = fs.readFileSync(".github/workflows/deploy-dev.yml", "utf8");
@@ -55,21 +58,80 @@ assert.doesNotMatch(deployDev + promoteProd, /:verified/);
 assert.ok(group(promoteProd), "promote-prod.yml must set a concurrency group");
 assert.notEqual(group(promoteProd), group(job(deployDev, "deploy")), "a waiting prod job must not cancel a dev deployment");
 
-const prodSteps = [
-  "prod-release.sh record chidock-api",
-  "gcloud run deploy chidock-api",
-  "pnpm --filter @chidock/api smoke",
-  "prod-release.sh record chidock-refresh",
-  "gcloud run deploy chidock-refresh",
-  "gcloud run services update-traffic chidock-refresh --to-latest",
-  "prod-release.sh wait-for-fresh-data",
-  "gcloud run services update-traffic chidock-api --to-latest",
-  "prod-release.sh restore",
-].map((step) => [step, promoteProd.indexOf(step)]);
-for (const [index, [step, position]] of prodSteps.entries()) {
-  assert.ok(position > (prodSteps[index - 1]?.[1] ?? -1), `promote-prod.yml must run in order: ${step}`);
+const promoteProdSteps = promoteProd.split(/^      - /m).slice(1);
+const prodStep = (name) => {
+  const step = promoteProdSteps.find((text) => text.startsWith(`name: ${name}\n`));
+  assert.ok(step, `promote-prod.yml must have the step: ${name}`);
+  return step;
+};
+const prodStepNames = promoteProdSteps.flatMap((text) => text.match(/^name: (.*)/)?.[1] ?? []);
+assert.deepEqual(prodStepNames, [
+  "Record the versions serving now",
+  "Deploy the API candidate without traffic",
+  "Stop if the candidate has no address of its own",
+  "Smoke test the candidate",
+  "Deploy the refresh service",
+  "Wait for fresh station data",
+  "Move API traffic to the candidate",
+  "Restore the refresh service",
+  "Restore the API",
+]);
+
+const candidate = prodStep("Deploy the API candidate without traffic");
+assert.match(candidate, /^ +service: chidock-api$/m);
+assert.match(candidate, /^ +image: \${{ env\.API_IMAGE }}$/m);
+assert.match(candidate, /^ +tag: candidate$/m);
+assert.match(candidate, /^ +no_traffic: true$/m);
+const refresh = prodStep("Deploy the refresh service");
+assert.match(refresh, /^ +service: chidock-refresh$/m);
+assert.match(refresh, /^ +image: \${{ env\.REFRESH_IMAGE }}$/m);
+assert.match(refresh, /^ +revision_traffic: LATEST=100$/m);
+for (const step of [candidate, refresh]) {
+  assert.match(step, /^ +skip_default_labels: true$/m, "the deploy action must not add labels Terraform does not set");
 }
-assert.match(promoteProd, /if: failure\(\) \|\| cancelled\(\)\n\s+run: bash scripts\/ci\/prod-release\.sh restore/);
+assert.match(prodStep("Stop if the candidate has no address of its own"), /!startsWith\(steps\.candidate\.outputs\.url, .https:\/\/candidate---.\)/);
+for (const name of ["Smoke test the candidate", "Wait for fresh station data"]) {
+  assert.match(prodStep(name), /^ +API_URL: \${{ steps\.candidate\.outputs\.url }}$/m);
+  assert.match(prodStep(name), /^ +run: pnpm --filter @chidock\/api smoke$/m);
+}
+assert.match(prodStep("Wait for fresh station data"), /^ +SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300$/m);
+
+const restores = [
+  ["Restore the refresh service", "refresh", "refresh", "chidock-refresh --to-revisions=\"$PREVIOUS\" --quiet"],
+  ["Restore the API", "candidate", "api", "chidock-api --to-revisions=\"$PREVIOUS\" --remove-tags=candidate --quiet"],
+];
+for (const [name, deployStep, output, command] of restores) {
+  const step = prodStep(name);
+  assert.ok(step.includes(`if: (failure() || cancelled()) && steps.${deployStep}.outcome != \x27skipped\x27\n`), `${name} must run only after its deployment started`);
+  assert.ok(step.includes(`PREVIOUS: \${{ steps.before.outputs.${output} }}\n`));
+  assert.ok(step.includes(`run: gcloud run services update-traffic ${command}\n`));
+}
+
+const recordScript = prodStep("Record the versions serving now").match(/run: \|\n((?: {10}.*\n)+)/)?.[1];
+assert.ok(recordScript, "the record step must have a script");
+const record = (apiTraffic) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chidock-record-"));
+  try {
+    const refreshTraffic = [{ revisionName: "refresh-5", percent: 100, latestRevision: true }];
+    for (const [service, traffic] of [["chidock-api", apiTraffic], ["chidock-refresh", refreshTraffic]]) {
+      fs.writeFileSync(path.join(dir, service), JSON.stringify({ status: { latestReadyRevisionName: "api-9", traffic } }));
+    }
+    const stub = "gcloud() { cat \"$FIXTURES/$4\"; }\n";
+    const { status } = spawnSync("bash", ["--noprofile", "--norc", "-euo", "pipefail", "-c", stub + recordScript], {
+      env: { ...process.env, FIXTURES: dir, GITHUB_OUTPUT: path.join(dir, "output") },
+    });
+    const output = path.join(dir, "output");
+    return { status, output: fs.existsSync(output) ? fs.readFileSync(output, "utf8") : "" };
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+};
+const failedCandidate = { revisionName: "api-9", tag: "candidate" };
+assert.deepEqual(record([{ revisionName: "api-7", percent: 100 }, failedCandidate]), { status: 0, output: "api=api-7=100\nrefresh=refresh-5=100\n" });
+assert.equal(record([{ revisionName: "a", percent: 75 }, { revisionName: "b", percent: 25, tag: "kept" }]).output.split("\n")[0], "api=a=75,b=25");
+const nothingServing = record([failedCandidate]);
+assert.notEqual(nothingServing.status, 0, "recording must fail when no revision serves traffic");
+assert.equal(nothingServing.output, "");
 
 assert.ok(fs.existsSync("codemagic.yaml"), "codemagic.yaml must exist");
 const codemagic = fs.readFileSync("codemagic.yaml", "utf8");

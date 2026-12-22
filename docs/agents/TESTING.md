@@ -4,12 +4,12 @@ Use red-green-refactor for every feature, bug fix, and behavior change. Work in 
 
 1. **Red — prove the test fails.** Before writing or changing implementation code, add or update a focused automated test that describes the intended behavior. For a bug fix, the test must reproduce the bug. Run the test and confirm it fails because the behavior is missing or incorrect; a setup, import, or syntax error does not count. If it passes immediately, strengthen the test until it exposes the missing behavior.
 2. **Green — make it pass.** Write only the implementation needed to pass the failing test, then rerun it. Do not add unrelated behavior or weaken, skip, or delete assertions to get a passing result.
-3. **Refactor — improve with tests green.** Once the test passes, improve structure, naming, or duplication without changing behavior. Rerun the relevant tests after refactoring. Before finishing, run the checks required by the ExecPlan's Validation and Acceptance section and resolve regressions.
+3. **Refactor — improve with tests green.** Once the test passes, improve structure, naming, or duplication without changing behavior. Rerun the relevant tests after refactoring. Before finishing, run the applicable checks, including any plan acceptance commands and resolve regressions.
 
 - Do not write the implementation first and add tests afterward. Repeat the cycle for each additional behavior.
 - For a behavior-preserving refactor, first run the existing tests to establish a green baseline. Add characterization tests before editing if the affected behavior lacks coverage, and keep the tests green throughout.
-- For infrastructure, configuration, or tooling changes, use an appropriate automated check that demonstrates the intended change; never use commands requiring cloud credentials. Documentation-only and formatting-only edits do not require a failing test. If a meaningful automated check cannot run locally, record the limitation and the alternative validation in the ExecPlan before implementation; do not claim an unobserved red or green result.
-- Keep evidence in the ExecPlan's Progress and Artifacts and Notes, and summarize it in the pull request's Testing section: the test/check command, the expected failure observed before implementation, and the passing result afterward. State any exception and its reason explicitly.
+- For infrastructure, configuration, or tooling changes, use an appropriate automated check that demonstrates the intended change; never use commands requiring cloud credentials. Documentation-only and formatting-only edits do not require a failing test. If a meaningful automated check cannot run locally, record the limitation and the alternative validation in the task, plan or handoff before implementation; do not claim an unobserved red or green result.
+- Record evidence once in the PR, plan or handoff. Give the focused command, observed failure or green baseline, final result and any exceptions. Link that evidence from other records. Documentation checks run with `pnpm docs:check`. Regenerate API and mobile contracts together with `pnpm api:sync`.
 
 ## Test layers
 

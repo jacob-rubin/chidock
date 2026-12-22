@@ -8,7 +8,7 @@ Application code lives in `src/`. Expo Router routes in `src/app/` only re-expor
 
 TanStack Query caches server responses—including station lists, trip plans and their `snapshot` freshness metadata—using defaults in `src/config/queryClient.ts`.
 
-Use `@/` imports from `src/`. Components and hooks cannot import screens or routes. Stores, services and utilities cannot import UI, navigation or app hooks. Services and utilities cannot import stores. Application source cannot import tests. See [the mobile agent guide](../docs/agents/MOBILE.md) for the complete conventions and examples.
+Use `@/` imports from `src/`. Components and hooks cannot import screens or routes. Stores, services and utilities cannot import UI, navigation or app hooks. Services and utilities cannot import stores. Application source cannot import tests. See [the mobile agent guide](AGENTS.md) for the complete conventions and examples.
 
 ## One-time Mac setup
 

@@ -1,5 +1,15 @@
 # FE-07: App Attest, device builds, and TestFlight
 
+> **Superseded by TD-34 and TD-35.** PR #55 introduced Codemagic. Ignore the old EAS setup and tag promotion instructions below. Follow the [iOS release runbook](../../runbooks/ios-release.md) and [deployment guide](../../agents/DEPLOYMENT.md).
+
+## Remaining human verification
+
+- [ ] Confirm the production TestFlight build passes App Check using App Attest on a physical iPhone.
+- [ ] Check launch, location permission, search, results and trip start on that device. Record evidence in the [frontend index](README.md).
+
+<details>
+<summary>Original proposal for historical context only</summary>
+
 - **Depends on:** FE-06; the API changes from FE-02 promoted to prod with a version tag
 - **Branch:** `codex/fe-07-device-builds-and-testflight`
 - **Owns:** `mobile/eas.json`, `mobile/assets/**`, `mobile/scripts/render-icon.sh`, `docs/runbooks/ios-release.md`; this plan and its row in `docs/exec-plans/frontend/README.md`
@@ -22,17 +32,17 @@ To see it working: install the TestFlight build on an iPhone running iOS 26 or l
 
 ## Progress
 
-- [ ] Confirm FE-06 is `done` and prod serves `/v1/directions` (read-only `curl` of `/health` version, or `gcloud run services describe`); create `codex/fe-07-device-builds-and-testflight` from an up-to-date `main`.
-- [ ] Terraform: `apple_team_id` input and App Attest config, with module tests red, then green; `terraform fmt` and `validate` clean; root tests green.
-- [ ] Production app config (API URL, App Attest entitlement, privacy manifest): config tests red, then green.
-- [ ] Icon and splash assets; `render-icon.sh`; icon has no alpha channel.
-- [ ] `eas.json` profiles; production JavaScript export contains no debug token.
-- [ ] `ios:check` passes; `docs/runbooks/ios-release.md` written.
-- [ ] Run every agent check in Validation and Acceptance; set the index status to `in progress`; open the pull request.
-- [ ] (Human) Apple Developer setup: App ID with App Attest, App Store Connect record.
-- [ ] (Human) Set `apple_team_id` in both `terraform.tfvars` files; apply dev, then prod.
-- [ ] (Human) Download the prod Firebase config; create EAS project and environment variables; development build on the owner's iPhone; production build and TestFlight submission.
-- [ ] (Human) Device acceptance checklist; record results; set the status to `done`.
+- Confirm FE-06 is `done` and prod serves `/v1/directions` (read-only `curl` of `/health` version, or `gcloud run services describe`); create `codex/fe-07-device-builds-and-testflight` from an up-to-date `main`.
+- Terraform: `apple_team_id` input and App Attest config, with module tests red, then green; `terraform fmt` and `validate` clean; root tests green.
+- Production app config (API URL, App Attest entitlement, privacy manifest): config tests red, then green.
+- Icon and splash assets; `render-icon.sh`; icon has no alpha channel.
+- `eas.json` profiles; production JavaScript export contains no debug token.
+- `ios:check` passes; `docs/runbooks/ios-release.md` written.
+- Run every agent check in Validation and Acceptance; set the index status to `in progress`; open the pull request.
+- (Human) Apple Developer setup: App ID with App Attest, App Store Connect record.
+- (Human) Set `apple_team_id` in both `terraform.tfvars` files; apply dev, then prod.
+- (Human) Download the prod Firebase config; create EAS project and environment variables; development build on the owner's iPhone; production build and TestFlight submission.
+- (Human) Device acceptance checklist; record results; set the status to `done`.
 
 ## Surprises & Discoveries
 
@@ -171,3 +181,4 @@ Record: the prod project ID, API URL, and Firebase iOS app ID; Terraform plan su
 - Libraries: `expo-splash-screen` (Expo-matched); the EAS CLI through `pnpm dlx`.
 - Depends on FE-01's config and App Check code, FE-02 in prod, and the whole app from FE-03 to FE-06.
 
+</details>

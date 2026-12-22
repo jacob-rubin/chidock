@@ -14,9 +14,9 @@ A routine bug fix should require a focused failing test, a passing result and on
 
 - [x] (2026-12-22 22:35Z) 1. Create the branch, carry over EP-20 and establish baselines.
 - [x] (2026-12-22 22:35Z) 2. Protect fresh worktrees and preserve deployment boundaries.
-- [ ] 3. Shorten the root instructions and scope area guidance.
-- [ ] 4. Adopt proportional planning and reconcile existing work.
-- [ ] 5. Update cleanup and add mobile UI verification.
+- [x] (2026-12-22 22:35Z) 3. Shorten the root instructions and scope area guidance.
+- [x] (2026-12-22 22:37Z) 4. Adopt proportional planning and reconcile existing work.
+- [x] (2026-12-22 22:37Z) 5. Update cleanup and add mobile UI verification.
 - [ ] 6. Add contract regeneration and documentation checks.
 - [ ] 7. Run isolated Terraform tests locally and in PR checks.
 - [ ] 8. Exercise representative tasks, run acceptance checks and prepare one PR.
@@ -115,6 +115,9 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 ## Artifacts and Notes
 
 - At `81405cc` both historical commits were present. Trigger checks, lint, types and 1,057 baseline tests passed. Localhost tests first hit sandbox EPERM and passed with local network access. The focused worktree test rejected the previous copy patterns and passed with comment-only rules. No tracked setup script required automatic copies.
+- Root instructions link to both scoped guides and retain production, privacy and test restrictions. The original guide paths redirect to the scoped copies.
+- Checked first-parent merges through #81. PR #48 changed agent rules and the cleanup skill only, so EP-14 review completion remains unknown. Pending rollout and device checks are separate from merge evidence.
+- Both skills passed quick_validate.py with locally available PyYAML. Walkthroughs route label changes to simulator checks, cleanup to green baselines, and migrations to the new template.
 
 ## Interfaces and Dependencies
 

@@ -54,6 +54,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - Decision: no dev rollback and no monitoring after a deployment. Rationale: owner choice; a dev failure already stops prod. Date: 2026-12-22.
 - Decision: prove the rollback with automated tests only, with no rehearsal. Rationale: owner choice. The restore commands first run against Google Cloud at the first real failure. Date: 2026-12-22.
 - Decision: move the prod job into `deploy-dev.yml` and delete `promote-prod.yml`. Rationale: owner request for a job named **Deploy Prod**. GitHub always shows a called workflow's job as `caller / job`, and prod had only one caller. The sign-in condition already names `deploy-dev.yml`, so ops needs no apply. `ci.yml` stays a called workflow because pull requests use it too; its jobs show as **Checks / Node** and **Checks / Terraform**. This replaces earlier mentions of `promote-prod.yml` in this plan. Date: 2026-12-22.
+- Decision: add `docs/agents/DEPLOYMENT.md`, linked from `AGENTS.md` and `GUARDRAILS.md`, saying agents may deploy to dev without asking and never to prod. Rationale: owner request; the signed-in account may have more prod access than agents should use. Date: 2026-12-22.
 
 ## Outcomes & Retrospective
 

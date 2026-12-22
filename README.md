@@ -4,7 +4,7 @@
 
 # ChiDock
 
-**Find a Divvy bike near you and an open dock near your destination in Chicago.**
+**A Divvy companion app for navigating from place to place across Chicago by bike.**
 
 [![CI](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml/badge.svg)](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml)
 [![Codemagic build status](https://api.codemagic.io/apps/6b234c618d16f12771e1ca5c/ios-testflight/status_badge.svg)](https://codemagic.io/app/6b234c618d16f12771e1ca5c/ios-testflight/latest_build)
@@ -29,9 +29,9 @@
 
 ## What is ChiDock?
 
-Commuting on Divvy in Chicago always comes down to two questions at once: *where can I grab a bike right now*, and *will there actually be an open dock waiting near my destination?*
+**ChiDock** is a Divvy companion app for navigating from place to place across Chicago by Divvy bike. Enter where you want to go—or tap a saved commute—and ChiDock plans the whole **walk → bike → walk** trip: pairing a nearby pickup station with available bikes, a dropoff station with open docks near your destination, and step-by-step guidance from door to door.
 
-**ChiDock** is an iOS app and Google Cloud backend that answers both in one lookup. Type a destination—or tap a saved commute—and ChiDock pairs a live pickup station with a live dropoff station, builds the full **walk → ride → walk** route, and watches dock availability while you ride so you never roll up to a full station.
+While you ride, ChiDock keeps watching your destination station and automatically reroutes you to a nearby open dock if it fills up.
 
 ### Key features
 
@@ -96,18 +96,7 @@ ChiDock is a dark-mode iOS app built with SwiftUI controls, iOS 26 Liquid Glass 
 
 The iOS client stays thin and ships with **zero map API keys**. Every request goes through ChiDock's backend on Google Cloud, while a separate internal refresh service keeps station counts up to date in PostGIS.
 
-```mermaid
-flowchart LR
-    App["iPhone App<br/>(Expo · Apple Maps)"] -- "HTTPS + App Check" --> API["API Service<br/>(Cloud Run · Fastify)"]
-    API -- "Read-only spatial SQL" --> DB[("Cloud SQL<br/>PostgreSQL 18 + PostGIS")]
-    API -- "Search & Directions" --> AMS["Apple Maps Server API"]
-    API -. "Verify token" .-> AppCheck["Firebase App Check"]
-
-    Sched["Cloud Scheduler<br/>(every 1 min prod / 5 min dev)"] -- "OIDC POST /" --> Refresh["Refresh Service<br/>(Cloud Run · internal)"]
-    Refresh -- "Fetch feeds" --> Divvy["Divvy GBFS 2.3<br/>(~2,000+ stations)"]
-    Refresh -- "Atomic upsert" --> DB
-    Refresh -- "Changed stations" --> BQ[("BigQuery<br/>Station history")]
-```
+![ChiDock system architecture](docs/architecture.svg)
 
 - **Strict service boundary** — Only the internal refresh service calls Divvy's [GBFS 2.3](https://gbfs.lyft.com/gbfs/2.3/chi/gbfs.json) feeds and writes to Postgres. The public API connects with a `SELECT`-only IAM database role and never calls Divvy on the request path.
 - **Fast, consistent spatial lookups** — Station rows are upserted atomically in a single statement, and API reads run in a repeatable-read transaction backed by a PostGIS GiST index so all instances serve the same snapshot in milliseconds.

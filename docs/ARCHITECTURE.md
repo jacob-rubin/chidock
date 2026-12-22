@@ -198,7 +198,7 @@ Start Docker Desktop, then run `pnpm db:up`. This starts `postgis/postgis:18-3.6
 
 ### Delivery
 
-A push to main builds and deploys dev, then runs smoke and the dev-only e2e suite. If they pass, the same workflow run deploys those images to production without rebuilding. Production smoke-tests the new API before it gets traffic, switches the refresh service, and waits for station data fetched by the new version before moving API traffic. If a step fails, it restores the versions that were serving. Cloud Scheduler calls `POST /` on its normal cadence; deployments never call it. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
+A push to main builds and deploys dev, then runs smoke and the dev-only e2e suite. If they pass, the same workflow run deploys those images to production without rebuilding. Production smoke-tests the new API before it gets traffic, switches the refresh service, and waits for station data fetched by the new version before moving API traffic. If a step fails, it puts the old refresh service back; the API has not changed yet. Cloud Scheduler calls `POST /` on its normal cadence; deployments never call it. Terraform remains authoritative for infrastructure and Cloud Run configuration. Deployers have no database grants.
 
 ### Open questions
 

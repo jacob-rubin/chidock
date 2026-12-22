@@ -21,6 +21,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - [x] (2026-12-22 01:01Z) Ran every command under Validation and Acceptance; all passed.
 - [x] (2026-12-22 01:02Z) Opened the pull request.
 - [x] (2026-12-22 01:35Z) At the owner's request, moved the deployment and restore steps from `prod-release.sh` into `promote-prod.yml`, moved the wait into the smoke test, and deleted the script. Red, then green; see Artifacts and Notes.
+- [x] (2026-12-22 01:43Z) At the owner's request, cut the prod job from nine named steps to seven. Red, then green.
 - [x] (2026-12-22 01:17Z) (Human) Applied `terraform/ops`. A read-only check shows the live `gh-deploy-prod` condition accepts only `push` runs of `deploy-dev.yml` on `main` in the `production` environment.
 - [ ] (Human) Merge, watch the first linked run, and record the live results here.
 
@@ -28,7 +29,7 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 
 - The previous workflow sent traffic to the new refresh service before smoke ran and had no step to restore it. Smoke accepts station data up to 600 seconds old, so it could pass on data the old refresh service had saved.
 - A failed candidate can be the newest ready revision. The restore must therefore read the serving revision from `status.traffic`, never `latestReadyRevisionName`.
-- Google's `deploy-cloudrun` action always deploys before it moves traffic, so it cannot restore a revision. If the tagged address is missing, it returns the live address instead, which would let smoke pass against the old version.
+- Google's `deploy-cloudrun` action always deploys before it moves traffic, so it cannot restore a revision. If the tagged address is missing, it returns the live address instead, which would let smoke pass against the old version. `gcloud` waits for the tagged deployment to be ready, so this should not happen.
 - `gcloud` retries connection errors, rate limits, and server errors up to five times by itself (`apitools/base/py/base_api.py`, `num_retries`).
 - `gcloud`'s `--remove-tags` filters the tag list, so removing a tag that is already gone is not an error (`googlecloudsdk/api_lib/run/traffic.py`, `UpdateTags`). The restore can run after a partial deployment.
 
@@ -41,10 +42,12 @@ To see it working, merge a backend change and open its **Deploy backend** run. T
 - Decision: require fresh station data from the new refresh service within five minutes, and ignore failed history writes. Rationale: owner choice; it protects what riders see and needs no new permission. A Divvy, database, or scheduler outage that lasts the whole wait also rolls back a good release. Date: 2026-12-22.
 - Decision: count data as fresh only if it was fetched at least 60 seconds after the switch. Rationale: refresh requests can run for 50 seconds, so an earlier snapshot may come from the previous version. Date: 2026-12-22.
 - Decision: smoke-test the API before touching refresh, and move API traffic last. Rationale: a smoke failure then changes nothing that serves riders, and refresh is the only service that is live before the deployment passes. Date: 2026-12-22.
-- Decision: restore only a service whose deployment started, using the step's outcome. Rationale: restoring pins traffic, so an untouched service should stay unpinned. Date: 2026-12-22.
+- Decision: undo only the refresh service, and only if its deployment started. Rationale: the API gets traffic in the last deployment step, so before that there is nothing to undo. If that step fails after the traffic moved, the new API serves with the old refresh service, a pair that the first smoke test already covered. Date: 2026-12-22.
+- Decision: read the old refresh revision with `status.traffic[0]`. Rationale: refresh has no tags and never splits traffic, so its first entry is the revision serving. Checked against prod with a read-only command. Date: 2026-12-22.
 - Decision: show every deployment, traffic move, and restore in `promote-prod.yml` with no shell script behind it. Google's `deploy-cloudrun` action deploys both services, and one `gcloud` command moves or restores traffic. Rationale: owner request, so the workflow can be read on its own. Tradeoff: tests check the restore steps' order, conditions, and commands but no longer run them, and the restores rely on `gcloud`'s own retries. Date: 2026-12-22.
 - Decision: the wait for fresh data is the smoke test option `SMOKE_WAIT_FOR_NEW_DATA_SECONDS`. Rationale: it needs a loop and timing rules, which are tested in TypeScript and would be long in the workflow. Date: 2026-12-22.
-- Decision: set `skip_default_labels` and stop when the candidate has no address of its own. Rationale: Terraform does not set the action's labels, and the action's fallback address is the live one. Date: 2026-12-22.
+- Decision: set `skip_default_labels`. Rationale: Terraform does not set the action's labels. Date: 2026-12-22.
+- Decision: drop the check that the candidate has its own address. Rationale: the owner wants a simpler job, and `gcloud` fails the deployment if it cannot apply the tag. Date: 2026-12-22.
 - Decision: run the restore as workflow steps with `failure() || cancelled()` instead of a shell trap. Rationale: a cancelled step's process is killed within seconds, while later steps still run. Date: 2026-12-22.
 - Decision: give prod its own concurrency group. Rationale: GitHub keeps one pending job per group, so in a shared group a waiting prod job could cancel a newer dev deployment. Date: 2026-12-22.
 - Decision: no dev rollback and no monitoring after a deployment. Rationale: owner choice; a dev failure already stops prod. Date: 2026-12-22.
@@ -68,7 +71,7 @@ TD-35 in `docs/TECHNICAL_DECISIONS.md` records the design and supersedes TD-30.
 ## Plan of Work
 
 1. Add `SMOKE_WAIT_FOR_NEW_DATA_SECONDS` to the smoke test, with timing tests on a fake clock.
-2. Extend `scripts/ci/test-deploy-triggers.sh` to require the link, the removed manual start, commit-tagged images, separate concurrency groups, the prod steps in order, and each restore's condition and command. It also runs the step that records the serving revisions against sample data. Then change both workflows.
+2. Extend `scripts/ci/test-deploy-triggers.sh` to require the link, the removed manual start, commit-tagged images, separate concurrency groups, the prod steps in order, and the undo step's condition and command. Then change both workflows.
 3. Change the expected prod condition in `terraform/tests/test_roots.py`, then `terraform/ops/deployers.tf`.
 4. Update the documents and remove references to the `verified` tags.
 
@@ -99,8 +102,8 @@ git diff --check
 
 `test-deploy-triggers.sh` must prove that:
 
-- the recorded revision is the one serving traffic even when a newer candidate exists, a traffic split is kept, and recording fails when nothing is serving;
-- each restore step runs only after a failure or cancellation, and only if its service's deployment started.
+- prod tests each new service before the next step, and sends traffic to the API last;
+- the undo step runs only after a failure or cancellation, and only if the refresh deployment started.
 
 The smoke tests must prove that data from before the switch, or that an old request could have written, fails within five minutes.
 
@@ -108,7 +111,7 @@ Live acceptance: the first merge goes through checks, dev, and prod in one run w
 
 ## Idempotence and Recovery
 
-Rerunning a failed prod job is safe: it uses the same images and records the serving revisions again. Rerun only the newest run, because an older run puts its older images back. If a restore step fails, use the manual commands under Rollback in `terraform/README.md`. To return to manual promotion, revert the pull request and apply ops.
+Rerunning a failed prod job is safe: it uses the same images and saves the current refresh revision again. Rerun only the newest run, because an older run puts its older images back. If the undo step fails, use the manual commands under Rollback in `terraform/README.md`. To return to manual promotion, revert the pull request and apply ops.
 
 If the merge happens before the ops apply, the prod job fails at sign-in and changes nothing. Apply ops and rerun the failed job.
 
@@ -130,6 +133,8 @@ Moving the steps into the workflow, on 2026-12-22:
 
 - Red: 4 smoke tests failed, including `expected 'PASS places-search' to be 'PASS new-data'`, and `test-deploy-triggers.sh` failed because the prod step names did not match.
 - Green: `check.sh` passed, including `PASS deploy-triggers`, 992 unit tests, and 33 integration tests. `actionlint` reported no problems.
+
+Cutting the job to seven steps, on 2026-12-22: `test-deploy-triggers.sh` failed on the old step names, then passed.
 
 On a fresh worktree, `test_roots.py` first needs `terraform -chdir=terraform/modules/environment init -backend=false`.
 

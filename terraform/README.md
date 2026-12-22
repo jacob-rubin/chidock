@@ -295,17 +295,16 @@ Image builds, dev deployment, dev verification, and prod deployment run in one G
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | `deploy-dev.yml` | Push to `main` (backend/shared paths) | Runs checks, builds and deploys both images to dev, then runs smoke and dev e2e. If everything passes, it calls `promote-prod.yml`. Frontend-only changes deploy via `codemagic.yaml` instead. |
-| `promote-prod.yml` | Called by `deploy-dev.yml` after dev passes; it has no manual start | Deploys the two images that just passed dev, without rebuilding. It restores the previous versions if a step fails or the run is cancelled. |
+| `promote-prod.yml` | Called by `deploy-dev.yml` after dev passes; it has no manual start | Deploys the two images that just passed dev, without rebuilding. If a step fails or the run is cancelled, it puts the old refresh service back; the API has not changed yet. |
 
 The prod job changes production in this order:
 
-1. Record the revisions serving both services.
-2. Deploy the new API as a `candidate` with no traffic, and run smoke against its own address.
-3. Deploy the new refresh service and send it traffic.
-4. Wait up to five minutes for station data fetched at least 60 seconds after that switch. Earlier data could come from a request the previous version was still running. This is the smoke test with `SMOKE_WAIT_FOR_NEW_DATA_SECONDS` set.
-5. Move API traffic to the candidate.
+1. Deploy the new API with no traffic, tagged `candidate`, and run smoke against its own address.
+2. Save the current refresh revision, then deploy the new refresh service and send it traffic.
+3. Wait up to five minutes for station data fetched at least 60 seconds after that switch. Earlier data could come from a request the previous version was still running. This is the smoke test with `SMOKE_WAIT_FOR_NEW_DATA_SECONDS` set.
+4. Send traffic to the new API.
 
-If a step fails or someone cancels the run, the last two steps return each service whose deployment started to its recorded revision, and the merge's run turns red. Each service has its own restore step in `promote-prod.yml`. A failed `chidock.history` write does not fail the deployment. Each environment has its own concurrency group, so a waiting prod job never cancels a newer dev deployment.
+If a step fails or someone cancels the run, the last step puts the old refresh revision back, and the merge's run turns red. The API needs no undo step, because it gets traffic only after everything else passes. A failed `chidock.history` write does not fail the deployment. Each environment has its own concurrency group, so a waiting prod job never cancels a newer dev deployment.
 
 **Database and Terraform changes.** A merge deploys to prod even when it includes these changes, and rollback restores images only. Before merging, apply what the new images need to prod as well as dev, and make sure the old images still work with it. Apply changes that would break the old images, such as dropping a table, after the new images are live in prod.
 
@@ -446,9 +445,9 @@ done
 
 ### GitHub Actions path
 
-**Automatic.** If a prod deployment fails or is cancelled, the prod job restores the revisions that were serving before it started. The **Restore the refresh service** and **Restore the API** steps show which ones. Rollback does not undo database or Terraform changes. If a restore step itself fails, use the manual commands below.
+**Automatic.** If a prod deployment fails or is cancelled, the API stays on its old revision, and the **Put the old refresh service back** step restores refresh if its deployment had started. Rollback does not undo database or Terraform changes. If that step itself fails, use the manual commands below.
 
-After a restore, traffic stays pinned to those revisions until the next successful deployment. A Terraform apply that changes a pinned service creates a revision that receives no traffic until then.
+After a failed deployment, traffic stays pinned to the old revisions until the next successful deployment. A Terraform apply that changes a pinned service creates a revision that receives no traffic until then.
 
 **Dev.** Dev is not rolled back. A failed dev check leaves dev serving the new revision, and prod does not start. Merge a fix.
 
@@ -478,7 +477,6 @@ Never paste or log access tokens, OAuth tokens, or credential files while debugg
 - **`google-github-actions/auth` fails with `unauthorized_client` or a rejected attribute condition:** the token did not match the pool's condition. Check that the job runs in the right GitHub environment, from a push run of `deploy-dev.yml` on `main`, and that `github_repository_id` and `github_owner_id` in the ops tfvars are the numeric IDs.
 - **Production's candidate deploy fails with an image not found error:** the registry no longer holds that commit's images, usually because the run is old. Merge a new change instead of rerunning it.
 - **The prod job reports no fresh station data:** the new refresh service saved nothing within five minutes, and the previous version was restored. Check the `chidock-refresh` logs for `refresh_failed`. If Divvy, the database, or the scheduler was down, rerun the failed job once it recovers. If prod is missing a schema or Terraform change, apply it and rerun.
-- **Prod stops because the API candidate has no address to test:** the candidate deploy did not create the `candidate` tag. Check that step's output and rerun.
 - **API not enabled (`SERVICE_DISABLED`):** first confirm Terraform enables the API in the required resource/quota project. A newly enabled API can then take a few minutes to propagate; rerun `terraform apply`. Do not enable APIs by hand, or Terraform and the project will disagree.
 - **Project ID already exists:** before anything else depends on the suffix, run `terraform apply -replace=random_id.suffix` in `terraform/bootstrap` to pick a new one.
 - **Quota project errors with user credentials:** run `gcloud auth application-default set-quota-project <ops project id>`. The ops root and the environment roots’ `google.ops` provider alias use ops through `billing_project`; the environment roots' default `google` and `google-beta` providers explicitly use the environment project. Billing Budgets and Artifact Registry IAM use the ops alias. An explicit provider setting takes precedence over the ADC quota project.

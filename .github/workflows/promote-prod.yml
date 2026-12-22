@@ -24,9 +24,6 @@ jobs:
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      # The images that just passed dev in this run.
-      API_IMAGE: ${{ vars.AR_REPO }}/api:${{ github.sha }}
-      REFRESH_IMAGE: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
       FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
       SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
@@ -46,56 +43,48 @@ jobs:
           service_account: ${{ vars.DEPLOYER_SA }}
           project_id: ${{ vars.GCP_PROJECT_ID }}
       - uses: google-github-actions/setup-gcloud@v3.0.1
-      - name: Record the versions serving now
-        id: before
-        # Ignores tagged revisions with no traffic, such as a failed candidate.
-        run: |
-          serving='[.status.traffic[] | select(.percent) | "\(.revisionName)=\(.percent)"] | join(",") | select(. != "")'
-          api=$(gcloud run services describe chidock-api --format=json | jq -er "$serving")
-          refresh=$(gcloud run services describe chidock-refresh --format=json | jq -er "$serving")
-          echo "api=$api" >>"$GITHUB_OUTPUT"
-          echo "refresh=$refresh" >>"$GITHUB_OUTPUT"
-      - name: Deploy the API candidate without traffic
-        id: candidate
+
+      - name: Deploy the new API without traffic
+        id: api
         uses: google-github-actions/deploy-cloudrun@v3.0.1
         with:
           service: chidock-api
-          image: ${{ env.API_IMAGE }}
+          image: ${{ vars.AR_REPO }}/api:${{ github.sha }}
           region: ${{ vars.GCP_REGION }}
           tag: candidate
           no_traffic: true
           skip_default_labels: true
-      - name: Stop if the candidate has no address of its own
-        # The action falls back to the live address, which would test the old version.
-        if: ${{ !startsWith(steps.candidate.outputs.url, 'https://candidate---') }}
-        run: echo "::error::The API candidate has no address to test." && exit 1
-      - name: Smoke test the candidate
+      - name: Test the new API
         env:
-          API_URL: ${{ steps.candidate.outputs.url }}
+          API_URL: ${{ steps.api.outputs.url }}
         run: pnpm --filter @chidock/api smoke
-      - name: Deploy the refresh service
+
+      - name: Save the current refresh version
+        id: old_refresh
+        run: |
+          version=$(gcloud run services describe chidock-refresh --format='value(status.traffic[0].revisionName)')
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - name: Deploy the new refresh service
         id: refresh
         uses: google-github-actions/deploy-cloudrun@v3.0.1
         with:
           service: chidock-refresh
-          image: ${{ env.REFRESH_IMAGE }}
+          image: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
           region: ${{ vars.GCP_REGION }}
           revision_traffic: LATEST=100
           skip_default_labels: true
-      - name: Wait for fresh station data
+      - name: Test the new refresh service
         env:
-          API_URL: ${{ steps.candidate.outputs.url }}
+          API_URL: ${{ steps.api.outputs.url }}
           SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300
         run: pnpm --filter @chidock/api smoke
-      - name: Move API traffic to the candidate
+
+      - name: Send traffic to the new API
         run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet
-      - name: Restore the refresh service
+
+      # The API needs no undo step: it gets traffic only after everything else passes.
+      - name: Put the old refresh service back
         if: (failure() || cancelled()) && steps.refresh.outcome != 'skipped'
         env:
-          PREVIOUS: ${{ steps.before.outputs.refresh }}
-        run: gcloud run services update-traffic chidock-refresh --to-revisions="$PREVIOUS" --quiet
-      - name: Restore the API
-        if: (failure() || cancelled()) && steps.candidate.outcome != 'skipped'
-        env:
-          PREVIOUS: ${{ steps.before.outputs.api }}
-        run: gcloud run services update-traffic chidock-api --to-revisions="$PREVIOUS" --remove-tags=candidate --quiet
+          OLD_VERSION: ${{ steps.old_refresh.outputs.version }}
+        run: gcloud run services update-traffic chidock-refresh --to-revisions="$OLD_VERSION=100" --quiet

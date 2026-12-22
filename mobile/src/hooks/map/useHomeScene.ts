@@ -25,6 +25,7 @@ export function useHomeScene({ stations, camera, minBikes, stale, failed }: Home
             id: station.id,
             at: { lat: station.lat, lng: station.lng },
             count: station.bikes,
+            ebikes: station.ebikes,
             tone: markerTone(station, minBikes, stale),
           })),
     [failed, stations, minBikes, stale],

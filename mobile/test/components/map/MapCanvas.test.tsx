@@ -63,7 +63,14 @@ test('shows the user location once location is granted', async () => {
 test('renders scene markers, routes, and route labels', async () => {
   useMapScene.setState({
     markers: [
-      { kind: MarkerKind.NearbyStation, id: 's1', at: LOOP, count: 8, tone: MarkerTone.Normal },
+      {
+        kind: MarkerKind.NearbyStation,
+        id: 's1',
+        at: LOOP,
+        count: 8,
+        ebikes: 3,
+        tone: MarkerTone.Normal,
+      },
       { kind: MarkerKind.Destination, id: 'dest', at: NAVY_PIER },
     ],
     routes: [
@@ -83,7 +90,9 @@ test('renders scene markers, routes, and route labels', async () => {
     </>,
   );
 
-  expect(screen.getByText('8')).toBeOnTheScreen();
+  expect(screen.getByText('5')).toBeOnTheScreen();
+  expect(screen.getByText('3')).toBeOnTheScreen();
+  expect(screen.getByLabelText('bolt')).toBeOnTheScreen();
   expect(screen.getByTestId('destination-marker')).toBeOnTheScreen();
   expect(screen.getAllByTestId('map-polyline')).toHaveLength(2);
   expect(screen.getByText('9 min')).toBeOnTheScreen();
@@ -93,6 +102,15 @@ test('renders scene markers, routes, and route labels', async () => {
     { latitude: LOOP.lat, longitude: LOOP.lng },
     { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
   ]);
+});
+
+test('forwards ebikes to the pickup station pin pill', async () => {
+  useMapScene.setState({
+    markers: [{ kind: MarkerKind.Pickup, id: 'p1', at: LOOP, count: 8, ebikes: 3 }],
+  });
+  await render(<MapCanvas />);
+
+  expect(screen.getByText('5 classic · 3 e-bike')).toBeOnTheScreen();
 });
 
 test('dims the map when the scene asks', async () => {

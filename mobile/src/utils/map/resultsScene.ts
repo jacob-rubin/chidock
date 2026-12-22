@@ -74,9 +74,16 @@ function stationMarkers(trip: Trip): SceneMarker[] {
             id: pickup.id,
             at: point(pickup),
             count: pickup.bikes,
+            ebikes: pickup.ebikes,
             tone: MarkerTone.Low,
           }
-        : { kind: MarkerKind.Pickup, id: pickup.id, at: point(pickup), count: pickup.bikes },
+        : {
+            kind: MarkerKind.Pickup,
+            id: pickup.id,
+            at: point(pickup),
+            count: pickup.bikes,
+            ebikes: pickup.ebikes,
+          },
     );
   }
   if (dropoff) {

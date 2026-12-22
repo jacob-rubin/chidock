@@ -129,7 +129,7 @@ describe('ready', () => {
     await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(3));
     const { markers, routes, camera, dimmed } = useMapScene.getState();
     expect(markers).toEqual([
-      { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT, count: 8 },
+      { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT, count: 8, ebikes: 3 },
       { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT, count: 6 },
       { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
     ]);
@@ -227,6 +227,7 @@ describe('warnings', () => {
       id: 'pickup-1',
       at: PICKUP_AT,
       count: 1,
+      ebikes: 0,
       tone: MarkerTone.Low,
     });
     expect(routes).toEqual([

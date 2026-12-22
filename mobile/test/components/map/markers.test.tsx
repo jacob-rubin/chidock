@@ -13,27 +13,53 @@ describe('StationCountMarker', () => {
   test.each([
     [MarkerTone.Normal, colors.accentText],
     [MarkerTone.Muted, colors.textTertiary],
-  ])('a %s count is drawn in its tone color', async (tone, color) => {
-    await render(<StationCountMarker count={8} tone={tone} />);
+    [MarkerTone.Low, colors.white],
+  ])(
+    'a %s mixed station shows classic and electric counts in its tone color',
+    async (tone, color) => {
+      await render(<StationCountMarker count={8} ebikes={3} tone={tone} />);
 
-    expect(screen.getByText('8')).toHaveStyle({ color });
-    expect(screen.getByLabelText('bike')).toBeOnTheScreen();
-  });
+      expect(screen.getByLabelText('bike')).toBeOnTheScreen();
+      expect(screen.getByText('5')).toHaveStyle({ color });
+      expect(screen.getByLabelText('bolt')).toBeOnTheScreen();
+      expect(screen.getByText('3')).toHaveStyle({ color });
+    },
+  );
 
   test('a low count fills the pill with the warning marker color', async () => {
-    await render(<StationCountMarker count={1} tone={MarkerTone.Low} />);
+    await render(<StationCountMarker count={1} ebikes={0} tone={MarkerTone.Low} />);
 
     expect(screen.getByTestId('station-count-marker')).toHaveStyle({
       backgroundColor: colors.warningMarker,
     });
   });
 
+  test.each([0, undefined])(
+    'a classic-only station omits the bolt icon when ebikes is %s',
+    async (ebikes) => {
+      await render(<StationCountMarker count={5} ebikes={ebikes} tone={MarkerTone.Normal} />);
+
+      expect(screen.getByLabelText('bike')).toBeOnTheScreen();
+      expect(screen.getByText('5')).toHaveStyle({ color: colors.accentText });
+      expect(screen.queryByLabelText('bolt')).toBeNull();
+    },
+  );
+
+  test('an e-bike-only station omits the bike icon', async () => {
+    await render(<StationCountMarker count={3} ebikes={3} tone={MarkerTone.Normal} />);
+
+    expect(screen.getByLabelText('bolt')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toHaveStyle({ color: colors.accentText });
+    expect(screen.queryByLabelText('bike')).toBeNull();
+  });
+
   test('an empty station is a hollow pill with a dashed outline and a gray 0', async () => {
-    await render(<StationCountMarker count={0} tone={MarkerTone.Empty} />);
+    await render(<StationCountMarker count={0} ebikes={0} tone={MarkerTone.Empty} />);
 
     expect(screen.getByTestId('station-count-marker')).toHaveStyle({ borderStyle: 'dashed' });
     expect(screen.getByText('0')).toHaveStyle({ color: colors.textTertiary });
     expect(screen.getByLabelText('bike')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('bolt')).toBeNull();
   });
 });
 
@@ -49,13 +75,21 @@ describe('StationPinMarker', () => {
     },
   );
 
-  test('a pickup pin shows a bike and "8 bikes"', async () => {
-    await render(<StationPinMarker mode={StationMode.Pickup} count={8} />);
+  test.each([
+    [8, 3, '5 classic · 3 e-bike'],
+    [8, 0, '8 classic'],
+    [8, undefined, '8 classic'],
+    [3, 3, '3 e-bike'],
+  ])(
+    'a pickup pin with %i bikes and %s e-bikes keeps the bike pin and shows "%s"',
+    async (count, ebikes, label) => {
+      await render(<StationPinMarker mode={StationMode.Pickup} count={count} ebikes={ebikes} />);
 
-    expect(screen.getByLabelText('bike')).toBeOnTheScreen();
-    expect(screen.getByText('8 bikes')).toHaveStyle({ color: colors.accentText });
-    expect(screen.getByTestId('station-pin')).toHaveStyle({ backgroundColor: colors.accent });
-  });
+      expect(screen.getByLabelText('bike')).toBeOnTheScreen();
+      expect(screen.getByText(label)).toHaveStyle({ color: colors.accentText });
+      expect(screen.getByTestId('station-pin')).toHaveStyle({ backgroundColor: colors.accent });
+    },
+  );
 
   test('a dropoff pin shows a dock and "6 docks"', async () => {
     await render(<StationPinMarker mode={StationMode.Dropoff} count={6} />);
@@ -68,7 +102,7 @@ describe('StationPinMarker', () => {
   test('has no pill without a count', async () => {
     await render(<StationPinMarker mode={StationMode.Pickup} />);
 
-    expect(screen.queryByText(/bikes/)).toBeNull();
+    expect(screen.queryByText(/classic|e-bike|bikes/)).toBeNull();
   });
 });
 

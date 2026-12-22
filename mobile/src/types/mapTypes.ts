@@ -39,6 +39,8 @@ export interface SceneMarker {
   at: LatLng;
   /** Bikes or docks shown on station markers. */
   count?: number;
+  /** E-bike subset of count for pickup and nearby station markers. */
+  ebikes?: number;
   tone?: MarkerTone;
   icon?: CommuteIcon;
   /** Commute origins only: text in a glass pill beside the marker. */

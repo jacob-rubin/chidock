@@ -140,6 +140,7 @@ v1 ships the API service and refresh service with the core lookup, route map, tr
 **Later**
 
 - Classic vs e-bike filter
+- Separate ride-time estimates for classic bikes and e-bikes
 - CTA + Divvy combined trips
 - In-app turn-by-turn navigation with voice guidance and rerouting
 - Live Activity on the lock screen and Dynamic Island during trip mode
@@ -147,5 +148,6 @@ v1 ships the API service and refresh service with the core lookup, route map, tr
 **Open questions**
 
 - [ ] Should threshold N differ for pickup and dropoff?
+- [ ] How should different ride times be specified and estimated for classic bikes vs. e-bikes?
 - [ ] Is ChiDock available on the App Store and Google Play, and clear in a USPTO trademark search?
 - [ ] Do Apple's terms allow showing Apple Maps Server API results in the Android app later, or will Android need its own provider?

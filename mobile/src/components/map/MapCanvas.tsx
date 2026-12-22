@@ -28,10 +28,12 @@ import { StationPinMarker } from './StationPinMarker';
 const CAMERA_ANIMATION_MS = 500;
 
 const markerViews: Record<MarkerKind, (marker: SceneMarker) => ReactNode> = {
-  [MarkerKind.NearbyStation]: ({ count = 0, tone = MarkerTone.Normal }) => (
-    <StationCountMarker count={count} tone={tone} />
+  [MarkerKind.NearbyStation]: ({ count = 0, ebikes, tone = MarkerTone.Normal }) => (
+    <StationCountMarker count={count} ebikes={ebikes} tone={tone} />
   ),
-  [MarkerKind.Pickup]: ({ count }) => <StationPinMarker mode={StationMode.Pickup} count={count} />,
+  [MarkerKind.Pickup]: ({ count, ebikes }) => (
+    <StationPinMarker mode={StationMode.Pickup} count={count} ebikes={ebikes} />
+  ),
   [MarkerKind.Dropoff]: ({ count }) => (
     <StationPinMarker mode={StationMode.Dropoff} count={count} />
   ),

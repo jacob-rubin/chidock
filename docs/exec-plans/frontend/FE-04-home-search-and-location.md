@@ -57,6 +57,7 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Decision Log
 
+- Decision: Nearby station pills (`StationCountMarker`) show both regular (`IconName.Bike`) and electric (`IconName.Bolt`, filled) counts in the marker's existing tone color, regular first, omitting whichever type is 0 when bikes are available and keeping a single dashed `[bike 0]` pill when empty. `minBikes` continues to count total bikes. Rationale: owner requested showing both regular and electric bikes directly on map icons while keeping small pills crisp and unambiguous. Date: 2026-12-22.
 - On 2026-12-22 the owner asked for clearer names. The Home camera hook is `useMapCamera`, its pure rule is `recenterIfNeeded`, and the wait is `useIsWaitingForLocation`. The location store uses `locatedAt` and `NO_LOCATION`. `HomeScreen` reads permission and position from the store directly.
 - On 2026-12-22 the owner accepted a readability review of the map startup code. `MapCanvas` now waits for the first camera so the route layout does not handle MapKit startup. It uses state because the `react-hooks/refs` lint rule rejects reading a ref during render.
 - On 2026-12-22 the owner asked to include the active trip case. When a route is the first camera, the map starts at the middle of the route and fits it without animation. Before this, it started at the Loop and slid to the route.

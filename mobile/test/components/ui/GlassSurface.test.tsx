@@ -1,13 +1,9 @@
 import { render, screen } from '@testing-library/react-native';
-import { isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { colors } from '@/theme/colors';
 
 const surfaceOf = (text: string) => screen.getByText(text).parent;
-
-beforeEach(() => jest.mocked(isGlassEffectAPIAvailable).mockReturnValue(true));
-afterEach(() => jest.mocked(isGlassEffectAPIAvailable).mockReturnValue(false));
 
 test('uses dark native glass with the given tint', async () => {
   await render(

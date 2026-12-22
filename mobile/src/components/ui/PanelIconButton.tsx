@@ -6,7 +6,6 @@ import {
   font,
   frame,
 } from '@expo/ui/swift-ui/modifiers';
-import { isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import type { IconName } from './Icon';
 import { SwiftUIHost } from './SwiftUIHost';
 import { symbols } from './symbols';
@@ -24,7 +23,7 @@ export function PanelIconButton({ icon, accessibilityLabel, onPress }: PanelIcon
       <Button
         onPress={onPress}
         modifiers={[
-          buttonStyle(isGlassEffectAPIAvailable() ? 'glass' : 'bordered'),
+          buttonStyle('glass'),
           buttonBorderShape('circle'),
           accessibilityLabelModifier(accessibilityLabel),
         ]}

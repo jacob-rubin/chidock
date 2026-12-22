@@ -1,6 +1,5 @@
 import '../../global.css';
 import '@/theme/interop';
-import { isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { Stack, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,8 +19,8 @@ const formSheet: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetGrabberVisible: true,
   sheetAllowedDetents: [1],
-  // iOS draws the sheet in glass only when the content doesn't cover it.
-  ...(isGlassEffectAPIAvailable() ? { contentStyle: { backgroundColor: 'transparent' } } : {}),
+  // Overrides the Stack's solid background, which would hide the iOS glass sheet.
+  contentStyle: { backgroundColor: 'transparent' },
 };
 
 // The first-launch card floats over the live map.

@@ -17,7 +17,7 @@ import {
   useLocationStore,
 } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
-import { SheetBackground } from '@/components/ui/SheetBackground';
+import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { validateName } from '@/utils/commutes/commuteName';
 import { CommuteStoreError, useCommutes, useCommutesStore } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
@@ -116,7 +116,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   };
 
   return (
-    <SheetBackground fullScreen>
+    <FullScreenBackground>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -218,6 +218,6 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           </AppText>
         ) : null}
       </ScrollView>
-    </SheetBackground>
+    </FullScreenBackground>
   );
 }

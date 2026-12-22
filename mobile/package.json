@@ -20,7 +20,6 @@
     "@react-native-firebase/app-check": "^27.2.0",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.4",
-    "expo-blur": "~58.0.7",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",

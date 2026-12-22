@@ -12,7 +12,7 @@ import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { useJourney } from '@/stores/journeyStore';
 import type { JourneyEndpoint } from '@/types/journeyTypes';
 import { SettingsSection } from '@/components/ui/SettingsSection';
-import { SheetBackground } from '@/components/ui/SheetBackground';
+import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { matchSavedPlaces } from '@/utils/search/searchLogic';
 import { PlaceResults } from '@/components/search/PlaceResults';
@@ -56,7 +56,7 @@ function DestinationSearch({
   };
 
   return (
-    <SheetBackground fullScreen>
+    <FullScreenBackground>
       <View
         className="flex-row items-center gap-[14px] px-[16px]"
         style={{ paddingTop: insets.top + 4 }}
@@ -97,6 +97,6 @@ function DestinationSearch({
           />
         ) : null}
       </ScrollView>
-    </SheetBackground>
+    </FullScreenBackground>
   );
 }

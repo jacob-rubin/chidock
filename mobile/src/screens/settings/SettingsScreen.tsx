@@ -2,11 +2,11 @@ import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { Form, Section, Text } from '@expo/ui/swift-ui';
 import { scrollContentBackground } from '@expo/ui/swift-ui/modifiers';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 import { PlanPurpose } from '@/types/planTypes';
 import { AddCommuteRow } from '@/components/settings/AddCommuteRow';
 import { CommuteRow, EmptyCommutesRow } from '@/components/settings/CommuteRow';
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
-import { SheetBackground } from '@/components/ui/SheetBackground';
 import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
@@ -26,7 +26,7 @@ export function SettingsScreen() {
   const commutes = useCommutes();
 
   return (
-    <SheetBackground>
+    <View className="flex-1">
       <SettingsHeader onDone={() => router.back()} />
       <SwiftUIHost style={{ flex: 1 }}>
         <Form modifiers={[scrollContentBackground('hidden')]}>
@@ -97,6 +97,6 @@ export function SettingsScreen() {
           </Section>
         </Form>
       </SwiftUIHost>
-    </SheetBackground>
+    </View>
   );
 }

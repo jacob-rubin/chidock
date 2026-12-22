@@ -113,7 +113,7 @@ export function createAppConfig(
         { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },
       ],
       // React Native Firebase 27 links Firebase through Swift Package Manager, which needs dynamic frameworks.
-      ['expo-build-properties', { ios: { deploymentTarget: '18.4', useFrameworks: 'dynamic' } }],
+      ['expo-build-properties', { ios: { deploymentTarget: '26.0', useFrameworks: 'dynamic' } }],
       '@react-native-firebase/app',
       '@react-native-firebase/app-check',
       // When In Use only: trip mode follows the rider only while the app is open (TD-28).

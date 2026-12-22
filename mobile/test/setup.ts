@@ -64,10 +64,9 @@ jest.mock(
   () => jest.requireActual<typeof import('./mocks/swiftUi')>('./mocks/swiftUi').modifiersMock,
 );
 
-// Tests run the blur fallback unless they turn Liquid Glass on.
 jest.mock('expo-glass-effect', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { GlassView: View, isGlassEffectAPIAvailable: jest.fn(() => false) };
+  return { GlassView: View };
 });
 
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.

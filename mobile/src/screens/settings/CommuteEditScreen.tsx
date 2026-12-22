@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { SheetBackground } from '@/components/ui/SheetBackground';
 import { CommuteNameError } from '@/types/commuteTypes';
 import { validateName } from '@/utils/commutes/commuteName';
 import { useCommute, useCommutesStore } from '@/stores/commutesStore';
@@ -32,7 +31,7 @@ export function CommuteEditScreen() {
   }, [hydrated, commute]);
 
   if (!commute) {
-    return <SheetBackground />;
+    return null;
   }
 
   const draft = edited ?? commute.name;
@@ -56,7 +55,7 @@ export function CommuteEditScreen() {
     ]);
 
   return (
-    <SheetBackground>
+    <View className="flex-1">
       <View className="gap-[16px] px-[16px] pt-[28px]">
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
           Edit commute
@@ -88,6 +87,6 @@ export function CommuteEditScreen() {
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
         <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
       </View>
-    </SheetBackground>
+    </View>
   );
 }

@@ -19,7 +19,7 @@ describe('Expo app config', () => {
   test('sets the iOS deployment target and the dynamic frameworks React Native Firebase needs', () => {
     expect(config.plugins ?? []).toContainEqual([
       'expo-build-properties',
-      { ios: { deploymentTarget: '18.4', useFrameworks: 'dynamic' } },
+      { ios: { deploymentTarget: '26.0', useFrameworks: 'dynamic' } },
     ]);
   });
 

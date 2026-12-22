@@ -58,7 +58,7 @@ Application source lives in `mobile/src/`. Build configuration, assets, scripts,
 
 - `app/` holds Expo Router routes and layouts. `_layout.tsx` defines the navigator for its folder. `[param].tsx` is a dynamic segment. `(group)` folders do not affect the URL. A route file re-exports its screen and does not hold the screen body.
 - `screens/<area>/` holds full screens and routed sheets only, grouped by rider flow (`home`, `search`, `results`, `route`, `settings`, `trip`).
-- `components/<area>/` holds every other visual component, including one used by only one screen. `components/ui` is the design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`, `SheetBackground`, `SettingsSection`). `components/map` renders the persistent map. Do not add new wrappers around `Text`, `View`, or `Pressable`. Controls use SwiftUI and floating surfaces use Liquid Glass; see [SwiftUI and Liquid Glass](#swiftui-and-liquid-glass).
+- `components/<area>/` holds every other visual component, including one used by only one screen. `components/ui` is the design chrome (`GlassSurface`, `Panel`, `Banner`, `Icon`, `FullScreenBackground`, `SettingsSection`). `components/map` renders the persistent map. Do not add new wrappers around `Text`, `View`, or `Pressable`. Controls use SwiftUI and floating surfaces use Liquid Glass; see [SwiftUI and Liquid Glass](#swiftui-and-liquid-glass).
 - `hooks/queries/` holds one TanStack Query hook per API endpoint and cache policy (`useNearbyStations`, `usePlaceSearch`, `useTripPlan`). `hooks/map/` describes one screen's map scene. App lifecycle hooks (`useLocationTracking`, `useLaunchRouting`, `useHydrated`) stay directly in `hooks/`.
 - `stores/` holds one Zustand store per responsibility. `journeyStore` holds the current request and the selected itinerary together. `mapStore` holds the shared map scene. Settings and commutes persist. Journey, location and map stay in memory.
 - `services/` talks to external systems and keeps helpers private to that integration. `services/api` is the HTTP client. `services/locationService.ts` talks to Expo Location. `services/appleMapsService.ts` opens Apple Maps. `services/storage/validatedStorage.ts` reads and writes device storage.
@@ -126,7 +126,7 @@ SwiftUI takes precedence over hand-built controls, and the whole app uses Liquid
 - Put SwiftUI views inside `SwiftUIHost`, which sets the dark appearance and the text size limit. Size it with `style` or `matchContents`. Tailwind classes do not apply inside it; use modifiers from `@expo/ui/swift-ui/modifiers`.
 - Put everything that floats over the map (bars, pills, banners, and panels) on `GlassSurface`. Never imitate glass with a blur or gradient elsewhere.
 - Do not stack glass on glass. Cards inside a panel use `Card`, and a `GlassSurface` inside another one draws a plain fill.
-- Liquid Glass needs iOS 26, and the app supports iOS 18.4 (TD-23). `GlassSurface` and the shared buttons fall back by themselves. Check `isGlassEffectAPIAvailable()` before using glass anywhere else.
+- The app requires iOS 26 (TD-23), so Liquid Glass is always available. Do not add availability checks or fallbacks for it.
 - Use SF Symbols from `components/ui/symbols.ts` inside SwiftUI controls, and `Icon` in React Native views.
 - Jest cannot run SwiftUI. `mobile/test/mocks/swiftUi.tsx` stands in for it, so add a stand-in there when you use a new SwiftUI view, and check the real control in the simulator.
 

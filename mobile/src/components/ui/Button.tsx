@@ -11,7 +11,6 @@ import {
   shapes,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
-import { isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { colors } from '@/theme/colors';
 import type { IconName } from './Icon';
 import { SwiftUIHost } from './SwiftUIHost';
@@ -44,19 +43,11 @@ export interface ButtonProps {
 
 type SwiftUIButtonStyle = Parameters<typeof buttonStyle>[0];
 
-// The glass styles need iOS 26; earlier versions get the closest bordered style.
-const kindStyles: Record<
-  ButtonKind,
-  { glass: SwiftUIButtonStyle; fallback: SwiftUIButtonStyle; tint?: string }
-> = {
-  [ButtonKind.Primary]: {
-    glass: 'glassProminent',
-    fallback: 'borderedProminent',
-    tint: colors.accent,
-  },
-  [ButtonKind.Secondary]: { glass: 'glass', fallback: 'bordered' },
-  [ButtonKind.Text]: { glass: 'borderless', fallback: 'borderless', tint: colors.accentText },
-  [ButtonKind.Destructive]: { glass: 'borderless', fallback: 'borderless', tint: colors.danger },
+const kindStyles: Record<ButtonKind, { style: SwiftUIButtonStyle; tint?: string }> = {
+  [ButtonKind.Primary]: { style: 'glassProminent', tint: colors.accent },
+  [ButtonKind.Secondary]: { style: 'glass' },
+  [ButtonKind.Text]: { style: 'borderless', tint: colors.accentText },
+  [ButtonKind.Destructive]: { style: 'borderless', tint: colors.danger },
 };
 
 const sizeStyles: Record<
@@ -86,7 +77,7 @@ export function Button({
   const kindStyle = kindStyles[kind];
   const { control, textStyle, borderlessHeight } = sizeStyles[size];
   const labelFont = font({ textStyle, weight: 'semibold' });
-  const borderless = kindStyle.glass === 'borderless';
+  const borderless = kindStyle.style === 'borderless';
 
   return (
     <SwiftUIHost
@@ -96,7 +87,7 @@ export function Button({
       <SwiftUIButton
         onPress={onPress}
         modifiers={[
-          buttonStyle(isGlassEffectAPIAvailable() ? kindStyle.glass : kindStyle.fallback),
+          buttonStyle(kindStyle.style),
           buttonBorderShape('capsule'),
           controlSize(control),
           disabledModifier(disabled),

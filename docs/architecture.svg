@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="ChiDock system architecture">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#71A8F1" />
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FF9F5A" />
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8E8E93" />
+    </marker>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; fill: #8E8E93; }
+      .legend { font-size: 11px; font-weight: 500; fill: #AEAEB2; }
+      .card-title { font-size: 14px; font-weight: 700; fill: #F2F2F7; }
+      .card-sub { font-size: 11.5px; font-weight: 400; fill: #AEAEB2; }
+      .card-meta { font-size: 10.5px; font-weight: 400; fill: #8E8E93; }
+      .edge-label { font-size: 11px; font-weight: 600; fill: #D1D1D6; }
+      .edge-blue { stroke: #71A8F1; stroke-width: 2; fill: none; }
+      .edge-orange { stroke: #FF9F5A; stroke-width: 2; fill: none; }
+      .edge-dashed { stroke: #8E8E93; stroke-width: 1.75; stroke-dasharray: 5 4; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Outer canvas -->
+  <rect x="0.5" y="0.5" width="959" height="439" rx="16" fill="#15171B" stroke="#2A2F3A" />
+
+  <!-- Header & legend -->
+  <text x="28" y="30" class="font eyebrow">CHIDOCK SYSTEM ARCHITECTURE</text>
+  <circle cx="716" cy="26" r="4" fill="#71A8F1" />
+  <text x="726" y="30" class="font legend">Rider request</text>
+  <circle cx="826" cy="26" r="4" fill="#FF9F5A" />
+  <text x="836" y="30" class="font legend">Station refresh</text>
+
+  <!-- Google Cloud zone -->
+  <rect x="276" y="48" width="412" height="370" rx="14" fill="#1C1F25" stroke="#2F3644" stroke-dasharray="6 4" />
+  <text x="294" y="70" class="font eyebrow">GOOGLE CLOUD · us-central1</text>
+
+  <!-- External zone label -->
+  <text x="748" y="62" class="font eyebrow">EXTERNAL SERVICES</text>
+
+  <!-- ============ ARROWS (drawn behind pills, cleanly routed with zero crossings) ============ -->
+  <!-- 1. iPhone App -> API Service -->
+  <line x1="192" y1="126" x2="296" y2="126" class="edge-blue" marker-end="url(#arrow-blue)" />
+  <rect x="204" y="102" width="82" height="19" rx="9.5" fill="#15171B" />
+  <text x="245" y="115" text-anchor="middle" class="font edge-label">HTTPS</text>
+  <text x="245" y="143" text-anchor="middle" class="font card-meta">App Check</text>
+
+  <!-- 2. API Service -> Apple Maps API -->
+  <line x1="482" y1="106" x2="744" y2="106" class="edge-blue" marker-end="url(#arrow-blue)" />
+  <rect x="548" y="95" width="134" height="22" rx="11" fill="#1C1F25" stroke="#2D3648" />
+  <text x="615" y="110" text-anchor="middle" class="font edge-label">Search &amp; directions</text>
+
+  <!-- 3. API Service -.-> Firebase App Check -->
+  <path d="M 482 146 L 698 146 Q 708 146 708 156 L 708 181 Q 708 191 718 191 L 744 191" class="edge-dashed" marker-end="url(#arrow-muted)" />
+  <rect x="556" y="135" width="94" height="22" rx="11" fill="#1C1F25" stroke="#2F3644" />
+  <text x="603" y="150" text-anchor="middle" class="font edge-label">Verify token</text>
+
+  <!-- 4. API Service -> Cloud SQL -->
+  <line x1="391" y1="164" x2="391" y2="208" class="edge-blue" marker-end="url(#arrow-blue)" />
+  <text x="403" y="191" class="font edge-label">Read-only SQL</text>
+
+  <!-- 5. Cloud Scheduler -> Refresh Service -->
+  <line x1="192" y1="366" x2="296" y2="366" class="edge-orange" marker-end="url(#arrow-orange)" />
+  <rect x="197" y="343" width="74" height="18" rx="9" fill="#15171B" />
+  <text x="234" y="355.5" text-anchor="middle" class="font edge-label" style="font-size: 9.8px;">OIDC POST /</text>
+
+  <!-- 6. Refresh Service -> Cloud SQL -->
+  <line x1="391" y1="330" x2="391" y2="290" class="edge-orange" marker-end="url(#arrow-orange)" />
+  <text x="403" y="314" class="font edge-label">Atomic upsert</text>
+
+  <!-- 7. Refresh Service -> BigQuery -->
+  <path d="M 482 346 L 582 346 Q 592 346 592 336 L 592 290" class="edge-orange" marker-end="url(#arrow-orange)" />
+  <rect x="541" y="305" width="102" height="22" rx="11" fill="#1C1F25" stroke="#423228" />
+  <text x="592" y="320" text-anchor="middle" class="font edge-label">Changed rows</text>
+
+  <!-- 8. Refresh Service -> Divvy GBFS 2.3 -->
+  <line x1="482" y1="378" x2="744" y2="378" class="edge-orange" marker-end="url(#arrow-orange)" />
+  <rect x="562" y="367" width="114" height="22" rx="11" fill="#1C1F25" stroke="#423228" />
+  <text x="619" y="382" text-anchor="middle" class="font edge-label">Fetch live feeds</text>
+
+  <!-- ============ CARDS ============ -->
+  <!-- iPhone App -->
+  <g>
+    <rect x="24" y="88" width="168" height="76" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="24" y="88" width="5" height="76" rx="2.5" fill="#1A73E8" />
+    <text x="41" y="114" class="font card-title">iPhone App</text>
+    <text x="41" y="133" class="font card-sub">Expo · SwiftUI · Maps</text>
+    <text x="41" y="150" class="font card-meta">On-device commutes</text>
+  </g>
+
+  <!-- Cloud Scheduler -->
+  <g>
+    <rect x="24" y="330" width="168" height="72" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="24" y="330" width="5" height="72" rx="2.5" fill="#C2410C" />
+    <text x="41" y="355" class="font card-title">Cloud Scheduler</text>
+    <text x="41" y="374" class="font card-sub">1 min prod · 5 min dev</text>
+    <text x="41" y="390" class="font card-meta">Scheduled trigger</text>
+  </g>
+
+  <!-- API Service -->
+  <g>
+    <rect x="300" y="88" width="182" height="76" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="300" y="88" width="5" height="76" rx="2.5" fill="#1A73E8" />
+    <text x="317" y="114" class="font card-title">API Service</text>
+    <text x="317" y="133" class="font card-sub">Cloud Run · Fastify</text>
+    <text x="317" y="150" class="font card-meta">Read-only SQL · Rate limits</text>
+  </g>
+
+  <!-- Cloud SQL -->
+  <g>
+    <rect x="300" y="212" width="182" height="74" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="300" y="212" width="5" height="74" rx="2.5" fill="#1E7F45" />
+    <text x="317" y="237" class="font card-title">Cloud SQL</text>
+    <text x="317" y="256" class="font card-sub">PostgreSQL 18 + PostGIS</text>
+    <text x="317" y="272" class="font card-meta">Live station snapshots</text>
+  </g>
+
+  <!-- BigQuery -->
+  <g>
+    <rect x="518" y="212" width="148" height="74" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="518" y="212" width="5" height="74" rx="2.5" fill="#1E7F45" />
+    <text x="535" y="237" class="font card-title">BigQuery</text>
+    <text x="535" y="256" class="font card-sub">Station history</text>
+    <text x="535" y="272" class="font card-meta">Partitioned by month</text>
+  </g>
+
+  <!-- Refresh Service -->
+  <g>
+    <rect x="300" y="330" width="182" height="72" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="300" y="330" width="5" height="72" rx="2.5" fill="#C2410C" />
+    <text x="317" y="355" class="font card-title">Refresh Service</text>
+    <text x="317" y="374" class="font card-sub">Cloud Run · Internal only</text>
+    <text x="317" y="390" class="font card-meta">Single-statement upsert</text>
+  </g>
+
+  <!-- Apple Maps API -->
+  <g>
+    <rect x="748" y="74" width="188" height="66" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="748" y="74" width="5" height="66" rx="2.5" fill="#71A8F1" />
+    <text x="765" y="99" class="font card-title">Apple Maps API</text>
+    <text x="765" y="117" class="font card-sub">Search, autocomplete &amp;</text>
+    <text x="765" y="131" class="font card-sub">3-leg walk/bike routes</text>
+  </g>
+
+  <!-- Firebase App Check -->
+  <g>
+    <rect x="748" y="160" width="188" height="62" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="748" y="160" width="5" height="62" rx="2.5" fill="#8E8E93" />
+    <text x="765" y="186" class="font card-title">Firebase App Check</text>
+    <text x="765" y="205" class="font card-sub">iOS App Attest tokens</text>
+  </g>
+
+  <!-- Divvy GBFS 2.3 -->
+  <g>
+    <rect x="748" y="330" width="188" height="72" rx="11" fill="#22262F" stroke="#343B4A" />
+    <rect x="748" y="330" width="5" height="72" rx="2.5" fill="#FF9F5A" />
+    <text x="765" y="355" class="font card-title">Divvy GBFS 2.3</text>
+    <text x="765" y="374" class="font card-sub">Public Chicago feeds</text>
+    <text x="765" y="390" class="font card-meta">~2,000+ live stations</text>
+  </g>
+</svg>

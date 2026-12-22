@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   node-checks:
-    name: node-checks
+    name: Node
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -44,7 +44,7 @@ jobs:
         run: bash scripts/ci/check.sh
 
   terraform-checks:
-    name: terraform-checks
+    name: Terraform
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

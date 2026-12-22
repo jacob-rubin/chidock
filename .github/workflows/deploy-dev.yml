@@ -13,7 +13,6 @@ on:
       - 'package.json'
       - 'tsconfig.base.json'
       - '.github/workflows/deploy-dev.yml'
-      - '.github/workflows/promote-prod.yml'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -25,10 +24,11 @@ defaults:
 
 jobs:
   checks:
+    name: Checks
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    name: deploy-dev
+    name: Deploy Dev
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -97,8 +97,79 @@ jobs:
         run: bash scripts/ci/run-deployed-e2e.sh
 
   deploy-prod:
+    name: Deploy Prod
     needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/promote-prod.yml
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
+      FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+      SMOKE_SERVICE_ACCOUNT: ${{ vars.APPCHECK_SIGNER_SA }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@v3.0.1
+
+      - name: Deploy the new API without traffic
+        id: api
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-api
+          image: ${{ vars.AR_REPO }}/api:${{ github.sha }}
+          region: ${{ vars.GCP_REGION }}
+          tag: candidate
+          no_traffic: true
+          skip_default_labels: true
+      - name: Test the new API
+        env:
+          API_URL: ${{ steps.api.outputs.url }}
+        run: pnpm --filter @chidock/api smoke
+
+      - name: Save the current refresh version
+        id: old_refresh
+        run: |
+          version=$(gcloud run services describe chidock-refresh --format='value(status.traffic[0].revisionName)')
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - name: Deploy the new refresh service
+        id: refresh
+        uses: google-github-actions/deploy-cloudrun@v3.0.1
+        with:
+          service: chidock-refresh
+          image: ${{ vars.AR_REPO }}/refresh-job:${{ github.sha }}
+          region: ${{ vars.GCP_REGION }}
+          revision_traffic: LATEST=100
+          skip_default_labels: true
+      - name: Test the new refresh service
+        env:
+          API_URL: ${{ steps.api.outputs.url }}
+          SMOKE_WAIT_FOR_NEW_DATA_SECONDS: 300
+        run: pnpm --filter @chidock/api smoke
+
+      - name: Send traffic to the new API
+        run: gcloud run services update-traffic chidock-api --to-latest --remove-tags=candidate --quiet
+
+      - name: Put the old refresh service back
+        if: (failure() || cancelled()) && steps.refresh.outcome != 'skipped'
+        env:
+          OLD_VERSION: ${{ steps.old_refresh.outputs.version }}
+        run: gcloud run services update-traffic chidock-refresh --to-revisions="$OLD_VERSION=100" --quiet

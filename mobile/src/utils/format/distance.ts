@@ -2,6 +2,7 @@ import { DistanceUnit } from '@/types/distanceUnit';
 
 const METERS_PER_YARD = 0.9144;
 const YARDS_PER_MILE = 1760;
+// 0.1 mi, the shortest distance miles can show, is 176 yd.
 const YARDS_LIMIT = 180;
 
 const formatters: Record<DistanceUnit, (meters: number) => string> = {

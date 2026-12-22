@@ -1,12 +1,13 @@
 import { LOOP } from '@chidock/shared/testing';
+import { getApps } from 'firebase-admin/app';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FirebaseAppCheckVerifier } from '../src/appCheck.js';
-import type { StationRepository } from '../src/stations/repository.js';
 import {
   StaticAppCheckVerifier,
   VALID_TOKEN,
   buildTestApp,
+  failingStationRepository,
   type TestApp,
   type TestAppOptions,
 } from './helpers.js';
@@ -27,23 +28,9 @@ async function build(options: TestAppOptions = {}): Promise<TestApp> {
   return t;
 }
 
-function countingStore(): StationRepository & { reads: number } {
-  const fail = () => {
-    store.reads += 1;
-    return Promise.reject(new Error('not called'));
-  };
-  const store = {
-    reads: 0,
-    read: fail,
-    nearby: fail,
-    byId: fail,
-  };
-  return store;
-}
-
 describe('App Check enforcement on /v1', () => {
   it.each(routes)('%s without a token gives 401 APP_CHECK_REQUIRED', async (url) => {
-    const store = countingStore();
+    const store = failingStationRepository();
     const appCheck = new StaticAppCheckVerifier([VALID_TOKEN]);
     const { app } = await build({ stationRepository: store, appCheck });
     for (const headers of [{}, { 'x-firebase-appcheck': '' }]) {
@@ -54,11 +41,11 @@ describe('App Check enforcement on /v1', () => {
       });
     }
     expect(appCheck.verified).toEqual([]);
-    expect(store.reads).toBe(0);
+    expect(store.read).not.toHaveBeenCalled();
   });
 
   it.each(routes)('%s with a wrong token gives 401 APP_CHECK_INVALID', async (url) => {
-    const store = countingStore();
+    const store = failingStationRepository();
     const { app } = await build({ stationRepository: store });
     const res = await app.inject({
       method: 'GET',
@@ -67,7 +54,7 @@ describe('App Check enforcement on /v1', () => {
     });
     expect(res.statusCode).toBe(401);
     expect(res.json().error.code).toBe('APP_CHECK_INVALID');
-    expect(store.reads).toBe(0);
+    expect(store.read).not.toHaveBeenCalled();
   });
 
   it.each(routes)('%s with a valid token gives 200', async (url) => {
@@ -126,7 +113,9 @@ describe('FirebaseAppCheckVerifier', () => {
   });
 
   it('initializes firebase-admin eagerly and rejects a malformed token', async () => {
+    expect(getApps()).toEqual([]);
     const verifier = new FirebaseAppCheckVerifier('demo-chidock');
+    expect(getApps()).toHaveLength(1);
     expect(await verifier.verify('not-a-jwt')).toBe(false);
     expect(await new FirebaseAppCheckVerifier('demo-chidock').verify('not-a-jwt')).toBe(false);
   });

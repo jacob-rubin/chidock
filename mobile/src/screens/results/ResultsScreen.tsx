@@ -12,7 +12,7 @@ import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
-import { useSettings } from '@/stores/settingsStore';
+import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
@@ -63,7 +63,7 @@ interface ResultsProps {
 function Results({ request }: ResultsProps) {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
-  const distanceUnit = useSettings((state) => state.distanceUnit);
+  const distanceUnit = useDistanceUnit();
   const position = useCurrentPosition();
   const permission = useLocationPermission();
   const plan = useTripPlan(request, minBikes, minDocks);

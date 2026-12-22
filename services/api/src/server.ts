@@ -3,7 +3,7 @@ import { Severity, log } from '@chidock/shared/log';
 
 import { buildApp } from './app.js';
 import { appCheckVerifier, listeningPort, loadStartupConfig } from './startup.js';
-import { createDeferredStationRepository } from './stations/repository.js';
+import { createDeferredStationRepository } from './stations/deferredRepository.js';
 
 async function main(): Promise<void> {
   const startup = loadStartupConfig();

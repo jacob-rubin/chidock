@@ -7,7 +7,7 @@ import type { SnapshotMeta } from '../schemas.js';
 import type { StationRepository } from '../stations/repository.js';
 import { routeTrip, selectTrip } from '../trip/planTrip.js';
 import type { TripResult } from '../trip/types.js';
-import { readStationData } from './stationData.js';
+import { withSnapshotErrors } from './stationData.js';
 
 export interface TripServiceDeps {
   stationRepository: StationRepository;
@@ -32,13 +32,11 @@ export function createTripService({ stationRepository, maps, now }: TripServiceD
   return {
     async planTrip(query, log) {
       const at = now();
-      const { plan, fetchedAt } = await readStationData(
-        stationRepository,
-        log,
-        async (reader, fetchedAt) => ({
+      const { plan, fetchedAt } = await withSnapshotErrors(log, () =>
+        stationRepository.read(async (reader, fetchedAt) => ({
           plan: await selectTrip({ ...query, now: at }, reader),
           fetchedAt,
-        }),
+        })),
       );
       return { ...(await routeTrip(plan, maps)), snapshot: toSnapshotMeta(fetchedAt, at) };
     },

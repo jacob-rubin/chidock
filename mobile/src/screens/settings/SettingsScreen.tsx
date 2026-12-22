@@ -16,13 +16,13 @@ import { StepperRow } from '@/components/settings/StepperRow';
 import { UnitRow } from '@/components/settings/UnitRow';
 import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { useCommutes } from '@/stores/commutesStore';
-import { useSettings } from '@/stores/settingsStore';
+import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
 
 export function SettingsScreen() {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
-  const distanceUnit = useSettings((state) => state.distanceUnit);
+  const distanceUnit = useDistanceUnit();
   const setMinBikes = useSettings((state) => state.setMinBikes);
   const setMinDocks = useSettings((state) => state.setMinDocks);
   const setDistanceUnit = useSettings((state) => state.setDistanceUnit);

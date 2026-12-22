@@ -261,6 +261,24 @@ describe('map scene and summary', () => {
     expect(screen.getByText('Checking live bike counts')).toBeOnTheScreen();
   });
 
+  test('without location, shows the loading pill only until station data arrives', async () => {
+    denyLocation();
+    let respond!: (data: Awaited<ReturnType<typeof api.nearbyStations>>) => void;
+    nearbyStations.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          respond = resolve;
+        }),
+    );
+    await renderHome();
+    await waitFor(() => expect(nearbyStations).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Loading nearby stations…')).toBeOnTheScreen();
+
+    await act(async () => respond({ stations, snapshot }));
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    expect(screen.queryByText('Loading nearby stations…')).toBeNull();
+  });
+
   test('waits for a slow permission check and cached fix instead of loading the Loop', async () => {
     jest.useFakeTimers();
     try {

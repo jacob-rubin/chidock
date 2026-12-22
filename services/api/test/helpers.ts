@@ -20,6 +20,7 @@ import {
   offsetMeters,
 } from '@chidock/shared/testing';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import { vi } from 'vitest';
 
 import type { AppCheckVerifier } from '../src/appCheck.js';
 import { buildApp } from '../src/app.js';
@@ -68,6 +69,12 @@ export function readerForSnapshot(snapshot: Snapshot): StationReader {
       );
     },
   };
+}
+
+/** Every method shares one mock, so checking any of them covers all three. */
+export function failingStationRepository(error: Error = new StationRepositoryError('unavailable')) {
+  const fail = vi.fn(() => Promise.reject(error));
+  return { read: fail, nearby: fail, byId: fail } satisfies StationRepository;
 }
 
 export class InMemoryStationRepository implements StationRepository {

@@ -47,17 +47,7 @@ export function HomeScreen() {
     stale: snapshot?.stale ?? false,
     failed: failure !== null,
   });
-  const loadingSummary =
-    !failure && !nearby.data
-      ? {
-          title: 'Loading nearby stations…',
-          subtitle: 'Checking live bike counts',
-          showClock: false,
-        }
-      : null;
-  const summary = failure
-    ? null
-    : (summaryFor({ stations, position, minBikes, snapshot }) ?? loadingSummary);
+  const summary = summaryFor({ stations, position, minBikes, snapshot });
   const refetch = () => void nearby.refetch();
 
   const openSearch = () =>

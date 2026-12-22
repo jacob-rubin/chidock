@@ -1,13 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 import { ApiError, ErrorCode } from '../errors.js';
-import {
-  StationRepositoryError,
-  type StationReader,
-  type StationRepository,
-} from '../stations/repository.js';
+import { StationRepositoryError } from '../stations/repository.js';
 
-export async function runStationRead<T>(log: FastifyBaseLogger, run: () => Promise<T>): Promise<T> {
+export async function withSnapshotErrors<T>(
+  log: FastifyBaseLogger,
+  run: () => Promise<T>,
+): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -22,12 +21,4 @@ export async function runStationRead<T>(log: FastifyBaseLogger, run: () => Promi
     );
     throw new ApiError(503, ErrorCode.SnapshotUnavailable, 'Station snapshot unavailable');
   }
-}
-
-export async function readStationData<T>(
-  repository: StationRepository,
-  log: FastifyBaseLogger,
-  work: (reader: StationReader, fetchedAt: Date) => Promise<T>,
-): Promise<T> {
-  return runStationRead(log, () => repository.read(work));
 }

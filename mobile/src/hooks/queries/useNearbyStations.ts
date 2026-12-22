@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import type { LatLng } from '@chidock/shared/mobile';
 import { api } from '@/services/api/client';
@@ -14,9 +14,9 @@ export function useNearbyStations(center: LatLng | null) {
 
   return useQuery({
     queryKey: ['nearby', at?.lat ?? null, at?.lng ?? null],
-    queryFn: () =>
-      api.nearbyStations({ at: at!, mode: StationMode.Pickup, min: 0, limit: NEARBY_LIMIT }),
-    enabled: at !== null,
+    queryFn: at
+      ? () => api.nearbyStations({ at, mode: StationMode.Pickup, min: 0, limit: NEARBY_LIMIT })
+      : skipToken,
     placeholderData: keepPreviousData,
     refetchInterval: focused ? REFRESH_MS : false,
     refetchOnWindowFocus: 'always',

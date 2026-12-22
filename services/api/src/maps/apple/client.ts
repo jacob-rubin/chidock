@@ -28,9 +28,6 @@ export interface AppleMapsProviderOptions {
 
 const searchRegion = [chicago.north, chicago.east, chicago.south, chicago.west].join(',');
 
-// The app gives up on a search after 10 seconds, so gaps get only one more round of lookups.
-const MAX_LOOKUP_BATCHES = 2;
-
 const LocationSchema = z.object({ latitude: z.number(), longitude: z.number() });
 
 const AutocompleteResponseSchema = z.object({
@@ -124,67 +121,64 @@ export class AppleMapsProvider implements MapsProvider {
 
   search(q: string, near: LatLng): Promise<Place[]> {
     return logMapsRequest(this.options.log, this.name, MapsOperation.Search, async () => {
-      const response = await this.get(MapsOperation.Search, '/v1/searchAutocomplete', {
-        q,
-        searchRegion,
-        searchRegionPriority: 'required',
-        userLocation: coordinate(near),
-        resultTypeFilter: 'Address,Poi',
-        limitToCountries: 'US',
-        lang: 'en-US',
-      });
-      const { results } = await parseBody(
-        response,
-        AutocompleteResponseSchema,
-        MapsOperation.Search,
-      );
-
-      const places = await this.locate(
-        results.map(({ displayLines, completionUrl, location }) =>
-          location
-            ? {
-                name: displayLines[0]?.trim() || q.trim(),
-                address: displayLines.slice(1).join(', ') || null,
-                lat: location.latitude,
-                lng: location.longitude,
-              }
-            : { completionUrl },
-        ),
-      );
-      if (places.length > 0) return places;
-
-      const fallbackResponse = await this.get(MapsOperation.Search, '/v1/search', {
-        q,
-        searchRegion,
-        searchRegionPriority: 'required',
-        limitToCountries: 'US',
-        lang: 'en-US',
-      });
-      const fallback = await parseBody(
-        fallbackResponse,
-        SearchResponseSchema,
-        MapsOperation.Search,
-      );
-      return topCandidates(fallback.results.map(toSearchPlace));
+      const places = await this.locate(await this.autocomplete(q, near));
+      return places.length > 0 ? places : this.textSearch(q);
     });
   }
 
-  /** Looks up only the completions the list still needs, so a gap can take a second batch. */
+  private async autocomplete(q: string, near: LatLng): Promise<Array<Place | Completion>> {
+    const response = await this.get(MapsOperation.Search, '/v1/searchAutocomplete', {
+      q,
+      searchRegion,
+      searchRegionPriority: 'required',
+      userLocation: coordinate(near),
+      resultTypeFilter: 'Address,Poi',
+      limitToCountries: 'US',
+      lang: 'en-US',
+    });
+    const { results } = await parseBody(response, AutocompleteResponseSchema, MapsOperation.Search);
+    return results.map(({ displayLines, completionUrl, location }) =>
+      location
+        ? {
+            name: displayLines[0]?.trim() || q.trim(),
+            address: displayLines.slice(1).join(', ') || null,
+            lat: location.latitude,
+            lng: location.longitude,
+          }
+        : { completionUrl },
+    );
+  }
+
+  private async textSearch(q: string): Promise<Place[]> {
+    const response = await this.get(MapsOperation.Search, '/v1/search', {
+      q,
+      searchRegion,
+      searchRegionPriority: 'required',
+      limitToCountries: 'US',
+      lang: 'en-US',
+    });
+    const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+    return topCandidates(results.map(toSearchPlace));
+  }
+
   private async locate(ranked: ReadonlyArray<Place | Completion>): Promise<Place[]> {
-    let candidates = ranked;
-    for (let batch = 0; batch < MAX_LOOKUP_BATCHES; batch += 1) {
-      const needed = new Set(topCandidates(candidates).filter((entry) => !isPlace(entry)));
-      if (needed.size === 0) break;
-      const located = await Promise.all(
-        candidates.map((entry) =>
-          !isPlace(entry) && needed.has(entry)
-            ? this.resolveCompletion(entry.completionUrl)
-            : entry,
-        ),
-      );
-      candidates = located.filter((entry) => entry !== null);
-    }
-    return topCandidates(candidates.filter(isPlace));
+    const firstPass = await this.lookUpTop(ranked);
+    // Each pass can take 5 s and the app gives up after 10, so gaps get only one more.
+    const secondPass = await this.lookUpTop(firstPass);
+    return topCandidates(secondPass.filter(isPlace));
+  }
+
+  /** Looks up only the completions the list still needs and drops the ones Apple can't place. */
+  private async lookUpTop(
+    ranked: ReadonlyArray<Place | Completion>,
+  ): Promise<Array<Place | Completion>> {
+    const top = new Set(topCandidates(ranked));
+    const located = await Promise.all(
+      ranked.map((entry) =>
+        !isPlace(entry) && top.has(entry) ? this.resolveCompletion(entry.completionUrl) : entry,
+      ),
+    );
+    return located.filter((entry) => entry !== null);
   }
 
   private async resolveCompletion(completionUrl: string): Promise<Place | null> {

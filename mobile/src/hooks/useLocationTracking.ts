@@ -5,6 +5,7 @@ import { useLocationStore } from '@/stores/locationStore';
 import { useFollowingRider } from '@/stores/tripStore';
 import { LocationPermission } from '@/types/locationPermission';
 
+// Wait briefly for a cached fix so Home doesn't load stations around the Loop first.
 const INITIAL_FIX_TIMEOUT_MS = 250;
 
 function readCachedWithTimeout() {
@@ -14,9 +15,7 @@ function readCachedWithTimeout() {
     new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), INITIAL_FIX_TIMEOUT_MS);
     }),
-  ]).finally(() => {
-    if (timer !== undefined) clearTimeout(timer);
-  });
+  ]).finally(() => clearTimeout(timer));
 }
 
 export function useLocationTracking(): void {

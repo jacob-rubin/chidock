@@ -72,10 +72,17 @@ describe('summaryFor', () => {
     });
   });
 
-  test('is hidden without a position or before any data', () => {
+  test('is hidden without a position', () => {
     expect(
       summaryFor({ stations: [near(5)], position: null, minBikes: 2, snapshot: fresh }),
     ).toBeNull();
-    expect(summaryFor({ stations: [], position: LOOP, minBikes: 2, snapshot: null })).toBeNull();
+  });
+
+  test.each([LOOP, null])('says stations are loading before any data (position %j)', (position) => {
+    expect(summaryFor({ stations: [], position, minBikes: 2, snapshot: null })).toEqual({
+      title: 'Loading nearby stations…',
+      subtitle: 'Checking live bike counts',
+      showClock: false,
+    });
   });
 });

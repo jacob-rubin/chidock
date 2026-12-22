@@ -4,7 +4,13 @@ import { makeSnapshot, makeStation } from '@chidock/shared/testing';
 import { loadConfig } from '../src/config.js';
 import { loggerOptions } from '../src/logging.js';
 import { StationRepositoryError } from '../src/stations/repository.js';
-import { AUTH, VALID_TOKEN, buildTestApp, type TestApp } from './helpers.js';
+import {
+  AUTH,
+  VALID_TOKEN,
+  buildTestApp,
+  failingStationRepository,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 let built: TestApp | undefined;
@@ -76,9 +82,9 @@ describe('request logging', () => {
   });
 
   it('keeps coordinates, tokens, and IPs out of logs on every station path', async () => {
-    const fail = () =>
-      Promise.reject(new StationRepositoryError('read failed near 41.8781,-87.6298'));
-    const failing = { read: fail, nearby: fail, byId: fail };
+    const failing = failingStationRepository(
+      new StationRepositoryError('read failed near 41.8781,-87.6298'),
+    );
     const requests: [string, Record<string, string>, string, number][] = [
       [
         '/v1/stations/nearby?lat=41.8781&lng=-87.6298&mode=pickup',

@@ -155,4 +155,13 @@ describe('save-commute sheet', () => {
     expect(useCommutesStore.getState().commutes).toEqual([]);
     expect(useJourney.getState().request?.commuteId).toBeNull();
   });
+
+  test('Save commute is solid on the glass sheet', async () => {
+    useJourney.getState().setRequest(fromMyLocation());
+    await render(<SaveCommuteSheet />);
+
+    expect(screen.getByRole('button', { name: 'Save commute' }).props.buttonStyle).toBe(
+      'borderedProminent',
+    );
+  });
 });

@@ -12,6 +12,7 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { colors } from '@/theme/colors';
+import { useInsideGlass } from './GlassSurface';
 import type { IconName } from './Icon';
 import { SwiftUIHost } from './SwiftUIHost';
 import { symbols } from './symbols';
@@ -43,9 +44,17 @@ export interface ButtonProps {
 
 type SwiftUIButtonStyle = Parameters<typeof buttonStyle>[0];
 
-const kindStyles: Record<ButtonKind, { style: SwiftUIButtonStyle; tint?: string }> = {
-  [ButtonKind.Primary]: { style: 'glassProminent', tint: colors.accent },
-  [ButtonKind.Secondary]: { style: 'glass' },
+const kindStyles: Record<
+  ButtonKind,
+  { style: SwiftUIButtonStyle; insideGlass?: SwiftUIButtonStyle; tint?: string }
+> = {
+  [ButtonKind.Primary]: {
+    style: 'glassProminent',
+    insideGlass: 'borderedProminent',
+    tint: colors.accent,
+  },
+  // Without a tint, bordered buttons turn the system blue.
+  [ButtonKind.Secondary]: { style: 'glass', insideGlass: 'bordered', tint: colors.textPrimary },
   [ButtonKind.Text]: { style: 'borderless', tint: colors.accentText },
   [ButtonKind.Destructive]: { style: 'borderless', tint: colors.danger },
 };
@@ -75,9 +84,11 @@ export function Button({
   accessibilityLabel,
 }: ButtonProps) {
   const kindStyle = kindStyles[kind];
+  const insideGlass = useInsideGlass();
+  const style = insideGlass ? (kindStyle.insideGlass ?? kindStyle.style) : kindStyle.style;
   const { control, textStyle, borderlessHeight } = sizeStyles[size];
   const labelFont = font({ textStyle, weight: 'semibold' });
-  const borderless = kindStyle.style === 'borderless';
+  const borderless = style === 'borderless';
 
   return (
     <SwiftUIHost
@@ -87,7 +98,7 @@ export function Button({
       <SwiftUIButton
         onPress={onPress}
         modifiers={[
-          buttonStyle(kindStyle.style),
+          buttonStyle(style),
           buttonBorderShape('capsule'),
           controlSize(control),
           disabledModifier(disabled),

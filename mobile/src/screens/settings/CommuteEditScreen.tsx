@@ -9,6 +9,7 @@ import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
+import { GlassSheet } from '@/components/ui/GlassSurface';
 import { TextField } from '@/components/ui/TextField';
 
 const nameErrorCopy: Record<CommuteNameError, string> = {
@@ -55,7 +56,7 @@ export function CommuteEditScreen() {
     ]);
 
   return (
-    <View className="flex-1">
+    <GlassSheet>
       <View className="gap-[16px] px-[16px] pt-[28px]">
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
           Edit commute
@@ -87,6 +88,6 @@ export function CommuteEditScreen() {
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
         <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
       </View>
-    </View>
+    </GlassSheet>
   );
 }

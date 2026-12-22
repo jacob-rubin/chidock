@@ -52,6 +52,12 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+test('Done is solid on the glass sheet', async () => {
+  await renderSettings();
+
+  expect(screen.getByRole('button', { name: 'Done' }).props.buttonStyle).toBe('borderedProminent');
+});
+
 test('shows the title, both minimums, and the design copy', async () => {
   useSettings.setState({ minBikes: 4, minDocks: 7 });
   await renderSettings();

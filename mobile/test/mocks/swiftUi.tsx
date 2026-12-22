@@ -54,8 +54,9 @@ export function Host({ children, style }: Pick<ViewProps, 'children' | 'style'>)
   return <View style={style}>{children}</View>;
 }
 
-export function Text({ children }: PropsWithChildren) {
-  return <NativeText>{children}</NativeText>;
+export function Text({ children, modifiers }: PropsWithChildren<Modified>) {
+  const maxWidth = argument<{ maxWidth?: number }>(modifiers, 'frame')?.maxWidth;
+  return <NativeText style={{ maxWidth }}>{children}</NativeText>;
 }
 
 export function Section({
@@ -92,6 +93,10 @@ export function Button({
   return (
     <Pressable
       {...accessibility(modifiers)}
+      {...{
+        buttonStyle: argument<string>(modifiers, 'buttonStyle'),
+        tint: argument<string>(modifiers, 'tint'),
+      }}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}

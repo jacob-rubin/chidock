@@ -1,5 +1,5 @@
 import { Image, Text } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, lineLimit } from '@expo/ui/swift-ui/modifiers';
+import { font, foregroundStyle, frame, lineLimit } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
 import { GlassButton } from '@/components/ui/GlassButton';
@@ -33,6 +33,7 @@ export function CommuteChips({ commutes, onOpen, onAdd }: CommuteChipsProps) {
               font({ textStyle: 'subheadline', weight: 'semibold' }),
               foregroundStyle(colors.textPrimary),
               lineLimit(1),
+              frame({ maxWidth: 220, alignment: 'leading' }),
             ]}
           >
             {commute.name}

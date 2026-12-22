@@ -14,6 +14,18 @@ export interface GlassSurfaceProps extends PropsWithChildren {
 
 const InsideGlass = createContext(false);
 
+/** True inside a glass panel, banner, card or sheet. */
+export const useInsideGlass = () => useContext(InsideGlass);
+
+/** The root of a form sheet, whose glass iOS draws itself. */
+export function GlassSheet({ children }: PropsWithChildren) {
+  return (
+    <InsideGlass value>
+      <View className="flex-1">{children}</View>
+    </InsideGlass>
+  );
+}
+
 /** A floating piece of Liquid Glass. */
 export function GlassSurface({
   radius,
@@ -23,7 +35,7 @@ export function GlassSurface({
   className = '',
   children,
 }: GlassSurfaceProps) {
-  const nested = useContext(InsideGlass);
+  const nested = useInsideGlass();
   const radiusStyle = { borderRadius: radius };
 
   // Glass can't sample other glass, so a surface inside a panel is a plain fill.

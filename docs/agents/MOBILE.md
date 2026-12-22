@@ -125,7 +125,7 @@ SwiftUI takes precedence over hand-built controls, and the whole app uses Liquid
 - Use React Native views and NativeWind for screen layout, text, and content rows. A content row that opens something, such as a search result, can stay a `Pressable`.
 - Put SwiftUI views inside `SwiftUIHost`, which sets the dark appearance and the text size limit. Size it with `style` or `matchContents`. Tailwind classes do not apply inside it; use modifiers from `@expo/ui/swift-ui/modifiers`.
 - Put everything that floats over the map (bars, pills, banners, and panels) on `GlassSurface`. Never imitate glass with a blur or gradient elsewhere.
-- Do not stack glass on glass. Cards inside a panel use `Card`, and a `GlassSurface` inside another one draws a plain fill.
+- Do not stack glass on glass. Cards inside a panel use `Card`, and a `GlassSurface` inside another one draws a plain fill. A `Button` on glass is solid, and one that stands alone is glass. iOS draws the glass behind a form sheet, so wrap the sheet's screen in `GlassSheet`.
 - The app requires iOS 26 (TD-23), so Liquid Glass is always available. Do not add availability checks or fallbacks for it.
 - Use SF Symbols from `components/ui/symbols.ts` inside SwiftUI controls, and `Icon` in React Native views.
 - Jest cannot run SwiftUI. `mobile/test/mocks/swiftUi.tsx` stands in for it, so add a stand-in there when you use a new SwiftUI view, and check the real control in the simulator.

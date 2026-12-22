@@ -5,7 +5,9 @@ import {
   buttonStyle,
   font,
   frame,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
 import type { IconName } from './Icon';
 import { SwiftUIHost } from './SwiftUIHost';
 import { symbols } from './symbols';
@@ -23,8 +25,9 @@ export function PanelIconButton({ icon, accessibilityLabel, onPress }: PanelIcon
       <Button
         onPress={onPress}
         modifiers={[
-          buttonStyle('glass'),
+          buttonStyle('bordered'),
           buttonBorderShape('circle'),
+          tint(colors.textPrimary),
           accessibilityLabelModifier(accessibilityLabel),
         ]}
       >

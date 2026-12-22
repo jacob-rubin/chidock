@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeSnapshot, makeStation } from '@chidock/shared/testing';
 
 import { loadConfig } from '../src/config.js';
@@ -9,6 +9,7 @@ import { AUTH, VALID_TOKEN, buildTestApp, type TestApp } from './helpers.js';
 let t: TestApp;
 let built: TestApp | undefined;
 afterEach(async () => {
+  vi.useRealTimers();
   await built?.app.close();
   built = undefined;
 });
@@ -48,6 +49,17 @@ describe('request logging', () => {
       statusCode: 200,
     });
     expect(Number.isInteger(entry?.latencyMs)).toBe(true);
+  });
+
+  it('does not mistake a log time for a coordinate', async () => {
+    const time = '2026-12-22T02:01:41.861Z';
+    vi.useFakeTimers({ now: new Date(time), toFake: ['Date'] });
+    t = await build();
+    await t.app.inject({ method: 'GET', url: '/health' });
+
+    expect(t.logs.requestEntries()).toEqual([expect.objectContaining({ time })]);
+    expect(t.logs.text).toContain('/health');
+    expect(t.logs.text).not.toContain('41.8');
   });
 
   it('logs unmatched routes without the URL, query, or headers', async () => {

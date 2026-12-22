@@ -19,7 +19,7 @@ A routine bug fix should require a focused failing test, a passing result and on
 - [x] (2026-12-22 22:37Z) 5. Update cleanup and add mobile UI verification.
 - [x] (2026-12-22 22:39Z) 6. Add contract regeneration and documentation checks.
 - [x] (2026-12-22 22:42Z) 7. Run isolated Terraform tests locally and in PR checks.
-- [ ] 8. Exercise representative tasks, run acceptance checks and prepare one PR.
+- [x] (2026-12-22 22:43Z) 8. Exercise representative tasks, run acceptance checks and prepare one PR.
 
 ## Surprises & Discoveries
 
@@ -36,7 +36,9 @@ At `81405cc`, the root README already links to `mobile/README.md`. The newer dep
 
 ## Outcomes & Retrospective
 
-Implementation has not started. At handoff, record actual verification, outstanding human checks and any departure from the steps below.
+All eight steps are implemented and locally verified. Root guidance shrank from 926 to 271 words. Routine work keeps evidence in its handoff, while complex plans use four core sections and optional recovery. CI now checks active links and isolated Terraform behavior. The historical suite exposed a stale expectation that would have failed on main.
+
+The owner still reviews and merges the PR, then checks normal delivery. The mobile skill was validated as guidance. No app UI changed or simulator verification was claimed.
 
 ## Context and Orientation
 
@@ -124,6 +126,7 @@ Rerun checks without touching live resources. Use a new scratch directory per Te
 - Both skills passed quick_validate.py with locally available PyYAML. Walkthroughs route label changes to simulator checks, cleanup to green baselines, and migrations to the new template.
 - Sync and docs checks first failed on missing scripts and CI wiring. Duplicate plan filenames also reproduced a missed case. All four workflow tests now pass. The live scan caught a bad mobile guide path in the new frontend index, now fixed. Two api:sync runs left both generated files unchanged.
 - The isolation harness failed 13 checks on the old script. It now passes, including injected failure and cleanup. Isolated validation passed for 5 roots, 65 Terraform tests and 27 Python wiring checks. The history suite went from one unexpected update to 5 passing tests after checking the exact EP-19 change. No Terraform resources changed.
+- An active plan with a broken link initially escaped detection. The regression fixture now checks active and frozen states separately. Final `bash scripts/ci/check.sh` passed with a disposable PostGIS container, including 4 workflow tests, lint, types, 1,057 unit tests, 33 integration tests and the shell suites. `actionlint`, `pnpm docs:check` and `git diff --check` passed. No deployed tests or live operations ran.
 
 ## Interfaces and Dependencies
 

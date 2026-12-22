@@ -50,6 +50,7 @@ function checkLinks(file) {
           dirname(dest) !== dirname(file)
         )
           report(file, i + 1, `wrong plan for ${label}`);
+        else if (/\|\s*(active|planned)\s*\|/.test(line) && existsSync(dest)) checkLinks(dest);
         seen.add(label);
       }
     }

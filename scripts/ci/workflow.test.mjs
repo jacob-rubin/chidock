@@ -60,7 +60,7 @@ test('docs checks active local links and plan IDs without reading archived plans
     writeFileSync(file, text);
   }
   const index = 'docs/exec-plans/README.md';
-  const row = '| [EP-01](EP-01-demo.md) | Demo |';
+  const row = '| [EP-01](EP-01-demo.md) | Demo | merged (#1) | — |';
   write(index, row);
   write('docs/exec-plans/EP-01-demo.md', '[old](gone.md)');
   write('.agents/skills/check/SKILL.md', '[ok](../../../mobile/AGENTS.md#usage)');
@@ -85,6 +85,8 @@ test('docs checks active local links and plan IDs without reading archived plans
   }
   const valid = check();
   assert.equal(valid.status, 0, valid.stderr);
+  write(index, row.replace('merged (#1)', 'active'));
+  assert.match(check().stderr, /EP-01-demo.md:1.*gone.md/);
   write('mobile/AGENTS.md', 'Header\n[broken](missing.md)');
   write(index, row + '\n' + row + '\n| [EP-02](EP-01-demo.md) |');
   const invalid = check();

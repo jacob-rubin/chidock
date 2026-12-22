@@ -92,7 +92,7 @@ test('records when each position was fixed, including the cached one', async () 
   });
 
   await render(<LocationBinder />);
-  await waitFor(() => expect(useLocationStore.getState().fixedAt).toBe(now - 4_000));
+  await waitFor(() => expect(useLocationStore.getState().locatedAt).toBe(now - 4_000));
 
   expect(useLocationStore.getState().isCached).toBe(true);
   const live = locationAt(LOOP);
@@ -100,7 +100,7 @@ test('records when each position was fixed, including the cached one', async () 
 
   expect(useLocationStore.getState()).toMatchObject({
     position: LOOP,
-    fixedAt: live.timestamp,
+    locatedAt: live.timestamp,
     isCached: false,
   });
 });
@@ -184,12 +184,33 @@ test('an active trip keeps its last fix for the station recheck on return', asyn
   useTripStore.getState().begin(activeTrip());
   await render(<LocationBinder />);
   const change = jest.mocked(AppState.addEventListener).mock.calls[0]![1];
-  const fixedAt = Date.now();
-  await act(async () => useLocationStore.setState({ position: LOOP, fixedAt }));
+  const locatedAt = Date.now();
+  await act(async () => useLocationStore.setState({ position: LOOP, locatedAt }));
 
   await act(async () => change('background'));
   await act(async () => change('active'));
 
-  expect(useLocationStore.getState().fixedAt).toBe(fixedAt);
+  expect(useLocationStore.getState().locatedAt).toBe(locatedAt);
   expect(useLocationStore.getState().position).toBe(LOOP);
 });
+
+test.each(['cached', 'live'])(
+  'a live reading wins over a cached one from the same moment when the %s one arrives first',
+  async (first) => {
+    const reading = locationAt(LOOP, Date.now() + 1_000);
+    let resolveCached!: (reading: Location.LocationObject) => void;
+    getPermission.mockResolvedValue(permissionResponse('granted'));
+    jest.mocked(Location.getLastKnownPositionAsync).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveCached = resolve;
+      }),
+    );
+    await render(<LocationBinder />);
+    const reportLive = watchPosition.mock.calls[0]![1];
+
+    const arrivals = first === 'cached' ? [resolveCached, reportLive] : [reportLive, resolveCached];
+    for (const arrive of arrivals) await act(async () => arrive(reading));
+
+    expect(useLocationStore.getState()).toMatchObject({ position: LOOP, isCached: false });
+  },
+);

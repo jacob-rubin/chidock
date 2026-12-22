@@ -16,18 +16,18 @@ import {
 } from '@/types/trip/tripTypes';
 import { startTrip } from '@/utils/trip/tripMachine';
 
-/** A fix older than this (such as iOS's cached last position) never moves the trip on. */
-const FRESH_FIX_MS = 30_000;
+/** A location older than this (such as iOS's cached last position) never moves the trip on. */
+const FRESH_LOCATION_MS = 30_000;
 
 const rechecking = new Map<StationMode, symbol>();
 
-function isFresh(fixedAt: number | null): boolean {
-  return fixedAt !== null && Date.now() - fixedAt <= FRESH_FIX_MS;
+function isFresh(locatedAt: number | null): boolean {
+  return locatedAt !== null && Date.now() - locatedAt <= FRESH_LOCATION_MS;
 }
 
 function freshPosition(): LatLng | null {
-  const { position, fixedAt } = useLocationStore.getState();
-  return isFresh(fixedAt) ? position : null;
+  const { position, locatedAt } = useLocationStore.getState();
+  return isFresh(locatedAt) ? position : null;
 }
 
 function recheck(mode: StationMode, manual: boolean): void {
@@ -104,14 +104,14 @@ export function useTripController(): LatLng | null {
   const guidancePosition = useTripStore((state) => state.guidancePosition);
   const following = useFollowingRider();
   const position = useLocationStore((state) => state.position);
-  const fixedAt = useLocationStore((state) => state.fixedAt);
+  const locatedAt = useLocationStore((state) => state.locatedAt);
   const commuteId = useJourney((state) => state.request?.commuteId ?? null);
 
   useEffect(() => {
-    if (following && position && isFresh(fixedAt)) {
+    if (following && position && isFresh(locatedAt)) {
       dispatchTrip({ type: TripEventType.PositionUpdated, position, at: Date.now() });
     }
-  }, [following, position, fixedAt]);
+  }, [following, position, locatedAt]);
 
   useEffect(() => {
     let wentAway = false;

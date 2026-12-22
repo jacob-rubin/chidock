@@ -26,9 +26,9 @@ export function useLocationTracking(): void {
       if (next === 'background') {
         generation++;
         setActive(false);
-        // An active trip rechecks stations on return using its last fresh fix.
+        // An active trip rechecks stations on return using its last fresh location.
         if (!useTripStore.getState().trip) {
-          useLocationStore.setState(useLocationStore.getInitialState());
+          useLocationStore.getState().clearSession();
         }
       } else if (next === 'active') {
         void refresh();
@@ -42,7 +42,11 @@ export function useLocationTracking(): void {
 
   useEffect(() => {
     if (active && granted) {
-      return watchPosition(useLocationStore.setState, navigation);
+      return watchPosition(
+        ({ position, locatedAt, isCached }) =>
+          useLocationStore.setState({ position, locatedAt, isCached }),
+        navigation,
+      );
     }
   }, [active, granted, navigation]);
 }

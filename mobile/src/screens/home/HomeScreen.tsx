@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useHomeMapLocation } from '@/hooks/map/useHomeMapLocation';
+import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
+import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
@@ -28,7 +29,9 @@ const NO_STATIONS: readonly Station[] = [];
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { permission, position, nearbyCenter, camera, recenter } = useHomeMapLocation();
+  const permission = useLocationPermission();
+  const position = useCurrentPosition();
+  const { nearbyCenter, camera, recenter } = useMapCamera();
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);

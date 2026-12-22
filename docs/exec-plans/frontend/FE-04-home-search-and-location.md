@@ -18,8 +18,9 @@ The edge states around the home screen work too: first launch asks for location 
 - [x] (2026-12-22 14:13Z) Replaced the custom HTTP probe with Cloud Run’s TCP defaults in Terraform and verified the rollout checks against fixtures.
 - [x] (2026-12-22 14:15Z) Verified the owner’s infrastructure rollout in both environments and removed the legacy API health alias.
 - [x] (2026-12-22 14:18Z) Restored the original Secret Manager import and TypeScript build after review.
-- [x] (2026-12-22 14:28Z) Extracted the Home location and camera rules into `useHomeMapLocation` and verified the existing behavior.
+- [x] (2026-12-22 14:28Z) Extracted the Home location and camera rules into `useMapCamera` and verified the existing behavior.
 - [x] (2026-12-22 14:32Z) Applied the accuracy limit to cached watch readings and preserved the last fix for active trips. Ran the full workspace and Terraform checks.
+- [x] (2026-12-22 15:20Z) Made the camera rules pure functions, moved the first-camera wait into `MapCanvas`, opened the map directly on an active trip and named the end of a location session.
 - [ ] Measure launch to visible station counts on an iPhone.
 
 - [x] (2026-11-27 23:57Z) FE-03 is `done` (pull request #34 merged; local `main` fast-forwarded to `01d2c43`). FE-01's code is merged (pull request #32) but its index row is `in progress` for its human steps; see the Decision Log. Created `codex/fe-04-home-search-and-location`. Baseline `pnpm test` passes (app 26 suites / 174 tests; shared 156, e2e 81, refresh job 64, API 275).
@@ -56,8 +57,11 @@ The edge states around the home screen work too: first launch asks for location 
 
 ## Decision Log
 
+- On 2026-12-22 the owner asked for clearer names. The Home camera hook is `useMapCamera`, its pure rule is `recenterIfNeeded`, and the wait is `useIsWaitingForLocation`. The location store uses `locatedAt` and `NO_LOCATION`. `HomeScreen` reads permission and position from the store directly.
+- On 2026-12-22 the owner accepted a readability review of the map startup code. `MapCanvas` now waits for the first camera so the route layout does not handle MapKit startup. It uses state because the `react-hooks/refs` lint rule rejects reading a ref during render.
+- On 2026-12-22 the owner asked to include the active trip case. When a route is the first camera, the map starts at the middle of the route and fits it without animation. Before this, it started at the Loop and slid to the route.
 - On 2026-12-22 review showed that the trip controller rechecks stations immediately on return. Keep the last fix during a trip so its existing 30-second freshness check can use it. Home still starts a new location session on return.
-- On 2026-12-22 the owner asked to keep centering logic out of Home. `useHomeMapLocation` owns the fallback timer, the one-time correction of a cached center and the Locate me action. It returns separate centers for the camera and nearby queries so new readings can update bike counts without moving the map.
+- On 2026-12-22 the owner asked to keep centering logic out of Home. `useMapCamera` owns the fallback timer, the one-time correction of a cached center and the Locate me action. It returns separate centers for the camera and nearby queries so new readings can update bike counts without moving the map.
 - On 2026-12-22 the owner asked to focus the backend performance fix on the HTTP startup delay. Restored the original Secret Manager import and removed the experimental bundle and its file-count check. The ten-second delay persisted with the bundled API while the HTTP probe was active.
 - On 2026-12-22 the owner requested Cloud Run’s default TCP startup check. The shared Cloud Run module declares those defaults explicitly because the provider can retain the current HTTP probe when the block is omitted. After verifying that both services had switched to TCP, removed the hidden `/healthz` alias and updated the API route and database startup tests at the owner’s request. Smoke tests continue to use `/health`.
 - On 2026-12-22 the owner requested fixes to both centering and initial bike load. This follow-up also covers location tracking, Home camera publication, App Check and environment verification. Keep dev at zero and prod at one as requested. Check the live settings because deploying an image alone left the old startup interval in place.
@@ -196,6 +200,7 @@ All steps repeat safely. `xcrun simctl privacy booted reset location com.jacobru
 
 December follow-up evidence from the repository root
 
+- `pnpm --filter @chidock/mobile test --watchman=false --runInBand MapCanvas useLocationTracking` failed the new trip test because the map started at the Loop. It passed after the fix. A test for cached and live readings with the same timestamp passed before and after the rewrite. The mounting test moved from the layout to `MapCanvas`.
 - `pnpm --filter @chidock/mobile test --watchman=false --runInBand useLocationTracking locationService` exposed two review issues. A coarse cached watch event reached Home and an active trip lost its last fix on background. Both cases passed after the fixes. Final checks passed with `pnpm lint`, `pnpm typecheck`, `pnpm test` (546 mobile and 508 other tests), `sh scripts/ci/terraform-check.sh`, the mocked Terraform tests and the verification script tests.
 - Before the extraction, `pnpm --filter @chidock/mobile test --watchman=false --runInBand HomeScreen usePublishedScene MapLayout MapCanvas useLocationTracking locationService` passed 42 tests. A characterization test for a small first correction followed by a larger move passed before and after extraction. This was a behavior-preserving refactor. The full mobile suite (`pnpm --filter @chidock/mobile test --watchman=false --runInBand`) passed all 543 tests, including a fresh fallback timer on resume. `pnpm lint` and `pnpm typecheck` passed.
 - `terraform -chdir=terraform/modules/cloud-run test` initially failed the API contract, all four mocked root scenarios still showed HTTP, and `bash terraform/scripts/test-verify-env.sh` rejected healthy TCP fixtures. After the switch, all three module tests, all twelve mocked root tests, and the verification script tests passed. Terraform formatting and validation passed for the module and both environments.

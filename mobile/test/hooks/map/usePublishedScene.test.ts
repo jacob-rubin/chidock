@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useIsFocused } from 'expo-router';
-import { useHomeMapLocation } from '@/hooks/map/useHomeMapLocation';
+import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useRouteScene } from '@/hooks/map/useRouteScene';
 import type { Station } from '@/services/api/types';
@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 function useHomeMap(stations: Station[]) {
-  const { camera, recenter } = useHomeMapLocation();
+  const { camera, recenter } = useMapCamera();
   useHomeScene({ stations, camera, minBikes: 2, stale: false, failed: false });
   return recenter;
 }

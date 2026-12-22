@@ -125,7 +125,7 @@ async function moveTo(position: LatLng, ageMs = 0) {
     useLocationStore.setState({
       status: LocationPermission.Granted,
       position,
-      fixedAt: Date.now() - ageMs,
+      locatedAt: Date.now() - ageMs,
     });
   });
 }

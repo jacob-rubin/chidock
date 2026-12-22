@@ -26,12 +26,12 @@ test('losing permission forgets the position and when it was fixed', () => {
   useLocationStore.setState({
     status: LocationPermission.Granted,
     position: { lat: 1, lng: 2 },
-    fixedAt: 9,
+    locatedAt: 9,
   });
 
   useLocationStore.getState().setPermission(LocationPermission.Denied);
 
-  expect(useLocationStore.getState()).toMatchObject({ position: null, fixedAt: null });
+  expect(useLocationStore.getState()).toMatchObject({ position: null, locatedAt: null });
 });
 
 test.each([

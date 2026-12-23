@@ -101,6 +101,7 @@ describe('commute chips', () => {
     useCommutesStore.setState({ commutes: [homeToWork] });
     await renderHome();
 
+    expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
 
     expect(useJourney.getState().request).toEqual({

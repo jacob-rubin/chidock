@@ -295,8 +295,8 @@ describe('Add commute', () => {
     expect(saved).toHaveLength(2);
     expect(saved[1]).toMatchObject({
       name: 'Work → Home',
-      origin: { ...cafe, label: 'Work' },
-      destination: { ...library, label: 'Home' },
+      origin: cafe,
+      destination: library,
     });
     expect(router.back).toHaveBeenCalledTimes(1);
   });

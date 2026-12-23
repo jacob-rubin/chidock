@@ -3,7 +3,6 @@ import { font, foregroundStyle, frame, lineLimit } from '@expo/ui/swift-ui/modif
 import { View } from 'react-native';
 import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
 import { GlassButton } from '@/components/ui/GlassButton';
-import { commuteIcon } from '@/utils/commutes/commuteName';
 import { MAX_COMMUTES } from '@/constants';
 import type { Commute } from '@/types/commuteTypes';
 import { colors } from '@/theme/colors';
@@ -27,7 +26,7 @@ export function CommuteChips({ commutes, onOpen, onAdd }: CommuteChipsProps) {
           accessibilityLabel={commute.name}
           onPress={() => onOpen(commute)}
         >
-          <CommuteSymbol icon={commuteIcon(commute.origin.label)} size={24} />
+          <CommuteSymbol size={24} />
           <Text
             modifiers={[
               font({ textStyle: 'subheadline', weight: 'semibold' }),

@@ -24,7 +24,6 @@ import { ResultsScreen } from '@/screens/results/ResultsScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
 import { DistanceUnit } from '@/types/distanceUnit';
-import { IconName } from '@/components/ui/Icon';
 import {
   dropoffStation,
   DROPOFF_AT,
@@ -149,7 +148,7 @@ describe('ready', () => {
         at: DROPOFF_AT,
         pill: { count: 6, side: PillSide.Left },
       },
-      { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
+      { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER },
     ]);
     expect(routes).toEqual([]);
     expect(dimmed).toBe(false);
@@ -297,6 +296,7 @@ describe('commute opened away from its start', () => {
     expect(screen.getByText('Home → Work')).toBeOnTheScreen();
     expect(screen.getByText('· saved commute')).toBeOnTheScreen();
     expect(screen.getByText('PICKUP NEAR HOME')).toBeOnTheScreen();
+    expect(screen.getByLabelText('pin')).toBeOnTheScreen();
     expect(screen.getByText('3 min walk from Home · updated 40 s ago')).toBeOnTheScreen();
     expect(screen.queryByText('2 min walk to Work · 0.1 mi')).toBeNull();
     expect(screen.getByRole('button', { name: 'See route from Home' })).toBeOnTheScreen();
@@ -304,7 +304,6 @@ describe('commute opened away from its start', () => {
       kind: MarkerKind.CommuteOrigin,
       id: 'origin',
       at: LOOP,
-      icon: IconName.Home,
       label: "↓ You're 1.9 mi south",
     });
   });

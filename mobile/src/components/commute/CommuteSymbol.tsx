@@ -1,14 +1,7 @@
+import { IconName } from '@/components/ui/Icon';
 import { RoundSymbol } from '@/components/ui/RoundSymbol';
-import type { CommuteIcon } from '@/types/commuteTypes';
-import { commuteIconStyles } from './iconStyles';
+import { colors } from '@/theme/colors';
 
-export interface CommuteSymbolProps {
-  icon: CommuteIcon;
-  size: number;
-}
-
-/** The round Home, Work, or place icon inside SwiftUI controls. */
-export function CommuteSymbol({ icon, size }: CommuteSymbolProps) {
-  const { icon: name, color } = commuteIconStyles[icon];
-  return <RoundSymbol icon={name} color={color} size={size} />;
+export function CommuteSymbol({ size }: { size: number }) {
+  return <RoundSymbol icon={IconName.Pin} color={colors.fillControl} size={size} />;
 }

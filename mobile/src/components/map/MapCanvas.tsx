@@ -2,7 +2,6 @@ import { StationMode } from '@chidock/shared/mobile';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
-import { commuteIconStyles } from '@/components/commute/iconStyles';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
@@ -46,14 +45,9 @@ function markerView(marker: SceneMarker): ReactNode {
     case MarkerKind.Dropoff:
       return <StationPinMarker mode={StationMode.Dropoff} pill={marker.pill} />;
     case MarkerKind.Destination:
-      return <DestinationMarker icon={marker.icon && commuteIconStyles[marker.icon].icon} />;
+      return <DestinationMarker />;
     case MarkerKind.CommuteOrigin:
-      return (
-        <CommuteOriginMarker
-          icon={marker.icon && commuteIconStyles[marker.icon].icon}
-          label={marker.label}
-        />
-      );
+      return <CommuteOriginMarker label={marker.label} />;
   }
 }
 

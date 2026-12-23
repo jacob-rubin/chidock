@@ -1,33 +1,23 @@
 import type { Commute, NewCommute } from '@/types/commuteTypes';
+import { OriginKind } from '@/types/journeyTypes';
 import type { SavedPlace } from '@/types/savedPlace';
-import { endLabels, labelsFromName } from './commuteName';
 
-function savedPlace(label: string, { detail, lat, lng }: Omit<SavedPlace, 'label'>): SavedPlace {
+function savedPlace({ detail, lat, lng }: SavedPlace, label: string): SavedPlace {
   return { label, detail, lat, lng };
 }
 
-export function buildCommute(input: NewCommute, id: string, createdAt: Date): Commute {
-  const labels = endLabels(input);
+export function buildCommute(
+  { name, origin, destination }: NewCommute,
+  id: string,
+  createdAt: Date,
+): Commute {
+  const start =
+    origin.kind === OriginKind.CurrentLocation || !origin.label ? 'Start' : origin.label;
   return {
     id,
-    name: input.name.trim(),
-    origin: savedPlace(labels.origin, input.origin),
-    destination: savedPlace(labels.destination, input.destination),
+    name: name.trim(),
+    origin: savedPlace(origin, start),
+    destination: savedPlace(destination, destination.label || 'Destination'),
     createdAt: createdAt.toISOString(),
-  };
-}
-
-/** Only an "A → B" name relabels the ends; a plain name keeps the labels. */
-export function renamedCommute(existing: Commute, name: string): Commute {
-  const trimmed = name.trim();
-  const labels = labelsFromName(trimmed);
-  if (!labels) {
-    return { ...existing, name: trimmed };
-  }
-  return {
-    ...existing,
-    name: trimmed,
-    origin: { ...existing.origin, label: labels.origin },
-    destination: { ...existing.destination, label: labels.destination },
   };
 }

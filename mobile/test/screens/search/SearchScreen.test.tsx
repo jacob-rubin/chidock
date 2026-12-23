@@ -185,6 +185,37 @@ test('leaves a matching recent place out of the results', async () => {
   expect(screen.getAllByRole('button', { name: 'Union Station' })).toHaveLength(1);
 });
 
+test('selects the stored place when a search result matches it', async () => {
+  const previous = { ...recentStation, detail: null, lat: recentStation.lat + 0.0001 };
+  useRecentPlacesStore.setState({ places: [previous] });
+  await renderSearch();
+  await type(unionStation.name);
+  await wait(300);
+  await screen.findByText(unionPark.name);
+
+  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+  await fireEvent.press(screen.getByRole('button', { name: unionStation.name }));
+
+  expect(useJourney.getState().request?.destination).toEqual(previous);
+  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+});
+
+test('deleting a recent place removes only the selected history entry', async () => {
+  // The live result is within 50 m of both entries, which are over 50 m apart.
+  const first = { ...recentStation, lat: recentStation.lat + 0.0003 };
+  const second = { ...recentStation, lat: recentStation.lat - 0.0003 };
+  useRecentPlacesStore.setState({ places: [first, second] });
+  await renderSearch();
+  await type(unionStation.name);
+  await wait(300);
+  await screen.findByText(unionPark.name);
+
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+
+  expect(useRecentPlacesStore.getState().places).toHaveLength(1);
+  expect(useRecentPlacesStore.getState().places).toEqual([second]);
+});
+
 test('shows no Places section when the only result is already under Recent', async () => {
   searchPlaces.mockResolvedValue([unionStation]);
   useRecentPlacesStore.setState({ places: [recentStation] });

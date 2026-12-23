@@ -12,8 +12,6 @@ export const symbols: Record<IconName, SymbolName> = {
   [IconName.Walk]: 'figure.walk',
   [IconName.Search]: 'magnifyingglass',
   [IconName.Sliders]: 'slider.horizontal.3',
-  [IconName.Home]: 'house.fill',
-  [IconName.Work]: 'briefcase.fill',
   [IconName.Plus]: 'plus',
   [IconName.Clock]: 'clock',
   [IconName.Locate]: 'location.fill',

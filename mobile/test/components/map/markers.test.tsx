@@ -128,15 +128,15 @@ describe('StationPinMarker', () => {
   });
 });
 
-test('DestinationMarker is a light circle with an optional icon', async () => {
-  await render(<DestinationMarker icon={IconName.Work} />);
+test('DestinationMarker shows a pin in a light circle', async () => {
+  await render(<DestinationMarker />);
 
   expect(screen.getByTestId('destination-marker')).toHaveStyle({
     backgroundColor: colors.textPrimary,
     borderColor: colors.inkRaised,
     width: 32,
   });
-  expect(screen.getByLabelText('work')).toBeOnTheScreen();
+  expect(screen.getByLabelText('pin')).toBeOnTheScreen();
 });
 
 test('LegTimeLabel shows its text and icon', async () => {
@@ -147,12 +147,12 @@ test('LegTimeLabel shows its text and icon', async () => {
 });
 
 test('CommuteOriginMarker is an accent circle with an optional pill beside it', async () => {
-  await render(<CommuteOriginMarker icon={IconName.Home} label="You're 3.1 km south" />);
+  await render(<CommuteOriginMarker label="You're 3.1 km south" />);
 
   expect(screen.getByTestId('commute-origin-marker').parent).toHaveProp('collapsable', false);
   expect(screen.getByTestId('commute-origin-marker')).toHaveStyle({
     backgroundColor: colors.accent,
   });
-  expect(screen.getByLabelText('home')).toBeOnTheScreen();
+  expect(screen.getByLabelText('pin')).toBeOnTheScreen();
   expect(screen.getByText("You're 3.1 km south")).toBeOnTheScreen();
 });

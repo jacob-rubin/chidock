@@ -50,7 +50,9 @@ export const Form = Container;
 export const List = Container;
 export const SwipeActions = Object.assign(Container, { Actions: Container });
 export const Spacer = () => null;
-export const Image = () => null;
+export function Image({ systemName }: { systemName: string }) {
+  return <View testID={`symbol-${systemName}`} />;
+}
 
 export function Host({ children, style }: Pick<ViewProps, 'children' | 'style'>) {
   return <View style={style}>{children}</View>;

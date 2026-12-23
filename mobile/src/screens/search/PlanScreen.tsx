@@ -1,11 +1,10 @@
-import { newCommute } from '@/utils/commutes/newCommute';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP, MAX_COMMUTES } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-import { matchPlaces } from '@/utils/search/searchLogic';
+import { filterRecentPlaces } from '@/utils/search/recentPlaces';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
@@ -28,7 +27,6 @@ import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
 import { PlaceResults } from '@/components/search/PlaceResults';
 import { PlanField, PlanPurpose } from '@/types/planTypes';
-import { RecentPlaces } from '@/components/search/RecentPlaces';
 
 const titles: Record<PlanPurpose, string> = {
   [PlanPurpose.Ride]: 'Plan a ride',
@@ -67,7 +65,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const places = usePlaceSearch(searching, position ?? LOOP);
-  const recent = matchPlaces(useRecentPlaces(), searching);
+  const recent = filterRecentPlaces(useRecentPlaces(), searching);
 
   const locationOff =
     purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
@@ -77,7 +75,8 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const to = fields[PlanField.To].endpoint;
   const canSave = from !== null && to !== null && validateName(name) === null;
 
-  const fill = (field: PlanField, endpoint: JourneyEndpoint) => {
+  const choose = (endpoint: JourneyEndpoint) => {
+    const field = activeField ?? (from ? PlanField.To : PlanField.From);
     if (field === PlanField.To) {
       useRecentPlacesStore.getState().addRecentPlace(endpoint);
     }
@@ -99,14 +98,11 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     }
   };
 
-  const fillFromRecent = (endpoint: JourneyEndpoint) =>
-    fill(activeField ?? (from ? PlanField.To : PlanField.From), endpoint);
-
   const save = () => {
     if (!from || !to) {
       return;
     }
-    const result = useCommutesStore.getState().addCommute(newCommute(name, from, to));
+    const result = useCommutesStore.getState().addCommute({ name, origin: from, destination: to });
     if (result.ok) {
       router.back();
     } else if (result.error === CommuteStoreError.Limit) {
@@ -160,18 +156,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        <RecentPlaces places={recent} from={position} onChoose={fillFromRecent} />
-
-        {activeField && places.isEnabled ? (
-          <PlaceResults
-            places={places}
-            recent={recent}
-            from={position}
-            onChoose={({ name: placeName, address, lat, lng }) =>
-              fill(activeField, { label: placeName, detail: address, lat, lng })
-            }
-          />
-        ) : null}
+        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
 
         {purpose === PlanPurpose.Commute ? (
           <>

@@ -11,9 +11,8 @@ import { useJourney } from '@/stores/journeyStore';
 import type { JourneyEndpoint } from '@/types/journeyTypes';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
-import { matchPlaces } from '@/utils/search/searchLogic';
+import { filterRecentPlaces } from '@/utils/search/recentPlaces';
 import { PlaceResults } from '@/components/search/PlaceResults';
-import { RecentPlaces } from '@/components/search/RecentPlaces';
 import { SearchField } from '@/components/search/SearchField';
 import { PlanScreen } from './PlanScreen';
 
@@ -35,7 +34,7 @@ function DestinationSearch({
   const [text, setText] = useState('');
   const position = useCurrentPosition();
   const places = usePlaceSearch(text, position ?? LOOP);
-  const recent = matchPlaces(useRecentPlaces(), text);
+  const recent = filterRecentPlaces(useRecentPlaces(), text);
 
   const choose = (destination: JourneyEndpoint) => {
     useRecentPlacesStore.getState().addRecentPlace(destination);
@@ -70,17 +69,7 @@ function DestinationSearch({
         contentContainerClassName="px-[16px]"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <RecentPlaces places={recent} from={position} onChoose={choose} />
-        {places.isEnabled ? (
-          <PlaceResults
-            places={places}
-            recent={recent}
-            from={position}
-            onChoose={({ name, address, lat, lng }) =>
-              choose({ label: name, detail: address, lat, lng })
-            }
-          />
-        ) : null}
+        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
       </ScrollView>
     </FullScreenBackground>
   );

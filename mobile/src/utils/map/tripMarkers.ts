@@ -1,8 +1,6 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import type { TripLeg } from '@/services/api/types';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
-import { CommuteIcon } from '@/types/commuteTypes';
-import { commuteIcon } from '@/utils/commutes/commuteName';
 import { MarkerKind, type SceneMarker } from '@/types/mapTypes';
 
 function point({ lat, lng }: LatLng): LatLng {
@@ -14,12 +12,10 @@ export function polylinePoints(leg: TripLeg): LatLng[] {
 }
 
 export function destinationMarker({ destination }: JourneyRequest): SceneMarker {
-  const icon = commuteIcon(destination.label);
   return {
     kind: MarkerKind.Destination,
     id: 'destination',
     at: point(destination),
-    ...(icon !== CommuteIcon.Place ? { icon } : {}),
   };
 }
 
@@ -32,7 +28,6 @@ export function originMarker({ origin }: JourneyRequest, label?: string): SceneM
     kind: MarkerKind.CommuteOrigin,
     id: 'origin',
     at: point(origin),
-    icon: commuteIcon(origin.label),
     ...(label ? { label } : {}),
   };
 }

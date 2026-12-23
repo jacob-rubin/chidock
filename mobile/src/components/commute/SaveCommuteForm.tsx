@@ -1,5 +1,4 @@
 import { MAX_COMMUTES } from '@/constants';
-import { newCommute } from '@/utils/commutes/newCommute';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { type JourneyRequest } from '@/types/journeyTypes';
@@ -26,7 +25,7 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
 
   const save = () => {
     const { origin, destination } = request;
-    const result = useCommutesStore.getState().addCommute(newCommute(name, origin, destination));
+    const result = useCommutesStore.getState().addCommute({ name, origin, destination });
     if (result.ok) {
       onSaved(result.commute.id);
     } else if (result.error === CommuteStoreError.Limit) {

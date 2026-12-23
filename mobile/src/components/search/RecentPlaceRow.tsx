@@ -1,0 +1,87 @@
+import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
+import { Button, HStack, Spacer, SwipeActions, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  accessibilityLabel,
+  accessibilityValue,
+  contentShape,
+  font,
+  foregroundStyle,
+  frame,
+  layoutPriority,
+  lineLimit,
+  listRowBackground,
+  listRowInsets,
+  listRowSeparator,
+  shapes,
+} from '@expo/ui/swift-ui/modifiers';
+import { IconName } from '@/components/ui/Icon';
+import { RoundSymbol } from '@/components/ui/RoundSymbol';
+import { ROW_PADDING } from '@/components/ui/SettingsSection';
+import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
+import { useDistanceUnit } from '@/stores/settingsStore';
+import { colors } from '@/theme/colors';
+import type { SavedPlace } from '@/types/savedPlace';
+import { formatDistance } from '@/utils/format';
+
+const secondaryText = [
+  font({ textStyle: 'subheadline' }),
+  foregroundStyle(colors.textSecondary),
+  lineLimit(1),
+];
+
+interface RecentPlaceRowProps {
+  place: SavedPlace;
+  from: LatLng | null;
+  height: number;
+  isLast: boolean;
+  onChoose: (place: SavedPlace) => void;
+}
+
+export function RecentPlaceRow({ place, from, height, isLast, onChoose }: RecentPlaceRowProps) {
+  const unit = useDistanceUnit();
+  const distance = from ? formatDistance(haversineMeters(from, place), unit) : null;
+  const details = [place.detail, distance].filter((part) => part !== null).join(' · ');
+
+  return (
+    <SwipeActions>
+      {/* Keep the default button style. With 'plain', sliding a second row taps it. */}
+      <Button
+        onPress={() => onChoose(place)}
+        modifiers={[
+          accessibilityLabel(place.label),
+          accessibilityValue(details),
+          listRowBackground('transparent'),
+          listRowInsets({ top: 0, leading: ROW_PADDING, bottom: 0, trailing: ROW_PADDING }),
+          listRowSeparator(isLast ? 'hidden' : 'automatic', 'bottom'),
+        ]}
+      >
+        <HStack spacing={12} modifiers={[frame({ height }), contentShape(shapes.rectangle())]}>
+          <RoundSymbol icon={IconName.Clock} color={colors.fillControl} size={36} />
+          <VStack alignment="leading" spacing={2}>
+            <Text
+              modifiers={[
+                font({ textStyle: 'headline' }),
+                foregroundStyle(colors.textPrimary),
+                lineLimit(1),
+              ]}
+            >
+              {place.label}
+            </Text>
+            {place.detail ? <Text modifiers={secondaryText}>{place.detail}</Text> : null}
+          </VStack>
+          <Spacer />
+          {distance ? (
+            <Text modifiers={[...secondaryText, layoutPriority(1)]}>{distance}</Text>
+          ) : null}
+        </HStack>
+      </Button>
+      <SwipeActions.Actions>
+        <Button
+          role="destructive"
+          label="Delete"
+          onPress={() => useRecentPlacesStore.getState().deleteRecentPlace(place)}
+        />
+      </SwipeActions.Actions>
+    </SwipeActions>
+  );
+}

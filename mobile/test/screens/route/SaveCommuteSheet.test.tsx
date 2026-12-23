@@ -76,13 +76,13 @@ describe('SaveCommuteForm', () => {
     expect(commute?.id).toEqual(expect.any(String));
     expect(commute).toMatchObject({
       name: 'Home → Work',
-      origin: { label: 'Home', detail: null, ...LOOP },
+      origin: { label: 'Start', detail: null, ...LOOP },
       destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
     });
     expect(onSaved).toHaveBeenCalledWith(commute?.id);
   });
 
-  test('a plain name keeps the place names: none for the current location', async () => {
+  test('uses Start for the current location and the selected label for a place', async () => {
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
     );

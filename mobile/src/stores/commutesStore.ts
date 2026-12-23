@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import { validateName } from '@/utils/commutes/commuteName';
-import { buildCommute, renamedCommute } from '@/utils/commutes/commuteRecord';
+import { buildCommute } from '@/utils/commutes/commuteRecord';
 import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
 import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
@@ -77,7 +77,7 @@ export function createCommutesStore({ now = () => new Date() }: CommutesStoreOpt
           const existing = get().commutes.find((commute) => commute.id === id);
           if (!existing) return { ok: false, error: CommuteStoreError.NotFound };
 
-          const commute = renamedCommute(existing, name);
+          const commute = { ...existing, name: name.trim() };
           set(({ commutes }) => ({ commutes: commutes.map((c) => (c.id === id ? commute : c)) }));
           return { ok: true, commute };
         },

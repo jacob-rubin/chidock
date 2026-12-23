@@ -1,6 +1,6 @@
 import type { SavedPlace } from '@/types/commuteTypes';
 
-export function matchSavedPlaces(places: readonly SavedPlace[], query: string): SavedPlace[] {
+export function matchPlaces(places: readonly SavedPlace[], query: string): SavedPlace[] {
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return [...places];

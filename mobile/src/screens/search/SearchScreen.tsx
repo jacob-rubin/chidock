@@ -1,23 +1,19 @@
-import { haversineMeters } from '@chidock/shared/mobile';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/constants/mapCenter';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-import { useCommutes } from '@/stores/commutesStore';
 import { useCurrentPosition } from '@/stores/locationStore';
-import { savedPlaces } from '@/utils/commutes/savedPlaces';
+import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { useJourney } from '@/stores/journeyStore';
 import type { JourneyEndpoint } from '@/types/journeyTypes';
-import { SettingsSection } from '@/components/ui/SettingsSection';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
-import { matchSavedPlaces } from '@/utils/search/searchLogic';
+import { matchPlaces } from '@/utils/search/searchLogic';
 import { PlaceResults } from '@/components/search/PlaceResults';
-import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
-import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
+import { RecentPlaces } from '@/components/search/RecentPlaces';
 import { SearchField } from '@/components/search/SearchField';
 import { PlanScreen } from './PlanScreen';
 
@@ -38,12 +34,11 @@ function DestinationSearch({
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const position = useCurrentPosition();
-  const commutes = useCommutes();
-  const saved = useMemo(() => savedPlaces(commutes), [commutes]);
   const places = usePlaceSearch(text, position ?? LOOP);
-  const matches = matchSavedPlaces(saved, text);
+  const recent = matchPlaces(useRecentPlaces(), text);
 
   const choose = (destination: JourneyEndpoint) => {
+    useRecentPlacesStore.getState().addRecentPlace(destination);
     if (!position) {
       onMissingPosition(destination);
       return;
@@ -75,21 +70,11 @@ function DestinationSearch({
         contentContainerClassName="px-[16px]"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {matches.length > 0 ? (
-          <SettingsSection title="Saved" separatorInset={PLACE_ROW_TEXT_INSET}>
-            {matches.map((place) => (
-              <SavedPlaceRow
-                key={`${place.label}-${place.lat}-${place.lng}`}
-                place={place}
-                distanceMeters={position ? haversineMeters(position, place) : null}
-                onPress={() => choose(place)}
-              />
-            ))}
-          </SettingsSection>
-        ) : null}
+        <RecentPlaces places={recent} from={position} onChoose={choose} />
         {places.isEnabled ? (
           <PlaceResults
             places={places}
+            recent={recent}
             from={position}
             onChoose={({ name, address, lat, lng }) =>
               choose({ label: name, detail: address, lat, lng })

@@ -10,7 +10,7 @@ ChiDock is a React Native iOS app that talks to a small backend on Google Cloud.
 flowchart LR
     subgraph Phone["iPhone: ChiDock app"]
         UI["UI + react-native-maps"]
-        Local[("On-device storage<br/>saved commutes, settings")]
+        Local[("On-device storage<br/>saved commutes, recent places, settings")]
         AC["App Check client"]
     end
     subgraph GCP["Google Cloud, us-central1"]
@@ -49,7 +49,7 @@ flowchart LR
 
 | Component | Does | Owns | Must not |
 | --- | --- | --- | --- |
-| **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
+| **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes, recent places and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
 | **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read or write BigQuery history; log coordinates or destinations |
 | **Refresh service** | Runs one refresh per scheduled request | Feed fetching and transactional writes | Accept requests from outside the project or from any identity but the scheduler; run longer than 50 seconds; retry within a run |
 | **Cloud SQL** | Stores current station rows | `snapshots`, PostGIS GiST index | Hold user data |
@@ -164,7 +164,7 @@ FROM (
 WHERE rn = 1;
 ```
 
-On-device storage contains saved commutes and settings. Nothing user-related is stored server-side.
+On-device storage contains saved commutes, recent places and settings. Nothing user-related is stored server-side.
 
 ## 7. Security, privacy, and failure handling
 

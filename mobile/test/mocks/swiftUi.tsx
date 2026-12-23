@@ -47,6 +47,8 @@ function Container({ children }: PropsWithChildren) {
 export const HStack = Container;
 export const VStack = Container;
 export const Form = Container;
+export const List = Container;
+export const SwipeActions = Object.assign(Container, { Actions: Container });
 export const Spacer = () => null;
 export const Image = () => null;
 

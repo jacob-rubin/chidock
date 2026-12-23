@@ -13,7 +13,9 @@ import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { SearchScreen } from '@/screens/search/SearchScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import type { Commute } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -40,6 +42,15 @@ const unionStation: Place = {
   lng: -87.6403,
 };
 const unionPark: Place = { name: 'Union Park', address: null, lat: 41.8846, lng: -87.6669 };
+
+const library: SavedPlace = { label: 'Library', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
+const cafe: SavedPlace = { label: 'Cafe', detail: 'River North', lat: 41.8925, lng: -87.6341 };
+const recentStation: SavedPlace = {
+  label: unionStation.name,
+  detail: unionStation.address,
+  lat: unionStation.lat,
+  lng: unionStation.lng,
+};
 
 let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
@@ -71,6 +82,7 @@ beforeEach(() => {
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
   useCommutesStore.setState({ commutes: [homeToWork] });
+  useRecentPlacesStore.setState({ places: [library, cafe] });
 });
 
 afterEach(() => {
@@ -79,16 +91,36 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('shows saved places before typing and closes on Cancel', async () => {
+test('shows recent places instead of commute ends before typing and closes on Cancel', async () => {
   await renderSearch();
 
-  expect(screen.getByText('Saved')).toBeOnTheScreen();
-  expect(screen.getByText('Home')).toBeOnTheScreen();
-  expect(screen.getByText('Work')).toBeOnTheScreen();
+  expect(screen.getByText('Recent')).toBeOnTheScreen();
+  expect(screen.getByText('Library')).toBeOnTheScreen();
+  expect(screen.getByText('Cafe')).toBeOnTheScreen();
+  expect(screen.queryByText('Home')).toBeNull();
+  expect(screen.queryByText('Work')).toBeNull();
   expect(screen.queryByText('Places')).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('hides the Recent section until there is a recent place', async () => {
+  useRecentPlacesStore.setState({ places: [] });
+  await renderSearch();
+
+  expect(screen.queryByText('Recent')).toBeNull();
+});
+
+test('deletes a recent place', async () => {
+  await renderSearch();
+
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+
+  expect(screen.queryByText('Library')).toBeNull();
+  expect(screen.getByText('Cafe')).toBeOnTheScreen();
+  expect(useRecentPlacesStore.getState().places).toEqual([cafe]);
+  expect(router.dismissTo).not.toHaveBeenCalled();
 });
 
 test('sends no request for one character', async () => {
@@ -130,15 +162,72 @@ test('lists places with address and distance, and the footer', async () => {
   expect(screen.getByText('Results near Chicago')).toBeOnTheScreen();
 });
 
-test('filters saved places and shows their detail and distance', async () => {
+test('filters recent places and shows their detail and distance', async () => {
   searchPlaces.mockResolvedValue([]);
   await renderSearch();
 
-  await type('wor');
+  await type('caf');
 
-  expect(screen.queryByText('Home')).toBeNull();
-  expect(screen.getByText('Work')).toBeOnTheScreen();
-  expect(screen.getByText('River North · 1.0 mi')).toBeOnTheScreen();
+  expect(screen.queryByText('Library')).toBeNull();
+  expect(screen.getByText('Cafe')).toBeOnTheScreen();
+  expect(screen.getByText('River North')).toBeOnTheScreen();
+  expect(screen.getByText('1.0 mi')).toBeOnTheScreen();
+});
+
+test('leaves a matching recent place out of the results', async () => {
+  useRecentPlacesStore.setState({ places: [recentStation] });
+  await renderSearch();
+
+  await type('Union');
+  await wait(300);
+
+  await waitFor(() => expect(screen.getByText('Union Park')).toBeOnTheScreen());
+  expect(screen.getAllByRole('button', { name: 'Union Station' })).toHaveLength(1);
+});
+
+test('selects the stored place when a search result matches it', async () => {
+  const previous = { ...recentStation, detail: null, lat: recentStation.lat + 0.0001 };
+  useRecentPlacesStore.setState({ places: [previous] });
+  await renderSearch();
+  await type(unionStation.name);
+  await wait(300);
+  await screen.findByText(unionPark.name);
+
+  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+  await fireEvent.press(screen.getByRole('button', { name: unionStation.name }));
+
+  expect(useJourney.getState().request?.destination).toEqual(previous);
+  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+});
+
+test('deleting a recent place removes only the selected history entry', async () => {
+  // The live result is within 50 m of both entries, which are over 50 m apart.
+  const first = { ...recentStation, lat: recentStation.lat + 0.0003 };
+  const second = { ...recentStation, lat: recentStation.lat - 0.0003 };
+  useRecentPlacesStore.setState({ places: [first, second] });
+  await renderSearch();
+  await type(unionStation.name);
+  await wait(300);
+  await screen.findByText(unionPark.name);
+
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+
+  expect(useRecentPlacesStore.getState().places).toHaveLength(1);
+  expect(useRecentPlacesStore.getState().places).toEqual([second]);
+});
+
+test('shows no Places section when the only result is already under Recent', async () => {
+  searchPlaces.mockResolvedValue([unionStation]);
+  useRecentPlacesStore.setState({ places: [recentStation] });
+  await renderSearch();
+
+  await type('Union');
+  await wait(300);
+
+  await waitFor(() => expect(screen.queryByText('Places')).toBeNull());
+  expect(searchPlaces).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('No places found')).toBeNull();
+  expect(screen.getByText('Union Station')).toBeOnTheScreen();
 });
 
 test('a new query shows Searching instead of the previous places', async () => {
@@ -211,15 +300,17 @@ test('choosing a place starts a journey from the current location', async () => 
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
   expect(router.navigate).not.toHaveBeenCalled();
+  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
 });
 
-test('choosing a saved place uses its label and detail', async () => {
+test('choosing a recent place uses its label and detail and moves it to the top', async () => {
   await renderSearch();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));
 
-  expect(useJourney.getState().request?.destination).toEqual(homeToWork.destination);
+  expect(useJourney.getState().request?.destination).toEqual(cafe);
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
+  expect(useRecentPlacesStore.getState().places).toEqual([cafe, library]);
 });
 
 test('keeps the destination and asks for a start when permission is granted without a fix', async () => {
@@ -232,10 +323,11 @@ test('keeps the destination and asks for a start when permission is granted with
   expect(screen.getByLabelText('To')).toHaveDisplayValue('Union Station');
   expect(screen.getByLabelText('From')).toHaveDisplayValue('');
   expect(useJourney.getState().request).toBeNull();
+  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Home' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Library' }));
   expect(useJourney.getState().request).toEqual({
-    origin: { kind: OriginKind.Place, ...homeToWork.origin },
+    origin: { kind: OriginKind.Place, ...library },
     destination: {
       label: unionStation.name,
       detail: unionStation.address,
@@ -245,4 +337,5 @@ test('keeps the destination and asks for a start when permission is granted with
     commuteId: null,
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
+  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
 });

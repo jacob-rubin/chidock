@@ -4,7 +4,7 @@ import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { SaveCommuteForm } from '@/components/commute/SaveCommuteForm';
 import { SaveCommuteSheet } from '@/screens/route/SaveCommuteSheet';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import type { Commute } from '@/types/commuteTypes';
 import { fromMyLocation, LOOP, NAVY_PIER } from '@/test/fixtures/trip';
@@ -76,13 +76,13 @@ describe('SaveCommuteForm', () => {
     expect(commute?.id).toEqual(expect.any(String));
     expect(commute).toMatchObject({
       name: 'Home → Work',
-      origin: { label: 'Home', detail: null, ...LOOP },
+      origin: { label: 'Start', detail: null, ...LOOP },
       destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
     });
     expect(onSaved).toHaveBeenCalledWith(commute?.id);
   });
 
-  test('a plain name keeps the place names: none for the current location', async () => {
+  test('uses Start for the current location and the selected label for a place', async () => {
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
     );

@@ -6,7 +6,7 @@ import { DistanceUnit } from '@/types/distanceUnit';
 import { CompassDirection } from '@/utils/geo/compassDirection';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { layout } from '@/theme/layout';
-import { DEFAULT_SPAN_METERS } from '@/constants/mapCenter';
+import { DEFAULT_SPAN_METERS } from '@/constants';
 import {
   CameraKind,
   MarkerKind,

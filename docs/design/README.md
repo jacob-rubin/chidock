@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. One exception: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Two exceptions: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
 
 ## Files
 
@@ -50,7 +50,7 @@ Values are taken from the board's markup. FE-00 puts them in `mobile/lib/theme/c
 | `white` | `#FFFFFF` | Text on filled buttons and markers |
 | `accent` | `#1A73E8` | Primary buttons, pickup marker, user dot, maneuver tile |
 | `accentText` | `#71A8F1` | Bike counts, overlines, ride route (the accent lifted 38% toward white, as the board computes it) |
-| `dropoff` | `#C2410C` | Dropoff marker, Work icon, "Dropoff changed" icon |
+| `dropoff` | `#C2410C` | Dropoff marker, "Dropoff changed" icon |
 | `dropoffText` | `#FF9F5A` | Dock counts, DROPOFF overline |
 | `dropoffRoute` | `#FF8A3D` | Dropoff ring on route maps |
 | `riding` | `#1E7F45` | "Welcome back — you're riding" icon |
@@ -88,7 +88,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 
 - Top controls start 58 points from the top of the 844-point frame (status bar plus 4), with 16-point side margins and 10-point gaps.
 - Search bar: 54 high, radius 27. Results and route top bar: 50 high, radius 25, with a 50-point round back button. Round icon buttons beside the search bar: 54.
-- Commute chips: 40 high, radius 20, 15 / 600 text, 24-point round icon (Home on `accent`, Work on `dropoff`).
+- Commute chips: 40 high, radius 20, 15 / 600 text, white pin on a 24-point `fillControl` circle. Saved commute rows use the same pin on a 30-point circle.
 - Bottom panels: inset 8 from the sides and bottom, radius 42, padding 10 / 14 / 16, 10-point gaps. Cards inside panels: `fillCard`, radius 24, padding 12 / 14.
 - Primary button: 54 high, radius 27, `accent` fill, white 17 / 600 label, optional 18-point leading icon. Secondary button: same size on `fillControl`. Text button: `accentText` 16 / 600.
 - Close button: 32-point circle on `fillControl`. Station icon in a card: 42-point circle.
@@ -102,7 +102,8 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | User location | Native iOS location puck (the board draws a 22-point `accent` dot with a 3.5-point white border) |
 | Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; the nearby-station pill in `accentText` beside it |
 | Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText`. The two pills face each other, or open outward when the dropoff is mostly east of the pickup |
-| Destination | 32-point `textPrimary` circle with a 3-point `inkRaised` border and a small icon (home, briefcase, or none) |
+| Commute start | White pin on a 32-point `accent` circle with a 3-point white border |
+| Destination | Dark pin on a 32-point `textPrimary` circle with a 3-point `inkRaised` border |
 | Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |
 | Walking legs | `textMuted` dots: line 5 wide, dash pattern 0 / 9, round caps |
@@ -122,8 +123,6 @@ All icons are 24 × 24 line drawings: no fill, `currentColor` stroke 2.2–2.6 w
 | `walk` | `circle(13,4.5,r1.8)`, `M10 21l2-6 3 3v3M12 15l1-6-3 1-2 3M13 9l2 3h3` |
 | `search` | `circle(11,11,r7)`, `M20 20l-4-4` |
 | `sliders` | `M4 7h10M18 7h2M4 17h4M12 17h8`, `circle(16,7,r2)`, `circle(10,17,r2)` |
-| `home` | `M4 11l8-7 8 7v9h-5v-6H9v6H4z` |
-| `work` | `rect(4,8,16,11,rx2)`, `M9 8V5h6v3` |
 | `plus` | `M12 5v14M5 12h14` |
 | `clock` | `circle(12,12,r8)`, `M12 8v4l3 2` |
 | `locate` (filled) | `M20.5 3.5L3.5 10.6l7.3 2.1 2.1 7.3z` |

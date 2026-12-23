@@ -5,7 +5,6 @@ import { Icon, IconName } from '@/components/ui/Icon';
 import { COUNT_PILL_HEIGHT, CountPill } from './CountPill';
 
 export interface CommuteOriginMarkerProps {
-  icon?: IconName;
   label?: string;
 }
 
@@ -15,14 +14,14 @@ const PILL_GAP = 8;
 const PILL_SPACE = 190;
 
 /** Where a saved commute starts when the rider is somewhere else. */
-export function CommuteOriginMarker({ icon = IconName.Home, label }: CommuteOriginMarkerProps) {
+export function CommuteOriginMarker({ label }: CommuteOriginMarkerProps) {
   const circle = (
     <View
       testID="commute-origin-marker"
       className="h-[32px] w-[32px] items-center justify-center rounded-full border-[3px] border-white bg-accent"
       style={glass.buttonShadow}
     >
-      <Icon name={icon} size={15} color={colors.white} strokeWidth={2.6} />
+      <Icon name={IconName.Pin} size={15} color={colors.white} strokeWidth={2.6} />
     </View>
   );
   if (!label) {

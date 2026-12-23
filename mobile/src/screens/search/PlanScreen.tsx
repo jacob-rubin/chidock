@@ -1,13 +1,10 @@
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
-import { newCommute } from '@/utils/commutes/newCommute';
-import { haversineMeters } from '@chidock/shared/mobile';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
+import { LOOP, MAX_COMMUTES } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-import { savedPlaces } from '@/utils/commutes/savedPlaces';
+import { filterRecentPlaces } from '@/utils/search/recentPlaces';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
@@ -19,7 +16,8 @@ import {
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { validateName } from '@/utils/commutes/commuteName';
-import { CommuteStoreError, useCommutes, useCommutesStore } from '@/stores/commutesStore';
+import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
+import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -29,12 +27,10 @@ import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
 import { PlaceResults } from '@/components/search/PlaceResults';
 import { PlanField, PlanPurpose } from '@/types/planTypes';
-import { SavedPlaceRow } from '@/components/search/SavedPlaceRow';
-import { PLACE_ROW_TEXT_INSET } from '@/components/search/SearchRow';
 
-const purposeCopy: Record<PlanPurpose, { title: string; savedTitle: string }> = {
-  [PlanPurpose.Ride]: { title: 'Plan a ride', savedTitle: 'Start from a saved place' },
-  [PlanPurpose.Commute]: { title: 'Add commute', savedTitle: 'Saved places' },
+const titles: Record<PlanPurpose, string> = {
+  [PlanPurpose.Ride]: 'Plan a ride',
+  [PlanPurpose.Commute]: 'Add commute',
 };
 
 interface FieldState {
@@ -52,11 +48,8 @@ function toPurpose(value: string | undefined): PlanPurpose {
 export function PlanScreen({ initialDestination }: { initialDestination?: JourneyEndpoint }) {
   const insets = useSafeAreaInsets();
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
-  const { title, savedTitle } = purposeCopy[purpose];
   const status = useLocationPermission();
   const position = useCurrentPosition();
-  const commutes = useCommutes();
-  const saved = useMemo(() => savedPlaces(commutes), [commutes]);
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,
@@ -72,6 +65,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const places = usePlaceSearch(searching, position ?? LOOP);
+  const recent = filterRecentPlaces(useRecentPlaces(), searching);
 
   const locationOff =
     purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
@@ -81,7 +75,11 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const to = fields[PlanField.To].endpoint;
   const canSave = from !== null && to !== null && validateName(name) === null;
 
-  const fill = (field: PlanField, endpoint: JourneyEndpoint) => {
+  const choose = (endpoint: JourneyEndpoint) => {
+    const field = activeField ?? (from ? PlanField.To : PlanField.From);
+    if (field === PlanField.To) {
+      useRecentPlacesStore.getState().addRecentPlace(endpoint);
+    }
     const next = { ...fields, [field]: { text: endpoint.label, endpoint } };
     setFields(next);
     setActiveField(null);
@@ -100,14 +98,11 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     }
   };
 
-  const fillFromSaved = (endpoint: JourneyEndpoint) =>
-    fill(activeField ?? (from ? PlanField.To : PlanField.From), endpoint);
-
   const save = () => {
     if (!from || !to) {
       return;
     }
-    const result = useCommutesStore.getState().addCommute(newCommute(name, from, to));
+    const result = useCommutesStore.getState().addCommute({ name, origin: from, destination: to });
     if (result.ok) {
       router.back();
     } else if (result.error === CommuteStoreError.Limit) {
@@ -125,7 +120,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
       >
         <View className="mb-[4px] flex-row items-center justify-between">
           <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
-            {title}
+            {titles[purpose]}
           </AppText>
           <Button
             kind={ButtonKind.Text}
@@ -161,28 +156,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        {activeField && places.isEnabled ? (
-          <PlaceResults
-            places={places}
-            from={position}
-            onChoose={({ name: placeName, address, lat, lng }) =>
-              fill(activeField, { label: placeName, detail: address, lat, lng })
-            }
-          />
-        ) : null}
-
-        {saved.length > 0 ? (
-          <SettingsSection title={savedTitle} separatorInset={PLACE_ROW_TEXT_INSET}>
-            {saved.map((place) => (
-              <SavedPlaceRow
-                key={`${place.label}-${place.lat}-${place.lng}`}
-                place={place}
-                distanceMeters={position ? haversineMeters(position, place) : null}
-                onPress={() => fillFromSaved(place)}
-              />
-            ))}
-          </SettingsSection>
-        ) : null}
+        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
 
         {purpose === PlanPurpose.Commute ? (
           <>

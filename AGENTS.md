@@ -15,6 +15,7 @@ ChiDock helps Chicago riders find a Divvy bike and an open dock. See [docs](docs
 - Read [style](docs/agents/STYLE.md), [testing](docs/agents/TESTING.md) and relevant accepted [decisions](docs/TECHNICAL_DECISIONS.md) before coding. Reuse types from `@chidock/shared`.
 - Follow [mobile instructions](mobile/AGENTS.md) for iOS and [Terraform instructions](terraform/AGENTS.md) for infrastructure. Never hand-edit generated iOS files or add Terraform toggles.
 - Read the [Git guide](docs/agents/GIT.md) before branching, changing scope or opening a PR.
+- Check the [run notes](docs/agents/RUN_NOTES.md) for known sandbox, shell and tool problems. After a user correction, recurring engineering mistake or setup retry, use the [run-notes skill](.agents/skills/run-notes/SKILL.md) before finishing. Keep one-off preferences local to the task.
 - Use a PR or handoff for routine work and a checklist for bounded multi-step changes. For risky delivery, migrations, parallel ownership or cross-session handoffs, follow [PLANS.md](docs/exec-plans/PLANS.md). Use [`$create-plan`](.agents/skills/create-plan/SKILL.md) to draft an ExecPlan.
 
 ## Verification

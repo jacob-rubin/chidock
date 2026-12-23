@@ -50,6 +50,7 @@ These rules win over older code nearby.
 
 - Build controls with SwiftUI from `@expo/ui/swift-ui`. Start with `Button`, `GlassButton`, `IconButton`, `PanelIconButton` and `TextField` in `components/ui`. Do not make a control from `Pressable`, or use React Native's `TextInput` or `Switch`. A content row that opens something can stay a `Pressable`.
 - Put SwiftUI views inside `SwiftUIHost`, which sets the dark appearance and text size limit. Tailwind classes do not work inside it, so use modifiers from `@expo/ui/swift-ui/modifiers`.
+- In a SwiftUI `List` with `SwipeActions`, keep the default button style on rows. With `buttonStyle('plain')`, sliding one row while another is open taps it.
 - Use React Native views with NativeWind `className` for layout and content. Use `style` for values computed at runtime. Register third-party components that lack `className` in `theme/interop.ts`.
 - Use `AppText` with a `TextVariant` for all text outside SwiftUI. Do not add other wrappers around `Text`, `View` or `Pressable`.
 - Put anything that floats over the map on `GlassSurface`, and wrap form sheets in `GlassSheet`. Do not stack glass on glass or imitate it with blur. Cards inside a panel use `Card`.

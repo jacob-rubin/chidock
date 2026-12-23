@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync, realpathSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
@@ -48,6 +56,8 @@ test('sync regenerates the contract before mobile types and stops on errors', (t
 
 test('docs and workflow tests run in PR checks', () => {
   const checks = readFileSync('scripts/ci/check.sh', 'utf8');
+  assert.match(checks, /^node --test \.codex\/hooks\/run-notes\.test\.mjs$/m);
+  assert.match(checks, /^node --test scripts\/ci\/sim\.test\.mjs$/m);
   assert.match(checks, /^pnpm docs:check$/m);
   assert.match(checks, /^node --test scripts\/ci\/workflow\.test\.mjs$/m);
   assert.equal(scripts['docs:check'], 'node scripts/ci/check-docs.mjs');
@@ -102,4 +112,40 @@ test('docs checks active local links and plan IDs without reading archived plans
   assert.match(check().stderr, /EP-01-other.md:1.*duplicate/i);
   write(index, '');
   assert.match(check().stderr, /missing.*EP-01/i);
+});
+
+test('Claude Code runs the shared reminder only on Bash failures', (t) => {
+  const dir = scratch(t);
+  const file = '.claude/settings.json';
+  assert.ok(existsSync(file), 'Missing Claude project settings');
+  const { hooks } = JSON.parse(readFileSync(file, 'utf8'));
+  assert.ok(!JSON.stringify(hooks.PostToolUse ?? []).includes('run-notes'));
+  const [group] = hooks.PostToolUseFailure;
+  assert.equal(group.matcher, '^Bash$');
+  const [hook] = group.hooks;
+  assert.equal(hook.type, 'command');
+  const failure = {
+    session_id: 'claude-session',
+    prompt_id: 'first',
+    hook_event_name: 'PostToolUseFailure',
+    tool_name: 'Bash',
+    error: 'Exit code 1\n  Error: listen EPERM',
+  };
+  function send(fields = {}) {
+    const result = spawnSync('/bin/sh', ['-c', hook.command], {
+      cwd: resolve('mobile'),
+      env: { PATH: process.env.PATH, TMPDIR: dir, CLAUDE_PROJECT_DIR: process.cwd() },
+      input: JSON.stringify({ ...failure, ...fields }),
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+  assert.equal(send({ error: 'Exit code 1\nTests: 1 failed' }), '');
+  assert.equal(send({ is_interrupt: true }), '');
+  const reminder = send();
+  assert.match(reminder, /\/run-notes/);
+  assert.equal(JSON.parse(reminder).hookSpecificOutput.hookEventName, 'PostToolUseFailure');
+  assert.equal(send({ tool_use_id: 'second-call' }), '');
+  assert.equal(send({ prompt_id: 'next' }), reminder);
 });

@@ -13,5 +13,6 @@
   - [GIT.md](agents/GIT.md): commits, branches, owned paths, and pull requests
   - [GUARDRAILS.md](agents/GUARDRAILS.md): privacy, cloud credentials, secrets, and service boundaries
   - [DEPLOYMENT.md](agents/DEPLOYMENT.md) — dev deployments and human-only actions
+  - [RUN_NOTES.md](agents/RUN_NOTES.md) — sandbox, shell and tool problems earlier runs hit, and what works
   - [Mobile](../mobile/AGENTS.md) and [Terraform](../terraform/AGENTS.md) — area conventions and checks
   - [Planning](exec-plans/PLANS.md) — choose a handoff, checklist or committed plan

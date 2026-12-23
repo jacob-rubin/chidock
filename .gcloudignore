@@ -2,6 +2,7 @@
 .github/
 .agents/
 .claude/
+.codex/
 .DS_Store
 .pnpm-store/
 .terraform/

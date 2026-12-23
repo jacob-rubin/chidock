@@ -1,5 +1,7 @@
 module.exports = {
   preset: 'jest-expo',
+  // Agent sandboxes block Watchman, and Jest works without it.
+  watchman: false,
   testMatch: ['<rootDir>/test/**/*.test.ts?(x)'],
   setupFiles: ['<rootDir>/test/setup.ts'],
   setupFilesAfterEnv: ['<rootDir>/test/matchers.ts'],

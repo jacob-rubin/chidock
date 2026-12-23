@@ -1,7 +1,7 @@
 // Run with: node --test .codex/hooks/run-notes.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -75,4 +75,72 @@ test('saves no commands or output', (t) => {
 test('stays quiet on unexpected input', (t) => {
   const { raw } = session(t);
   for (const input of ['', 'not json', 'null', '{}']) assert.equal(raw(input), '');
+});
+
+test('reading the notes, source and successful diagnostic examples stays quiet', (t) => {
+  const { send, dir } = session(t);
+  for (const file of ['docs/agents/RUN_NOTES.md', hook, '.codex/hooks/run-notes.test.mjs']) {
+    assert.equal(send(readFileSync(file, 'utf8')), '');
+  }
+  assert.equal(send({ exit_code: 0, output: DENIED }), '');
+  assert.equal(send({ exit_code: 0, output: DENIED }), '');
+  assert.deepEqual(readdirSync(dir), []);
+});
+
+test('a confirmed setup failure prompts once even if the retry succeeds', (t) => {
+  const { send } = session(t);
+  assert.match(send({ exit_code: 1, output: 'Error: listen EPERM' }), /\$run-notes/);
+  assert.equal(send({ exit_code: 0, output: 'ok' }), '');
+  assert.equal(send({ exit_code: 1, output: DENIED }), '');
+});
+
+test('parallel failures claim the reminder exactly once', async (t) => {
+  const { dir } = session(t);
+  const results = await Promise.all(
+    Array.from(
+      { length: 8 },
+      () =>
+        new Promise((resolve, reject) => {
+          const child = spawn(process.execPath, [hook], { env: { ...process.env, TMPDIR: dir } });
+          let output = '';
+          child.stdout.on('data', (chunk) => {
+            output += chunk;
+          });
+          child.on('error', reject);
+          child.on('close', (code) =>
+            code === 0 ? resolve(output) : reject(new Error('hook failed')),
+          );
+          child.stdin.end(
+            JSON.stringify({ session_id: 's1', turn_id: 't1', tool_response: DENIED }),
+          );
+        }),
+    ),
+  );
+  assert.equal(results.filter(Boolean).length, 1);
+});
+
+test('expires old markers on the next setup error', (t) => {
+  const { dir, send } = session(t);
+  send(DENIED);
+  const folder = join(dir, 'chidock-run-notes');
+  const old = readdirSync(folder)[0];
+  utimesSync(join(folder, old), 1, 1);
+  send(DENIED, { turn: 't2' });
+  assert.ok(!readdirSync(folder).includes(old));
+});
+
+test('the configured command runs from a subdirectory and skips Git at the root', (t) => {
+  const { dir } = session(t);
+  const config = JSON.parse(readFileSync('.codex/hooks.json', 'utf8'));
+  const command = config.hooks.PostToolUse[0].hooks[0].command;
+  for (const cwd of ['.', 'mobile']) {
+    const result = spawnSync('/bin/sh', ['-c', command], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, TMPDIR: dir, GIT_DIR: cwd === '.' ? 'missing' : undefined },
+      input: JSON.stringify({ session_id: 's1', turn_id: 't1', tool_response: DENIED }),
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.includes('$run-notes'), cwd === 'mobile');
+  }
 });

@@ -2,14 +2,17 @@
 # Runs ChiDock in its own simulator, so checks never touch the app or data in yours.
 set -euo pipefail
 
-NAME='ChiDock UI check'
+root=$(pwd -P)
+run=${CHIDOCK_SIM_RUN:-}
+state=${TMPDIR:-/tmp}/chidock-sim.$run
+name="ChiDock UI check $run"
 APP=com.jacobrubin.chidock
 CLIENT='chidock://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1'
 
 usage() {
   cat >&2 <<'EOF'
 Usage: sim.sh <command>
-  start [device]     Create and start the simulator, install the latest build and open it.
+  start [device]     Create and start the simulator, print its handle for CHIDOCK_SIM_RUN.
                      The default device is "iPhone 17e". Metro must be running.
   open <route>       Open a screen, such as search or plan?purpose=commute
   location           Allow location and place the simulator in the Loop
@@ -26,57 +29,83 @@ fail() {
   exit 1
 }
 
-find_sim() {
-  xcrun simctl list devices | sed -nE "s/^ *$NAME \(([0-9A-F-]{36})\).*/\1/p" | head -n 1
-}
-
 need_sim() {
-  sim=$(find_sim)
-  [[ -n $sim ]] || fail 'The simulator is not running. Run sim.sh start first.'
+  [[ $run =~ ^[a-zA-Z0-9]{8}$ && -d $state && ! -L $state && -O $state ]] ||
+    fail 'Set CHIDOCK_SIM_RUN to the handle printed by sim.sh start.'
+  [[ $(cat "$state/root") == "$root" ]] || fail 'This run belongs to another checkout.'
+  sim=$(cat "$state/device")
+  [[ $sim =~ ^[0-9A-Fa-f-]{36}$ ]] || fail 'Invalid simulator identifier.'
+  xcrun simctl list devices | grep -F " $name ($sim) (" >/dev/null ||
+    fail 'Cannot verify simulator ownership.'
 }
 
-reload() {
-  xcrun simctl terminate "$sim" "$APP" 2>/dev/null || true
-  xcrun simctl openurl "$sim" "$CLIENT"
+terminate() {
+  local reason
+  reason=$(xcrun simctl terminate "$sim" "$APP" 2>&1) ||
+    [[ $reason == *'No such process'* || $reason == *'not running'* ]] ||
+    fail 'Cannot stop ChiDock safely.'
+}
+
+launch() {
+  xcrun simctl openurl "$sim" "$CLIENT" 2>/dev/null || fail 'Cannot open the development client.'
+}
+
+check_metro() {
+  curl -sfi -m 5 http://localhost:8081/status | node -e '
+    const response = require("node:fs").readFileSync(0, "utf8");
+    const [headers, body] = response.split(/\r?\n\r?\n/);
+    const project = headers.match(/^x-react-native-project-root: *(.+)$/im)?.[1];
+    if (project !== encodeURI(process.cwd() + "/mobile") || body !== "packager-status:running")
+      process.exit(1);
+  ' || fail 'Expected Metro for this checkout on port 8081.'
 }
 
 start() {
-  curl -sf -m 5 http://localhost:8081/status >/dev/null ||
-    fail 'Metro is not running. Start it with: pnpm --filter @chidock/mobile exec expo start --dev-client'
-  local build
-  # shellcheck disable=SC2012 # These paths have no unusual characters, and ls sorts by date.
-  build=$(ls -td "$HOME"/Library/Developer/Xcode/DerivedData/ChiDock-*/Build/Products/Debug-iphonesimulator/ChiDock.app 2>/dev/null | head -n 1) || true
-  [[ -n $build ]] || fail 'No simulator build found. Run pnpm ios once.'
-  echo "Using the build from $(date -r "$build" '+%Y-%m-%d %H:%M'). Run pnpm ios if native packages changed since."
+  check_metro
+  local dir workspace build=
+  for dir in "$HOME"/Library/Developer/Xcode/DerivedData/ChiDock-*; do
+    [[ -d $dir/Build/Products/Debug-iphonesimulator/ChiDock.app ]] || continue
+    workspace=$(plutil -extract WorkspacePath raw -o - "$dir/info.plist" 2>/dev/null) || continue
+    [[ $workspace == "$root/mobile/ios/ChiDock.xcworkspace" ]] || continue
+    [[ -z $build ]] || fail 'Multiple builds match this workspace. Resolve the ambiguity first.'
+    build=$dir/Build/Products/Debug-iphonesimulator/ChiDock.app
+  done
+  [[ -n $build ]] || fail 'No simulator build for this checkout. Run pnpm ios once.'
 
-  sim=$(find_sim)
-  [[ -n $sim ]] || sim=$(xcrun simctl create "$NAME" "$1")
+  state=$(mktemp -d "${TMPDIR:-/tmp}/chidock-sim.XXXXXXXX")
+  run=${state##*.}
+  name="ChiDock UI check $run"
+  echo "$root" > "$state/root"
+  sim=$(xcrun simctl create "$name" "$1")
+  echo "$sim" > "$state/device"
+  trap 'echo "Startup failed. Clean up with CHIDOCK_SIM_RUN=$run sim.sh stop" >&2' EXIT
   xcrun simctl bootstatus "$sim" -b >/dev/null
   xcrun simctl install "$sim" "$build"
   # Without this, iOS asks before it opens each link.
   xcrun simctl spawn "$sim" defaults write com.apple.launchservices.schemeapproval \
     'com.apple.CoreSimulator.CoreSimulatorBridge-->chidock' "$APP"
-  reload
-  echo "Started \"$NAME\". Its window is in Device Hub, or Simulator in older Xcode."
+  launch
+  trap - EXIT
+  echo "$run"
 }
 
 seed() {
   local data
   data=$(node -e '
-    const entries = Object.entries(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")));
+    const input = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+    if (!input || typeof input !== "object" || Array.isArray(input)) process.exit(1);
+    const entries = Object.entries(input);
     const values = entries.map(([key, value]) => [key, JSON.stringify(value)]);
     // AsyncStorage keeps longer values in separate files.
-    const long = values.find(([, value]) => value.length > 1024);
-    if (long) throw new Error(long[0] + " is over 1024 characters. Use less data.");
+    if (values.some(([, value]) => value.length > 1024)) process.exit(1);
     process.stdout.write(JSON.stringify(Object.fromEntries(values)));
-  ' "$1")
+  ' -- "$1" 2>/dev/null) || fail 'Expected a JSON object with values up to 1024 characters each.'
   local dir
   dir="$(xcrun simctl get_app_container "$sim" "$APP" data)/Library/Application Support/$APP/RCTAsyncLocalStorage_V1"
-  xcrun simctl terminate "$sim" "$APP" 2>/dev/null || true
-  rm -rf "$dir"
+  terminate
   mkdir -p "$dir"
   printf '%s' "$data" >"$dir/manifest.json"
-  reload
+  launch
 }
 
 command=${1:-}
@@ -86,13 +115,14 @@ case $command in
   open)
     [[ $# -eq 1 ]] || usage
     need_sim
-    xcrun simctl openurl "$sim" "chidock://$1"
+    xcrun simctl openurl "$sim" "chidock://$1" 2>/dev/null || fail 'Cannot open screen.'
     ;;
   location)
     need_sim
     xcrun simctl privacy "$sim" grant location "$APP"
     xcrun simctl location "$sim" set 41.8781,-87.6298
-    reload
+    terminate
+    launch
     ;;
   seed)
     [[ $# -eq 1 ]] || usage
@@ -113,10 +143,11 @@ case $command in
     xcrun simctl io "$sim" screenshot "$1" 2>/dev/null
     ;;
   stop)
-    sim=$(find_sim)
-    [[ -n $sim ]] || exit 0
+    need_sim
     xcrun simctl shutdown "$sim" 2>/dev/null || true
     xcrun simctl delete "$sim"
+    rm "$state/root" "$state/device"
+    rmdir "$state"
     ;;
   *) usage ;;
 esac

@@ -1,32 +1,35 @@
 ---
 name: run-notes
-description: Record a setup, tooling or workflow problem that took more than one try, so later ChiDock runs can skip it. Use before finishing a task that needed retries, backtracking or a search for how something works, or when asked to review the run notes.
+description: Learn from user corrections, repeated engineering mistakes and setup retries in ChiDock. Use before finishing those tasks or when reviewing run notes.
 ---
 
-# Save the next run some time
+# Help the next run avoid the same mistake
 
-[Run notes](../../../docs/agents/RUN_NOTES.md) hold problems with tools, the sandbox and the workflow, with what works. Product bugs belong in the PR or handoff.
+Apply a correction to the current task first. Recheck the result. Before finishing, consider what would have prevented the mistake and whether it will matter in another task. Most tasks need no note.
 
-## Decide what is worth keeping
+## Choose one place for the lesson
 
-Look back over the task for commands you had to rerun differently, approaches you dropped, and facts you had to hunt for. Keep one only if another run would likely hit it and you saw the fix work. Skip typos, expected failing tests and one-time outages. Most tasks need no note.
+| Evidence | Action |
+| --- | --- |
+| The user states a lasting preference or corrects an existing project rule | Put the smallest actionable rule in the closest relevant guide. Preserve its scope. |
+| The same mistake recurs in user corrections, code, reviews or tests | Reproduce it with a failing regression test, fix the cause and keep the test. For a repeated workflow mistake, improve the relevant command or skill. |
+| A setup problem cost retries and a workaround worked | Fix the cause if practical. Otherwise update the existing guide or skill, or add a short [run note](../../../docs/agents/RUN_NOTES.md) if neither covers it. |
+| A one-off choice, question, typo, expected test failure or outage | Keep it local to this task. |
 
-## Put it where the next run will look
+A request to shorten one label applies to that label. A request to always use an existing control on settings screens belongs in the mobile guide. If two fixes missed the same empty state, add a test for that state.
 
-1. Fix the cause when it is small and within the task's scope. A fix needs no note.
-2. If a guide or skill already covers the topic, correct it there.
-3. Otherwise add a line to the run notes. Search them first, and update a matching note instead of adding another.
+Check nearby guidance and tests first. Correct an existing rule in place. Verify a suspected pattern against available evidence. Do not infer a standing preference from a question or change a safety rule. Follow [testing](../../../docs/agents/TESTING.md) for behavior changes. For read-only work or a fix outside scope, suggest the lesson in the handoff and leave files alone.
 
-Write what the next run will see, then what works:
+For a new note, give the symptom, relevant conditions and verified remedy.
 
 ```markdown
-- **`the error or symptom`** The cause in one sentence, then what works. (YYYY-MM-DD)
+- **Symptom** When this happens, do what worked. (YYYY-MM-DD)
 ```
 
-Follow the [privacy rules](../../../docs/agents/GUARDRAILS.md). Leave out places, searches, coordinates, request URLs, tokens, personal paths, device IDs and pasted logs.
-
-Mention the note in one line of your final reply. If the task was read-only, suggest the note there and leave the file alone.
+Follow [privacy rules](../../../docs/agents/GUARDRAILS.md). Never copy conversations, logs, places, searches, coordinates, URLs, credentials, device IDs or personal paths. Mention any durable change once in the handoff.
 
 ## Review the notes
 
-When asked to review, test each note that can be checked safely. Delete notes that are fixed or no longer true. Move one that keeps coming up into a script, setting, guide or skill. Aim for 15 notes or fewer, and report what changed.
+Review when asked or when due during an in-scope update. Retest what is safe, merge duplicates, remove fixed advice and move recurring work into scripts or checks. Aim for 15 notes or fewer. Update the review date and report any unverified advice.
+
+Use a small sample of available handoffs or PRs. Report only aggregate counts of repeat problems, unnecessary retries, repeated corrections, false reminders and fixes automated. Include the sample size and mark missing evidence as unknown. Compare with a previous review if available. Keep results in the handoff, with no ongoing activity log.

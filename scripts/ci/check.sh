@@ -9,6 +9,8 @@ if [[ ${1:-} != --local ]]; then
 fi
 node --test scripts/ci/tools.test.mjs
 node --test scripts/ci/workflow.test.mjs
+node --test .codex/hooks/run-notes.test.mjs
+node --test scripts/ci/sim.test.mjs
 pnpm docs:check
 pnpm lint
 pnpm typecheck

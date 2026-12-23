@@ -1,6 +1,6 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
-import { MAX_RECENT_PLACES } from '@/constants/recentLimits';
-import type { SavedPlace } from '@/types/commuteTypes';
+import { MAX_RECENT_PLACES } from '@/constants';
+import type { SavedPlace } from '@/types/savedPlace';
 
 // Two places with the same label this close together are one place.
 const SAME_PLACE_METERS = 50;

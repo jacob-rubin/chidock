@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
+import { LOOP } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
 import { useCurrentPosition } from '@/stores/locationStore';
 import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';

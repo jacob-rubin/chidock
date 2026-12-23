@@ -4,10 +4,10 @@ import { create } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import { validateName } from '@/utils/commutes/commuteName';
 import { buildCommute, renamedCommute } from '@/utils/commutes/commuteRecord';
-import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
-import { savedPlaceSchema } from '@/services/storage/savedPlaceSchema';
+import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
 import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
+import { savedPlaceSchema } from '@/types/savedPlace';
 
 export const COMMUTES_KEY = 'chidock.commutes.v1';
 

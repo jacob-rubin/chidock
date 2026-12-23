@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createRecentPlacesStore, RECENT_PLACES_KEY } from '@/stores/recentPlacesStore';
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

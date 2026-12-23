@@ -4,7 +4,7 @@ import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { SaveCommuteForm } from '@/components/commute/SaveCommuteForm';
 import { SaveCommuteSheet } from '@/screens/route/SaveCommuteSheet';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import type { Commute } from '@/types/commuteTypes';
 import { fromMyLocation, LOOP, NAVY_PIER } from '@/test/fixtures/trip';

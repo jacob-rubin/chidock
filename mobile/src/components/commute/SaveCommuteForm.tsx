@@ -1,4 +1,4 @@
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { newCommute } from '@/utils/commutes/newCommute';
 import { useState } from 'react';
 import { View } from 'react-native';

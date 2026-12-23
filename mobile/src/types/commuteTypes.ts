@@ -1,4 +1,5 @@
 import type { LatLng } from '@chidock/shared/mobile';
+import type { SavedPlace } from './savedPlace';
 
 export enum CommuteNameError {
   Empty = 'empty',
@@ -9,11 +10,6 @@ export enum CommuteIcon {
   Home = 'home',
   Work = 'work',
   Place = 'place',
-}
-
-export interface SavedPlace extends LatLng {
-  label: string;
-  detail: string | null;
 }
 
 export interface Commute {

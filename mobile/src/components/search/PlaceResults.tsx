@@ -2,7 +2,7 @@ import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { View } from 'react-native';
 import type { Place } from '@/services/api/types';
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 import { isSamePlace } from '@/utils/search/recentPlaces';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { colors } from '@/theme/colors';

@@ -1,4 +1,4 @@
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 
 export function matchPlaces(places: readonly SavedPlace[], query: string): SavedPlace[] {
   const needle = query.trim().toLowerCase();

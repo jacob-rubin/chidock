@@ -14,7 +14,8 @@ import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { SearchScreen } from '@/screens/search/SearchScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
-import type { Commute, SavedPlace } from '@/types/commuteTypes';
+import type { Commute } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),

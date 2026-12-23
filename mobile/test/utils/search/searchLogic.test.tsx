@@ -1,5 +1,5 @@
 import { matchPlaces } from '@/utils/search/searchLogic';
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 
 const home: SavedPlace = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
 const work: SavedPlace = { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 };

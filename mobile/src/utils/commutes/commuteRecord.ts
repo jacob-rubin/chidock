@@ -1,4 +1,5 @@
-import type { Commute, NewCommute, SavedPlace } from '@/types/commuteTypes';
+import type { Commute, NewCommute } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 import { endLabels, labelsFromName } from './commuteName';
 
 function savedPlace(label: string, { detail, lat, lng }: Omit<SavedPlace, 'label'>): SavedPlace {

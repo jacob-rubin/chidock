@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
-import { savedPlaceSchema } from '@/services/storage/savedPlaceSchema';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
-import type { SavedPlace } from '@/types/commuteTypes';
+import { savedPlaceSchema, type SavedPlace } from '@/types/savedPlace';
 import { withoutPlace, withRecentPlace } from '@/utils/search/recentPlaces';
 
 export const RECENT_PLACES_KEY = 'chidock.recentPlaces.v1';

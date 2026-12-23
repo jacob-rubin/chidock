@@ -11,7 +11,7 @@ import { useJourney } from '@/stores/journeyStore';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { PlanScreen } from '@/screens/search/PlanScreen';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import type { Commute } from '@/types/commuteTypes';

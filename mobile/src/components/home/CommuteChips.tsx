@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
 import { GlassButton } from '@/components/ui/GlassButton';
 import { commuteIcon } from '@/utils/commutes/commuteName';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import type { Commute } from '@/types/commuteTypes';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';

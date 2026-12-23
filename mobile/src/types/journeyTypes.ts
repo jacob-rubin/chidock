@@ -1,5 +1,5 @@
 import type { Trip } from '@/services/api/types';
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from './savedPlace';
 
 export enum OriginKind {
   CurrentLocation = 'current_location',

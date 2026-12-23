@@ -1,10 +1,9 @@
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
 import { newCommute } from '@/utils/commutes/newCommute';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP } from '@/constants/mapCenter';
+import { LOOP, MAX_COMMUTES } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
 import { matchPlaces } from '@/utils/search/searchLogic';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';

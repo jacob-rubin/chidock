@@ -17,7 +17,7 @@ import { useJourney } from '@/stores/journeyStore';
 
 import { CameraKind, MarkerKind, MarkerTone } from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
-import { MAX_COMMUTE_NAME_LENGTH, MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTE_NAME_LENGTH, MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
 import type { Commute } from '@/types/commuteTypes';

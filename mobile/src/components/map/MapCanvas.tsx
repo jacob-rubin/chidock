@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
 import { commuteIconStyles } from '@/components/commute/iconStyles';
-import { DEFAULT_SPAN_METERS, LOOP } from '@/constants/mapCenter';
+import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
 import { colors } from '@/theme/colors';

@@ -25,7 +25,7 @@ import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { useDistanceUnit } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
-import type { SavedPlace } from '@/types/commuteTypes';
+import type { SavedPlace } from '@/types/savedPlace';
 import { formatDistance } from '@/utils/format';
 
 const ROW_HEIGHT = 60;

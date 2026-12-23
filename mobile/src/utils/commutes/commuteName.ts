@@ -1,4 +1,4 @@
-import { MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
+import { MAX_COMMUTE_NAME_LENGTH } from '@/constants';
 import { CommuteIcon, CommuteNameError, type Commute, type NewCommute } from '@/types/commuteTypes';
 
 interface EndLabels {

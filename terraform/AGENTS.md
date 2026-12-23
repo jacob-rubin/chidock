@@ -2,6 +2,8 @@
 
 Read this before writing or editing Terraform. It applies to modules, roots, and tests.
 
+Read [guardrails](../docs/agents/GUARDRAILS.md) and [deployment](../docs/agents/DEPLOYMENT.md). No on/off toggles. A person reviews live plans and applies changes. Use [credential-free checks](README.md#credential-free-validation) from the repo root. See TD-02 through TD-06 and TD-32 through TD-35 in [technical decisions](../docs/TECHNICAL_DECISIONS.md).
+
 ## No state-preservation blocks
 
 Do not use `removed`, `moved`, or `import` blocks. Destroying and recreating infrastructure is acceptable. Do not add those blocks to keep an existing address, avoid a recreate, or forget a resource instead of destroying it.

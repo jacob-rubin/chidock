@@ -7,6 +7,8 @@ Read this before deploying anything. Agents may deploy to dev on their own. Agen
 | dev | `chidock-dev-ef32` | Agents, people, and GitHub Actions | `pnpm deploy:dev <api\|refresh\|all>`, or a merge to `main` |
 | prod | `chidock-prod-ef32` | GitHub Actions only | The **Deploy Prod** job in `deploy-dev.yml`, after dev passes on a merge to `main` |
 
+For missing or failed runs use [read-only deployment diagnostics](../../.agents/skills/debug-deployment/SKILL.md).
+
 ## Dev
 
 Run `pnpm deploy:dev <api|refresh|all>` whenever it helps you build or debug a backend change. You do not need to ask first. Always use this script: it impersonates `cli-deploy-dev@chidock-dev-ef32.iam.gserviceaccount.com`, which has no access to `chidock-ops-ef32` or `chidock-prod-ef32`. Do not run `gcloud run deploy` with the signed-in user's credentials, even against dev.

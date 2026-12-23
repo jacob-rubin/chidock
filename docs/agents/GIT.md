@@ -1,18 +1,13 @@
-# Git, branches, and pull requests
+# Branches and pull requests
 
-Read this before creating a branch or opening a pull request.
+Preserve the user's checkout and unrelated edits. Follow [planning guidance](../exec-plans/PLANS.md) to choose a record. Routine changes and cleanups can use a descriptive feature branch without a committed plan. Start a new plan branch from current main and keep one plan per branch and PR.
 
-## Branches
+## Scope
 
-- Work through ExecPlans: one plan per branch (`codex/ep-NN-<slug>`) and pull request. Start the branch from an up-to-date `main`.
+For an active plan, follow its scope and shared integration points. Record owner-requested additions on the current branch with their rationale. If you independently find a necessary change outside the agreed scope, pause that change and record why in the plan and handoff.
 
-## Edits outside a plan's owned paths
+Use the package manager for `pnpm-lock.yaml`. Install compatible releases within agreed major versions, using Expo install for mobile packages. Resolve lockfile conflicts by regenerating from main with the merged manifests. Never hand-edit it.
 
-Edit only the paths the plan owns (**Owns** and **May also edit** in its header, the plan file, and its row in [the plan index](../exec-plans/README.md)), and keep the plan's Progress and Decision Log current.
+## Publication
 
-- **The user asks for a change outside those paths:** make it on the branch that is checked out, even if it falls outside the plan's owned paths. Do not create a new branch for it. Record the change in the plan's Decision Log.
-- **You find on your own that something else must change:** stop, and record why in the Decision Log and the pull request description.
-
-## Pull requests
-
-Open pull requests against `main` with Summary, Changes, and Testing sections. The Testing section summarizes the red-green evidence described in [TESTING.md](TESTING.md).
+When authorized to publish, push the feature branch and open your own PR against main with Summary, Changes and Testing. Summarize or link [test evidence](TESTING.md). Follow [guardrails](GUARDRAILS.md) and [deployment rules](DEPLOYMENT.md). Leave merging to a person.

@@ -55,5 +55,7 @@ jobs:
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
+      - name: Test Terraform isolation
+        run: bash scripts/ci/test-terraform-check.sh
       - name: Check Terraform
         run: sh scripts/ci/terraform-check.sh

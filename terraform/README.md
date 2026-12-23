@@ -46,7 +46,7 @@ terraform/
   scripts/               apply and verification scripts and their tests
 ```
 
-Keep a module when multiple callers use it or it groups resources that benefit from their own tests. Declare simple resources and IAM grants with their caller. See [Terraform conventions](../docs/agents/TERRAFORM.md).
+Keep a module when multiple callers use it or it groups resources that benefit from their own tests. Declare simple resources and IAM grants with their caller. See [Terraform conventions](AGENTS.md).
 
 ### Human steps for existing deployments after the layout change
 
@@ -253,34 +253,17 @@ From another terminal:
 
 ### Credential-free validation
 
-Run from the repository root with Terraform, Python 3 and rsync. Use a clean copy because a previous `init` can leave a live backend in `.terraform` even when the next command uses `-backend=false`.
+Run `pnpm run doctor terraform` for prerequisites and `pnpm check terraform` for the Terraform suite. To run individual steps, use the repository root with Terraform, Python 3 and rsync. Provider downloads need network access. The shared check uses a clean temporary copy without cached backends, variable files, state or overrides. It runs formatting, the style rules, backend-disabled initialization, root validation, mocked root and module tests and the Python root checks.
 
 ```sh
-(
-  set -eu
-  unset TF_DATA_DIR
-  scratch=$(mktemp -d)
-  trap 'rm -rf "$scratch"' EXIT
-  mkdir -p "$scratch/scripts/ci"
-  cp scripts/ci/terraform-check.sh "$scratch/scripts/ci/"
-  rsync -a --exclude='.terraform' --exclude='*.tfvars*' --exclude='*.tfstate*' \
-    --exclude='*override.tf*' terraform "$scratch/"
-  cd "$scratch"
-  sh scripts/ci/terraform-check.sh
-  for root in terraform/bootstrap terraform/ops terraform/dev terraform/prod terraform/github terraform/modules/*; do
-    [ -f "$root/main.tf" ] || continue
-    terraform -chdir="$root" init -backend=false -input=false >/dev/null
-    terraform -chdir="$root" test
-  done
-  python3 terraform/tests/test_roots.py
-)
-python3 terraform/tests/test_state_moves.py
+bash scripts/ci/test-terraform-check.sh
+sh scripts/ci/terraform-check.sh
 bash terraform/scripts/test-apply.sh
 bash terraform/scripts/test-verify-env.sh
 bash scripts/ci/test-deploy-dev.sh
 ```
 
-The Terraform tests use mocked providers. The root checks inspect nested resources, backend prefixes, and provider quota projects. Run the historical state checks from the original checkout so they can read the baseline commits. The shell tests use stub commands.
+The shell tests stub external commands.
 
 ### Recovery and teardown
 

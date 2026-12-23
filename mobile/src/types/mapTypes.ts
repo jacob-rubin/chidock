@@ -1,6 +1,5 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import type { EdgePadding } from 'react-native-maps';
-import type { CommuteIcon } from '@/types/commuteTypes';
 
 export enum MarkerKind {
   NearbyStation = 'nearby_station',
@@ -55,9 +54,9 @@ export type SceneMarker = { id: string; at: LatLng } & (
   | { kind: MarkerKind.NearbyStation; count: number; ebikes: number; tone: MarkerTone }
   | { kind: MarkerKind.Pickup; pill?: BikePill }
   | { kind: MarkerKind.Dropoff; pill?: DockPill }
-  | { kind: MarkerKind.Destination; icon?: CommuteIcon }
+  | { kind: MarkerKind.Destination }
   /** The label is text in a glass pill beside the marker. */
-  | { kind: MarkerKind.CommuteOrigin; icon?: CommuteIcon; label?: string }
+  | { kind: MarkerKind.CommuteOrigin; label?: string }
 );
 
 export interface SceneRoute {

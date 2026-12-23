@@ -1,6 +1,6 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import { useEffect, useState } from 'react';
-import { DEFAULT_SPAN_METERS, LOOP } from '@/constants/mapCenter';
+import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import {
   useCurrentPosition,
   useLocationPermission,

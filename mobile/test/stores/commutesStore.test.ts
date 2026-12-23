@@ -20,8 +20,8 @@ const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
 const homeToWork: NewCommute = {
   name: '  Home → Work ',
-  origin: { placeName: 'Union Station', detail: 'West Loop', ...LOOP },
-  destination: { placeName: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
+  origin: { label: 'Union Station', detail: 'West Loop', ...LOOP },
+  destination: { label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
 };
 
 function clock(start = Date.parse('2026-11-27T12:00:00.000Z')) {
@@ -59,8 +59,8 @@ test('adds a commute with a trimmed name, labeled ends, an ID, and the clock tim
   expect(commute).toEqual({
     id: expect.any(String),
     name: 'Home → Work',
-    origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-    destination: { label: 'Work', detail: 'Streeterville', ...NAVY_PIER },
+    origin: { label: 'Union Station', detail: 'West Loop', ...LOOP },
+    destination: { label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
     createdAt: '2026-11-27T12:00:01.000Z',
   });
   expect(commute.id.length).toBeGreaterThan(0);
@@ -96,20 +96,18 @@ test('keeps commutes in creation order with distinct IDs, and refuses an 11th', 
 });
 
 describe('renameCommute', () => {
-  test('recomputes labels for an arrow name', async () => {
-    const store = await loadStore();
-    const { id } = added(store.getState().addCommute(homeToWork));
+  test.each(['Gym -> Office', 'Home → Gym', 'Weekday ride'])(
+    'changes only the title to %s',
+    async (name) => {
+      const store = await loadStore();
+      const original = added(store.getState().addCommute(homeToWork));
 
-    const renamed = added(store.getState().renameCommute(id, ' Gym -> Office '));
+      const renamed = added(store.getState().renameCommute(original.id, ` ${name} `));
 
-    expect(renamed).toMatchObject({
-      id,
-      name: 'Gym -> Office',
-      origin: { label: 'Gym', detail: 'West Loop' },
-      destination: { label: 'Office', detail: 'Streeterville' },
-    });
-    expect(store.getState().commutes).toEqual([renamed]);
-  });
+      expect(renamed).toEqual({ ...original, name });
+      expect(store.getState().commutes).toEqual([renamed]);
+    },
+  );
 
   test('rejects invalid names and unknown IDs', async () => {
     const store = await loadStore();
@@ -135,6 +133,24 @@ test('deletes a commute by ID', async () => {
   store.getState().deleteCommute(first.id);
 
   expect(store.getState().commutes).toEqual([second]);
+});
+
+test('keeps all commutes readable when search returns empty endpoint names', async () => {
+  const store = await loadStore();
+  const first = added(store.getState().addCommute(homeToWork));
+  const second = added(
+    store.getState().addCommute({
+      name: 'Weekend',
+      origin: { ...homeToWork.origin, label: '' },
+      destination: { ...homeToWork.destination, label: '' },
+    }),
+  );
+
+  const restored = (await loadStore()).getState().commutes;
+  expect(restored).toHaveLength(2);
+  expect(restored).toEqual([first, second]);
+  expect(second.origin.label).toBe('Start');
+  expect(second.destination.label).toBe('Destination');
 });
 
 test('persists commutes so a rebuilt store reads them back', async () => {

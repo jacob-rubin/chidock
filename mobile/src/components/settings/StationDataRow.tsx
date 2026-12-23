@@ -1,5 +1,5 @@
 import { LabeledContent, Text } from '@expo/ui/swift-ui';
-import { LOOP } from '@/constants/mapCenter';
+import { LOOP } from '@/constants';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { useCurrentPosition } from '@/stores/locationStore';
 import { formatAge } from '@/utils/format';

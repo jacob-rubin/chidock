@@ -3,8 +3,6 @@ import { SelectionWarning, StationMode, type Station, type Trip } from '@/servic
 import { useDistanceUnit } from '@/stores/settingsStore';
 import { formatClock, formatDistance, formatMinutes } from '@/utils/format';
 import type { JourneyRequest } from '@/types/journeyTypes';
-import { commuteIconStyles } from '@/components/commute/iconStyles';
-import { commuteIcon } from '@/utils/commutes/commuteName';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -124,7 +122,7 @@ export function StationsPanel({
       {away ? (
         <Banner
           tone={BannerTone.Info}
-          icon={commuteIconStyles[commuteIcon(origin.label)].icon}
+          icon={IconName.Pin}
           title={`Pickup is near ${origin.label},`}
           body={`where this commute starts. You're ${formatDistance(away.distanceMeters, unit)} away.`}
           linkLabel="Start from my location instead"

@@ -4,3 +4,7 @@ import type { LatLng } from '@chidock/shared/mobile';
 export const LOOP: LatLng = { lat: 41.8781, lng: -87.6298 };
 
 export const DEFAULT_SPAN_METERS = 1200;
+
+export const MAX_COMMUTES = 10;
+export const MAX_COMMUTE_NAME_LENGTH = 40;
+export const MAX_RECENT_PLACES = 5;

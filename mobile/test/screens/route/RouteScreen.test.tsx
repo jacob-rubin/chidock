@@ -11,7 +11,6 @@ import { CameraKind, MarkerKind, RouteState, RouteStyle } from '@/types/mapTypes
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { RouteScreen } from '@/screens/route/RouteScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
-import { IconName } from '@/components/ui/Icon';
 import {
   DROPOFF_AT,
   fromMyLocation,
@@ -112,7 +111,7 @@ test('draws the walk, ride, and walk with leg times and fits the camera to them'
   expect(markers).toEqual([
     { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT },
     { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT },
-    { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
+    { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER },
   ]);
   expect(camera).toMatchObject({
     kind: CameraKind.Fit,
@@ -143,8 +142,8 @@ test('a saved commute shows a filled, disabled star', async () => {
   expect(useMapScene.getState().markers).toEqual([
     { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT },
     { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT },
-    { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER, icon: IconName.Work },
-    { kind: MarkerKind.CommuteOrigin, id: 'origin', at: LOOP, icon: IconName.Home },
+    { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER },
+    { kind: MarkerKind.CommuteOrigin, id: 'origin', at: LOOP },
   ]);
 });
 

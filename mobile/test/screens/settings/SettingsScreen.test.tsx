@@ -125,6 +125,7 @@ test('lists saved commutes with their subtitle and opens one on press', async ()
   useCommutesStore.setState({ commutes: [homeToWork] });
   await renderSettings();
 
+  expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
   expect(screen.getByText('Home → Work')).toBeOnTheScreen();
   expect(screen.getByText('West Loop to River North')).toBeOnTheScreen();
   expect(screen.queryByText('No saved commutes yet')).toBeNull();

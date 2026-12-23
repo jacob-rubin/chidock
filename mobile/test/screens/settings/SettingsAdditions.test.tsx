@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import type { Commute } from '@/types/commuteTypes';
 

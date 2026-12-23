@@ -11,7 +11,7 @@ import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
 import { UnitRow } from '@/components/settings/UnitRow';
-import { MAX_COMMUTES } from '@/constants/commuteLimits';
+import { MAX_COMMUTES } from '@/constants';
 import { useCommutes } from '@/stores/commutesStore';
 import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';

@@ -29,7 +29,7 @@ The app answers one question for a Chicago commuter: where do I grab a Divvy bik
 
 The main flow is four screens: search, results, route, trip mode.
 
-1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved places pinned below it. They type a destination or tap a saved one.
+1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
 2. **Results.** The app picks two stations:
    - **Pickup:** the nearest station to the user with at least the minimum bike count (default 2).
    - **Dropoff:** the nearest station to the destination with at least the minimum open docks (default 2).
@@ -69,7 +69,7 @@ The backend keeps the client thin: one call returns a full trip, and maps API ke
 
 - **App:** React Native, iOS first. Maps render with native Apple Maps through react-native-maps.
 - **Backend:** the API, a public Cloud Run service on Google Cloud. Station data comes from a separate Cloud Run internal-only service that Cloud Scheduler calls every minute. In dev, Cloud Scheduler calls it every five minutes instead, and the stale-data alert waits 15 minutes.
-- **Storage:** Cloud SQL for PostgreSQL, with the PostGIS extension, holds one table, snapshots, with one row per station holding its latest state. Station history goes to BigQuery: a table that gets a row only when a station's counts or flags change, kept permanently for now. The smallest shared-core instance (db-f1-micro, about $8 a month plus a 10 GB disk) is enough for v1; Cloud SQL has no free tier. Local development runs the postgis/postgis Docker image so queries match production. No user data is stored server-side; saved commutes stay on the phone.
+- **Storage:** Cloud SQL for PostgreSQL, with the PostGIS extension, holds one table, snapshots, with one row per station holding its latest state. Station history goes to BigQuery: a table that gets a row only when a station's counts or flags change, kept permanently for now. The smallest shared-core instance (db-f1-micro, about $8 a month plus a 10 GB disk) is enough for v1; Cloud SQL has no free tier. Local development runs the postgis/postgis Docker image so queries match production. No user data is stored server-side; saved commutes and recent places stay on the phone.
 - **Maps:** Apple Maps Server API for search, autocomplete, geocoding, and walking and cycling directions, called only from the backend. The API service signs Apple Maps access tokens with a private Maps key kept in Secret Manager and caches each token until it expires.
 - **Security:** Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API service verifies the App Check token on every request. It connects to Cloud SQL as a database user with SELECT only; only the refresh service's user can write. Both use Cloud Run's built-in Cloud SQL connection with IAM database authentication, so no database passwords are stored. The refresh service accepts only internal traffic and requires IAM auth, so only Cloud Scheduler's service account can call it, with an OIDC token. The refresh service's own account, `chidock-refresh`, is the only one that can write to the BigQuery history dataset. Simulator and development builds use App Check's debug provider, since App Attest only works on real devices.
 - **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, Cloud Scheduler, and the BigQuery history dataset, the closest Google Cloud region to Chicago.
@@ -101,7 +101,7 @@ To see what the backend served at a given minute, take each station's newest Big
 
 **Identity and storage**
 
-- No accounts and no server-side user data. Saved commutes and settings stay on the phone.
+- No accounts and no server-side user data. Saved commutes, recent places and settings stay on the phone.
 - Cloud SQL stores only the latest station snapshot; BigQuery holds a permanent change history that shows what the backend served at almost any minute (a failed write can leave a gap).
 
 ## Constraints and risks

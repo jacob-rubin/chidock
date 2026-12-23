@@ -1,4 +1,4 @@
-import { LOOP } from '@/constants/mapCenter';
+import { LOOP } from '@/constants';
 import { CompassDirection, compassDirection } from '@/utils/geo/compassDirection';
 
 test('a point three kilometres due south is south of the origin', () => {

@@ -1,57 +1,74 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Place } from '@/services/api/types';
+import type { SavedPlace } from '@/types/savedPlace';
+import { excludeRecentPlaces, toSavedPlace } from '@/utils/search/recentPlaces';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { MessageRow } from './MessageRow';
-import { PlaceRow } from './PlaceRow';
-import { PLACE_ROW_TEXT_INSET } from './SearchRow';
+import { PLACE_ROW_TEXT_INSET, PlaceRow } from './PlaceRow';
+import { RecentPlaces } from './RecentPlaces';
 
 export interface PlaceResultsProps {
   places: UseQueryResult<Place[]>;
+  recent: readonly SavedPlace[];
   from: LatLng | null;
-  onChoose: (place: Place) => void;
+  onChoose: (place: SavedPlace) => void;
 }
 
-/** The PLACES group: results, or the searching, empty, and failed states. */
-export function PlaceResults({ places, from, onChoose }: PlaceResultsProps) {
-  // A previous query's places stay on `data` while the next one loads. That is still searching.
-  const list = places.isError || places.isPlaceholderData ? null : places.data;
+export function PlaceResults({ places, recent, from, onChoose }: PlaceResultsProps) {
+  // Placeholder data belongs to the previous query.
+  const results =
+    places.isEnabled && places.isSuccess && !places.isPlaceholderData
+      ? places.data.map(toSavedPlace)
+      : [];
+  const visibleResults = excludeRecentPlaces(results, recent);
+  const recentSection = <RecentPlaces places={recent} from={from} onChoose={onChoose} />;
+
+  const allResultsInRecent = results.length > 0 && visibleResults.length === 0;
+  if (!places.isEnabled || allResultsInRecent) {
+    return recentSection;
+  }
+
+  let content: ReactNode;
+  if (places.isError) {
+    content = (
+      <View className="px-[16px] pt-[16px]">
+        <AppText color={colors.textSecondary}>Search isn&apos;t available right now.</AppText>
+        <View className="flex-row">
+          <Button kind={ButtonKind.Text} label="Try again" onPress={() => void places.refetch()} />
+        </View>
+      </View>
+    );
+  } else if (places.isPending || places.isPlaceholderData) {
+    content = <MessageRow>Searching…</MessageRow>;
+  } else if (visibleResults.length === 0) {
+    content = <MessageRow>No places found</MessageRow>;
+  } else {
+    content = visibleResults.map((place, index) => (
+      <PlaceRow
+        key={`${place.label}-${index}`}
+        place={place}
+        distanceMeters={from ? haversineMeters(from, place) : null}
+        onPress={() => onChoose(place)}
+      />
+    ));
+  }
 
   return (
-    <SettingsSection
-      title="Places"
-      caption={list && list.length > 0 ? 'Results near Chicago' : undefined}
-      separatorInset={PLACE_ROW_TEXT_INSET}
-    >
-      {places.isError ? (
-        <View className="px-[16px] pt-[16px]">
-          <AppText color={colors.textSecondary}>Search isn&apos;t available right now.</AppText>
-          <View className="flex-row">
-            <Button
-              kind={ButtonKind.Text}
-              label="Try again"
-              onPress={() => void places.refetch()}
-            />
-          </View>
-        </View>
-      ) : !list ? (
-        <MessageRow>Searching…</MessageRow>
-      ) : list.length === 0 ? (
-        <MessageRow>No places found</MessageRow>
-      ) : (
-        list.map((place, index) => (
-          <PlaceRow
-            key={`${place.name}-${index}`}
-            place={place}
-            distanceMeters={from ? haversineMeters(from, place) : null}
-            onPress={() => onChoose(place)}
-          />
-        ))
-      )}
-    </SettingsSection>
+    <>
+      {recentSection}
+      <SettingsSection
+        title="Places"
+        caption={visibleResults.length > 0 ? 'Results near Chicago' : undefined}
+        separatorInset={PLACE_ROW_TEXT_INSET}
+      >
+        {content}
+      </SettingsSection>
+    </>
   );
 }

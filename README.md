@@ -39,7 +39,7 @@ While you ride, ChiDock keeps watching your destination station and automaticall
 - **Full walk · ride · walk routing** — Plans all three legs with per-leg walking and cycling times, distances, and step-by-step maneuvers through the Apple Maps Server API.
 - **Live trip mode & automatic dock rerouting** — Follows your progress across all three legs on native Apple Maps, hands off navigation to Apple Maps or bike unlock to the Divvy app, and re-checks your dropoff station while you ride—automatically rerouting you to a nearby open dock if your target fills up.
 - **One-tap saved commutes** — Store regular trips like *Home → Work* on-device and re-run them against live bike and dock counts with a single tap.
-- **Private by design** — No user accounts and no server-side user data. Saved commutes and preferences stay on your iPhone, and the backend never logs coordinates, search queries, destinations, or full request URLs.
+- **Private by design** — No user accounts and no server-side user data. Saved commutes, recent places and preferences stay on your iPhone, and the backend never logs coordinates, search queries, destinations, or full request URLs.
 
 ## App preview
 

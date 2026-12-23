@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import { validateName } from '@/utils/commutes/commuteName';
-import { buildCommute, renamedCommute } from '@/utils/commutes/commuteRecord';
-import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants/commuteLimits';
+import { buildCommute } from '@/utils/commutes/commuteRecord';
+import { MAX_COMMUTES, MAX_COMMUTE_NAME_LENGTH } from '@/constants';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
 import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
+import { savedPlaceSchema } from '@/types/savedPlace';
 
 export const COMMUTES_KEY = 'chidock.commutes.v1';
 
@@ -32,21 +33,14 @@ export interface CommutesStoreOptions {
   now?: () => Date;
 }
 
-const placeSchema = z.object({
-  label: z.string().min(1),
-  detail: z.string().nullable(),
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-});
-
 const commutesSchema = z.object({
   commutes: z
     .array(
       z.object({
         id: z.string().min(1),
         name: z.string().min(1).max(MAX_COMMUTE_NAME_LENGTH),
-        origin: placeSchema,
-        destination: placeSchema,
+        origin: savedPlaceSchema,
+        destination: savedPlaceSchema,
         createdAt: z.iso.datetime(),
       }),
     )
@@ -83,7 +77,7 @@ export function createCommutesStore({ now = () => new Date() }: CommutesStoreOpt
           const existing = get().commutes.find((commute) => commute.id === id);
           if (!existing) return { ok: false, error: CommuteStoreError.NotFound };
 
-          const commute = renamedCommute(existing, name);
+          const commute = { ...existing, name: name.trim() };
           set(({ commutes }) => ({ commutes: commutes.map((c) => (c.id === id ? commute : c)) }));
           return { ok: true, commute };
         },

@@ -6,6 +6,7 @@
 - [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): implementation decisions (backend first on Google Cloud, Terraform, Node.js + TypeScript)
 - [design/](design/README.md): the iOS app design, with one screenshot per screen
 - [exec-plans/](exec-plans/README.md): implementation plans and verification status for complex changes; iOS app plans are in [exec-plans/frontend/](exec-plans/frontend/README.md)
+- [WORKFLOW.md](WORKFLOW.md): a one-page reminder for people working with agents
 - [agents/](../AGENTS.md): rules for coding agents, linked from the root `AGENTS.md`
   - [TESTING.md](agents/TESTING.md): the red-green-refactor workflow
   - [STYLE.md](agents/STYLE.md): code comments and string enums

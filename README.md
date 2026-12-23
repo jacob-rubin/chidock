@@ -198,6 +198,7 @@ For daily JS/TS development with Fast Refresh once the dev client is installed, 
 
 | Guide | What's inside |
 | --- | --- |
+| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | One-page reminder of what to ask agents for, which commands to run and what only a person does |
 | [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) | Product goals, rider flows, edge cases, and v1.1+ roadmap |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System diagrams, request and refresh sequences, data model, and failure modes |
 | [`docs/TECHNICAL_DECISIONS.md`](docs/TECHNICAL_DECISIONS.md) | Architecture and engineering decision log |

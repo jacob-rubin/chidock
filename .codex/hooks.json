@@ -1,0 +1,17 @@
+{
+  "description": "Reminds agents to record setup problems so later runs can skip them.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)/.codex/hooks/run-notes.mjs\"; [ ! -f \"$f\" ] || node \"$f\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

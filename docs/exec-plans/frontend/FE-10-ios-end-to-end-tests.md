@@ -50,7 +50,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - **API responses** come from `stubs.ts`, which implements `ApiClient` with the Jest trip fixtures. Jest tests keep each flow's stops equal to those fixtures. The destination decides the trip, and the planned dropoff for Ohio Street Beach is full when the app rechecks it.
 - **Isolation** happens in Metro. The runner builds with `mobile/e2e/metro.config.js`, which bundles `stubs.ts` in place of the API client and App Check. The app's own Metro config never refers to the stubs, and the app source has no end-to-end exceptions.
 - **The app** is an unsigned Release simulator build with an unreachable `API_BASE_URL`. The runner sets `APP_ENV=development` even when the shell has another value. `EXPO_NO_DOTENV=1` keeps a developer's debug token out. It has its own derived data path. The runner reuses an existing `mobile/ios`, including its Firebase file, and generates one with the placeholder when it is missing.
-- **The simulator** is created for each run, addressed by its identifier and deleted afterwards, as `mobile-ui-check` does. It opens in Device Hub unless the run is `--headless`, which Codemagic uses. All flows share one Maestro session, because each start takes several seconds.
+- **The simulator** is created for each run, addressed by its identifier and deleted afterwards, as `mobile-ui-check` does. It opens in Device Hub unless the run is `--headless`, which Codemagic uses. All flows share one Maestro session, because each start takes several seconds. It boots while the app builds, because booting can take many minutes on Codemagic.
 - **Privacy.** Maestro's output, home and temporary folders all go in one folder that the runner deletes after success, failure or Ctrl-C. It first stops Maestro's Xcode helper, which can outlive Maestro and write more logs.
 
 ### Codemagic
@@ -89,6 +89,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - Codemagic evidence, 2026-12-23. The first `ios-e2e` build passed all four flows. The test step took 24 minutes 31 seconds, because it compiled every native library from source for both Intel and Apple silicon.
 - Build time evidence, 2026-12-24. Clean app builds on a Mac took 205 seconds for both architectures and 121 seconds for Apple silicon only. Reusing compiled code brought that to 78 seconds, or 102 seconds from a different build folder.
 - Flow time evidence, 2026-12-24. The second `ios-e2e` build took 384 seconds to build the app and 694 seconds to run the flows, with nothing saved from an earlier build. On a Mac, four Maestro sessions took 129 seconds and one shared session took 87 seconds.
+- Simulator evidence, 2026-12-24. The third `ios-e2e` build failed before any flow ran. Starting the simulator after the app build took 1,110 seconds, and Maestro then could not start its helper app.
 
 ### Human steps
 

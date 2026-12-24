@@ -96,6 +96,16 @@ test('all flows share one Maestro session', () => {
   expect(fs.readFileSync(path.join(bin, 'sessions'), 'utf8')).toBe('started\n');
 });
 
+test('the simulator boots while the app builds', () => {
+  stub('xcodebuild', `echo 'build the app' >> '${bin}/calls'`);
+  run();
+
+  const order = ['simctl boot SIM-1', 'build the app', 'simctl bootstatus', 'simctl install'];
+  const positions = order.map((call) => simulatorCalls().indexOf(call));
+  expect(positions).not.toContain(-1);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+});
+
 test('a failing flow is named without its error, and the other flows still run', () => {
   failingFlow = 'end-trip-early';
   const { status, stdout, stderr } = run();

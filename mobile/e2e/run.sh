@@ -19,6 +19,9 @@ app=$build_folder/Build/Products/Release-iphonesimulator/ChiDock.app
 # Lets a new build reuse code that Xcode has already compiled.
 compiled_code=$HOME/.cache/chidock/compiled-code
 
+# Five minutes, in milliseconds. Codemagic's Macs can be slow to start Maestro's helper app.
+driver_timeout=300000
+
 # Set by main and removed by clean_up.
 logs_folder=
 simulator=
@@ -74,13 +77,18 @@ build_app() {
   echo "Built the app in $((SECONDS - started)) seconds"
 }
 
+# Returns before the simulator has booted, so it can boot while the app builds.
 start_simulator() {
-  echo 'Starting the simulator'
-  local started=$SECONDS
   simulator=$(xcrun simctl create 'ChiDock e2e' "${E2E_DEVICE:-iPhone 17e}")
-  xcrun simctl bootstatus "$simulator" -b >/dev/null
+  xcrun simctl boot "$simulator"
+}
+
+install_app() {
+  echo 'Waiting for the simulator'
+  local started=$SECONDS
+  xcrun simctl bootstatus "$simulator" >/dev/null
   xcrun simctl install "$simulator" "$app"
-  echo "Started the simulator in $((SECONDS - started)) seconds"
+  echo "Waited $((SECONDS - started)) seconds"
 }
 
 # Xcode 27 shows simulators in Device Hub, which opens one from its identifier.
@@ -97,6 +105,7 @@ run_flows() {
   # The report format makes Maestro print one result line per flow.
   JAVA_TOOL_OPTIONS="-Duser.home=$logs_folder -Djava.io.tmpdir=$logs_folder" \
     MAESTRO_CLI_NO_ANALYTICS=1 \
+    MAESTRO_DRIVER_STARTUP_TIMEOUT="$driver_timeout" \
     "$maestro" --device "$simulator" test --no-ansi \
     --format junit --output "$logs_folder/report.xml" "$@" 2>&1 |
     grep --line-buffered -oE '^\[(Passed|Failed)\] [a-z-]+ \([^)]*\)'
@@ -124,11 +133,11 @@ main() {
   trap clean_up EXIT
   logs_folder=$(mktemp -d "$temporary_folder/chidock-maestro-XXXXXX")
 
+  start_simulator
   if [[ $skip_build == false ]]; then
     build_app
   fi
-
-  start_simulator
+  install_app
   if [[ $headless == false ]]; then
     show_simulator
   fi

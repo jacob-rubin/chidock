@@ -10,6 +10,10 @@ Reuse existing types from `@chidock/shared` (`packages/shared/`) wherever possib
 
 Keep code comments short. Add one only to explain business logic or a non-obvious reason that the code can't show, such as a Divvy feed quirk or a product rule. Don't write comments that restate the code, narrate steps, or run several lines when one will do.
 
+## Scripts and config files
+
+In scripts and config files, use named steps, descriptive names and plain `if` statements. Avoid dense one-liners.
+
 ## String enums
 
 Prefer TypeScript string enums over hardcoded string-literal union types, including key lists passed to `Pick` or `Omit`.

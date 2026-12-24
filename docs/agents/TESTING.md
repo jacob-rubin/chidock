@@ -42,4 +42,8 @@ Each file in `mobile/.maestro/` is one flow, and `steps/` holds the steps they s
 
 The runner prints flow names and step counts only and deletes Maestro's logs, because they contain locations, searches and destinations. Do not run `maestro` directly, because it keeps those logs in your home folder.
 
+To debug a failing flow, don't save screenshots or screen contents. The step count shows roughly where it stopped. Put variants of that step in temporary flow files, run them by name with `--skip-build` and delete them afterwards.
+
+If a button in an alert has the same label as one behind it, Maestro can tap the wrong one. `index: 0` picks the one highest on the screen, as in `end-trip-early.yaml`.
+
 The end-to-end suite (`test:deployed` in `@chidock/e2e`) runs only from deploy-dev.yml. Never run it from a developer shell, and never add it to `scripts/ci/check.sh`, a root script, a PR workflow, or prod verification. Its helper unit tests run with the normal `pnpm test`.

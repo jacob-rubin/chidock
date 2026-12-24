@@ -57,7 +57,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 
 - Add `ios-e2e` after `ios-testflight`, because the trigger test reads the first changeset in the file.
 - Exclude `mobile/e2e/**` and `mobile/.maestro/**` from `ios-testflight`. Otherwise a test-only merge uploads a new build.
-- Run `ios-e2e` on pull requests that change `mobile/**`, `packages/shared/**` or `codemagic.yaml`, except Markdown files. The result does not block merging.
+- Run `ios-e2e` when a merge to `main` changes `mobile/**`, `packages/shared/**` or `codemagic.yaml`, except Markdown files. It is separate from `ios-testflight`, so a failure does not stop the TestFlight upload.
 - Compile only for the Mac doing the build. Keep Maestro and compiled code between builds, within the 3 GB that personal accounts can store. The build folder stays in `/tmp`, because Xcode reuses less compiled code when the folder moves.
 - Merging this plan changes `codemagic.yaml`, so it uploads one TestFlight build. It also changes `package.json` and `scripts/ci/**`, so it runs backend delivery to dev and prod.
 
@@ -66,7 +66,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - [x] **1. Prove the risky parts.** A Release build opens without the development launcher. Maestro taps SwiftUI buttons and types in search, and the app follows the simulator's location.
 - [x] **2. Stub the API and App Check.** Swap them in Metro for end-to-end builds only.
 - [x] **3. Add the runner and main flow.** Cleanup must also run after a failure or Ctrl-C. Meet the local acceptance above.
-- [x] **4. Add the Codemagic workflow.** The first build passed, and the pull request trigger is on.
+- [x] **4. Add the Codemagic workflow.** The first build passed, and it now runs on merges to `main`.
 - [x] **5. Add flows.** Dropoff fills up, app closed mid-ride and reopened, and rider ends early. Keep **Unlock in Divvy** out of the required set because it opens a live link.
 - [x] **6. Update the docs.** [Testing](../../agents/TESTING.md), TD-24 in [technical decisions](../../TECHNICAL_DECISIONS.md), the [release runbook](../../runbooks/ios-release.md) and this plan's index row. Run `pnpm docs:check` and `pnpm check`.
 
@@ -74,7 +74,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 
 - Flows live in `mobile/.maestro/`, the folder name in [Expo's Maestro guide](https://docs.expo.dev/eas/workflows/examples/e2e-tests/). The runner and stubs stay in `mobile/e2e/`, because TypeScript skips folders that start with a dot. Tests run locally and on Codemagic. Owner decision, 2026-12-23.
 - Maestro Cloud was declined because of its monthly price. Expo's build service was left out because Codemagic already builds the app. Owner decision, 2026-12-23.
-- `ios-e2e` stays on the M2 Mac and starts automatically only on pull requests. A run takes about 21 minutes, mostly because that Mac has 8 GB of memory. The M4 Mac needs billing turned on. Owner decision, 2026-12-24.
+- `ios-e2e` stays on the M2 Mac and starts automatically only on merges to `main`. A run takes about 21 minutes, mostly because that Mac has 8 GB of memory, which is too slow for pull requests. The M4 Mac needs billing turned on. Owner decision, 2026-12-24.
 - Stubbed responses inside the app replaced a local API with PostGIS, and one Maestro flow replaced a TypeScript runner that moved the simulator. The aim was less code to maintain. The cost is that this ride no longer sends HTTP requests. The backend smoke and deployed end-to-end tests are unchanged. Owner decision, 2026-12-23.
 - App Check stays on for TestFlight. An earlier version of this plan skipped it in the app source for localhost builds. The Metro swap made that exception unnecessary, so it was removed.
 - Maestro over Detox. Detox's documented React Native support trails the app's 0.88. Checkpoint 1 can overturn this.

@@ -123,7 +123,11 @@ assert.match(e2eWorkflow, /pnpm e2e:ios --headless/, "codemagic.yaml must define
 for (const secret of ["integrations:", "ios_signing:", "groups:", "publishing:", "APP_ENV: production"]) {
   assert.ok(!e2eWorkflow.includes(secret), `ios-e2e must not use ${secret}`);
 }
-assert.match(e2eWorkflow, /events:\n\s+- pull_request\n\s+cancel_previous_builds: true/, "ios-e2e must run only on pull requests");
+assert.match(
+  e2eWorkflow,
+  /events:\n\s+- push\n\s+branch_patterns:\n\s+- pattern: main\n\s+include: true\n\s+source: true\n\s+cancel_previous_builds: true/,
+  "ios-e2e must run only on pushes to main",
+);
 for (const p of ["mobile/**", "packages/shared/**", "codemagic.yaml", "**/*.md"]) {
   assert.ok(e2eWorkflow.includes(`- \x27${p}\x27`), `ios-e2e changeset must list ${p}`);
 }

@@ -116,7 +116,11 @@ workflows:
     instance_type: mac_mini_m2
     triggering:
       events:
-        - pull_request
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
       cancel_previous_builds: true
     when:
       changeset:

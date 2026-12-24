@@ -74,6 +74,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 
 - Flows live in `mobile/.maestro/`, the folder name in [Expo's Maestro guide](https://docs.expo.dev/eas/workflows/examples/e2e-tests/). The runner and stubs stay in `mobile/e2e/`, because TypeScript skips folders that start with a dot. Tests run locally and on Codemagic. Owner decision, 2026-12-23.
 - Maestro Cloud was declined because of its monthly price. Expo's build service was left out because Codemagic already builds the app. Owner decision, 2026-12-23.
+- `ios-e2e` stays on the M2 Mac and starts automatically only on pull requests. A run takes about 21 minutes, mostly because that Mac has 8 GB of memory. The M4 Mac needs billing turned on. Owner decision, 2026-12-24.
 - Stubbed responses inside the app replaced a local API with PostGIS, and one Maestro flow replaced a TypeScript runner that moved the simulator. The aim was less code to maintain. The cost is that this ride no longer sends HTTP requests. The backend smoke and deployed end-to-end tests are unchanged. Owner decision, 2026-12-23.
 - App Check stays on for TestFlight. An earlier version of this plan skipped it in the app source for localhost builds. The Metro swap made that exception unnecessary, so it was removed.
 - Maestro over Detox. Detox's documented React Native support trails the app's 0.88. Checkpoint 1 can overturn this.
@@ -90,6 +91,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - Build time evidence, 2026-12-24. Clean app builds on a Mac took 205 seconds for both architectures and 121 seconds for Apple silicon only. Reusing compiled code brought that to 78 seconds, or 102 seconds from a different build folder.
 - Flow time evidence, 2026-12-24. The second `ios-e2e` build took 384 seconds to build the app and 694 seconds to run the flows, with nothing saved from an earlier build. On a Mac, four Maestro sessions took 129 seconds and one shared session took 87 seconds.
 - Simulator evidence, 2026-12-24. The third `ios-e2e` build failed before any flow ran. Starting the simulator after the app build took 1,110 seconds, and Maestro then could not start its helper app.
+- Codemagic evidence, 2026-12-24. The fourth `ios-e2e` build booted the simulator during the app build and passed all four flows in 21 minutes 26 seconds.
 
 ### Human steps
 

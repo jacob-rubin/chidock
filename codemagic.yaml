@@ -109,12 +109,31 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
-  # Has no signing or App Store access. Started by hand until it is stable (FE-10).
+  # Has no signing or App Store access.
   ios-e2e:
     name: iOS end-to-end tests
     max_build_duration: 60
     instance_type: mac_mini_m2
+    triggering:
+      events:
+        - pull_request
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'mobile/**'
+          - 'packages/shared/**'
+          - 'codemagic.yaml'
+        excludes:
+          - '**/*.md'
+    cache:
+      cache_paths:
+        # Maestro and the code Xcode has already compiled.
+        - $HOME/.cache/chidock
     environment:
+      vars:
+        # Xcode reuses more compiled code when the build folder stays in the same place.
+        TMPDIR: /tmp
       node: 24.22.2
       java: 17
       xcode: latest

@@ -16,6 +16,8 @@ temporary_folder=${TMPDIR:-/tmp}
 # Kept for --skip-build. The hash of its path gives each checkout its own build.
 build_folder=$temporary_folder/chidock-e2e-build-$(pwd | shasum | cut -c1-8)
 app=$build_folder/Build/Products/Release-iphonesimulator/ChiDock.app
+# Lets a new build reuse code that Xcode has already compiled.
+compiled_code=$HOME/.cache/chidock/compiled-code
 
 # Set by main and removed by clean_up.
 logs_folder=
@@ -43,6 +45,7 @@ check_flow_exists() {
 
 build_app() {
   echo 'Building the app'
+  local started=$SECONDS
   if [[ ! -d ios/ChiDock.xcworkspace ]]; then
     pnpm exec expo prebuild --platform ios
   fi
@@ -59,10 +62,14 @@ build_app() {
     -configuration Release \
     -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$build_folder" \
-    CODE_SIGNING_ALLOWED=NO >"$logs_folder/build" 2>&1; then
+    CODE_SIGNING_ALLOWED=NO \
+    ARCHS="$(uname -m)" \
+    COMPILATION_CACHE_ENABLE_CACHING=YES \
+    COMPILATION_CACHE_CAS_PATH="$compiled_code" >"$logs_folder/build" 2>&1; then
     cat "$logs_folder/build" >&2
     exit 1
   fi
+  echo "Built the app in $((SECONDS - started)) seconds"
 }
 
 start_simulator() {
@@ -124,6 +131,7 @@ main() {
   fi
 
   echo 'Running the flows'
+  local started=$SECONDS
   start_simulator
   if [[ $headless == false ]]; then
     show_simulator
@@ -132,6 +140,7 @@ main() {
   for flow in "${flows[@]}"; do
     run_flow "$flow" || status=1
   done
+  echo "Ran the flows in $((SECONDS - started)) seconds"
   exit "$status"
 }
 

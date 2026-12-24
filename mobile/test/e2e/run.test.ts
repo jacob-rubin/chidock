@@ -34,7 +34,11 @@ const leftovers = () => fs.readdirSync(bin).filter((name) => name.startsWith('ch
 beforeEach(() => {
   bin = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-run-'));
   fs.mkdirSync(path.join(bin, path.dirname(MAESTRO)), { recursive: true });
-  stub('xcodebuild', `echo "$APP_ENV $EXPO_OVERRIDE_METRO_CONFIG" > '${bin}/build-settings'`);
+  stub(
+    'xcodebuild',
+    `echo "$APP_ENV $EXPO_OVERRIDE_METRO_CONFIG" > '${bin}/build-settings'; echo "$*" > '${bin}/build-arguments'`,
+  );
+  stub('uname', 'echo this-mac');
   // Stands in for expo prebuild when this checkout has no iOS project.
   stub('pnpm', 'exit 0');
   stub('xcrun', `echo "$*" >> '${bin}/calls'; [ "$2" != create ] || echo SIM-1`);
@@ -61,6 +65,15 @@ test('the build is always a development build with the stubs', () => {
 
   const settings = fs.readFileSync(path.join(bin, 'build-settings'), 'utf8').trim();
   expect(settings).toBe(`development ${path.resolve(SCRIPT, '../metro.config.js')}`);
+});
+
+test('the build covers only this Mac and reuses compiled code', () => {
+  run();
+
+  const buildArguments = fs.readFileSync(path.join(bin, 'build-arguments'), 'utf8');
+  expect(buildArguments).toContain('ARCHS=this-mac');
+  expect(buildArguments).toContain('COMPILATION_CACHE_ENABLE_CACHING=YES');
+  expect(buildArguments).toContain(`COMPILATION_CACHE_CAS_PATH=${bin}/.cache/chidock/`);
 });
 
 test('a failing flow is named without its error, and the other flows still run', () => {

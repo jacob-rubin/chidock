@@ -9,7 +9,7 @@ ChiDock builds and uploads iOS TestFlight releases through **Codemagic** ([codem
 | `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
 | `deploy-dev.yml` (**Deploy Prod** job) | GitHub Actions | Runs after the **Deploy Dev** job passes | The same backend images to Cloud Run prod |
 | `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md`, `mobile/test/**`, `mobile/e2e/**` and `mobile/.maestro/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
-| `ios-e2e` | Codemagic | Started by hand in the Codemagic UI | Nothing. Runs the [iOS end-to-end tests](../agents/TESTING.md) in a simulator. That build has stubbed API responses, so keep signing and `chidock_ios_prod` out of this workflow. |
+| `ios-e2e` | Codemagic | Pull requests changing `mobile/**`, `packages/shared/**` or `codemagic.yaml` (excluding `**/*.md`), plus manual builds in Codemagic UI | Nothing. Runs the [iOS end-to-end tests](../agents/TESTING.md) in a simulator. That build has stubbed API responses, so keep signing and `chidock_ios_prod` out of this workflow. |
 
 ## Prerequisites
 

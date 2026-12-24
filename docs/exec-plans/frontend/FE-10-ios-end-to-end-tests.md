@@ -57,7 +57,8 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 
 - Add `ios-e2e` after `ios-testflight`, because the trigger test reads the first changeset in the file.
 - Exclude `mobile/e2e/**` and `mobile/.maestro/**` from `ios-testflight`. Otherwise a test-only merge uploads a new build.
-- After the first build passes, run `ios-e2e` on pull requests that change `mobile/**`, `packages/shared/**` or `codemagic.yaml`, except Markdown files. The result does not block merging.
+- Run `ios-e2e` on pull requests that change `mobile/**`, `packages/shared/**` or `codemagic.yaml`, except Markdown files. The result does not block merging.
+- Compile only for the Mac doing the build. Keep Maestro and compiled code between builds, within the 3 GB that personal accounts can store. The build folder stays in `/tmp`, because Xcode reuses less compiled code when the folder moves.
 - Merging this plan changes `codemagic.yaml`, so it uploads one TestFlight build. It also changes `package.json` and `scripts/ci/**`, so it runs backend delivery to dev and prod.
 
 ## Checkpoints
@@ -65,7 +66,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - [x] **1. Prove the risky parts.** A Release build opens without the development launcher. Maestro taps SwiftUI buttons and types in search, and the app follows the simulator's location.
 - [x] **2. Stub the API and App Check.** Swap them in Metro for end-to-end builds only.
 - [x] **3. Add the runner and main flow.** Cleanup must also run after a failure or Ctrl-C. Meet the local acceptance above.
-- [ ] **4. Add the Codemagic workflow.** The workflow and trigger test are written. The first Codemagic build is outstanding. Turn on the pull request trigger once it is stable.
+- [x] **4. Add the Codemagic workflow.** The first build passed, and the pull request trigger is on.
 - [x] **5. Add flows.** Dropoff fills up, app closed mid-ride and reopened, and rider ends early. Keep **Unlock in Divvy** out of the required set because it opens a live link.
 - [x] **6. Update the docs.** [Testing](../../agents/TESTING.md), TD-24 in [technical decisions](../../TECHNICAL_DECISIONS.md), the [release runbook](../../runbooks/ios-release.md) and this plan's index row. Run `pnpm docs:check` and `pnpm check`.
 
@@ -85,7 +86,9 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - Four-flow acceptance evidence, 2026-12-23. `pnpm e2e:ios` passed all four flows five times in a row on an iPhone 17e simulator with iOS 27.2, at 163 to 200 seconds a run. The first run included an app build. `pnpm check` passed.
 - Four-flow failure evidence, 2026-12-23. Without the reopened trip screen, `reopen-during-ride` failed. With automatic station changes turned off, `dropoff-fills-up` failed. When an ended trip stayed saved, `end-trip-early` failed. The other flows passed in each build.
 - Runner rewrite evidence, 2026-12-23. A new test showed that Ctrl-C could stop one flow and start the next when Maestro handled the interrupt itself. It passes with the rewritten `run.sh`, along with the other tests. All four flows then passed from a clean copy of the repo with no generated `mobile/ios`.
+- Codemagic evidence, 2026-12-23. The first `ios-e2e` build passed all four flows. The test step took 24 minutes 31 seconds, because it compiled every native library from source for both Intel and Apple silicon.
+- Build time evidence, 2026-12-24. Clean app builds on a Mac took 205 seconds for both architectures and 121 seconds for Apple silicon only. Reusing compiled code brought that to 78 seconds, or 102 seconds from a different build folder.
 
 ### Human steps
 
-The project owner starts the first `ios-e2e` build in Codemagic and confirms that the workflow has no access to the `chidock_ios_prod` group. The pull request trigger waits for that build to pass.
+None. Merging is left to the project owner.

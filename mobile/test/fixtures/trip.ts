@@ -46,7 +46,7 @@ export function dropoffStation(overrides: Partial<Station> = {}): Station {
   };
 }
 
-function leg(
+export function leg(
   kind: TripLeg['kind'],
   from: { lat: number; lng: number },
   to: { lat: number; lng: number },

@@ -1,0 +1,29 @@
+# The rider ends the trip on the way to the pickup, and it stays ended.
+appId: com.jacobrubin.chidock
+---
+- runFlow:
+    file: steps/start-trip.yaml
+    env:
+      QUERY: Navy
+      DESTINATION: Navy Pier
+      DROPOFF: Wells St & Hubbard St
+
+- tapOn: End trip
+- assertVisible: End this trip?
+# The button behind the alert has the same label. The alert's button is higher on the screen.
+- tapOn:
+    text: End trip
+    index: 0
+- extendedWaitUntil:
+    visible: Where to?
+    timeout: 15000
+
+# A trip that is still saved would reopen here.
+- stopApp
+- launchApp:
+    permissions:
+      location: inuse
+- extendedWaitUntil:
+    visible: Locate me
+    timeout: 30000
+- assertNotVisible: LEG 1 OF 3 · WALK TO PICKUP

@@ -16,3 +16,4 @@ PR numbers identify changes on main. The project owner owns pending checks unles
 | [FE-07](FE-07-device-builds-and-testflight.md) | App Attest, device builds, and TestFlight | superseded (#55) | Use the [Codemagic runbook](../../runbooks/ios-release.md). Verify App Attest and a real iPhone TestFlight journey before device acceptance. |
 | [FE-08](FE-08-mobile-screens.md) | Rename route UI to `screens/` and lift shared pieces into `components/` | merged (#59) | — |
 | [FE-09](FE-09-mobile-architecture.md) | Finish the mobile architecture migration | merged (#61, #74) | Confirm rebuilt client, simulator walkthrough and native control behavior before UI sign-off. |
+| [FE-10](FE-10-ios-end-to-end-tests.md) | iOS end-to-end tests | active | — |

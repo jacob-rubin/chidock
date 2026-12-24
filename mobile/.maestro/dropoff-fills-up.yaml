@@ -1,0 +1,27 @@
+# The planned dropoff has no room when the ride starts, so the app switches to another station.
+appId: com.jacobrubin.chidock
+---
+- runFlow:
+    file: steps/start-trip.yaml
+    env:
+      QUERY: Ohio
+      DESTINATION: Ohio Street Beach
+      DROPOFF: McClurg Ct & Ohio St
+
+# Pickup
+- setLocation:
+    latitude: 41.8807
+    longitude: -87.6411
+- extendedWaitUntil:
+    visible: Dropoff changed
+    timeout: 15000
+- assertVisible: LEG 2 OF 3 · RIDE TO NEW DROPOFF
+- assertVisible: Wells St & Hubbard St
+
+# New dropoff
+- setLocation:
+    latitude: 41.8899
+    longitude: -87.6343
+- extendedWaitUntil:
+    visible: LEG 3 OF 3 · WALK TO OHIO STREET BEACH
+    timeout: 15000

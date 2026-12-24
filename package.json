@@ -28,6 +28,7 @@
     "appcheck-token": "pnpm --silent --filter @chidock/api run appcheck-token",
     "mobile": "pnpm --filter @chidock/mobile run start",
     "ios": "pnpm --filter @chidock/mobile run ios",
+    "e2e:ios": "bash mobile/e2e/run.sh",
     "db:up": "sh db/local.sh up",
     "db:down": "sh db/local.sh down",
     "db:psql": "sh db/local.sh psql"

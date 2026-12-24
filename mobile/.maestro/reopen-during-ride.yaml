@@ -1,0 +1,26 @@
+# iOS closes the app during the ride, and opening it returns to the same trip.
+appId: com.jacobrubin.chidock
+---
+- runFlow:
+    file: steps/start-trip.yaml
+    env:
+      QUERY: Navy
+      DESTINATION: Navy Pier
+      DROPOFF: Wells St & Hubbard St
+
+# Pickup
+- setLocation:
+    latitude: 41.8807
+    longitude: -87.6411
+- extendedWaitUntil:
+    visible: LEG 2 OF 3 · RIDE TO DROPOFF
+    timeout: 15000
+
+- stopApp
+- launchApp:
+    permissions:
+      location: inuse
+- extendedWaitUntil:
+    visible: LEG 2 OF 3 · RIDE TO DROPOFF
+    timeout: 30000
+- assertVisible: Wells St & Hubbard St

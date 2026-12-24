@@ -22,6 +22,8 @@ workflows:
         excludes:
           - '**/*.md'
           - 'mobile/test/**'
+          - 'mobile/e2e/**'
+          - 'mobile/.maestro/**'
     environment:
       ios_signing:
         distribution_type: app_store
@@ -107,3 +109,43 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+  # Has no signing or App Store access.
+  ios-e2e:
+    name: iOS end-to-end tests
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'mobile/**'
+          - 'packages/shared/**'
+          - 'codemagic.yaml'
+        excludes:
+          - '**/*.md'
+    cache:
+      cache_paths:
+        # Maestro and the code Xcode has already compiled.
+        - $HOME/.cache/chidock
+    environment:
+      vars:
+        # Xcode reuses more compiled code when the build folder stays in the same place.
+        TMPDIR: /tmp
+      node: 24.22.2
+      java: 17
+      xcode: latest
+    scripts:
+      - name: Install pnpm and workspace dependencies
+        script: |
+          set -euo pipefail
+          npm install -g pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Run the end-to-end tests
+        script: pnpm e2e:ios --headless

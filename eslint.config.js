@@ -99,7 +99,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['mobile/*.js'],
+    files: ['mobile/*.js', 'mobile/e2e/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {

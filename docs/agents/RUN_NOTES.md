@@ -13,7 +13,7 @@ Last reviewed 2026-12-23.
 
 ## Shell
 
-- **`zsh: no matches found`** One unmatched wildcard stops the whole command. List files with `rg --files -g '<pattern>'`. (2026-12-22)
+- **`zsh: no matches found`** One unmatched wildcard stops the whole command. Quote patterns in options, such as `grep --include='*.ts'`. List files with `rg --files -g '<pattern>'`. (2026-12-23)
 
 ## Claude Code
 

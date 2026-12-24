@@ -1,0 +1,27 @@
+# Opens the app with cleared data, searches for QUERY, chooses DESTINATION and starts the trip.
+appId: com.jacobrubin.chidock
+---
+- setLocation:
+    latitude: 41.8781
+    longitude: -87.6298
+- launchApp:
+    clearState: true
+    permissions:
+      location: inuse
+# Search opens the manual planner until the app has a position.
+- extendedWaitUntil:
+    visible: Locate me
+    timeout: 30000
+- tapOn: Where to?
+- tapOn: Search for a place
+- inputText: ${QUERY}
+- tapOn: ${DESTINATION}
+- extendedWaitUntil:
+    visible: Clinton St & Monroe St
+    timeout: 15000
+- assertVisible: ${DROPOFF}
+- tapOn: See route
+- tapOn: Start trip
+- extendedWaitUntil:
+    visible: LEG 1 OF 3 · WALK TO PICKUP
+    timeout: 15000

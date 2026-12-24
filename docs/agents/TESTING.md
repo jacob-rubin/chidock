@@ -32,7 +32,14 @@ Before installing, `node scripts/doctor.mjs` checks a fresh worktree without tri
 | Unit | `*/test/**/*.test.ts`, `e2e/test/unit/` | `pnpm test`, locally and in PR checks | Pure logic with fakes, including exact rate limits, malformed feeds, and failure paths |
 | Integration | `*/test/integration/` | `pnpm test:integration` against PostGIS in Docker | Schema, grants, writer transactions, and API SQL queries |
 | End-to-end | `e2e/test/deployed/` | Only deploy-dev.yml, after smoke | Deployed API serving current Cloud SQL data from scheduled refreshes |
+| iOS end-to-end | `mobile/.maestro/` | `pnpm e2e:ios` on a Mac, or the `ios-e2e` workflow in Codemagic | The real app in a simulator with stubbed API responses. Covers a full ride, reopening the app, ending early and a dropoff that fills up |
 | Smoke | `services/api/scripts/smoke/` | Deployment verification in dev and prod | Health, App Check, and one request per endpoint |
 | Manual | `services/api/postman/` | `pnpm postman` or the Postman app, by a person | Hand checks against local or dev |
+
+The iOS end-to-end tests need Xcode and Java 17 or later. The first run downloads Maestro. After a native change run `pnpm ios` first, because the runner reuses `mobile/ios`. `--skip-build` reuses the last app build. Add flow names to run only those flows, for example `pnpm e2e:ios --skip-build full-ride`. The simulator opens in Device Hub so you can watch. Add `--headless` to hide it, as Codemagic does.
+
+Each file in `mobile/.maestro/` is one flow, and `steps/` holds the steps they share. `mobile/e2e/stubs.ts` answers API calls from the fixtures in `mobile/test/fixtures/trip.ts`. Only builds made by `mobile/e2e/run.sh` include it. These tests send no HTTP requests, so the client and API tests cover those.
+
+The runner prints flow names and step counts only and deletes Maestro's logs, because they contain locations, searches and destinations. Do not run `maestro` directly, because it keeps those logs in your home folder.
 
 The end-to-end suite (`test:deployed` in `@chidock/e2e`) runs only from deploy-dev.yml. Never run it from a developer shell, and never add it to `scripts/ci/check.sh`, a root script, a PR workflow, or prod verification. Its helper unit tests run with the normal `pnpm test`.

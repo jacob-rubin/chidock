@@ -113,8 +113,15 @@ for (const p of ["services/**", "terraform/**", "db/**", "e2e/**"]) {
 const cmExcludesMatch = codemagic.match(/excludes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmExcludesMatch, "codemagic.yaml must define when.changeset.excludes");
 const cmExcludes = [...cmExcludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
-for (const p of ["**/*.md", "mobile/test/**"]) {
+for (const p of ["**/*.md", "mobile/test/**", "mobile/e2e/**", "mobile/.maestro/**"]) {
   assert.ok(cmExcludes.includes(p), `codemagic.yaml changeset.excludes must include ${p}`);
+}
+
+// The end-to-end build has stubbed responses, so it must never be able to sign or upload.
+const e2eWorkflow = codemagic.split(/^  ios-e2e:\s*$/m)[1] ?? "";
+assert.match(e2eWorkflow, /pnpm e2e:ios --headless/, "codemagic.yaml must define a headless ios-e2e after ios-testflight");
+for (const secret of ["integrations:", "ios_signing:", "groups:", "publishing:", "APP_ENV: production"]) {
+  assert.ok(!e2eWorkflow.includes(secret), `ios-e2e must not use ${secret}`);
 }
 
 const projectToml = fs.readFileSync("project.toml", "utf8");

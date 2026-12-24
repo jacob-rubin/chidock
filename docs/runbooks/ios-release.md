@@ -8,7 +8,8 @@ ChiDock builds and uploads iOS TestFlight releases through **Codemagic** ([codem
 | --- | --- | --- | --- |
 | `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
 | `deploy-dev.yml` (**Deploy Prod** job) | GitHub Actions | Runs after the **Deploy Dev** job passes | The same backend images to Cloud Run prod |
-| `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md` and `mobile/test/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
+| `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md`, `mobile/test/**`, `mobile/e2e/**` and `mobile/.maestro/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing |
+| `ios-e2e` | Codemagic | Started by hand in the Codemagic UI | Nothing. Runs the [iOS end-to-end tests](../agents/TESTING.md) in a simulator. That build has stubbed API responses, so keep signing and `chidock_ios_prod` out of this workflow. |
 
 ## Prerequisites
 
@@ -88,7 +89,7 @@ base64 -i mobile/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 
 ## Routine releases
 
-- **Automatic builds:** Any push or merged PR to `main` touching `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (outside `**/*.md` and `mobile/test/**`) automatically builds and uploads a new TestFlight build with an incremented build number.
+- **Automatic builds:** Any push or merged PR to `main` touching `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (outside `**/*.md`, `mobile/test/**`, `mobile/e2e/**` and `mobile/.maestro/**`) automatically builds and uploads a new TestFlight build with an incremented build number.
 - **Manual builds:** Start `ios-testflight` on `main` from the Codemagic UI at any time (manual runs ignore `when.changeset` filters).
 - **Marketing version (`0.1.0`):** Edit `version` in [mobile/app.config.ts](../../mobile/app.config.ts) when starting a new version train; build numbers auto-increment from the latest TestFlight build via `app-store-connect get-latest-testflight-build-number`.
 

@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Builds the app with stubbed API responses and runs the Maestro flows in a new simulator.
+#
+# Usage from the repo root:
+#   pnpm e2e:ios                           Build the app and run every flow
+#   pnpm e2e:ios full-ride                 Build the app and run one flow
+#   pnpm e2e:ios --skip-build full-ride    Run one flow with the last build
+#   pnpm e2e:ios --headless                Run without showing the simulator, as Codemagic does
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# A production value in the shell must not reach a build with stubs.
+export APP_ENV=development
+
+temporary_folder=${TMPDIR:-/tmp}
+# Kept for --skip-build. The hash of its path gives each checkout its own build.
+build_folder=$temporary_folder/chidock-e2e-build-$(pwd | shasum | cut -c1-8)
+app=$build_folder/Build/Products/Release-iphonesimulator/ChiDock.app
+
+# Set by main and removed by clean_up.
+logs_folder=
+simulator=
+
+clean_up() {
+  if [[ -n $simulator ]]; then
+    xcrun simctl delete "$simulator" || true
+  fi
+  if [[ -n $logs_folder ]]; then
+    rm -rf "$logs_folder"
+  fi
+}
+
+check_flow_exists() {
+  if [[ -f .maestro/$1.yaml ]]; then
+    return
+  fi
+  echo 'Unknown flow. Choose one of these:' >&2
+  for flow in .maestro/*.yaml; do
+    echo "  $(basename "$flow" .yaml)" >&2
+  done
+  exit 2
+}
+
+build_app() {
+  echo 'Building the app'
+  if [[ ! -d ios/ChiDock.xcworkspace ]]; then
+    pnpm exec expo prebuild --platform ios
+  fi
+
+  # The Metro config adds the stubs. The API address is unreachable, so a missing stub
+  # cannot call a real API. Skipping .env files keeps a developer's debug token out.
+  export EXPO_OVERRIDE_METRO_CONFIG=$PWD/e2e/metro.config.js
+  export API_BASE_URL=http://e2e.invalid
+  export EXPO_NO_DOTENV=1
+
+  if ! xcodebuild build -quiet \
+    -workspace ios/ChiDock.xcworkspace \
+    -scheme ChiDock \
+    -configuration Release \
+    -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath "$build_folder" \
+    CODE_SIGNING_ALLOWED=NO >"$logs_folder/build" 2>&1; then
+    cat "$logs_folder/build" >&2
+    exit 1
+  fi
+}
+
+start_simulator() {
+  simulator=$(xcrun simctl create 'ChiDock e2e' "${E2E_DEVICE:-iPhone 17e}")
+  xcrun simctl bootstatus "$simulator" -b >/dev/null
+  xcrun simctl install "$simulator" "$app"
+}
+
+# Xcode 27 shows simulators in Device Hub, which opens one from its identifier.
+show_simulator() {
+  open "devices://device/open?id=$simulator" ||
+    echo 'Could not open Device Hub. The flows will run without it.' >&2
+}
+
+# Prints only the flow name and step count, because Maestro's output contains
+# locations, searches and destinations.
+run_flow() {
+  local flow=$1
+  local output=$logs_folder/output
+  local result=PASS
+
+  # Maestro also writes logs to the home and temporary folders, so both point here.
+  JAVA_TOOL_OPTIONS="-Duser.home=$logs_folder -Djava.io.tmpdir=$logs_folder" \
+    MAESTRO_CLI_NO_ANALYTICS=1 \
+    "$maestro" --device "$simulator" test --no-ansi "$flow" >"$output" 2>&1 || result=FAIL
+
+  local steps
+  steps=$(grep -c '\.\.\. COMPLETED$' "$output") || true
+  echo "$result $(basename "$flow" .yaml) after $steps steps"
+  [[ $result == PASS ]]
+}
+
+main() {
+  local skip_build=false
+  local headless=false
+  local flows=()
+  for argument in "$@"; do
+    if [[ $argument == --skip-build ]]; then
+      skip_build=true
+    elif [[ $argument == --headless ]]; then
+      headless=true
+    else
+      check_flow_exists "$argument"
+      flows+=(".maestro/$argument.yaml")
+    fi
+  done
+  if [[ ${#flows[@]} -eq 0 ]]; then
+    flows=(.maestro/*.yaml)
+  fi
+
+  maestro=$(bash e2e/install-maestro.sh)
+  trap clean_up EXIT
+  # Without this, Ctrl-C can stop one flow and start the next.
+  trap 'exit 130' INT
+  logs_folder=$(mktemp -d "$temporary_folder/chidock-maestro-XXXXXX")
+
+  if [[ $skip_build == false ]]; then
+    build_app
+  fi
+
+  echo 'Running the flows'
+  start_simulator
+  if [[ $headless == false ]]; then
+    show_simulator
+  fi
+  local status=0
+  for flow in "${flows[@]}"; do
+    run_flow "$flow" || status=1
+  done
+  exit "$status"
+}
+
+main "$@"

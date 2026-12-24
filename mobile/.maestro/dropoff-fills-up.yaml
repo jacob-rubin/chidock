@@ -1,6 +1,5 @@
 # The planned dropoff has no room when the ride starts, so the app switches to another station.
 appId: com.jacobrubin.chidock
-name: Dropoff fills up
 ---
 - runFlow:
     file: steps/start-trip.yaml

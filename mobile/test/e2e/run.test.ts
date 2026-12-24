@@ -4,12 +4,22 @@ import os from 'node:os';
 import path from 'node:path';
 
 const SCRIPT = path.resolve(__dirname, '../../e2e/run.sh');
-const STEPS = "echo 'Launch app... COMPLETED'; echo 'Tap on Navy Pier... COMPLETED'";
+// Reports every flow the way Maestro does, including the screen text it quotes after a failure.
+const RUN_FLOWS = `
+echo 'Tap on Navy Pier... COMPLETED'
+for argument in "$@"; do
+  case "$argument" in
+    *"$FAILING_FLOW.yaml") echo "[Failed] $FAILING_FLOW (2s) (Element not found: Navy Pier)" ;;
+    *.yaml) echo "[Passed] $(basename "$argument" .yaml) (1s)" ;;
+  esac
+done
+[ "$FAILING_FLOW" = none ]`;
 // An installed Maestro here keeps the install script from downloading one.
 const MAESTRO = '.cache/chidock/maestro-2.14.0/bin/maestro';
 const FLOWS = ['dropoff-fills-up', 'end-trip-early', 'full-ride', 'reopen-during-ride'];
 
 let bin: string;
+let failingFlow: string;
 
 function stub(name: string, body: string) {
   fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -22,16 +32,19 @@ function options() {
     HOME: bin,
     TMPDIR: bin,
     APP_ENV: 'production',
+    FAILING_FLOW: failingFlow,
   };
   return { encoding: 'utf8' as const, env };
 }
 
 const run = (...args: string[]) => spawnSync('bash', [SCRIPT, ...args], options());
-const results = (stdout: string) => stdout.split('\n').filter((line) => /^(PASS|FAIL) /.test(line));
+const results = (stdout: string) => stdout.split('\n').filter((line) => line.startsWith('['));
+const passed = (flow: string) => `[Passed] ${flow} (1s)`;
 const simulatorCalls = () => fs.readFileSync(path.join(bin, 'calls'), 'utf8');
 const leftovers = () => fs.readdirSync(bin).filter((name) => name.startsWith('chidock-maestro'));
 
 beforeEach(() => {
+  failingFlow = 'none';
   bin = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-run-'));
   fs.mkdirSync(path.join(bin, path.dirname(MAESTRO)), { recursive: true });
   stub(
@@ -39,22 +52,23 @@ beforeEach(() => {
     `echo "$APP_ENV $EXPO_OVERRIDE_METRO_CONFIG" > '${bin}/build-settings'; echo "$*" > '${bin}/build-arguments'`,
   );
   stub('uname', 'echo this-mac');
+  stub('pkill', 'exit 1');
   // Stands in for expo prebuild when this checkout has no iOS project.
   stub('pnpm', 'exit 0');
   stub('xcrun', `echo "$*" >> '${bin}/calls'; [ "$2" != create ] || echo SIM-1`);
   // Keeps the tests from opening the real Simulator app.
   stub('open', `echo "$*" > '${bin}/opened'`);
-  stub(MAESTRO, STEPS);
+  stub(MAESTRO, `echo started >> '${bin}/sessions'; ${RUN_FLOWS}`);
 });
 
 afterEach(() => fs.rmSync(bin, { recursive: true, force: true }));
 
-test('passing flows print only their names and step counts, and delete the simulator', () => {
+test('passing flows print only their names and times, and delete the simulator', () => {
   const { status, stdout, stderr } = run();
 
   expect(stderr).toBe('');
   expect(status).toBe(0);
-  expect(results(stdout)).toEqual(FLOWS.map((flow) => `PASS ${flow} after 2 steps`));
+  expect(results(stdout)).toEqual(FLOWS.map(passed));
   expect(stdout).not.toContain('Navy');
   expect(simulatorCalls()).toContain('simctl delete SIM-1');
   expect(leftovers()).toEqual([]);
@@ -76,17 +90,41 @@ test('the build covers only this Mac and reuses compiled code', () => {
   expect(buildArguments).toContain(`COMPILATION_CACHE_CAS_PATH=${bin}/.cache/chidock/`);
 });
 
+test('all flows share one Maestro session', () => {
+  run();
+
+  expect(fs.readFileSync(path.join(bin, 'sessions'), 'utf8')).toBe('started\n');
+});
+
 test('a failing flow is named without its error, and the other flows still run', () => {
-  const failure = "echo 'Element not found: Navy Pier' >&2; exit 1";
-  stub(MAESTRO, `${STEPS}; case "$*" in *end-trip-early*) ${failure};; esac`);
+  failingFlow = 'end-trip-early';
   const { status, stdout, stderr } = run();
 
   expect(status).toBe(1);
   expect(results(stdout)).toEqual(
-    FLOWS.map((flow) => `${flow === 'end-trip-early' ? 'FAIL' : 'PASS'} ${flow} after 2 steps`),
+    FLOWS.map((flow) => (flow === failingFlow ? `[Failed] ${flow} (2s)` : passed(flow))),
   );
   expect(stdout + stderr).not.toContain('Navy');
   expect(simulatorCalls()).toContain('simctl delete SIM-1');
+  expect(leftovers()).toEqual([]);
+});
+
+test('a run without results fails', () => {
+  stub(MAESTRO, 'exit 0');
+
+  expect(run().status).toBe(1);
+});
+
+// Maestro's Xcode helper can keep writing logs after Maestro stops.
+test('cleanup stops leftover helpers before it deletes the logs', () => {
+  const stopped = path.join(bin, 'stopped');
+  stub(
+    'pkill',
+    `for folder in "$@"; do :; done; [ -d "$folder" ] && echo "$folder" > '${stopped}'`,
+  );
+  run();
+
+  expect(fs.readFileSync(stopped, 'utf8')).toContain('chidock-maestro-');
   expect(leftovers()).toEqual([]);
 });
 
@@ -100,7 +138,7 @@ test.each([
   const { status, stdout } = run(...args);
 
   expect(status).toBe(0);
-  expect(results(stdout)).toEqual(flows.map((flow) => `PASS ${flow} after 2 steps`));
+  expect(results(stdout)).toEqual(flows.map(passed));
   expect(fs.existsSync(path.join(bin, 'build-settings'))).toBe(false);
 });
 
@@ -125,13 +163,9 @@ test('an unknown flow name stops before the build and lists the flows', () => {
 test.each([
   ['is killed by it', 'exec sleep 60'],
   ['handles it and exits', "trap 'kill $!; exit 130' INT; sleep 60 & wait"],
-])('Ctrl-C stops every flow and cleans up when Maestro %s', async (_, wait) => {
+])('Ctrl-C stops the run and cleans up when Maestro %s', async (_, wait) => {
   const pidFile = path.join(bin, 'maestro-pid');
-  const secondFlow = path.join(bin, 'second-flow');
-  stub(
-    MAESTRO,
-    `[ ! -f '${pidFile}' ] || { touch '${secondFlow}'; exit 0; }; echo $$ > '${pidFile}'; ${wait}`,
-  );
+  stub(MAESTRO, `echo $$ > '${pidFile}'; ${wait}`);
   // Ctrl-C signals the whole process group.
   const child = spawn('bash', [SCRIPT], { ...options(), detached: true });
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
@@ -143,7 +177,6 @@ test.each([
   await closed;
   expect(child.exitCode).not.toBe(0);
   expect(() => process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 0)).toThrow();
-  expect(fs.existsSync(secondFlow)).toBe(false);
   expect(simulatorCalls()).toContain('simctl delete SIM-1');
   expect(leftovers()).toEqual([]);
 });

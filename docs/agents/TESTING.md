@@ -40,9 +40,9 @@ The iOS end-to-end tests need Xcode and Java 17 or later. The first run download
 
 Each file in `mobile/.maestro/` is one flow, and `steps/` holds the steps they share. `mobile/e2e/stubs.ts` answers API calls from the fixtures in `mobile/test/fixtures/trip.ts`. Only builds made by `mobile/e2e/run.sh` include it. These tests send no HTTP requests, so the client and API tests cover those.
 
-The runner prints flow names and step counts only and deletes Maestro's logs, because they contain locations, searches and destinations. Do not run `maestro` directly, because it keeps those logs in your home folder.
+The runner prints flow names and times only and deletes Maestro's logs, because they contain locations, searches and destinations. Do not run `maestro` directly, because it keeps those logs in your home folder.
 
-To debug a failing flow, don't save screenshots or screen contents. The step count shows roughly where it stopped. Put variants of that step in temporary flow files, run them by name with `--skip-build` and delete them afterwards.
+To debug a failing flow, don't save screenshots or screen contents. Run it by name and watch it in Device Hub. If you can't watch, put shorter variants in temporary flow files, see which ones pass with `--skip-build` and delete them afterwards. Keep the Mac awake, because a flow can fail if the Mac sleeps.
 
 If a button in an alert has the same label as one behind it, Maestro can tap the wrong one. `index: 0` picks the one highest on the screen, as in `end-trip-early.yaml`.
 

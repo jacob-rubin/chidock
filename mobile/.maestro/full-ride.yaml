@@ -1,6 +1,5 @@
 # The rider searches, starts a trip and travels to every stop.
 appId: com.jacobrubin.chidock
-name: Full ride
 ---
 - runFlow:
     file: steps/start-trip.yaml

@@ -1,6 +1,5 @@
 # The rider ends the trip on the way to the pickup, and it stays ended.
 appId: com.jacobrubin.chidock
-name: End a trip early
 ---
 - runFlow:
     file: steps/start-trip.yaml

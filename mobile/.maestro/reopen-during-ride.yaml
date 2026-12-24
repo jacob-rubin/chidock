@@ -1,6 +1,5 @@
 # iOS closes the app during the ride, and opening it returns to the same trip.
 appId: com.jacobrubin.chidock
-name: Reopen during a ride
 ---
 - runFlow:
     file: steps/start-trip.yaml

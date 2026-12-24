@@ -28,6 +28,8 @@ clean_up() {
     xcrun simctl delete "$simulator" || true
   fi
   if [[ -n $logs_folder ]]; then
+    # Maestro's Xcode helper can outlive it and keep writing logs here.
+    pkill -9 -f "$logs_folder" || true
     rm -rf "$logs_folder"
   fi
 }
@@ -73,9 +75,12 @@ build_app() {
 }
 
 start_simulator() {
+  echo 'Starting the simulator'
+  local started=$SECONDS
   simulator=$(xcrun simctl create 'ChiDock e2e' "${E2E_DEVICE:-iPhone 17e}")
   xcrun simctl bootstatus "$simulator" -b >/dev/null
   xcrun simctl install "$simulator" "$app"
+  echo "Started the simulator in $((SECONDS - started)) seconds"
 }
 
 # Xcode 27 shows simulators in Device Hub, which opens one from its identifier.
@@ -84,22 +89,17 @@ show_simulator() {
     echo 'Could not open Device Hub. The flows will run without it.' >&2
 }
 
-# Prints only the flow name and step count, because Maestro's output contains
+# All flows share one Maestro session, because each start takes several seconds.
+# Prints only flow names and times, because the rest of Maestro's output contains
 # locations, searches and destinations.
-run_flow() {
-  local flow=$1
-  local output=$logs_folder/output
-  local result=PASS
-
+run_flows() {
   # Maestro also writes logs to the home and temporary folders, so both point here.
+  # The report format makes Maestro print one result line per flow.
   JAVA_TOOL_OPTIONS="-Duser.home=$logs_folder -Djava.io.tmpdir=$logs_folder" \
     MAESTRO_CLI_NO_ANALYTICS=1 \
-    "$maestro" --device "$simulator" test --no-ansi "$flow" >"$output" 2>&1 || result=FAIL
-
-  local steps
-  steps=$(grep -c '\.\.\. COMPLETED$' "$output") || true
-  echo "$result $(basename "$flow" .yaml) after $steps steps"
-  [[ $result == PASS ]]
+    "$maestro" --device "$simulator" test --no-ansi \
+    --format junit --output "$logs_folder/report.xml" "$@" 2>&1 |
+    grep --line-buffered -oE '^\[(Passed|Failed)\] [a-z-]+ \([^)]*\)'
 }
 
 main() {
@@ -122,26 +122,24 @@ main() {
 
   maestro=$(bash e2e/install-maestro.sh)
   trap clean_up EXIT
-  # Without this, Ctrl-C can stop one flow and start the next.
-  trap 'exit 130' INT
   logs_folder=$(mktemp -d "$temporary_folder/chidock-maestro-XXXXXX")
 
   if [[ $skip_build == false ]]; then
     build_app
   fi
 
-  echo 'Running the flows'
-  local started=$SECONDS
   start_simulator
   if [[ $headless == false ]]; then
     show_simulator
   fi
-  local status=0
-  for flow in "${flows[@]}"; do
-    run_flow "$flow" || status=1
-  done
+
+  echo 'Running the flows'
+  local started=$SECONDS
+  if ! run_flows "${flows[@]}"; then
+    echo 'Some flows failed or did not run' >&2
+    exit 1
+  fi
   echo "Ran the flows in $((SECONDS - started)) seconds"
-  exit "$status"
 }
 
 main "$@"

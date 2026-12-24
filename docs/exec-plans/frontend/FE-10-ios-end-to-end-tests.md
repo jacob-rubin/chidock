@@ -35,7 +35,7 @@ Builds on trip mode from [FE-06](FE-06-trip-mode.md). A passing main flow covers
 | --- | --- |
 | `mobile/.maestro/` | One file per flow, and the shared start of a trip in `steps/` |
 | `mobile/e2e/stubs.ts` | Answers API and App Check calls from `mobile/test/fixtures/trip.ts` |
-| `mobile/e2e/run.sh` | Builds the app, creates and deletes the simulator, runs the flows and prints their names and step counts |
+| `mobile/e2e/run.sh` | Builds the app, creates and deletes the simulator, runs the flows and prints their names and times |
 | `mobile/e2e/install-maestro.sh` | Installs the pinned Maestro version |
 | `mobile/e2e/metro.config.js` | Puts the stubs in place of the API client and App Check |
 | `mobile/test/e2e/` | Tests for the runner, the stubs and the places the flows visit |
@@ -50,8 +50,8 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - **API responses** come from `stubs.ts`, which implements `ApiClient` with the Jest trip fixtures. Jest tests keep each flow's stops equal to those fixtures. The destination decides the trip, and the planned dropoff for Ohio Street Beach is full when the app rechecks it.
 - **Isolation** happens in Metro. The runner builds with `mobile/e2e/metro.config.js`, which bundles `stubs.ts` in place of the API client and App Check. The app's own Metro config never refers to the stubs, and the app source has no end-to-end exceptions.
 - **The app** is an unsigned Release simulator build with an unreachable `API_BASE_URL`. The runner sets `APP_ENV=development` even when the shell has another value. `EXPO_NO_DOTENV=1` keeps a developer's debug token out. It has its own derived data path. The runner reuses an existing `mobile/ios`, including its Firebase file, and generates one with the placeholder when it is missing.
-- **The simulator** is created for each run, addressed by its identifier and deleted afterwards, as `mobile-ui-check` does. It opens in Device Hub unless the run is `--headless`, which Codemagic uses.
-- **Privacy.** Maestro's output, home and temporary folders all go in one folder that the runner deletes after success, failure or Ctrl-C.
+- **The simulator** is created for each run, addressed by its identifier and deleted afterwards, as `mobile-ui-check` does. It opens in Device Hub unless the run is `--headless`, which Codemagic uses. All flows share one Maestro session, because each start takes several seconds.
+- **Privacy.** Maestro's output, home and temporary folders all go in one folder that the runner deletes after success, failure or Ctrl-C. It first stops Maestro's Xcode helper, which can outlive Maestro and write more logs.
 
 ### Codemagic
 
@@ -77,7 +77,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - Stubbed responses inside the app replaced a local API with PostGIS, and one Maestro flow replaced a TypeScript runner that moved the simulator. The aim was less code to maintain. The cost is that this ride no longer sends HTTP requests. The backend smoke and deployed end-to-end tests are unchanged. Owner decision, 2026-12-23.
 - App Check stays on for TestFlight. An earlier version of this plan skipped it in the app source for localhost builds. The Metro swap made that exception unnecessary, so it was removed.
 - Maestro over Detox. Detox's documented React Native support trails the app's 0.88. Checkpoint 1 can overturn this.
-- Maestro's logs and screenshots hold locations, searches and destinations, which the [guardrails](../../agents/GUARDRAILS.md) forbid keeping. The runner prints flow names and step counts only. Codemagic stores no artifacts. The cost is that a failure has to be rerun on a Mac to see the screen.
+- Maestro's logs and screenshots hold locations, searches and destinations, which the [guardrails](../../agents/GUARDRAILS.md) forbid keeping. The runner prints flow names and times only. Codemagic stores no artifacts. The cost is that a failure has to be rerun on a Mac to see the screen.
 - Test-first evidence, 2026-12-23. The stub swap tests failed because Metro returned the real files, and the ride and runner tests failed because their files did not exist. All nine tests in `mobile/test/e2e/` then passed.
 - Acceptance evidence, 2026-12-23. `pnpm e2e:ios` passed from a clean build on an iPhone 17e simulator with iOS 27.2 and Maestro 2.14.0. Ten more rides with `--skip-build` passed in a row at 71 to 80 seconds each. With the arrival radius set to -1 the ride failed at step 14, the wait for the riding screen at the pickup. Ctrl-C during a ride left no simulator, process or Maestro folder.
 - Isolation evidence, 2026-12-23. The end-to-end bundle contained the stubs and neither the App Check header nor the API paths. Development and production exports were the reverse.
@@ -88,6 +88,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 - Runner rewrite evidence, 2026-12-23. A new test showed that Ctrl-C could stop one flow and start the next when Maestro handled the interrupt itself. It passes with the rewritten `run.sh`, along with the other tests. All four flows then passed from a clean copy of the repo with no generated `mobile/ios`.
 - Codemagic evidence, 2026-12-23. The first `ios-e2e` build passed all four flows. The test step took 24 minutes 31 seconds, because it compiled every native library from source for both Intel and Apple silicon.
 - Build time evidence, 2026-12-24. Clean app builds on a Mac took 205 seconds for both architectures and 121 seconds for Apple silicon only. Reusing compiled code brought that to 78 seconds, or 102 seconds from a different build folder.
+- Flow time evidence, 2026-12-24. The second `ios-e2e` build took 384 seconds to build the app and 694 seconds to run the flows, with nothing saved from an earlier build. On a Mac, four Maestro sessions took 129 seconds and one shared session took 87 seconds.
 
 ### Human steps
 

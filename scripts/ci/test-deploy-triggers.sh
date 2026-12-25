@@ -119,7 +119,6 @@ assert.deepEqual(cmSteps, [
   "Generate iOS project with Expo prebuild",
   "Configure Xcode code signing profiles",
   "Build release IPA",
-  "Check that the IPA calls the real API",
   "Add the release notes",
 ]);
 assert.match(codemagic, /pnpm e2e:ios --headless/);

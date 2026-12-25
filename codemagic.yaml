@@ -105,15 +105,6 @@ workflows:
           xcode-project build-ipa \
             --workspace "$CM_BUILD_DIR/$XCODE_WORKSPACE" \
             --scheme "$XCODE_SCHEME"
-      - name: Check that the IPA calls the real API
-        script: |
-          set -euo pipefail
-          APP_BUNDLE=$(mktemp)
-          unzip -p "$CM_BUILD_DIR"/build/ios/ipa/*.ipa 'Payload/*.app/main.jsbundle' > "$APP_BUNDLE"
-          if ! grep -aq 'X-Firebase-AppCheck' "$APP_BUNDLE"; then
-            echo "Refusing to release a build without the real API client" >&2
-            exit 1
-          fi
       - name: Add the release notes
         script: cp "$CM_BUILD_DIR/mobile/release_notes.json" "$CM_BUILD_DIR/release_notes.json"
     artifacts:

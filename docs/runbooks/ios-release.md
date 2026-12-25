@@ -91,7 +91,7 @@ base64 -i mobile/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 Merging is the release decision. No step after the merge waits for a person.
 
 1. The workflow runs the unit tests and the [end-to-end tests](../agents/TESTING.md). A failure stops the release.
-2. It builds the app, checks that the build calls the real API and uploads it. Internal testers get it through TestFlight.
+2. It builds the app and uploads it. Internal testers get it through TestFlight.
 3. Codemagic submits it to App Review. If an older version is still waiting or in review, that submission is cancelled and replaced. Frequent merges can therefore delay approval.
 4. Apple's approval publishes it.
 

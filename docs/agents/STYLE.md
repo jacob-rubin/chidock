@@ -48,7 +48,11 @@ Reuse existing types from `@chidock/shared` (`packages/shared/`) wherever possib
 
 ## Comments
 
-Keep code comments short. Add one only to explain business logic or a non-obvious reason that the code can't show, such as a Divvy feed quirk or a product rule. Don't write comments that restate the code, narrate steps, or run several lines when one will do.
+Default to no comments, including in tests. Complexity alone doesn't justify a comment. Try clearer names or simpler control flow first.
+
+Add a comment only when the code can't express a constraint and a future reader would likely introduce a bug without knowing it. Use one short sentence to explain why the constraint matters, such as what would break if a Divvy feed quirk were ignored.
+
+Skip section labels, step-by-step narration, change history and summaries of functions, types or tests. Before finishing, review each comment you added. If you can't name the mistake it prevents, delete it.
 
 ## Scripts and config files
 

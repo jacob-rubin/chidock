@@ -14,7 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
 }));
 
 function bindLocation({ children }: { children: ReactNode }) {
@@ -114,6 +114,6 @@ describe('WelcomeScreen', () => {
 
     expect(useSettings.getState().welcomeSeen).toBe(true);
     expect(requestPermission).not.toHaveBeenCalled();
-    expect(router.replace).toHaveBeenCalledWith('/plan');
+    expect(router.dismissTo).toHaveBeenCalledWith('/plan');
   });
 });

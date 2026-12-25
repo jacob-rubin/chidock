@@ -58,7 +58,8 @@ export function WelcomeScreen() {
 
   const enterAddress = () => {
     markWelcomeSeen();
-    router.replace('/plan');
+    // Plan is drawn on the map under this card.
+    router.dismissTo('/plan');
   };
 
   return (

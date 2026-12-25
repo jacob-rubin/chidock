@@ -30,12 +30,6 @@ const overMap: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: 'transparent' },
 };
 
-const fullScreen: NativeStackNavigationOptions = {
-  presentation: 'fullScreenModal',
-  // A fade leaves this modal visible but not tappable on iOS, so result rows do nothing.
-  animation: 'slide_from_bottom',
-};
-
 const fitSheet: NativeStackNavigationOptions = {
   ...formSheet,
   sheetAllowedDetents: 'fitToContents',
@@ -57,8 +51,6 @@ export default function RootLayout() {
           {/* The base map is a card; the explicit presentation keeps it out of the modal group under the welcome overlay. */}
           <Stack.Screen name="(map)" options={{ presentation: 'card' }} />
           <Stack.Screen name="welcome" options={overMap} />
-          <Stack.Screen name="search" options={fullScreen} />
-          <Stack.Screen name="plan" options={fullScreen} />
           <Stack.Screen name="settings" options={formSheet} />
           <Stack.Screen name="commute/[id]" options={formSheet} />
           <Stack.Screen name="save-commute" options={fitSheet} />

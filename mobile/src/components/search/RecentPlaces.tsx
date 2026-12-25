@@ -33,6 +33,7 @@ export function RecentPlaces({ places, from, onChoose }: RecentPlacesProps) {
           {places.map((place, index) => (
             <RecentPlaceRow
               key={`${place.label}-${place.lat}-${place.lng}`}
+              number={index + 1}
               place={place}
               from={from}
               height={rowHeight}

@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, ScrollView, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP, MAX_COMMUTES } from '@/constants';
-import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-import { filterRecentPlaces } from '@/utils/search/recentPlaces';
+import { useSearchScene } from '@/hooks/map/useSearchScene';
+import { usePlaceList } from '@/hooks/usePlaceList';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
@@ -14,11 +14,12 @@ import {
   useLocationStore,
 } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
-import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 import { validateName } from '@/utils/commutes/commuteName';
 import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
-import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';
+import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { colors } from '@/theme/colors';
+import { layout } from '@/theme/layout';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
@@ -26,6 +27,7 @@ import { TextField } from '@/components/ui/TextField';
 import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
 import { PlaceResults } from '@/components/search/PlaceResults';
+import { SearchPanel } from '@/components/search/SearchPanel';
 import { PlanField, PlanPurpose } from '@/types/planTypes';
 
 const titles: Record<PlanPurpose, string> = {
@@ -37,6 +39,10 @@ interface FieldState {
   text: string;
   endpoint: JourneyEndpoint | null;
 }
+
+// The title and both fields, so pins stay below them.
+const FIELDS_HEIGHT = 180;
+const PIN_CLEARANCE = 24;
 
 const EMPTY_FIELD: FieldState = { text: '', endpoint: null };
 
@@ -64,8 +70,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const [limitReached, setLimitReached] = useState(false);
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
-  const places = usePlaceSearch(searching, position ?? LOOP);
-  const recent = filterRecentPlaces(useRecentPlaces(), searching);
+  const list = usePlaceList(searching, position ?? LOOP);
 
   const locationOff =
     purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
@@ -73,6 +78,10 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
       : null;
   const from = fields[PlanField.From].endpoint;
   const to = fields[PlanField.To].endpoint;
+  useSearchScene(
+    { places: list.listed, origin: from, destination: to, position },
+    FIELDS_HEIGHT + PIN_CLEARANCE,
+  );
   const canSave = from !== null && to !== null && validateName(name) === null;
 
   const choose = (endpoint: JourneyEndpoint) => {
@@ -93,7 +102,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
         destination,
         commuteId: null,
       });
-      // Plan is a modal over the map. navigate() changes the map underneath and leaves this sheet up.
+      // Goes back to Results when Plan was opened from there, and replaces Plan otherwise.
       router.dismissTo('/results');
     }
   };
@@ -110,88 +119,107 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     }
   };
 
+  // While a field is active, the places need all the room the keyboard leaves.
+  const choosing = activeField !== null;
+  const showName = purpose === PlanPurpose.Commute && !choosing;
+  const hasContent =
+    showName ||
+    (locationOff !== null && !choosing) ||
+    list.listed.length > 0 ||
+    list.search.isEnabled;
+
   return (
-    <FullScreenBackground>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerClassName="gap-[14px] px-[16px]"
-        contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }}
-      >
-        <View className="mb-[4px] flex-row items-center justify-between">
-          <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
-            {titles[purpose]}
-          </AppText>
-          <Button
-            kind={ButtonKind.Text}
-            size={ButtonSize.Compact}
-            label="Cancel"
-            onPress={() => router.back()}
+    <View className="flex-1" pointerEvents="box-none">
+      <View className="px-panel" style={{ paddingTop: insets.top + 4 }} pointerEvents="box-none">
+        <GlassSurface radius={layout.cardRadius} className="gap-[6px] p-[8px]">
+          <View className="flex-row items-center justify-between pl-[10px]">
+            <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
+              {titles[purpose]}
+            </AppText>
+            <Button
+              kind={ButtonKind.Text}
+              size={ButtonSize.Compact}
+              label="Cancel"
+              onPress={() => router.back()}
+            />
+          </View>
+          <EndpointFields
+            values={{ [PlanField.From]: fields.from.text, [PlanField.To]: fields.to.text }}
+            focused={focused}
+            onChangeText={(field, text) =>
+              setFields((current) => ({ ...current, [field]: { text, endpoint: null } }))
+            }
+            onFocus={(field) => {
+              setFocused(field);
+              setActiveField(field);
+            }}
+            onBlur={(field) => setFocused((current) => (current === field ? null : current))}
           />
-        </View>
+          {initialDestination && !locationOff && !from && !choosing ? (
+            <AppText
+              variant={TextVariant.BodySmall}
+              color={colors.textSecondary}
+              className="px-[10px] pb-[4px]"
+            >
+              Enter a starting point to plan your ride.
+            </AppText>
+          ) : null}
+        </GlassSurface>
+      </View>
 
-        {locationOff ? (
-          <LocationOffCard
-            permission={locationOff}
-            onRequest={() => void useLocationStore.getState().request()}
-          />
-        ) : null}
-
-        {initialDestination && !locationOff && !from ? (
-          <AppText variant={TextVariant.BodySmall} color={colors.textSecondary}>
-            Enter a starting point to plan your ride.
-          </AppText>
-        ) : null}
-
-        <EndpointFields
-          values={{ [PlanField.From]: fields.from.text, [PlanField.To]: fields.to.text }}
-          focused={focused}
-          onChangeText={(field, text) =>
-            setFields((current) => ({ ...current, [field]: { text, endpoint: null } }))
-          }
-          onFocus={(field) => {
-            setFocused(field);
-            setActiveField(field);
-          }}
-          onBlur={(field) => setFocused((current) => (current === field ? null : current))}
-        />
-
-        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
-
-        {purpose === PlanPurpose.Commute ? (
+      <SearchPanel>
+        {hasContent ? (
           <>
-            <SettingsSection title="Name">
-              <View className="px-[16px]">
-                <TextField
-                  accessibilityLabel="Commute name"
-                  autoCapitalize="words"
-                  height={52}
-                  placeholder="Home → Work"
-                  returnKey="done"
-                  value={name}
-                  onFocus={() => setActiveField(null)}
-                  onChangeText={setName}
+            {locationOff && !choosing ? (
+              <View className="pt-[8px]">
+                <LocationOffCard
+                  permission={locationOff}
+                  onRequest={() => void useLocationStore.getState().request()}
                 />
               </View>
-            </SettingsSection>
-            {limitReached ? (
-              <AppText variant={TextVariant.Caption} color={colors.danger} className="mx-[16px]">
-                You can save up to {MAX_COMMUTES} commutes.
+            ) : null}
+
+            <PlaceResults list={list} from={position} onChoose={choose} />
+
+            {showName ? (
+              <>
+                <SettingsSection title="Name">
+                  <View className="px-[16px]">
+                    <TextField
+                      accessibilityLabel="Commute name"
+                      autoCapitalize="words"
+                      height={52}
+                      placeholder="Home → Work"
+                      returnKey="done"
+                      value={name}
+                      onChangeText={setName}
+                    />
+                  </View>
+                </SettingsSection>
+                {limitReached ? (
+                  <AppText
+                    variant={TextVariant.Caption}
+                    color={colors.danger}
+                    className="mx-[16px] mt-[8px]"
+                  >
+                    You can save up to {MAX_COMMUTES} commutes.
+                  </AppText>
+                ) : null}
+                <View className="mt-[14px]">
+                  <Button label="Save commute" disabled={!canSave} onPress={save} />
+                </View>
+              </>
+            ) : null}
+
+            {locationOff && !choosing ? (
+              <AppText variant={TextVariant.Caption} className="mx-[16px] mt-[12px]">
+                Trip mode can&apos;t follow you without location. You&apos;ll still get the stations
+                and route.
               </AppText>
             ) : null}
-            <View className="mt-[8px]">
-              <Button label="Save commute" disabled={!canSave} onPress={save} />
-            </View>
           </>
         ) : null}
-
-        {locationOff ? (
-          <AppText variant={TextVariant.Caption} className="mx-[16px]">
-            Trip mode can&apos;t follow you without location. You&apos;ll still get the stations and
-            route.
-          </AppText>
-        ) : null}
-      </ScrollView>
-    </FullScreenBackground>
+      </SearchPanel>
+    </View>
   );
 }

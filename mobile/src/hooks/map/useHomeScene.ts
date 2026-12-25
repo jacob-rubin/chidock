@@ -20,7 +20,7 @@ export function useHomeScene({ stations, camera, minBikes, stale, failed }: Home
     () =>
       failed
         ? NO_MARKERS
-        : stations.map((station) => ({
+        : stations.map((station): SceneMarker => ({
             kind: MarkerKind.NearbyStation,
             id: station.id,
             at: { lat: station.lat, lng: station.lng },

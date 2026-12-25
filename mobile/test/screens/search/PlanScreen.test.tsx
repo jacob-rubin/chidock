@@ -13,14 +13,17 @@ import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { PlanScreen } from '@/screens/search/PlanScreen';
 import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { useMapScene } from '@/stores/mapStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import type { Commute } from '@/types/commuteTypes';
+import { MarkerKind } from '@/types/mapTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
+  useIsFocused: () => true,
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 
@@ -273,6 +276,35 @@ describe('Add commute', () => {
       destination: cafe,
     });
     expect(useRecentPlacesStore.getState().places).toEqual([cafe, library]);
+  });
+
+  test('leaves the space above the keyboard to the places while a field is active', async () => {
+    await renderPlan('commute');
+    await fireEvent(fromField(), 'focus');
+    expect(screen.queryByLabelText('Commute name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save commute' })).toBeNull();
+    expect(screen.getByText('Library')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));
+    expect(screen.getByLabelText('Commute name')).toBeOnTheScreen();
+  });
+
+  test('keeps the chosen start and destination on the map', async () => {
+    useRecentPlacesStore.setState({ places: [library, cafe] });
+    await renderPlan('commute');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Library' }));
+
+    expect(useMapScene.getState().markers).toEqual(
+      expect.arrayContaining([
+        { kind: MarkerKind.CommuteOrigin, id: 'origin', at: { lat: cafe.lat, lng: cafe.lng } },
+        {
+          kind: MarkerKind.Destination,
+          id: 'destination',
+          at: { lat: library.lat, lng: library.lng },
+        },
+      ]),
+    );
   });
 
   test('saves a named commute between two places', async () => {

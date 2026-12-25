@@ -23,6 +23,7 @@ import {
 } from '@/types/mapTypes';
 import { useCoveredBottom } from '@/stores/mapCoverStore';
 import { useMapScene } from '@/stores/mapStore';
+import { SearchResultMarker } from './SearchResultMarker';
 import { StationCountMarker } from './StationCountMarker';
 import { StationPinMarker } from './StationPinMarker';
 
@@ -50,6 +51,8 @@ function markerView(marker: SceneMarker): ReactNode {
       return <DestinationMarker />;
     case MarkerKind.CommuteOrigin:
       return <CommuteOriginMarker label={marker.label} />;
+    case MarkerKind.SearchResult:
+      return <SearchResultMarker number={marker.number} />;
   }
 }
 

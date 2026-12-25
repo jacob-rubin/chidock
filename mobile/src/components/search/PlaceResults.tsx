@@ -1,10 +1,8 @@
 import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
-import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import type { Place } from '@/services/api/types';
+import type { PlaceList } from '@/hooks/usePlaceList';
 import type { SavedPlace } from '@/types/savedPlace';
-import { excludeRecentPlaces, toSavedPlace } from '@/utils/search/recentPlaces';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
@@ -14,44 +12,43 @@ import { PLACE_ROW_TEXT_INSET, PlaceRow } from './PlaceRow';
 import { RecentPlaces } from './RecentPlaces';
 
 export interface PlaceResultsProps {
-  places: UseQueryResult<Place[]>;
-  recent: readonly SavedPlace[];
+  list: PlaceList;
   from: LatLng | null;
   onChoose: (place: SavedPlace) => void;
 }
 
-export function PlaceResults({ places, recent, from, onChoose }: PlaceResultsProps) {
-  // Placeholder data belongs to the previous query.
-  const results =
-    places.isEnabled && places.isSuccess && !places.isPlaceholderData
-      ? places.data.map(toSavedPlace)
-      : [];
-  const visibleResults = excludeRecentPlaces(results, recent);
+export function PlaceResults({
+  list: { search, recent, results },
+  from,
+  onChoose,
+}: PlaceResultsProps) {
   const recentSection = <RecentPlaces places={recent} from={from} onChoose={onChoose} />;
 
-  const allResultsInRecent = results.length > 0 && visibleResults.length === 0;
-  if (!places.isEnabled || allResultsInRecent) {
+  const isCurrent = search.isSuccess && !search.isPlaceholderData;
+  const allResultsInRecent = isCurrent && search.data.length > 0 && results.length === 0;
+  if (!search.isEnabled || allResultsInRecent) {
     return recentSection;
   }
 
   let content: ReactNode;
-  if (places.isError) {
+  if (search.isError) {
     content = (
       <View className="px-[16px] pt-[16px]">
         <AppText color={colors.textSecondary}>Search isn&apos;t available right now.</AppText>
         <View className="flex-row">
-          <Button kind={ButtonKind.Text} label="Try again" onPress={() => void places.refetch()} />
+          <Button kind={ButtonKind.Text} label="Try again" onPress={() => void search.refetch()} />
         </View>
       </View>
     );
-  } else if (places.isPending || places.isPlaceholderData) {
+  } else if (!isCurrent) {
     content = <MessageRow>Searching…</MessageRow>;
-  } else if (visibleResults.length === 0) {
+  } else if (results.length === 0) {
     content = <MessageRow>No places found</MessageRow>;
   } else {
-    content = visibleResults.map((place, index) => (
+    content = results.map((place, index) => (
       <PlaceRow
         key={`${place.label}-${index}`}
+        number={recent.length + index + 1}
         place={place}
         distanceMeters={from ? haversineMeters(from, place) : null}
         onPress={() => onChoose(place)}
@@ -64,7 +61,7 @@ export function PlaceResults({ places, recent, from, onChoose }: PlaceResultsPro
       {recentSection}
       <SettingsSection
         title="Places"
-        caption={visibleResults.length > 0 ? 'Results near Chicago' : undefined}
+        caption={results.length > 0 ? 'Results near Chicago' : undefined}
         separatorInset={PLACE_ROW_TEXT_INSET}
       >
         {content}

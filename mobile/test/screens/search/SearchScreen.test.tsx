@@ -13,8 +13,10 @@ import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { SearchScreen } from '@/screens/search/SearchScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import type { Commute } from '@/types/commuteTypes';
+import { CameraKind, MarkerKind } from '@/types/mapTypes';
 import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -22,6 +24,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
+  useIsFocused: () => true,
   router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
 }));
 
@@ -88,6 +91,7 @@ beforeEach(() => {
   grantLocation(LOOP);
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
+  useMapScene.setState({ ...EMPTY_SCENE, owner: null });
   useCommutesStore.setState({ commutes: [homeToWork] });
   useRecentPlacesStore.setState({ places: [library, cafe] });
 });
@@ -110,6 +114,46 @@ test('shows recent places instead of commute ends before typing and closes on Ca
 
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+const pins = () =>
+  useMapScene
+    .getState()
+    .markers.map((marker) =>
+      marker.kind === MarkerKind.SearchResult ? [marker.number, marker.at] : marker.kind,
+    );
+const at = ({ lat, lng }: { lat: number; lng: number }) => ({ lat, lng });
+
+test('shows every listed place on the map with the number from its row', async () => {
+  await renderSearch();
+  expect(pins()).toEqual([
+    [1, at(library)],
+    [2, at(cafe)],
+  ]);
+  expect(screen.getByText('1')).toBeOnTheScreen();
+  expect(screen.getByText('2')).toBeOnTheScreen();
+
+  useRecentPlacesStore.setState({ places: [recentStation] });
+  await type('Union');
+  await wait(300);
+  await screen.findByText('Union Park');
+  expect(pins()).toEqual([
+    [1, at(recentStation)],
+    [2, at(unionPark)],
+  ]);
+  expect(useMapScene.getState().camera).toMatchObject({
+    kind: CameraKind.Fit,
+    points: [at(recentStation), at(unionPark)],
+  });
+});
+
+test('centers the map on the rider when nothing is listed', async () => {
+  useRecentPlacesStore.setState({ places: [] });
+  await renderSearch();
+  await waitFor(() =>
+    expect(useMapScene.getState().camera).toMatchObject({ kind: CameraKind.Center, at: LOOP }),
+  );
+  expect(pins()).toEqual([]);
 });
 
 test('hides the Recent section until there is a recent place', async () => {

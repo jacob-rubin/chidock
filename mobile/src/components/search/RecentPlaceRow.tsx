@@ -3,6 +3,7 @@ import { Button, HStack, Spacer, SwipeActions, Text, VStack } from '@expo/ui/swi
 import {
   accessibilityLabel,
   accessibilityValue,
+  background,
   contentShape,
   font,
   foregroundStyle,
@@ -14,8 +15,6 @@ import {
   listRowSeparator,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
-import { IconName } from '@/components/ui/Icon';
-import { RoundSymbol } from '@/components/ui/RoundSymbol';
 import { ROW_PADDING } from '@/components/ui/SettingsSection';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { useDistanceUnit } from '@/stores/settingsStore';
@@ -29,7 +28,17 @@ const secondaryText = [
   lineLimit(1),
 ];
 
+const NUMBER_SIZE = 32;
+const numberCircle = [
+  font({ size: 15, weight: 'bold' }),
+  foregroundStyle(colors.white),
+  frame({ width: NUMBER_SIZE, height: NUMBER_SIZE }),
+  background(colors.danger, shapes.circle()),
+];
+
 interface RecentPlaceRowProps {
+  /** Matches the place's pin on the map. */
+  number: number;
   place: SavedPlace;
   from: LatLng | null;
   height: number;
@@ -37,7 +46,14 @@ interface RecentPlaceRowProps {
   onChoose: (place: SavedPlace) => void;
 }
 
-export function RecentPlaceRow({ place, from, height, isLast, onChoose }: RecentPlaceRowProps) {
+export function RecentPlaceRow({
+  number,
+  place,
+  from,
+  height,
+  isLast,
+  onChoose,
+}: RecentPlaceRowProps) {
   const unit = useDistanceUnit();
   const distance = from ? formatDistance(haversineMeters(from, place), unit) : null;
   const details = [place.detail, distance].filter((part) => part !== null).join(' · ');
@@ -56,7 +72,7 @@ export function RecentPlaceRow({ place, from, height, isLast, onChoose }: Recent
         ]}
       >
         <HStack spacing={12} modifiers={[frame({ height }), contentShape(shapes.rectangle())]}>
-          <RoundSymbol icon={IconName.Clock} color={colors.fillControl} size={36} />
+          <Text modifiers={numberCircle}>{String(number)}</Text>
           <VStack alignment="leading" spacing={2}>
             <Text
               modifiers={[

@@ -1,26 +1,26 @@
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Icon, IconName } from '@/components/ui/Icon';
 import { ROW_PADDING } from '@/components/ui/SettingsSection';
 import { useDistanceUnit } from '@/stores/settingsStore';
 import type { SavedPlace } from '@/types/savedPlace';
 import { formatDistance } from '@/utils/format';
-import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
+import { PlaceNumber } from './PlaceNumber';
 
-const ICON_SIZE = 36;
+const ICON_SIZE = 32;
 const ICON_GAP = 12;
 
 /** Separator inset that lines up with the row text. */
 export const PLACE_ROW_TEXT_INSET = ROW_PADDING + ICON_SIZE + ICON_GAP;
 
 export interface PlaceRowProps {
+  number: number;
   place: SavedPlace;
   distanceMeters: number | null;
   onPress: () => void;
 }
 
-export function PlaceRow({ place, distanceMeters, onPress }: PlaceRowProps) {
+export function PlaceRow({ number, place, distanceMeters, onPress }: PlaceRowProps) {
   const unit = useDistanceUnit();
   return (
     <Pressable
@@ -29,9 +29,7 @@ export function PlaceRow({ place, distanceMeters, onPress }: PlaceRowProps) {
       onPress={onPress}
       className="min-h-[60px] flex-row items-center gap-[12px] px-[16px] py-[10px] active:opacity-60"
     >
-      <View className="h-[36px] w-[36px] items-center justify-center rounded-[18px] bg-danger">
-        <Icon name={IconName.Pin} size={17} color={colors.white} strokeWidth={2.4} />
-      </View>
+      <PlaceNumber number={number} />
       <View className="flex-1 gap-[2px]">
         <AppText variant={TextVariant.Headline} numberOfLines={1}>
           {place.label}

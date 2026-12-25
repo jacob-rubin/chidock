@@ -88,7 +88,8 @@ export function SettingsScreen() {
             <AddCommuteRow
               disabled={commutes.length >= MAX_COMMUTES}
               onPress={() =>
-                router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
+                // Plan is drawn on the map, so this sheet has to close first.
+                router.dismissTo({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
               }
             />
           </Section>

@@ -11,7 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
   useIsFocused: () => true,
 }));
 
@@ -52,7 +52,11 @@ test('"Add commute" opens the commute planner', async () => {
   await renderSettings();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Add commute' }));
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/plan', params: { purpose: 'commute' } });
+  // Settings sits above the map, so it has to close before Plan can show on it.
+  expect(router.dismissTo).toHaveBeenCalledWith({
+    pathname: '/plan',
+    params: { purpose: 'commute' },
+  });
 });
 
 test('"Add commute" is disabled at the limit', async () => {
@@ -64,7 +68,7 @@ test('"Add commute" is disabled at the limit', async () => {
   const add = screen.getByRole('button', { name: 'Add commute' });
   expect(add).toBeDisabled();
   await fireEvent.press(add);
-  expect(router.push).not.toHaveBeenCalled();
+  expect(router.dismissTo).not.toHaveBeenCalled();
 });
 
 test('"Station data" shows the refresh cadence and the data age', async () => {

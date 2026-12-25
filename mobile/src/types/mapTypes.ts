@@ -7,6 +7,7 @@ export enum MarkerKind {
   Dropoff = 'dropoff',
   Destination = 'destination',
   CommuteOrigin = 'commute_origin',
+  SearchResult = 'search_result',
 }
 
 export enum MarkerTone {
@@ -57,6 +58,8 @@ export type SceneMarker = { id: string; at: LatLng } & (
   | { kind: MarkerKind.Destination }
   /** The label is text in a glass pill beside the marker. */
   | { kind: MarkerKind.CommuteOrigin; label?: string }
+  /** The number matches the place's row in the list. */
+  | { kind: MarkerKind.SearchResult; number: number }
 );
 
 export interface SceneRoute {

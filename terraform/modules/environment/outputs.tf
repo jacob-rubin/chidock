@@ -53,6 +53,11 @@ output "region" {
   value       = var.region
 }
 
+output "notification_channel" {
+  description = "Email notification channel for alerts declared outside this module."
+  value       = module.monitoring.notification_channel
+}
+
 output "database_connection_name" {
   description = "Cloud SQL instance connection name."
   value       = module.cloud_sql.connection_name

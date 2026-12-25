@@ -175,6 +175,7 @@ run "forwards_outputs" {
       output.scheduler_job_name == "station-refresh-every-minute" &&
       output.apple_maps_secret_id == module.apple_maps_key.secret_id &&
       output.region == "us-central1" &&
+      output.notification_channel == module.monitoring.notification_channel &&
       output.database_connection_name == module.cloud_sql.connection_name &&
       output.database_name == "chidock" &&
       output.database_users == { api = "chidock-api@chidock-dev-abcd.iam", refresh = "chidock-refresh@chidock-dev-abcd.iam" }

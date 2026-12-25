@@ -165,7 +165,7 @@ Expect `verify-env prod: all 5 checks passed`, both Apple `PASS` summaries, succ
 
 ## Response differences and troubleshooting
 
-The Apple adapter parses search fields `results[].name`, `coordinate`, and `formattedAddressLines`; directions fields `routes[].distanceMeters`, `durationSeconds`, `stepIndexes`, `steps[].stepPathIndex`, `instructions`, and `stepPaths`; and token fields `accessToken` and `expiresInSeconds`.
+The Apple adapter parses search and Place ID lookup fields `results[].id`, `alternateIds`, `name`, `coordinate`, and `formattedAddressLines`; directions fields `routes[].distanceMeters`, `durationSeconds`, `stepIndexes`, `steps[].stepPathIndex`, `instructions`, and `stepPaths`; and token fields `accessToken` and `expiresInSeconds`.
 
 | Symptom                                  | Next action                                                                                                                                                                |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

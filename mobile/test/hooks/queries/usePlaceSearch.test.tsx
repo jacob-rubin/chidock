@@ -77,6 +77,7 @@ test('searches once, 300 ms after typing stops', async () => {
 
 test('preserves the complete ranked response until the query clears', async () => {
   const places = Array.from({ length: 6 }, (_, i) => ({
+    id: null,
     name: `Park ${i}`,
     address: null,
     ...LOOP,

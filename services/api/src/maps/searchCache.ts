@@ -36,6 +36,8 @@ export function withSearchCache(provider: MapsProvider, options: SearchCacheOpti
       cache.set(key, places);
       return places;
     },
+    // Apple's details can change, so saved places are always looked up again.
+    lookup: (ids) => provider.lookup(ids),
     directions: (from, to, transport) => provider.directions(from, to, transport),
   };
 }

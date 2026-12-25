@@ -56,15 +56,7 @@ const autocompleteResult = (
   ...(location ? { location } : {}),
 });
 
-const unlocated = (name: string) => autocompleteResult([name], '/v1/search?q=place');
-
-const located = (count: number) =>
-  Array.from({ length: count }, (_, i) =>
-    autocompleteResult([`Located ${i}`], '/v1/search?q=place', {
-      latitude: 41.88 + i * 0.001,
-      longitude: -87.62,
-    }),
-  );
+const suggestion = (name: string) => autocompleteResult([name], '/v1/search?q=place');
 
 const searchResult = (name: string, lines?: string[], coordinate = NAVY_PIER) => ({
   name,
@@ -151,132 +143,58 @@ describe('AppleMapsProvider.search', () => {
     expect(request.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('returns 3-5 Chicago places directly in 1 call when inline locations are present', async () => {
-    const results = [
-      autocompleteResult(['Outside Place', 'Copenhagen, Denmark'], '/v1/search?q=outside', {
-        latitude: 55.68,
-        longitude: 12.57,
-      }),
-      autocompleteResult(
-        ['600 E Grand Ave', 'Chicago, IL 60611', 'United States'],
-        '/v1/search?q=600%20E%20Grand',
-        { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
-      ),
-      autocompleteResult(['600 E Randolph St'], '/v1/search?q=600%20E%20Randolph', {
-        latitude: 41.8846,
-        longitude: -87.6138,
-      }),
-      autocompleteResult(
-        ['600 E Grand Ave', 'Chicago, IL 60611', 'United States'],
-        '/v1/search?q=600%20E%20Grand%20dup',
-        { latitude: NAVY_PIER.lat, longitude: NAVY_PIER.lng },
-      ),
-      ...Array.from({ length: 6 }, (_, i) =>
-        autocompleteResult([`Extra ${i}`, 'Chicago, IL'], `/v1/search?q=extra-${i}`, {
-          latitude: 41.88 + i * 0.001,
-          longitude: -87.62,
-        }),
-      ),
-    ];
-    const { maps, fetchMock } = setup(jsonResponse({ results }));
-    const places = await maps.search('600 e', LOOP);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(places).toHaveLength(5);
-    expect(places.slice(0, 2)).toEqual([
-      {
-        name: '600 E Grand Ave',
-        address: 'Chicago, IL 60611, United States',
-        ...NAVY_PIER,
-      },
-      { name: '600 E Randolph St', address: null, lat: 41.8846, lng: -87.6138 },
-    ]);
-  });
-
-  it('resolves completionUrl in parallel preserving query params and rank order when location is omitted', async () => {
-    const p1 = { lat: 41.8917, lng: -87.6086 };
-    const p2 = { lat: 41.8789, lng: -87.6359 };
-    const p3 = { lat: 41.8826, lng: -87.6226 };
-    const autocomplete = [
-      autocompleteResult(['First Unlocated', 'Chicago, IL'], '/v1/search?q=first&metadata=m1'),
-      autocompleteResult(['Second Inline', 'Chicago, IL'], '/v1/search?q=second', {
-        latitude: p2.lat,
-        longitude: p2.lng,
-      }),
-      autocompleteResult(
-        ['Third Unlocated', 'Chicago, IL'],
-        '/v1/search?q=third&metadata=m3&lang=en-US',
-      ),
-    ];
+  it('looks up every suggestion, even one with a location, so each place can carry its ID', async () => {
     const { maps, fetchMock } = setup(
-      jsonResponse({ results: autocomplete }),
       jsonResponse({
-        results: [searchResult('First Unlocated', ['100 Main St', 'Chicago, IL'], p1)],
+        results: [
+          autocompleteResult(['Navy Pier'], '/v1/search?q=first&metadata=m1', {
+            latitude: NAVY_PIER.lat,
+            longitude: NAVY_PIER.lng,
+          }),
+          autocompleteResult(['600 E Grand Ave'], '/v1/search?q=second&lang=en-US'),
+        ],
       }),
       jsonResponse({
-        results: [searchResult('Third Unlocated', ['300 State St', 'Chicago, IL'], p3)],
+        results: [{ ...searchResult('Navy Pier', ['600 E Grand Ave', 'Chicago']), id: 'I-PIER' }],
       }),
+      jsonResponse({ results: [searchResult('600 E Grand Ave')] }),
     );
-    const places = await maps.search('chi', LOOP);
+    expect(await maps.search('600 e', LOOP)).toEqual([
+      { id: 'I-PIER', name: 'Navy Pier', address: '600 E Grand Ave, Chicago', ...NAVY_PIER },
+      { id: null, name: '600 E Grand Ave', address: null, ...NAVY_PIER },
+    ]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requestOf(fetchMock, 1).url.pathname).toBe('/v1/search');
     expect(requestOf(fetchMock, 1).params).toEqual({ q: 'first', metadata: 'm1', lang: 'en-US' });
-    expect(requestOf(fetchMock, 2).params).toEqual({ q: 'third', metadata: 'm3', lang: 'en-US' });
-    expect(places.map((p) => p.name)).toEqual([
-      'First Unlocated',
-      'Second Inline',
-      'Third Unlocated',
-    ]);
+    expect(requestOf(fetchMock, 2).params).toEqual({ q: 'second', lang: 'en-US' });
   });
 
-  it('does not resolve completionUrl when 5 inline Chicago matches are already present', async () => {
-    const results = [
+  it('looks up only the first 5 suggestions when they all have a place', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: Array.from({ length: 10 }, (_, i) => suggestion(`Pier ${i}`)) }),
       ...Array.from({ length: 5 }, (_, i) =>
-        autocompleteResult([`Located ${i}`], `/v1/search?q=loc-${i}`, {
-          latitude: 41.88 + i * 0.001,
-          longitude: -87.62,
-        }),
+        jsonResponse({ results: [searchResult(`Pier ${i}`)] }),
       ),
-      autocompleteResult(['Unlocated 6'], '/v1/search?q=unloc-6'),
-    ];
-    const { maps, fetchMock } = setup(jsonResponse({ results }));
-    const places = await maps.search('loc', LOOP);
-    expect(places).toHaveLength(5);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    );
+    const places = await maps.search('pier', LOOP);
+    expect(places.map((place) => place.name)).toEqual([0, 1, 2, 3, 4].map((i) => `Pier ${i}`));
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
-  it('resolves an unlocated top result ahead of 5 inline Chicago matches', async () => {
-    const { maps, fetchMock } = setup(
-      jsonResponse({ results: [unlocated('Willis Tower'), ...located(5)] }),
-      jsonResponse({ results: [searchResult('Willis Tower')] }),
+  it('lists a place once when two suggestions lead to it', async () => {
+    const { maps } = setup(
+      jsonResponse({ results: [suggestion('Navy Pier'), suggestion('The Navy Pier')] }),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
     );
-    const places = await maps.search('willis', LOOP);
-    expect(places.map((place) => place.name)).toEqual([
-      'Willis Tower',
-      'Located 0',
-      'Located 1',
-      'Located 2',
-      'Located 3',
-    ]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('looks up only as many unlocated results as the list still needs', async () => {
-    const holes = Array.from({ length: 6 }, (_, i) => unlocated(`Hole ${i}`));
-    const { maps, fetchMock } = setup(
-      jsonResponse({ results: [...located(4), ...holes] }),
-      ...holes.map((_, i) => jsonResponse({ results: [searchResult(`Hole ${i}`)] })),
-    );
-    const places = await maps.search('loc', LOOP);
-    expect(places).toHaveLength(5);
-    expect(places.at(-1)?.name).toBe('Hole 0');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await maps.search('navy', LOOP)).toHaveLength(1);
   });
 
   it('fills a gap with one more batch, then stops with the places it has', async () => {
     const resolved = (name: string, lat: number, lng: number) =>
       jsonResponse({ results: [searchResult(name, undefined, { lat, lng })] });
     const { maps, fetchMock } = setup(
-      jsonResponse({ results: Array.from({ length: 10 }, (_, i) => unlocated(`Hole ${i}`)) }),
+      jsonResponse({ results: Array.from({ length: 10 }, (_, i) => suggestion(`Hole ${i}`)) }),
       resolved('Hole 0', 41.88, -87.62),
       resolved('Gary', 41.6, -87.34),
       resolved('Hole 2', 41.882, -87.62),
@@ -289,43 +207,71 @@ describe('AppleMapsProvider.search', () => {
     expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 
-  it('fails the search when one completion lookup fails', async () => {
+  it('tries a failed lookup once more and keeps its rank', async () => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: [suggestion('Willis Tower'), suggestion('Navy Pier')] }),
+      new Response(null, { status: 500 }),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
+      jsonResponse({ results: [searchResult('Willis Tower')] }),
+    );
+    const places = await maps.search('chicago', LOOP);
+    expect(places.map((place) => place.name)).toEqual(['Willis Tower', 'Navy Pier']);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('drops a result whose lookup fails twice and keeps the rest', async () => {
     const { maps } = setup(
-      jsonResponse({ results: [unlocated('Willis Tower'), ...located(2)] }),
+      jsonResponse({ results: [suggestion('Willis Tower'), suggestion('Navy Pier')] }),
+      new Response(null, { status: 500 }),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
       new Response(null, { status: 500 }),
     );
-    expectScrubbed(await maps.search('willis', LOOP).catch((e: unknown) => e));
+    const places = await maps.search('chicago', LOOP);
+    expect(places.map((place) => place.name)).toEqual(['Navy Pier']);
+  });
+
+  it('fails without details when Apple Maps answers nothing after the suggestions', async () => {
+    const down = () => new Response(null, { status: 500 });
+    const { maps } = setup(
+      jsonResponse({ results: [suggestion('Navy Pier')] }),
+      down(),
+      down(),
+      down(),
+    );
+    expectScrubbed(await maps.search('navy', LOOP).catch((e: unknown) => e));
   });
 
   it.each([
     ['off-origin', 'https://evil.example/v1/search?q=x'],
     ['malformed', 'https://'],
-  ])('rejects an %s completionUrl without sending a request to it', async (_kind, url) => {
-    const autocomplete = [autocompleteResult(['Evil'], url)];
-    const { maps, fetchMock } = setup(jsonResponse({ results: autocomplete }));
-    const error = await maps.search('evil', LOOP).catch((e: unknown) => e);
-    expectScrubbed(error);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+  ])('never sends a request to an %s completionUrl', async (_kind, url) => {
+    const { maps, fetchMock } = setup(
+      jsonResponse({ results: [autocompleteResult(['Evil'], url)] }),
+      jsonResponse({ results: [searchResult('Navy Pier')] }),
+    );
+    expect(await maps.search('navy', LOOP)).toHaveLength(1);
+    expect(fetchMock.mock.calls.map((_, call) => requestOf(fetchMock, call).url.origin)).toEqual([
+      'https://maps-api.apple.com',
+      'https://maps-api.apple.com',
+    ]);
   });
 
   it('falls back to /v1/search when /v1/searchAutocomplete yields no Chicago matches', async () => {
     const { maps, fetchMock } = setup(
       jsonResponse({
-        results: [
-          autocompleteResult(['Outside'], '/v1/search?q=outside', {
-            latitude: 55.68,
-            longitude: 12.57,
-          }),
-        ],
+        results: [autocompleteResult(['Outside'], '/v1/search?q=outside')],
+      }),
+      jsonResponse({
+        results: [searchResult('Outside', undefined, { lat: 55.68, lng: 12.57 })],
       }),
       jsonResponse({
         results: [searchResult('Navy Pier', ['600 E Grand Ave', 'Chicago, IL 60611'])],
       }),
     );
     const places = await maps.search('navy', LOOP);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(requestOf(fetchMock, 1).url.pathname).toBe('/v1/search');
-    expect(requestOf(fetchMock, 1).params).toEqual({
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(requestOf(fetchMock, 2).url.pathname).toBe('/v1/search');
+    expect(requestOf(fetchMock, 2).params).toEqual({
       q: 'navy',
       searchRegion: '42.08,-87.52,41.64,-87.94',
       searchRegionPriority: 'required',
@@ -333,13 +279,56 @@ describe('AppleMapsProvider.search', () => {
       lang: 'en-US',
     });
     expect(places).toEqual([
-      { name: 'Navy Pier', address: '600 E Grand Ave, Chicago, IL 60611', ...NAVY_PIER },
+      {
+        id: null,
+        name: 'Navy Pier',
+        address: '600 E Grand Ave, Chicago, IL 60611',
+        ...NAVY_PIER,
+      },
     ]);
   });
 
   it('treats a response without results as no places', async () => {
     const { maps } = setup(jsonResponse({}), jsonResponse({}));
     expect(await maps.search('navy', LOOP)).toEqual([]);
+  });
+});
+
+describe('AppleMapsProvider.lookup', () => {
+  it('asks /v1/place for every ID in one request', async () => {
+    const { maps, fetchMock } = setup(jsonResponse({ results: [] }));
+    await maps.lookup(['I-PIER', 'I-TOWER']);
+    const request = requestOf(fetchMock);
+    expect(request.url.pathname).toBe('/v1/place');
+    expect(request.params).toEqual({ ids: 'I-PIER,I-TOWER', lang: 'en-US' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns places in the requested order under the requested IDs and leaves out the rest', async () => {
+    const { maps } = setup(
+      jsonResponse({
+        results: [
+          { ...searchResult('Willis Tower'), id: 'I-TOWER-NEW', alternateIds: ['I-TOWER'] },
+          { ...searchResult('Navy Pier'), id: 'I-PIER' },
+        ],
+        errors: [{ id: 'I-GONE', errorCode: 'FAILED_NOT_FOUND' }],
+      }),
+    );
+    expect(await maps.lookup(['I-PIER', 'I-GONE', 'I-TOWER'])).toEqual([
+      { id: 'I-PIER', name: 'Navy Pier', address: null, ...NAVY_PIER },
+      { id: 'I-TOWER', name: 'Willis Tower', address: null, ...NAVY_PIER },
+    ]);
+  });
+
+  it('logs the lookup without its IDs or places', async () => {
+    const { maps, logs } = setup(
+      jsonResponse({ results: [{ ...searchResult('Navy Pier'), id: 'I-PIER' }] }),
+    );
+    await maps.lookup(['I-PIER']);
+    expect(logs.entries()).toEqual([
+      expect.objectContaining({ event: 'maps_request', operation: 'lookup', outcome: 'ok' }),
+    ]);
+    expect(logs.text).not.toMatch(/I-PIER|navy|41\.8|87\.6/i);
   });
 });
 

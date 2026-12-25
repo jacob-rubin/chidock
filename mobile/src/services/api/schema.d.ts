@@ -402,6 +402,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look up saved places
+         * @description Current details for each Place ID, in the order given. IDs that no longer have a place are left out.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Up to 5 Apple Place IDs, separated by commas */
+                    ids: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            places: components["schemas"]["Place"][];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/directions": {
         parameters: {
             query?: never;
@@ -529,6 +609,8 @@ export interface components {
             lng: number;
         };
         PlaceInput: {
+            /** @description Apple Place ID for looking the place up again, or null when it has none */
+            id: string | null;
             name: string;
             address: string | null;
             lat: number;
@@ -610,6 +692,8 @@ export interface components {
             lng: number;
         };
         Place: {
+            /** @description Apple Place ID for looking the place up again, or null when it has none */
+            id: string | null;
             name: string;
             address: string | null;
             lat: number;

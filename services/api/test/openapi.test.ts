@@ -43,6 +43,7 @@ describe('OpenAPI document', () => {
     expect(Object.keys(paths).sort()).toEqual([
       '/health',
       '/v1/directions',
+      '/v1/places',
       '/v1/places/search',
       '/v1/stations/nearby',
       '/v1/stations/{id}',
@@ -57,6 +58,7 @@ describe('OpenAPI document', () => {
       ['/v1/stations/nearby', ['200', '400', '401', '429', '503']],
       ['/v1/stations/{id}', ['200', '400', '401', '404', '429', '503']],
       ['/v1/trip', ['200', '400', '401', '429', '502', '503']],
+      ['/v1/places', ['200', '400', '401', '429', '502']],
       ['/v1/places/search', ['200', '400', '401', '429', '502']],
       ['/v1/directions', ['200', '400', '401', '429', '502']],
     ] as const) {

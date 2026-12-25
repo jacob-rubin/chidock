@@ -34,25 +34,24 @@ const AutocompleteResponseSchema = z.object({
   results: z
     .array(
       z.object({
-        displayLines: z.array(z.string()).default([]),
         completionUrl: z.string(),
-        location: LocationSchema.optional(),
       }),
     )
     .default([]),
 });
 
-const SearchResponseSchema = z.object({
-  results: z
-    .array(
-      z.object({
-        name: z.string(),
-        coordinate: LocationSchema,
-        formattedAddressLines: z.array(z.string()).optional(),
-      }),
-    )
-    .default([]),
+const ApplePlaceSchema = z.object({
+  id: z.string().min(1).optional(),
+  alternateIds: z.array(z.string()).default([]),
+  name: z.string(),
+  coordinate: LocationSchema,
+  formattedAddressLines: z.array(z.string()).optional(),
 });
+
+type ApplePlace = z.output<typeof ApplePlaceSchema>;
+
+/** Search and Place ID lookup both answer with a list of places. */
+const PlacesResponseSchema = z.object({ results: z.array(ApplePlaceSchema).default([]) });
 
 const DirectionsResponseSchema = z.object({
   routes: z
@@ -78,7 +77,7 @@ const DirectionsResponseSchema = z.object({
 
 const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 
-/** An autocomplete result without a location, which costs one more request to place. */
+/** An autocomplete result, which costs one more request to turn into a place with an ID. */
 interface Completion {
   completionUrl: string;
 }
@@ -101,8 +100,9 @@ function topCandidates<T extends Place | Completion>(candidates: readonly T[]): 
   return top;
 }
 
-function toSearchPlace(result: z.output<typeof SearchResponseSchema>['results'][number]): Place {
+function toPlace(result: ApplePlace): Place {
   return {
+    id: result.id ?? null,
     name: result.name,
     address: result.formattedAddressLines?.length ? result.formattedAddressLines.join(', ') : null,
     lat: result.coordinate.latitude,
@@ -126,7 +126,7 @@ export class AppleMapsProvider implements MapsProvider {
     });
   }
 
-  private async autocomplete(q: string, near: LatLng): Promise<Array<Place | Completion>> {
+  private async autocomplete(q: string, near: LatLng): Promise<Completion[]> {
     const response = await this.get(MapsOperation.Search, '/v1/searchAutocomplete', {
       q,
       searchRegion,
@@ -137,16 +137,7 @@ export class AppleMapsProvider implements MapsProvider {
       lang: 'en-US',
     });
     const { results } = await parseBody(response, AutocompleteResponseSchema, MapsOperation.Search);
-    return results.map(({ displayLines, completionUrl, location }) =>
-      location
-        ? {
-            name: displayLines[0]?.trim() || q.trim(),
-            address: displayLines.slice(1).join(', ') || null,
-            lat: location.latitude,
-            lng: location.longitude,
-          }
-        : { completionUrl },
-    );
+    return results;
   }
 
   private async textSearch(q: string): Promise<Place[]> {
@@ -157,25 +148,30 @@ export class AppleMapsProvider implements MapsProvider {
       limitToCountries: 'US',
       lang: 'en-US',
     });
-    const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
-    return topCandidates(results.map(toSearchPlace));
+    const { results } = await parseBody(response, PlacesResponseSchema, MapsOperation.Search);
+    return topCandidates(results.map(toPlace));
   }
 
-  private async locate(ranked: ReadonlyArray<Place | Completion>): Promise<Place[]> {
+  private async locate(ranked: readonly Completion[]): Promise<Place[]> {
     const firstPass = await this.lookUpTop(ranked);
-    // Each pass can take 5 s and the app gives up after 10, so gaps get only one more.
+    // Each pass can take 5 s and the app gives up after 10, so gaps and failures get one more.
     const secondPass = await this.lookUpTop(firstPass);
     return topCandidates(secondPass.filter(isPlace));
   }
 
-  /** Looks up only the completions the list still needs and drops the ones Apple can't place. */
+  /**
+   * Looks up only the completions the list still needs and drops the ones Apple can't place.
+   * A failed lookup stays a completion, so one bad answer can't fail the whole search.
+   */
   private async lookUpTop(
     ranked: ReadonlyArray<Place | Completion>,
   ): Promise<Array<Place | Completion>> {
     const top = new Set(topCandidates(ranked));
     const located = await Promise.all(
       ranked.map((entry) =>
-        !isPlace(entry) && top.has(entry) ? this.resolveCompletion(entry.completionUrl) : entry,
+        !isPlace(entry) && top.has(entry)
+          ? this.resolveCompletion(entry.completionUrl).catch(() => entry)
+          : entry,
       ),
     );
     return located.filter((entry) => entry !== null);
@@ -183,9 +179,24 @@ export class AppleMapsProvider implements MapsProvider {
 
   private async resolveCompletion(completionUrl: string): Promise<Place | null> {
     const response = await this.get(MapsOperation.Search, completionUrl, { lang: 'en-US' });
-    const { results } = await parseBody(response, SearchResponseSchema, MapsOperation.Search);
+    const { results } = await parseBody(response, PlacesResponseSchema, MapsOperation.Search);
     const first = results[0];
-    return first ? toSearchPlace(first) : null;
+    return first ? toPlace(first) : null;
+  }
+
+  lookup(ids: readonly string[]): Promise<Place[]> {
+    return logMapsRequest(this.options.log, this.name, MapsOperation.Lookup, async () => {
+      const response = await this.get(MapsOperation.Lookup, '/v1/place', {
+        ids: ids.join(','),
+        lang: 'en-US',
+      });
+      const { results } = await parseBody(response, PlacesResponseSchema, MapsOperation.Lookup);
+      return ids.flatMap((id) => {
+        const match = results.find((place) => place.id === id || place.alternateIds.includes(id));
+        // The app matches answers by the ID it saved, even when Apple prefers a newer one.
+        return match ? { ...toPlace(match), id } : [];
+      });
+    });
   }
 
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {

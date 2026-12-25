@@ -163,6 +163,13 @@
       "PlaceInput": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "Apple Place ID for looking the place up again, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -180,6 +187,7 @@
           }
         },
         "required": [
+          "id",
           "name",
           "address",
           "lat",
@@ -507,6 +515,13 @@
       "Place": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "Apple Place ID for looking the place up again, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -524,6 +539,7 @@
           }
         },
         "required": [
+          "id",
           "name",
           "address",
           "lat",
@@ -1142,6 +1158,93 @@
             "name": "near",
             "required": false,
             "description": "Bias results toward this \"lat,lng\". Missing or out-of-area points default to the Loop."
+          }
+        ],
+        "security": [
+          {
+            "AppCheck": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "places": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Place"
+                      }
+                    }
+                  },
+                  "required": [
+                    "places"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/places": {
+      "get": {
+        "summary": "Look up saved places",
+        "description": "Current details for each Place ID, in the order given. IDs that no longer have a place are left out.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[^,]{1,200}(,[^,]{1,200}){0,4}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "description": "Up to 5 Apple Place IDs, separated by commas"
           }
         ],
         "security": [

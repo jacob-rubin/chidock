@@ -20,7 +20,18 @@ const SearchQuerySchema = z.object({
   ),
 });
 
-const SearchResponseSchema = z.object({ places: z.array(PlaceSchema) });
+const PlacesResponseSchema = z.object({ places: z.array(PlaceSchema) });
+
+/** 1 to 5 comma-separated IDs. Apple treats them as opaque, so only their length is checked. */
+const PLACE_IDS_PATTERN = /^[^,]{1,200}(,[^,]{1,200}){0,4}$/;
+
+const LookupQuerySchema = z.object({
+  ids: z
+    .string()
+    .regex(PLACE_IDS_PATTERN)
+    .transform((ids) => [...new Set(ids.split(','))])
+    .describe('Up to 5 Apple Place IDs, separated by commas'),
+});
 
 export const SEARCH_RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
 
@@ -43,11 +54,27 @@ export const placeRoutes: FastifyPluginAsyncZod<PlaceRoutesOptions> = async (app
         summary: 'Search for a destination',
         description: `Up to ${MAX_PLACES} Chicago-area places matching q.`,
         querystring: SearchQuerySchema,
-        response: { 200: SearchResponseSchema, ...errorResponses(400, 502) },
+        response: { 200: PlacesResponseSchema, ...errorResponses(400, 502) },
       },
     },
     async (request) => ({
       places: await translateMapsErrors(maps.search(request.query.q, request.query.near)),
+    }),
+  );
+
+  app.get(
+    '/places',
+    {
+      schema: {
+        summary: 'Look up saved places',
+        description:
+          'Current details for each Place ID, in the order given. IDs that no longer have a place are left out.',
+        querystring: LookupQuerySchema,
+        response: { 200: PlacesResponseSchema, ...errorResponses(400, 502) },
+      },
+    },
+    async (request) => ({
+      places: await translateMapsErrors(maps.lookup(request.query.ids)),
     }),
   );
 };

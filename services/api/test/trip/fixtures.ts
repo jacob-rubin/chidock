@@ -36,16 +36,18 @@ export function tripStations(
 
 export const snapshotOf = (stations: CompactStation[]) => makeSnapshot(stations);
 
-/** The fake provider with spies on both methods. */
+/** The fake provider with spies on its methods. */
 export function spyMaps(): {
   maps: MapsProvider;
   search: MockInstance<MapsProvider['search']>;
+  lookup: MockInstance<MapsProvider['lookup']>;
   directions: MockInstance<MapsProvider['directions']>;
 } {
   const maps = new FakeMapsProvider(captureLogger().log);
   return {
     maps,
     search: vi.spyOn(maps, 'search'),
+    lookup: vi.spyOn(maps, 'lookup'),
     directions: vi.spyOn(maps, 'directions'),
   };
 }

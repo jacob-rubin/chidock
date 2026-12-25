@@ -46,6 +46,12 @@ export class FakeMapsProvider implements MapsProvider {
     });
   }
 
+  lookup(ids: readonly string[]): Promise<Place[]> {
+    return logMapsRequest(this.log, this.name, MapsOperation.Lookup, async () =>
+      ids.flatMap((id) => this.places.find((place) => place.id === id) ?? []),
+    );
+  }
+
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions> {
     return logMapsRequest(this.log, this.name, MapsOperation.Directions, async () => {
       const distanceMeters = Math.round(haversineMeters(from, to) * DETOUR_FACTOR);

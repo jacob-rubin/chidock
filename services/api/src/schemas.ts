@@ -84,6 +84,10 @@ export const ThresholdParamSchema = z.coerce
 
 export const PlaceSchema = z
   .object({
+    id: z
+      .string()
+      .nullable()
+      .describe('Apple Place ID for looking the place up again, or null when it has none'),
     name: z.string(),
     address: z.string().nullable(),
     lat: z.number(),

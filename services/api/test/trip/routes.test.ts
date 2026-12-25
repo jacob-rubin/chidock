@@ -184,12 +184,15 @@ describe('GET /v1/places/search', () => {
     const res = await get('/v1/places/search?q=navy');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      places: [{ name: 'Navy Pier', address: null, lat: 41.8917, lng: -87.6086 }],
+      places: [
+        { id: 'fake-navy-pier', name: 'Navy Pier', address: null, lat: 41.8917, lng: -87.6086 },
+      ],
     });
   });
 
   it('caps results at 5 and sorts them from near', async () => {
     const piers = Array.from({ length: 12 }, (_, i) => ({
+      id: null,
       name: `Pier ${i}`,
       address: null,
       ...offsetMeters(LOOP, i * 100, 0),
@@ -271,5 +274,49 @@ describe('GET /v1/places/search', () => {
     }
     expect((await fromIp(nearby)).statusCode).toBe(429);
     expect((await getFrom('198.51.100.10', '/v1/places/search?q=navy')).statusCode).toBe(200);
+  });
+});
+
+describe('GET /v1/places', () => {
+  it('returns the places for the given IDs and leaves out any it cannot find', async () => {
+    const { logs } = await build();
+    const res = await get('/v1/places?ids=fake-willis-tower,gone,fake-navy-pier');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().places.map((p: { id: string }) => p.id)).toEqual([
+      'fake-willis-tower',
+      'fake-navy-pier',
+    ]);
+    expect(logs.requestEntries()).toEqual([
+      expect.objectContaining({ route: '/v1/places', statusCode: 200 }),
+    ]);
+    expect(logs.text).not.toMatch(/fake-|gone|willis|navy/i);
+  });
+
+  it('asks for a repeated ID once', async () => {
+    const { maps, lookup } = spyMaps();
+    await build({ maps });
+    await get('/v1/places?ids=fake-navy-pier,fake-navy-pier');
+    expect(lookup).toHaveBeenCalledExactlyOnceWith(['fake-navy-pier']);
+  });
+
+  it.each([
+    ['missing ids', '/v1/places'],
+    ['an empty id', '/v1/places?ids=a,,b'],
+    ['more than 5 ids', '/v1/places?ids=a,b,c,d,e,f'],
+    ['an overlong id', `/v1/places?ids=${'x'.repeat(201)}`],
+  ])('gives 400 VALIDATION_ERROR for %s', async (_name, url) => {
+    await build();
+    const res = await get(url);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('gives 502 MAPS_UPSTREAM_ERROR when the lookup fails', async () => {
+    const { maps, lookup } = spyMaps();
+    lookup.mockRejectedValue(new MapsUpstreamError('Apple Maps lookup request failed'));
+    await build({ maps });
+    const res = await get('/v1/places?ids=fake-navy-pier');
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe('MAPS_UPSTREAM_ERROR');
   });
 });

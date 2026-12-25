@@ -36,12 +36,19 @@ const homeToWork: Commute = {
 };
 
 const unionStation: Place = {
+  id: null,
   name: 'Union Station',
   address: '225 S Canal St',
   lat: 41.8786,
   lng: -87.6403,
 };
-const unionPark: Place = { name: 'Union Park', address: null, lat: 41.8846, lng: -87.6669 };
+const unionPark: Place = {
+  id: null,
+  name: 'Union Park',
+  address: null,
+  lat: 41.8846,
+  lng: -87.6669,
+};
 
 const library: SavedPlace = { label: 'Library', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
 const cafe: SavedPlace = { label: 'Cafe', detail: 'River North', lat: 41.8925, lng: -87.6341 };
@@ -246,7 +253,7 @@ test('a new query shows Searching instead of the previous places', async () => {
   expect(screen.queryByText('Results near Chicago')).toBeNull();
 
   await act(async () =>
-    resolve([{ name: 'Millennium Park', address: null, lat: 41.88, lng: -87.62 }]),
+    resolve([{ id: null, name: 'Millennium Park', address: null, lat: 41.88, lng: -87.62 }]),
   );
   await waitFor(() => expect(screen.getByText('Millennium Park')).toBeOnTheScreen());
 });

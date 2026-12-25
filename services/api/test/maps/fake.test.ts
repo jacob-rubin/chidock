@@ -45,7 +45,9 @@ describe('FakeMapsProvider.directions', () => {
 describe('FakeMapsProvider.search', () => {
   it('matches names case-insensitively', async () => {
     const places = await fake().maps.search('NAVY', LOOP);
-    expect(places).toEqual([{ name: 'Navy Pier', address: null, ...NAVY_PIER }]);
+    expect(places).toEqual([
+      { id: 'fake-navy-pier', name: 'Navy Pier', address: null, ...NAVY_PIER },
+    ]);
   });
 
   it('sorts by distance from near and returns at most 5', async () => {
@@ -59,14 +61,21 @@ describe('FakeMapsProvider.search', () => {
 
   it('excludes matches outside the Chicago area', async () => {
     const maps = new FakeMapsProvider(captureLogger().log, [
-      { name: 'Park', address: null, lat: 41.88, lng: -88.5 },
-      { name: 'Park', address: null, lat: 42.5, lng: -87.63 },
+      { id: null, name: 'Park', address: null, lat: 41.88, lng: -88.5 },
+      { id: null, name: 'Park', address: null, lat: 42.5, lng: -87.63 },
     ]);
     expect(await maps.search('Park', LOOP)).toEqual([]);
   });
 
   it('returns nothing when no name matches', async () => {
     expect(await fake().maps.search('zzz', LOOP)).toEqual([]);
+  });
+});
+
+describe('FakeMapsProvider.lookup', () => {
+  it('finds places by ID in the requested order and leaves out unknown IDs', async () => {
+    const places = await fake().maps.lookup(['fake-willis-tower', 'gone', 'fake-navy-pier']);
+    expect(places.map((place) => place.name)).toEqual(['Willis Tower', 'Navy Pier']);
   });
 });
 

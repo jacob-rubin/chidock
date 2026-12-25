@@ -12,14 +12,21 @@ import {
   type Place,
 } from '../../src/maps/types.js';
 
-const NAVY_PIER: Place = { name: 'Navy Pier', address: null, lat: 41.8917, lng: -87.6086 };
+const NAVY_PIER: Place = {
+  id: 'I-PIER',
+  name: 'Navy Pier',
+  address: null,
+  lat: 41.8917,
+  lng: -87.6086,
+};
 const DIRECTIONS: Directions = { distanceMeters: 1, durationSeconds: 1, polyline: [], steps: [] };
 
 function spyProvider() {
   const search = vi.fn((_q: string, _near: LatLng) => Promise.resolve([NAVY_PIER]));
   const directions = vi.fn(() => Promise.resolve(DIRECTIONS));
-  const provider: MapsProvider = { name: MapsProviderKind.Fake, search, directions };
-  return { provider, search, directions };
+  const lookup = vi.fn(() => Promise.resolve([NAVY_PIER]));
+  const provider: MapsProvider = { name: MapsProviderKind.Fake, search, lookup, directions };
+  return { provider, search, lookup, directions };
 }
 
 const options = { max: 5000, ttlMs: 24 * 3600 * 1000 };
@@ -62,6 +69,14 @@ describe('withSearchCache', () => {
     clock = 51_001;
     await cached.search('navy', LOOP);
     expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes lookups through uncached, so saved places stay current', async () => {
+    const { provider, lookup } = spyProvider();
+    const cached = withSearchCache(provider, options);
+    await cached.lookup(['I-PIER']);
+    expect(await cached.lookup(['I-PIER'])).toEqual([NAVY_PIER]);
+    expect(lookup).toHaveBeenCalledTimes(2);
   });
 
   it('passes directions through uncached and keeps the provider name', async () => {

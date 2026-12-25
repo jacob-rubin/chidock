@@ -38,6 +38,7 @@ const homeToWork: Commute = {
 };
 
 const unionStation: Place = {
+  id: null,
   name: 'Union Station',
   address: '225 S Canal St',
   lat: 41.8786,

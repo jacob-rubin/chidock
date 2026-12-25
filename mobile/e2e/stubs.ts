@@ -50,8 +50,8 @@ export const api: ApiClient = {
     return { station, snapshot: SNAPSHOT };
   },
   searchPlaces: async () => [
-    { name: 'Navy Pier', address: null, ...NAVY_PIER },
-    { name: 'Ohio Street Beach', address: null, ...OHIO_STREET_BEACH },
+    { id: 'I-NAVY-PIER', name: 'Navy Pier', address: null, ...NAVY_PIER },
+    { id: null, name: 'Ohio Street Beach', address: null, ...OHIO_STREET_BEACH },
   ],
   // Short enough that the app switches stations without asking.
   directions: async ({ from, to, mode }) => leg(mode, from, to, 400, 300),

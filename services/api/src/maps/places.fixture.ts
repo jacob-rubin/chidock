@@ -1,6 +1,9 @@
 import type { Place } from './types.js';
 
+const fakeId = (name: string) => `fake-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+
 const place = (name: string, lat: number, lng: number): Place => ({
+  id: fakeId(name),
   name,
   address: null,
   lat,

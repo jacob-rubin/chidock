@@ -90,7 +90,8 @@ Other endpoints also require App Check. Station responses include snapshot age.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /v1/places/search?q=&near=` | Calls Apple Maps search and autocomplete, biased to Chicago. Results are cached. |
+| `GET /v1/places/search?q=&near=` | Calls Apple Maps search and autocomplete, biased to Chicago. Each place carries its Apple Place ID, or null when Apple gives none. Results are cached. |
+| `GET /v1/places?ids=` | Looks up to 5 saved Place IDs again in one Apple Maps call. IDs that no longer have a place are left out. Never cached. |
 | `GET /v1/stations/nearby?lat=&lng=&mode=&min=` | Returns the nearest stations meeting the threshold for pickup or dropoff. |
 | `GET /v1/stations/{id}` | Returns current counts and last-reported time for one station. |
 | `GET /v1/directions?from=&to=&mode=` | Gets walking or cycling directions for one leg. Points must be at most 25 km apart. |

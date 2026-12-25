@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMapBottomCover } from '@/hooks/map/useMapBottomCover';
 import { useLocationStore } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
@@ -45,6 +46,8 @@ const features: readonly Feature[] = [
 
 export function WelcomeScreen() {
   const insets = useSafeAreaInsets();
+  const gapBelow = insets.bottom + layout.panelInset;
+  const onCardLayout = useMapBottomCover(gapBelow);
   const markWelcomeSeen = useSettings((state) => state.markWelcomeSeen);
 
   const startWithLocation = async () => {
@@ -59,12 +62,12 @@ export function WelcomeScreen() {
   };
 
   return (
-    <View
-      className="flex-1 justify-end px-[12px]"
-      style={{ paddingBottom: insets.bottom + layout.panelInset }}
-    >
+    <View className="flex-1 justify-end px-[12px]" style={{ paddingBottom: gapBelow }}>
       <GlassSurface radius={layout.panelRadius}>
-        <View className="items-stretch gap-[12px] px-[24px] pb-[20px] pt-[32px]">
+        <View
+          onLayout={onCardLayout}
+          className="items-stretch gap-[12px] px-[24px] pb-[20px] pt-[32px]"
+        >
           <View className="h-[72px] w-[72px] items-center justify-center self-center rounded-[20px] bg-accent">
             <Icon name={IconName.Bike} size={40} color={colors.white} />
           </View>

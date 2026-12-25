@@ -14,6 +14,7 @@ import {
   RouteStyle,
 } from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { useMapCover } from '@/stores/mapCoverStore';
 import { layout } from '@/theme/layout';
 
 interface MockMap {
@@ -34,6 +35,7 @@ function centerOn(at: LatLng) {
 beforeEach(() => {
   jest.clearAllMocks();
   useLocationStore.setState(useLocationStore.getInitialState());
+  useMapCover.setState(useMapCover.getInitialState());
   useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP) });
 });
 
@@ -52,6 +54,14 @@ test('draws a dark Apple Map without compass, pitch, or toolbar', async () => {
     toolbarEnabled: false,
     showsUserLocation: false,
   });
+});
+
+test("keeps Apple's logo and legal link above whatever covers the bottom of the map", async () => {
+  await render(<MapCanvas />);
+  expect(screen.getByTestId('map-view').props.mapPadding).toMatchObject({ bottom: 0 });
+
+  await act(async () => useMapCover.setState({ covers: new Map([[Symbol('panel'), 300]]) }));
+  expect(screen.getByTestId('map-view').props.mapPadding).toMatchObject({ bottom: 300 });
 });
 
 test('shows the user location once location is granted', async () => {
@@ -204,6 +214,24 @@ test('moves the camera when the scene camera changes', async () => {
     ],
     { edgePadding: padding, animated: true },
   );
+});
+
+test('fits a route again when the panel over it changes height, but leaves a centered map alone', async () => {
+  const cover = (height: number) =>
+    act(async () => useMapCover.setState({ covers: new Map([[Symbol('panel'), height]]) }));
+  await render(<MapCanvas />);
+  await fireEvent(screen.getByTestId('map-view'), 'mapReady');
+  await cover(100);
+  expect(latestMap().animateToRegion).toHaveBeenCalledTimes(1);
+
+  await act(async () =>
+    useMapScene.setState({
+      camera: { kind: CameraKind.Fit, points: [LOOP, NAVY_PIER], padding },
+    }),
+  );
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledTimes(1);
+  await cover(300);
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledTimes(2);
 });
 
 test('opens on the route without sliding from the Loop when a trip is the first scene', async () => {

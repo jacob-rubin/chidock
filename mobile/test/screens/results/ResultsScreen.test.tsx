@@ -158,7 +158,7 @@ describe('ready', () => {
       padding: {
         left: layout.stationPinHalfWidth,
         right: layout.stationPinHalfWidth,
-        bottom: 460,
+        bottom: layout.fitGapAbovePanel,
       },
     });
   });

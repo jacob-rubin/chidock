@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMapBottomCover } from '@/hooks/map/useMapBottomCover';
 import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
@@ -29,6 +30,7 @@ const NO_STATIONS: readonly Station[] = [];
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const onBottomRowLayout = useMapBottomCover();
   const permission = useLocationPermission();
   const position = useCurrentPosition();
   const { nearbyCenter, camera, recenter } = useMapCamera();
@@ -106,6 +108,7 @@ export function HomeScreen() {
           className="absolute bottom-0 left-0 right-0 flex-row items-end gap-[10px] px-[16px]"
           pointerEvents="box-none"
           style={{ paddingBottom: insets.bottom + layout.panelInset }}
+          onLayout={onBottomRowLayout}
         >
           <View className="flex-1 flex-row" pointerEvents="box-none">
             {summary ? <SummaryPill {...summary} /> : null}

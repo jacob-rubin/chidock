@@ -9,6 +9,8 @@ export const layout = {
   chipHeight: 40,
   stationPillWidth: STATION_PILL_WIDTH,
   stationPinHalfWidth: 22 + 8 + STATION_PILL_WIDTH, // Pin radius, gap and count pill.
+  // Keeps a station pin clear of the panel and of Apple's logo just above it.
+  fitGapAbovePanel: 48,
   panelInset: 8,
   panelRadius: 42,
   cardRadius: 24,

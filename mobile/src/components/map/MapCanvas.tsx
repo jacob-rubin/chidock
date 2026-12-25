@@ -1,7 +1,8 @@
 import { StationMode } from '@chidock/shared/mobile';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
@@ -20,6 +21,7 @@ import {
   type SceneCamera,
   type SceneMarker,
 } from '@/types/mapTypes';
+import { useCoveredBottom } from '@/stores/mapCoverStore';
 import { useMapScene } from '@/stores/mapStore';
 import { StationCountMarker } from './StationCountMarker';
 import { StationPinMarker } from './StationPinMarker';
@@ -85,6 +87,14 @@ export function MapCanvas() {
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
 
+  // Apple's logo and legal link sit inside this padding. MapKit adds the safe area itself.
+  const coveredBottom = useCoveredBottom();
+  const { bottom: safeBottom } = useSafeAreaInsets();
+  const mapPadding = useMemo(
+    () => ({ top: 0, right: 0, bottom: Math.max(0, coveredBottom - safeBottom), left: 0 }),
+    [coveredBottom, safeBottom],
+  );
+
   // Wait for a camera so the map never opens in the wrong place, then stay mounted without one.
   const [firstCamera, setFirstCamera] = useState<SceneCamera | null>(null);
   if (camera && !firstCamera) setFirstCamera(camera);
@@ -92,12 +102,15 @@ export function MapCanvas() {
   // MapKit applies initialRegion as rendering starts, overwriting earlier camera commands.
   const [ready, setReady] = useState(false);
   const moved = useRef(false);
+  // Only a fitted camera depends on how much of the map a panel hides. Refitting a centered one
+  // would undo the rider's own panning.
+  const fittedAbove = camera?.kind === CameraKind.Fit ? coveredBottom : null;
   useEffect(() => {
     if (ready && camera && map.current) {
       applyCamera(map.current, camera, moved.current);
       moved.current = true;
     }
-  }, [camera, ready]);
+  }, [camera, ready, fittedAbove]);
 
   if (!firstCamera) return null;
 
@@ -107,6 +120,7 @@ export function MapCanvas() {
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={startRegion(firstCamera)}
+        mapPadding={mapPadding}
         onMapReady={() => setReady(true)}
         userInterfaceStyle="dark"
         showsUserLocation={granted}

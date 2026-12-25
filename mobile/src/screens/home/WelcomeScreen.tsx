@@ -65,7 +65,6 @@ export function WelcomeScreen() {
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom + layout.panelInset }}
     >
       <GlassSurface radius={layout.panelRadius} className="shrink">
-        {/* Large text can make the card taller than a small iPhone. */}
         <ScrollView
           className="grow-0"
           style={{ borderRadius: layout.panelRadius }}

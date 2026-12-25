@@ -60,7 +60,6 @@ describe('rate limiting', () => {
     const { app } = await build();
     const [key] = await keysFor(app, '198.51.100.1', '/v1/stations/1001');
     expect(key).toMatch(/^[\w-]{43}$/);
-    // Place search counts against its own limit and the shared one.
     expect(await keysFor(app, '198.51.100.1', '/v1/places/search?q=navy')).toEqual([key, key]);
     expect(await keysFor(app, '198.51.100.2', '/v1/stations/1001')).not.toContain(key);
 

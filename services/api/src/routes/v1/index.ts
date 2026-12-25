@@ -31,7 +31,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1Options> = async (app, options) =
     };
   });
 
-  // The rate limiter keeps its keys after the window ends, so it never gets a readable IP.
+  // The limiter keeps keys after the window ends, so a raw IP would stay in memory.
   const ipKeySecret = randomBytes(32);
   await app.register(rateLimit, {
     global: false,

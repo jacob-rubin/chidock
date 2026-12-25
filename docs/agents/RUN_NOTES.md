@@ -10,6 +10,7 @@ Last reviewed 2026-12-23.
 - **`Could not resolve host`** Check network access. In a new worktree, `pnpm install --offline --frozen-lockfile` needs a populated, accessible store. For `ERR_PNPM_NO_OFFLINE_TARBALL`, check `pnpm store path` and retry with store or network access. (2026-12-22)
 - **`listen EPERM` or `connect EPERM 127.0.0.1`** Some service tests open local ports. In a sandbox that blocks them, run `pnpm check` with loopback and Docker access from the first try. (2026-12-23)
 - **Database checks stop after unit tests** Run `pnpm run doctor api` with Docker access. If Docker Desktop is stopped, `docker desktop start` starts it before rerunning the checks. (2026-12-23)
+- **`pnpm exec` starts an install and fails** In a sandbox without network access this can also remove installed packages. Run `pnpm install --frozen-lockfile` with network access, then call the tool from `node_modules/.bin`. (2026-12-24)
 
 ## Shell
 

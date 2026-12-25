@@ -1,7 +1,7 @@
 workflows:
-  ios-testflight:
-    name: iOS TestFlight
-    max_build_duration: 60
+  ios-release:
+    name: iOS release
+    max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: chidock_app_store_connect
@@ -24,6 +24,9 @@ workflows:
           - 'mobile/test/**'
           - 'mobile/e2e/**'
           - 'mobile/.maestro/**'
+    cache:
+      cache_paths:
+        - $HOME/.cache/chidock
     environment:
       ios_signing:
         distribution_type: app_store
@@ -36,7 +39,9 @@ workflows:
         XCODE_PROJECT: mobile/ios/ChiDock.xcodeproj
         XCODE_WORKSPACE: mobile/ios/ChiDock.xcworkspace
         XCODE_SCHEME: ChiDock
+        TMPDIR: /tmp
       node: 24.22.2
+      java: 17
       xcode: latest
     scripts:
       - name: Install pnpm and workspace dependencies
@@ -49,6 +54,8 @@ workflows:
           set -euo pipefail
           pnpm --filter @chidock/mobile typecheck
           pnpm --filter @chidock/mobile test
+      - name: Run the end-to-end tests
+        script: pnpm e2e:ios --headless
       - name: Decode production Firebase plist
         script: |
           set -euo pipefail
@@ -68,14 +75,14 @@ workflows:
             echo "Refusing to build with a placeholder GoogleService-Info.plist" >&2
             exit 1
           fi
-      - name: Resolve next TestFlight build number
+      - name: Resolve next build number
         script: |
           set -euo pipefail
           if [ -z "${APP_STORE_APPLE_ID:-}" ]; then
             echo "APP_STORE_APPLE_ID is required in the chidock_ios_prod group" >&2
             exit 1
           fi
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tr -cd '0-9' || true)
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" | tr -cd '0-9')
           if [ -z "$LATEST" ]; then
             NEXT=1
           else
@@ -91,15 +98,15 @@ workflows:
       - name: Configure Xcode code signing profiles
         script: |
           set -euo pipefail
-          xcode-project use-profiles \
-            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
-            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+          xcode-project use-profiles --project "$CM_BUILD_DIR/$XCODE_PROJECT"
       - name: Build release IPA
         script: |
           set -euo pipefail
           xcode-project build-ipa \
             --workspace "$CM_BUILD_DIR/$XCODE_WORKSPACE" \
             --scheme "$XCODE_SCHEME"
+      - name: Add the release notes
+        script: cp "$CM_BUILD_DIR/mobile/release_notes.json" "$CM_BUILD_DIR/release_notes.json"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
@@ -108,44 +115,6 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
-        submit_to_app_store: false
-  # Has no signing or App Store access.
-  ios-e2e:
-    name: iOS end-to-end tests
-    max_build_duration: 60
-    instance_type: mac_mini_m2
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - 'mobile/**'
-          - 'packages/shared/**'
-          - 'codemagic.yaml'
-        excludes:
-          - '**/*.md'
-    cache:
-      cache_paths:
-        # Maestro and the code Xcode has already compiled.
-        - $HOME/.cache/chidock
-    environment:
-      vars:
-        # Xcode reuses more compiled code when the build folder stays in the same place.
-        TMPDIR: /tmp
-      node: 24.22.2
-      java: 17
-      xcode: latest
-    scripts:
-      - name: Install pnpm and workspace dependencies
-        script: |
-          set -euo pipefail
-          npm install -g pnpm@11.25.0
-          pnpm install --frozen-lockfile
-      - name: Run the end-to-end tests
-        script: pnpm e2e:ios --headless
+        submit_to_app_store: true
+        cancel_previous_submissions: true
+        release_type: AFTER_APPROVAL

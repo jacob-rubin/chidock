@@ -164,6 +164,8 @@ describe('createAppConfig', () => {
     );
     expect(prod.ios?.infoPlist?.NSAppTransportSecurity).toBeUndefined();
     expect(prod.ios?.buildNumber).toBe('42');
+    // Apple closes a version once it is approved, so each release needs its own.
+    expect(prod.version).toBe('1.0.42');
     expect(prod.ios?.entitlements).toEqual({
       'com.apple.developer.devicecheck.appattest-environment': 'production',
     });

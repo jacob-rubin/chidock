@@ -4,7 +4,6 @@ import type { ExpoConfig } from 'expo/config';
 
 type BuildEnv = Record<string, string | undefined>;
 
-// Mirrors AppEnv in src/config/runtimeConfig.ts; kept separate because this file imports node built-ins and must stay out of the app bundle.
 enum BuildAppEnv {
   Development = 'development',
   Production = 'production',
@@ -73,7 +72,6 @@ export function createAppConfig(
     name: 'ChiDock',
     slug: 'chidock',
     scheme: 'chidock',
-    // Apple closes a version once it is approved, so every build gets its own.
     version: `1.0.${buildNumber}`,
     icon: './assets/icon.png',
     orientation: 'portrait',
@@ -114,7 +112,6 @@ export function createAppConfig(
         'expo-splash-screen',
         { image: './assets/splash-icon.png', imageWidth: 200, backgroundColor: '#1C1F25' },
       ],
-      // React Native Firebase 27 links Firebase through Swift Package Manager, which needs dynamic frameworks.
       ['expo-build-properties', { ios: { deploymentTarget: '26.0', useFrameworks: 'dynamic' } }],
       '@react-native-firebase/app',
       '@react-native-firebase/app-check',

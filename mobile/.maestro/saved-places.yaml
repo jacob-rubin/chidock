@@ -27,6 +27,7 @@ appId: com.jacobrubin.chidock
 - extendedWaitUntil:
     visible: Navy Pier
     timeout: 15000
+- waitForAnimationToEnd
 - tapOn: Navy Pier
 - extendedWaitUntil:
     visible: See route

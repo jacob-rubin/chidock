@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { Keyboard, type KeyboardEvent } from 'react-native';
+import { Keyboard, LayoutAnimation, type KeyboardEvent } from 'react-native';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
 const metrics = { screenX: 0, screenY: 508, width: 390, height: 336 };
@@ -36,4 +36,15 @@ test('follows the keyboard as it opens and closes', async () => {
 
   await unmount();
   expect(listeners.size).toBe(0);
+});
+
+test('animates only a change in height, so no animation is left over for the next layout', async () => {
+  const configureNext = jest.spyOn(LayoutAnimation, 'configureNext').mockImplementation(() => {});
+  const animated = { ...event, duration: 250 } as KeyboardEvent;
+  await renderHook(() => useKeyboardHeight());
+
+  await act(async () => listeners.get('keyboardWillShow')?.(animated));
+  expect(configureNext).toHaveBeenCalledTimes(1);
+  await act(async () => listeners.get('keyboardWillShow')?.(animated));
+  expect(configureNext).toHaveBeenCalledTimes(1);
 });

@@ -3,7 +3,7 @@ import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, type AppStateStatus } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/services/api/client';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
@@ -20,6 +20,7 @@ import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { MAX_COMMUTE_NAME_LENGTH, MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -33,8 +34,8 @@ jest.mock('expo-router', () => ({
 const homeToWork: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
@@ -96,20 +97,65 @@ afterEach(() => {
 });
 
 describe('commute chips', () => {
-  test('render saved commutes and open results for one', async () => {
+  const home = { id: 'I-HOME', name: 'Union Station', address: 'West Loop', ...LOOP };
+  const work = { id: 'I-WORK', name: 'Navy Pier', address: 'River North', ...NAVY_PIER };
+  const openCommute = async () => {
     grantLocation(LOOP);
     useCommutesStore.setState({ commutes: [homeToWork] });
     await renderHome();
-
-    expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
+  };
 
+  test('look the saved places up and open results', async () => {
+    const lookupPlaces = jest.spyOn(api, 'lookupPlaces').mockResolvedValue([work, home]);
+    await openCommute();
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/results'));
+    expect(lookupPlaces).toHaveBeenCalledTimes(1);
+    expect(lookupPlaces).toHaveBeenCalledWith(['I-HOME', 'I-WORK']);
     expect(useJourney.getState().request).toEqual({
-      origin: { kind: OriginKind.Commute, ...homeToWork.origin },
-      destination: homeToWork.destination,
+      origin: {
+        kind: OriginKind.Commute,
+        id: 'I-HOME',
+        label: 'Union Station',
+        detail: 'West Loop',
+        ...LOOP,
+      },
+      destination: { id: 'I-WORK', label: 'Navy Pier', detail: 'River North', ...NAVY_PIER },
       commuteId: 'c1',
     });
-    expect(router.push).toHaveBeenCalledWith('/results');
+  });
+
+  test('offer to try again when the lookup fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const lookupPlaces = jest
+      .spyOn(api, 'lookupPlaces')
+      .mockRejectedValueOnce(new ApiFailure(ApiFailureKind.Offline, null, null))
+      .mockResolvedValue([home, work]);
+    await openCommute();
+
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    const [title, , buttons] = alert.mock.calls[0]!;
+    expect(title).toBe("Couldn't open Home → Work");
+    expect(router.push).not.toHaveBeenCalled();
+
+    await act(async () => buttons?.find(({ text }) => text === 'Try again')?.onPress?.());
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/results'));
+    expect(lookupPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  test('ask to save the commute again when Apple no longer has a place', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    jest.spyOn(api, 'lookupPlaces').mockResolvedValue([home]);
+    await openCommute();
+
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        'Home → Work needs saving again',
+        'Apple Maps no longer finds one of its places. Delete it in Settings, then add it again.',
+      ),
+    );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   test('"+" adds a commute until the limit', async () => {

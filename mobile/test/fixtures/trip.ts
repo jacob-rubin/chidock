@@ -111,7 +111,7 @@ export function outsideTrip(
   };
 }
 
-export const WORK = { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER };
+export const WORK = { id: 'I-WORK', label: 'Work', detail: 'Navy Pier', ...NAVY_PIER };
 
 export function fromMyLocation(at = LOOP): JourneyRequest {
   return {

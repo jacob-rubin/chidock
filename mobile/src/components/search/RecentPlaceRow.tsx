@@ -19,7 +19,7 @@ import { ROW_PADDING } from '@/components/ui/SettingsSection';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { useDistanceUnit } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
-import type { SavedPlace } from '@/types/savedPlace';
+import type { PlaceDetails } from '@/types/placeDetails';
 import { formatDistance } from '@/utils/format';
 
 const secondaryText = [
@@ -39,11 +39,11 @@ const numberCircle = [
 interface RecentPlaceRowProps {
   /** Matches the place's pin on the map. */
   number: number;
-  place: SavedPlace;
+  place: PlaceDetails;
   from: LatLng | null;
   height: number;
   isLast: boolean;
-  onChoose: (place: SavedPlace) => void;
+  onChoose: (place: PlaceDetails) => void;
 }
 
 export function RecentPlaceRow({
@@ -95,7 +95,7 @@ export function RecentPlaceRow({
         <Button
           role="destructive"
           label="Delete"
-          onPress={() => useRecentPlacesStore.getState().deleteRecentPlace(place)}
+          onPress={() => useRecentPlacesStore.getState().deleteRecentPlace(place.id ?? '')}
         />
       </SwipeActions.Actions>
     </SwipeActions>

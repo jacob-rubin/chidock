@@ -15,9 +15,10 @@ import { SearchScreen } from '@/screens/search/SearchScreen';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 import { CameraKind, MarkerKind } from '@/types/mapTypes';
-import type { SavedPlace } from '@/types/savedPlace';
+import type { PlaceDetails } from '@/types/placeDetails';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -33,35 +34,66 @@ const LOOP = { lat: 41.8781, lng: -87.6298 };
 const homeToWork: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 },
-  destination: { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 },
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
 const unionStation: Place = {
-  id: null,
+  id: 'I-STATION',
   name: 'Union Station',
   address: '225 S Canal St',
   lat: 41.8786,
   lng: -87.6403,
 };
 const unionPark: Place = {
-  id: null,
+  id: 'I-PARK',
   name: 'Union Park',
   address: null,
   lat: 41.8846,
   lng: -87.6669,
 };
 
-const library: SavedPlace = { label: 'Library', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
-const cafe: SavedPlace = { label: 'Cafe', detail: 'River North', lat: 41.8925, lng: -87.6341 };
-const recentStation: SavedPlace = {
+const library: PlaceDetails = {
+  id: 'I-LIBRARY',
+  label: 'Library',
+  detail: 'West Loop',
+  lat: 41.8826,
+  lng: -87.6476,
+};
+const cafe: PlaceDetails = {
+  id: 'I-CAFE',
+  label: 'Cafe',
+  detail: 'River North',
+  lat: 41.8925,
+  lng: -87.6341,
+};
+const recentStation: PlaceDetails = {
+  id: 'I-STATION',
   label: unionStation.name,
   detail: unionStation.address,
   lat: unionStation.lat,
   lng: unionStation.lng,
 };
 
+/** Saves the places as recents and makes Apple's lookup return them. */
+function setRecent(...places: PlaceDetails[]) {
+  useRecentPlacesStore.setState({ ids: places.map(({ id }) => id!) });
+  lookupPlaces.mockImplementation(async (ids) =>
+    [...places, recentStation, library, cafe]
+      .filter(({ id }) => ids.includes(id!))
+      .map(({ id, label, detail, lat, lng }) => ({
+        id: id!,
+        name: label,
+        address: detail,
+        lat,
+        lng,
+      })),
+  );
+}
+const recentIds = () => useRecentPlacesStore.getState().ids;
+
+let lookupPlaces: jest.SpiedFunction<typeof api.lookupPlaces>;
 let searchPlaces: jest.SpiedFunction<typeof api.searchPlaces>;
 let client: QueryClient;
 
@@ -73,6 +105,7 @@ async function renderSearch() {
     </QueryClientProvider>,
   );
   await waitFor(() => expect(Location.getLastKnownPositionAsync).toHaveBeenCalled());
+  await act(async () => undefined);
 }
 
 async function type(text: string) {
@@ -93,7 +126,8 @@ beforeEach(() => {
   useJourney.getState().clear();
   useMapScene.setState({ ...EMPTY_SCENE, owner: null });
   useCommutesStore.setState({ commutes: [homeToWork] });
-  useRecentPlacesStore.setState({ places: [library, cafe] });
+  lookupPlaces = jest.spyOn(api, 'lookupPlaces');
+  setRecent(library, cafe);
 });
 
 afterEach(() => {
@@ -133,22 +167,23 @@ test('shows every listed place on the map with the number from its row', async (
   expect(screen.getByText('1')).toBeOnTheScreen();
   expect(screen.getByText('2')).toBeOnTheScreen();
 
-  useRecentPlacesStore.setState({ places: [recentStation] });
-  await type('Union');
+  await act(async () => setRecent(library));
+  searchPlaces.mockResolvedValue([unionPark]);
+  await type('Libr');
   await wait(300);
   await screen.findByText('Union Park');
   expect(pins()).toEqual([
-    [1, at(recentStation)],
+    [1, at(library)],
     [2, at(unionPark)],
   ]);
   expect(useMapScene.getState().camera).toMatchObject({
     kind: CameraKind.Fit,
-    points: [at(recentStation), at(unionPark)],
+    points: [at(library), at(unionPark)],
   });
 });
 
 test('centers the map on the rider when nothing is listed', async () => {
-  useRecentPlacesStore.setState({ places: [] });
+  setRecent();
   await renderSearch();
   await waitFor(() =>
     expect(useMapScene.getState().camera).toMatchObject({ kind: CameraKind.Center, at: LOOP }),
@@ -157,7 +192,7 @@ test('centers the map on the rider when nothing is listed', async () => {
 });
 
 test('hides the Recent section until there is a recent place', async () => {
-  useRecentPlacesStore.setState({ places: [] });
+  setRecent();
   await renderSearch();
 
   expect(screen.queryByText('Recent')).toBeNull();
@@ -170,8 +205,27 @@ test('deletes a recent place', async () => {
 
   expect(screen.queryByText('Library')).toBeNull();
   expect(screen.getByText('Cafe')).toBeOnTheScreen();
-  expect(useRecentPlacesStore.getState().places).toEqual([cafe]);
+  expect(recentIds()).toEqual(['I-CAFE']);
   expect(router.dismissTo).not.toHaveBeenCalled();
+});
+
+test('hides recent places when their lookup fails, and typing still works', async () => {
+  lookupPlaces.mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
+  await renderSearch();
+  expect(lookupPlaces).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Recent')).toBeNull();
+
+  await type('Union');
+  await wait(300);
+  expect(await screen.findByText('Union Station')).toBeOnTheScreen();
+  expect(recentIds()).toEqual(['I-LIBRARY', 'I-CAFE']);
+});
+
+test('looks recent places up once per visit, even after deleting one', async () => {
+  await renderSearch();
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+  expect(lookupPlaces).toHaveBeenCalledTimes(1);
+  expect(lookupPlaces).toHaveBeenCalledWith(['I-LIBRARY', 'I-CAFE']);
 });
 
 test('sends no request for one character', async () => {
@@ -226,7 +280,7 @@ test('filters recent places and shows their detail and distance', async () => {
 });
 
 test('leaves a matching recent place out of the results', async () => {
-  useRecentPlacesStore.setState({ places: [recentStation] });
+  setRecent(recentStation);
   await renderSearch();
 
   await type('Union');
@@ -238,24 +292,24 @@ test('leaves a matching recent place out of the results', async () => {
 
 test('selects the stored place when a search result matches it', async () => {
   const previous = { ...recentStation, detail: null, lat: recentStation.lat + 0.0001 };
-  useRecentPlacesStore.setState({ places: [previous] });
+  setRecent(previous);
   await renderSearch();
   await type(unionStation.name);
   await wait(300);
   await screen.findByText(unionPark.name);
 
-  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+  expect(recentIds()).toEqual([previous.id]);
   await fireEvent.press(screen.getByRole('button', { name: unionStation.name }));
 
   expect(useJourney.getState().request?.destination).toEqual(previous);
-  expect(useRecentPlacesStore.getState().places).toEqual([previous]);
+  expect(recentIds()).toEqual([previous.id]);
 });
 
 test('deleting a recent place removes only the selected history entry', async () => {
   // The live result is within 50 m of both entries, which are over 50 m apart.
-  const first = { ...recentStation, lat: recentStation.lat + 0.0003 };
-  const second = { ...recentStation, lat: recentStation.lat - 0.0003 };
-  useRecentPlacesStore.setState({ places: [first, second] });
+  const first = { ...recentStation, id: 'I-FIRST', lat: recentStation.lat + 0.0003 };
+  const second = { ...recentStation, id: 'I-SECOND', lat: recentStation.lat - 0.0003 };
+  setRecent(first, second);
   await renderSearch();
   await type(unionStation.name);
   await wait(300);
@@ -263,13 +317,12 @@ test('deleting a recent place removes only the selected history entry', async ()
 
   await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);
 
-  expect(useRecentPlacesStore.getState().places).toHaveLength(1);
-  expect(useRecentPlacesStore.getState().places).toEqual([second]);
+  expect(recentIds()).toEqual([second.id]);
 });
 
 test('shows no Places section when the only result is already under Recent', async () => {
   searchPlaces.mockResolvedValue([unionStation]);
-  useRecentPlacesStore.setState({ places: [recentStation] });
+  setRecent(recentStation);
   await renderSearch();
 
   await type('Union');
@@ -342,6 +395,7 @@ test('choosing a place starts a journey from the current location', async () => 
   expect(useJourney.getState().request).toEqual({
     origin: { kind: OriginKind.CurrentLocation, label: 'My location', detail: null, ...LOOP },
     destination: {
+      id: 'I-STATION',
       label: 'Union Station',
       detail: '225 S Canal St',
       lat: unionStation.lat,
@@ -351,7 +405,7 @@ test('choosing a place starts a journey from the current location', async () => 
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
   expect(router.navigate).not.toHaveBeenCalled();
-  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
+  expect(recentIds()).toEqual(['I-STATION', 'I-LIBRARY', 'I-CAFE']);
 });
 
 test('choosing a recent place uses its label and detail and moves it to the top', async () => {
@@ -361,7 +415,7 @@ test('choosing a recent place uses its label and detail and moves it to the top'
 
   expect(useJourney.getState().request?.destination).toEqual(cafe);
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
-  expect(useRecentPlacesStore.getState().places).toEqual([cafe, library]);
+  expect(recentIds()).toEqual(['I-CAFE', 'I-LIBRARY']);
 });
 
 test('keeps the destination and asks for a start when permission is granted without a fix', async () => {
@@ -374,12 +428,13 @@ test('keeps the destination and asks for a start when permission is granted with
   expect(screen.getByLabelText('To')).toHaveDisplayValue('Union Station');
   expect(screen.getByLabelText('From')).toHaveDisplayValue('');
   expect(useJourney.getState().request).toBeNull();
-  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
+  expect(recentIds()).toEqual(['I-STATION', 'I-LIBRARY', 'I-CAFE']);
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Library' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Library' }));
   expect(useJourney.getState().request).toEqual({
     origin: { kind: OriginKind.Place, ...library },
     destination: {
+      id: 'I-STATION',
       label: unionStation.name,
       detail: unionStation.address,
       lat: unionStation.lat,
@@ -388,5 +443,5 @@ test('keeps the destination and asks for a start when permission is granted with
     commuteId: null,
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
-  expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
+  expect(recentIds()).toEqual(['I-STATION', 'I-LIBRARY', 'I-CAFE']);
 });

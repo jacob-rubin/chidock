@@ -1,3 +1,4 @@
+import { SavedPlaceKind } from '@/types/savedPlace';
 import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -280,8 +281,8 @@ describe('commute opened away from its start', () => {
         {
           id: 'c1',
           name: 'Home → Work',
-          origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-          destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
+          origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+          destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
           createdAt: '2026-11-27T12:00:00.000Z',
         },
       ],

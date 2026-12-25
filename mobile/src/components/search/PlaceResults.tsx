@@ -2,7 +2,7 @@ import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { PlaceList } from '@/hooks/usePlaceList';
-import type { SavedPlace } from '@/types/savedPlace';
+import type { PlaceDetails } from '@/types/placeDetails';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
@@ -14,7 +14,7 @@ import { RecentPlaces } from './RecentPlaces';
 export interface PlaceResultsProps {
   list: PlaceList;
   from: LatLng | null;
-  onChoose: (place: SavedPlace) => void;
+  onChoose: (place: PlaceDetails) => void;
 }
 
 export function PlaceResults({

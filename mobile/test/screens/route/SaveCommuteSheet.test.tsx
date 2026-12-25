@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { SaveCommuteForm } from '@/components/commute/SaveCommuteForm';
 import { SaveCommuteSheet } from '@/screens/route/SaveCommuteSheet';
 import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
-import { fromMyLocation, LOOP, NAVY_PIER } from '@/test/fixtures/trip';
+import { fromMyLocation, LOOP } from '@/test/fixtures/trip';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -25,8 +25,8 @@ function existing(i: number): Commute {
   return {
     id: `c${i}`,
     name: `Commute ${i}`,
-    origin: { label: 'Home', detail: null, ...LOOP },
-    destination: { label: 'Work', detail: null, ...NAVY_PIER },
+    origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+    destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
     createdAt: `2026-11-27T12:00:0${i % 10}.000Z`,
   };
 }
@@ -76,34 +76,28 @@ describe('SaveCommuteForm', () => {
     expect(commute?.id).toEqual(expect.any(String));
     expect(commute).toMatchObject({
       name: 'Home → Work',
-      origin: { label: 'Start', detail: null, ...LOOP },
-      destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
+      origin: { kind: SavedPlaceKind.OwnLocation, ...LOOP },
+      destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
     });
     expect(onSaved).toHaveBeenCalledWith(commute?.id);
   });
 
-  test('uses Start for the current location and the selected label for a place', async () => {
+  test('explains when Apple gives a place no ID to save', async () => {
+    const destination = { label: '1 Main St', detail: 'Chicago', ...LOOP };
     await render(
-      <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
+      <SaveCommuteForm
+        request={{ ...fromMyLocation(), destination }}
+        onSaved={onSaved}
+        onCancel={onCancel}
+      />,
     );
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Morning ride');
     await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
-    expect(useCommutesStore.getState().commutes[0]).toMatchObject({
-      origin: { label: 'Start' },
-      destination: { label: 'Work' },
-    });
 
-    useCommutesStore.setState({ commutes: [] });
-    const fromPlace = {
-      ...fromMyLocation(),
-      origin: { kind: OriginKind.Place, label: 'Union Station', detail: '225 S Canal St', ...LOOP },
-    };
-    await render(<SaveCommuteForm request={fromPlace} onSaved={onSaved} onCancel={onCancel} />);
-    await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Morning ride');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
-    expect(useCommutesStore.getState().commutes[0]).toMatchObject({
-      origin: { label: 'Union Station', detail: '225 S Canal St' },
-    });
+    expect(
+      screen.getByText("Apple Maps can't save one of these places. Pick a landmark close to it."),
+    ).toBeOnTheScreen();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   test('at the limit it says so and does not save', async () => {

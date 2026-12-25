@@ -1,9 +1,8 @@
-import { MAX_COMMUTES } from '@/constants';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { type JourneyRequest } from '@/types/journeyTypes';
 import { validateName } from '@/utils/commutes/commuteName';
-import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
+import { saveProblem, useCommutesStore } from '@/stores/commutesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -20,7 +19,7 @@ export interface SaveCommuteFormProps {
 /** Names a planned trip and saves it as a commute; the route star and trip arrival use it. */
 export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormProps) {
   const [name, setName] = useState('');
-  const [limitReached, setLimitReached] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const valid = validateName(name) === null;
 
   const save = () => {
@@ -28,8 +27,8 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
     const result = useCommutesStore.getState().addCommute({ name, origin, destination });
     if (result.ok) {
       onSaved(result.commute.id);
-    } else if (result.error === CommuteStoreError.Limit) {
-      setLimitReached(true);
+    } else {
+      setProblem(saveProblem(result.error));
     }
   };
 
@@ -61,9 +60,9 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
           Saves your start and destination. Stations are picked fresh from live data each time you
           tap it.
         </AppText>
-        {limitReached ? (
+        {problem ? (
           <AppText variant={TextVariant.Caption} color={colors.danger}>
-            You can save up to {MAX_COMMUTES} commutes.
+            {problem}
           </AppText>
         ) : null}
       </View>

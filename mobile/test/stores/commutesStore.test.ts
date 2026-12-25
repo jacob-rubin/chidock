@@ -20,8 +20,8 @@ const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
 const homeToWork: NewCommute = {
   name: '  Home → Work ',
-  origin: { label: 'Union Station', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
+  origin: { id: 'I-STATION', label: 'Union Station', detail: 'West Loop', ...LOOP },
+  destination: { id: 'I-PIER', label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
 };
 
 function clock(start = Date.parse('2026-11-27T12:00:00.000Z')) {
@@ -51,7 +51,7 @@ test('starts empty', async () => {
   expect(store.getState().commutes).toEqual([]);
 });
 
-test('adds a commute with a trimmed name, labeled ends, an ID, and the clock time', async () => {
+test('adds a commute with a trimmed name, saved ends, an ID, and the clock time', async () => {
   const store = await loadStore();
 
   const commute = added(store.getState().addCommute(homeToWork));
@@ -59,8 +59,8 @@ test('adds a commute with a trimmed name, labeled ends, an ID, and the clock tim
   expect(commute).toEqual({
     id: expect.any(String),
     name: 'Home → Work',
-    origin: { label: 'Union Station', detail: 'West Loop', ...LOOP },
-    destination: { label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
+    origin: { kind: 'place_id', id: 'I-STATION' },
+    destination: { kind: 'place_id', id: 'I-PIER' },
     createdAt: '2026-11-27T12:00:01.000Z',
   });
   expect(commute.id.length).toBeGreaterThan(0);
@@ -135,22 +135,13 @@ test('deletes a commute by ID', async () => {
   expect(store.getState().commutes).toEqual([second]);
 });
 
-test('keeps all commutes readable when search returns empty endpoint names', async () => {
+test('persists no Apple names, addresses or coordinates', async () => {
   const store = await loadStore();
-  const first = added(store.getState().addCommute(homeToWork));
-  const second = added(
-    store.getState().addCommute({
-      name: 'Weekend',
-      origin: { ...homeToWork.origin, label: '' },
-      destination: { ...homeToWork.destination, label: '' },
-    }),
-  );
+  added(store.getState().addCommute(homeToWork));
 
-  const restored = (await loadStore()).getState().commutes;
-  expect(restored).toHaveLength(2);
-  expect(restored).toEqual([first, second]);
-  expect(second.origin.label).toBe('Start');
-  expect(second.destination.label).toBe('Destination');
+  const raw = (await AsyncStorage.getItem(COMMUTES_KEY)) ?? '';
+  expect(raw).toContain('I-PIER');
+  expect(raw).not.toMatch(/Union Station|West Loop|Navy Pier|Streeterville|41\.8|87\.6/);
 });
 
 test('persists commutes so a rebuilt store reads them back', async () => {

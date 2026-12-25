@@ -1,23 +1,27 @@
 import type { Commute, NewCommute } from '@/types/commuteTypes';
 import { OriginKind } from '@/types/journeyTypes';
-import type { SavedPlace } from '@/types/savedPlace';
+import { SavedPlaceKind, type SavedPlace } from '@/types/savedPlace';
 
-function savedPlace({ detail, lat, lng }: SavedPlace, label: string): SavedPlace {
-  return { label, detail, lat, lng };
+function toSavedPlace({ id, kind, lat, lng }: NewCommute['origin']): SavedPlace | null {
+  // The phone measured this location itself, so Apple's limits on its map data don't apply.
+  if (kind === OriginKind.CurrentLocation) return { kind: SavedPlaceKind.OwnLocation, lat, lng };
+  return id ? { kind: SavedPlaceKind.PlaceId, id } : null;
 }
 
+/** Null when a place has nothing the phone may keep. */
 export function buildCommute(
   { name, origin, destination }: NewCommute,
   id: string,
   createdAt: Date,
-): Commute {
-  const start =
-    origin.kind === OriginKind.CurrentLocation || !origin.label ? 'Start' : origin.label;
+): Commute | null {
+  const savedOrigin = toSavedPlace(origin);
+  const savedDestination = toSavedPlace(destination);
+  if (!savedOrigin || !savedDestination) return null;
   return {
     id,
     name: name.trim(),
-    origin: savedPlace(origin, start),
-    destination: savedPlace(destination, destination.label || 'Destination'),
+    origin: savedOrigin,
+    destination: savedDestination,
     createdAt: createdAt.toISOString(),
   };
 }

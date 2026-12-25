@@ -1,17 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createRecentPlacesStore, RECENT_PLACES_KEY } from '@/stores/recentPlacesStore';
-import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-const LOOP = { lat: 41.8781, lng: -87.6298 };
-const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
-
-function place(label: string, at = LOOP, detail: string | null = null): SavedPlace {
-  return { label, detail, ...at };
-}
+const pier = {
+  id: 'I-PIER',
+  label: 'Navy Pier',
+  detail: '600 E Grand Ave',
+  lat: 41.8917,
+  lng: -87.6086,
+};
 
 async function loadStore() {
   const store = createRecentPlacesStore();
@@ -19,78 +19,50 @@ async function loadStore() {
   return store;
 }
 
-const labels = (store: Awaited<ReturnType<typeof loadStore>>) =>
-  store.getState().places.map(({ label }) => label);
-
 beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
 test('puts the newest place first and keeps five', async () => {
   const store = await loadStore();
-
-  for (const label of ['A', 'B', 'C', 'D', 'E', 'F']) {
-    store.getState().addRecentPlace(place(label));
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F']) {
+    store.getState().addRecentPlace({ ...pier, id });
   }
-
-  expect(labels(store)).toEqual(['F', 'E', 'D', 'C', 'B']);
+  expect(store.getState().ids).toEqual(['F', 'E', 'D', 'C', 'B']);
 });
 
-test('moves a repeated place to the top with its latest details', async () => {
+test('moves a repeated place to the top', async () => {
   const store = await loadStore();
-  store.getState().addRecentPlace(place('Pier'));
-  store.getState().addRecentPlace(place('Station'));
-
-  store.getState().addRecentPlace(place('pier', { ...LOOP, lat: LOOP.lat + 0.0002 }, 'Dock 1'));
-
-  expect(labels(store)).toEqual(['pier', 'Station']);
-  expect(store.getState().places[0]?.detail).toBe('Dock 1');
+  for (const id of ['A', 'B', 'A']) {
+    store.getState().addRecentPlace({ ...pier, id });
+  }
+  expect(store.getState().ids).toEqual(['A', 'B']);
 });
 
-test('keeps places that share a name but are far apart', async () => {
+test('skips a place that Apple gives no ID', async () => {
   const store = await loadStore();
-  store.getState().addRecentPlace(place('Cafe', LOOP));
-  store.getState().addRecentPlace(place('Cafe', NAVY_PIER));
-
-  expect(store.getState().places).toEqual([place('Cafe', NAVY_PIER), place('Cafe', LOOP)]);
+  const { id: _id, ...withoutId } = pier;
+  store.getState().addRecentPlace(withoutId);
+  expect(store.getState().ids).toEqual([]);
 });
 
-test('skips a place without a name, which could not be read back', async () => {
-  const store = await loadStore();
-  store.getState().addRecentPlace(place('Station'));
-  store.getState().addRecentPlace(place(''));
-
-  expect(labels(store)).toEqual(['Station']);
-});
-
-test('deletes only the chosen place', async () => {
-  const store = await loadStore();
-  store.getState().addRecentPlace(place('Cafe', LOOP));
-  store.getState().addRecentPlace(place('Cafe', NAVY_PIER));
-
-  store.getState().deleteRecentPlace(place('Cafe', LOOP));
-
-  expect(store.getState().places).toEqual([place('Cafe', NAVY_PIER)]);
-});
-
-test('reads additions and deletions back after a restart', async () => {
+test('saves only Place IDs, never Apple names, addresses or coordinates', async () => {
   const first = await loadStore();
-  first.getState().addRecentPlace(place('Station'));
-  first.getState().addRecentPlace(place('Pier', NAVY_PIER));
-  first.getState().deleteRecentPlace(place('Station'));
+  first.getState().addRecentPlace({ ...pier, id: 'I-GONE' });
+  first.getState().addRecentPlace(pier);
+  first.getState().deleteRecentPlace('I-GONE');
 
   expect(JSON.parse((await AsyncStorage.getItem(RECENT_PLACES_KEY)) ?? 'null')).toEqual({
     version: 1,
-    state: { places: [place('Pier', NAVY_PIER)] },
+    state: { ids: ['I-PIER'] },
   });
-  expect((await loadStore()).getState().places).toEqual([place('Pier', NAVY_PIER)]);
+  expect((await loadStore()).getState().ids).toEqual(['I-PIER']);
 });
 
 test('starts empty when the stored data is invalid', async () => {
   await AsyncStorage.setItem(
     RECENT_PLACES_KEY,
-    JSON.stringify({ version: 1, state: { places: [{ label: 'Station' }] } }),
+    JSON.stringify({ version: 1, state: { ids: [{ label: 'Station' }] } }),
   );
-
-  expect((await loadStore()).getState().places).toEqual([]);
+  expect((await loadStore()).getState().ids).toEqual([]);
 });

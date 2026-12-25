@@ -166,6 +166,17 @@ describe('requests', () => {
       near: '41.892111,-87.612011',
     });
   });
+
+  test('lookupPlaces asks for every ID in one request', async () => {
+    const places = [{ id: 'I-A', name: 'A', address: null, lat: 41.8787, lng: -87.64 }];
+    const { api, requests } = setup(() => json({ places }));
+
+    await expect(api.lookupPlaces(['I-A', 'I-B'])).resolves.toEqual(places);
+
+    const { url } = only(requests);
+    expect(url.pathname).toBe('/v1/places');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ids: 'I-A,I-B' });
+  });
 });
 
 describe('failures', () => {

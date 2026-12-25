@@ -4,7 +4,7 @@ import { listStyle, scrollContentBackground, scrollDisabled } from '@expo/ui/swi
 import { useWindowDimensions } from 'react-native';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
-import type { SavedPlace } from '@/types/savedPlace';
+import type { PlaceDetails } from '@/types/placeDetails';
 import { RecentPlaceRow } from './RecentPlaceRow';
 
 const ROW_HEIGHT = 60;
@@ -12,9 +12,9 @@ const ROW_HEIGHT = 60;
 const MAX_ROW_SCALE = 1.36;
 
 export interface RecentPlacesProps {
-  places: readonly SavedPlace[];
+  places: readonly PlaceDetails[];
   from: LatLng | null;
-  onChoose: (place: SavedPlace) => void;
+  onChoose: (place: PlaceDetails) => void;
 }
 
 export function RecentPlaces({ places, from, onChoose }: RecentPlacesProps) {
@@ -32,7 +32,7 @@ export function RecentPlaces({ places, from, onChoose }: RecentPlacesProps) {
         <List modifiers={[listStyle('plain'), scrollDisabled(), scrollContentBackground('hidden')]}>
           {places.map((place, index) => (
             <RecentPlaceRow
-              key={`${place.label}-${place.lat}-${place.lng}`}
+              key={place.id}
               number={index + 1}
               place={place}
               from={from}

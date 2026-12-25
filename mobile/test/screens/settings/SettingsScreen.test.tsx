@@ -7,6 +7,7 @@ import { api } from '@/services/api/client';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
 import { DistanceUnit } from '@/types/distanceUnit';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -17,14 +18,11 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 
-const LOOP = { lat: 41.8781, lng: -87.6298 };
-const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
-
 const homeToWork: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
@@ -121,13 +119,13 @@ test('"+" is disabled at 20', async () => {
   expect(screen.getByRole('button', { name: 'Decrease minimum bikes' })).toBeEnabled();
 });
 
-test('lists saved commutes with their subtitle and opens one on press', async () => {
+test('lists saved commutes by name only and opens one on press', async () => {
   useCommutesStore.setState({ commutes: [homeToWork] });
   await renderSettings();
 
   expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
   expect(screen.getByText('Home → Work')).toBeOnTheScreen();
-  expect(screen.getByText('West Loop to River North')).toBeOnTheScreen();
+  expect(screen.queryByText(/ to /)).toBeNull();
   expect(screen.queryByText('No saved commutes yet')).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));

@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { ROW_PADDING } from '@/components/ui/SettingsSection';
 import { useDistanceUnit } from '@/stores/settingsStore';
-import type { SavedPlace } from '@/types/savedPlace';
+import type { PlaceDetails } from '@/types/placeDetails';
 import { formatDistance } from '@/utils/format';
 import { TextVariant } from '@/theme/type';
 import { PlaceNumber } from './PlaceNumber';
@@ -15,7 +15,7 @@ export const PLACE_ROW_TEXT_INSET = ROW_PADDING + ICON_SIZE + ICON_GAP;
 
 export interface PlaceRowProps {
   number: number;
-  place: SavedPlace;
+  place: PlaceDetails;
   distanceMeters: number | null;
   onPress: () => void;
 }

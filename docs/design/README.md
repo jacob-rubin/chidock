@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Two exceptions: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Three exceptions: search, Plan a ride and Add commute now list places under a live map with numbered pins (TD-37), the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
 
 ## Files
 
@@ -56,7 +56,7 @@ Values are taken from the board's markup. FE-00 puts them in `mobile/lib/theme/c
 | `riding` | `#1E7F45` | "Welcome back — you're riding" icon |
 | `warning` | `#FBBF24` | Warning and stale icons |
 | `warningMarker` | `#B45309` | Low-availability station marker |
-| `danger` | `#E5484D` | Place pins in search results |
+| `danger` | `#E5484D` | Numbered places in search and on its map |
 | `fillControl` | `rgba(120,120,128,0.28)` | Close buttons, step icons, secondary buttons |
 | `fillCard` | `rgba(80,82,90,0.42)` | Cards inside sheets |
 | `separator` | `rgba(84,84,88,0.6)` | List separators |
@@ -103,6 +103,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; the nearby-station pill in `accentText` beside it |
 | Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText`. The two pills face each other, or open outward when the dropoff is mostly east of the pickup |
 | Commute start | White pin on a 32-point `accent` circle with a 3-point white border |
+| Listed place in search | White number on a 30-point `danger` circle with a 2-point white border. Its row shows the same number |
 | Destination | Dark pin on a 32-point `textPrimary` circle with a 3-point `inkRaised` border |
 | Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |

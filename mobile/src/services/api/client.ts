@@ -29,6 +29,8 @@ export interface ApiClient {
     q: { mode: StationMode; min: number },
   ): Promise<{ station: Station; snapshot: SnapshotMeta }>;
   searchPlaces(q: { query: string; near: LatLng }): Promise<Place[]>;
+  /** Current details for up to 5 Place IDs. IDs that no longer have a place are left out. */
+  lookupPlaces(ids: readonly string[]): Promise<Place[]>;
   directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>;
 }
 
@@ -112,6 +114,13 @@ export function createApiClient({ baseUrl, getAppCheckToken }: ApiClientDeps): A
       return data.places;
     },
 
+    async lookupPlaces(ids) {
+      const data = await send((options) =>
+        http.GET('/v1/places', { ...options, params: { query: { ids: ids.join(',') } } }),
+      );
+      return data.places;
+    },
+
     async directions({ from, to, mode }) {
       const data = await send((options) =>
         http.GET('/v1/directions', {
@@ -140,5 +149,6 @@ export const api: ApiClient = {
   nearbyStations: (q) => getClient().nearbyStations(q),
   station: (id, q) => getClient().station(id, q),
   searchPlaces: (q) => getClient().searchPlaces(q),
+  lookupPlaces: (ids) => getClient().lookupPlaces(ids),
   directions: (q) => getClient().directions(q),
 };

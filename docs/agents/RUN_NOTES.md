@@ -2,7 +2,7 @@
 
 Use the [run-notes skill](../../.agents/skills/run-notes/SKILL.md) to maintain these workarounds. Remove fixed advice. Review on the next update after two weeks or when the list reaches 15 notes.
 
-Last reviewed 2026-12-23.
+Last reviewed 2026-12-25.
 
 ## Sandbox
 
@@ -13,7 +13,7 @@ Last reviewed 2026-12-23.
 
 ## Shell
 
-- **`zsh: no matches found`** One unmatched wildcard stops the whole command. Quote patterns in options, such as `grep --include='*.ts'`. List files with `rg --files -g '<pattern>'`. (2026-12-23)
+- **`zsh: no matches found`** One unmatched wildcard stops the whole command, and a script then carries on without that step. Before replacing or deleting files, commit them or check that the backup exists. Quote patterns in options, such as `grep --include='*.ts'`. List files with `rg --files -g '<pattern>'`. (2026-12-25)
 
 ## Claude Code
 

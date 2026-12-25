@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { getAppCheckToken, initAppCheck } from '@/services/app-check/appCheck';
+import { deleteOldPlaces } from '@/services/storage/oldPlaces';
 import { getAppConfig } from '@/config/runtimeConfig';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { useTripResume } from '@/hooks/useTripResume';
@@ -14,6 +15,8 @@ import { colors } from '@/theme/colors';
 initAppCheck(getAppConfig())
   .then(() => getAppCheckToken())
   .catch(() => undefined);
+
+void deleteOldPlaces();
 
 const formSheet: NativeStackNavigationOptions = {
   presentation: 'formSheet',

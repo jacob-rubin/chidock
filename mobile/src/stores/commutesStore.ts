@@ -9,12 +9,24 @@ import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/va
 import type { Commute, CommuteNameError, NewCommute } from '@/types/commuteTypes';
 import { savedPlaceSchema } from '@/types/savedPlace';
 
-export const COMMUTES_KEY = 'chidock.commutes.v1';
+export const COMMUTES_KEY = 'chidock.commutes.v2';
 
 export enum CommuteStoreError {
   Limit = 'limit',
   NotFound = 'not_found',
+  /** Apple gives a place no ID, so the phone has nothing it may keep. */
+  PlaceWithoutId = 'place_without_id',
 }
+
+const saveProblems: Partial<Record<CommuteNameError | CommuteStoreError, string>> = {
+  [CommuteStoreError.Limit]: `You can save up to ${MAX_COMMUTES} commutes.`,
+  [CommuteStoreError.PlaceWithoutId]:
+    "Apple Maps can't save one of these places. Pick a landmark close to it.",
+};
+
+/** What to tell the rider when a commute can't be saved. Name errors only disable the button. */
+export const saveProblem = (error: CommuteNameError | CommuteStoreError): string | null =>
+  saveProblems[error] ?? null;
 
 export type CommuteResult =
   { ok: true; commute: Commute } | { ok: false; error: CommuteNameError | CommuteStoreError };
@@ -66,6 +78,7 @@ export function createCommutesStore({ now = () => new Date() }: CommutesStoreOpt
           if (error) return { ok: false, error };
 
           const commute = buildCommute(input, randomUUID(), now());
+          if (!commute) return { ok: false, error: CommuteStoreError.PlaceWithoutId };
           set(({ commutes }) => ({ commutes: [...commutes, commute] }));
           return { ok: true, commute };
         },

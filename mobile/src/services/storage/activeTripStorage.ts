@@ -46,6 +46,8 @@ const leg = z.object({
 });
 
 const place = z.object({
+  /** Lets a trip reopened after a restart still be saved as a commute. */
+  id: z.string().optional(),
   label: z.string(),
   detail: z.string().nullable(),
   lat: z.number(),

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, type AlertButton } from 'react-native';
 import CommuteEditScreen from '@/app/commute/[id]';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -14,14 +15,11 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
 }));
 
-const LOOP = { lat: 41.8781, lng: -87.6298 };
-const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
-
 const homeToWork: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
@@ -40,7 +38,7 @@ test('shows the commute with its name prefilled and Save disabled until it chang
 
   expect(screen.getByText('Edit commute')).toBeOnTheScreen();
   expect(nameField()).toHaveDisplayValue('Home → Work');
-  expect(screen.getByText('Home to Work')).toBeOnTheScreen();
+  expect(screen.queryByText(/ to /)).toBeNull();
   expect(saveButton()).toBeDisabled();
 });
 

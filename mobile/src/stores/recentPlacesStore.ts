@@ -2,44 +2,40 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import { createValidatedStorage, PERSISTED_VERSION } from '@/services/storage/validatedStorage';
-import { savedPlaceSchema, type SavedPlace } from '@/types/savedPlace';
-import { withoutPlace, withRecentPlace } from '@/utils/search/recentPlaces';
+import type { PlaceDetails } from '@/types/placeDetails';
+import { withRecentId } from '@/utils/search/recentPlaces';
 
-export const RECENT_PLACES_KEY = 'chidock.recentPlaces.v1';
+export const RECENT_PLACES_KEY = 'chidock.recentPlaces.v2';
 
 interface RecentPlacesData {
-  /** Newest first. */
-  places: SavedPlace[];
+  /** Apple Place IDs, newest first. Apple doesn't allow keeping the names or locations. */
+  ids: string[];
 }
 
 export interface RecentPlacesState extends RecentPlacesData {
-  addRecentPlace: (place: SavedPlace) => void;
-  deleteRecentPlace: (place: SavedPlace) => void;
+  /** Does nothing for a place without an ID, because there is nothing to look up later. */
+  addRecentPlace: (place: PlaceDetails) => void;
+  deleteRecentPlace: (id: string) => void;
 }
 
 const persistOptions: PersistOptions<RecentPlacesState, RecentPlacesData> = {
   name: RECENT_PLACES_KEY,
   version: PERSISTED_VERSION,
-  storage: createValidatedStorage<RecentPlacesData>(
-    z.object({ places: z.array(savedPlaceSchema) }),
-  ),
-  partialize: ({ places }) => ({ places }),
+  storage: createValidatedStorage<RecentPlacesData>(z.object({ ids: z.array(z.string().min(1)) })),
+  partialize: ({ ids }) => ({ ids }),
 };
 
 export function createRecentPlacesStore() {
   return create<RecentPlacesState>()(
     persist(
       (set) => ({
-        places: [],
+        ids: [],
 
-        addRecentPlace: (place) => {
-          // Place search can return an empty name, which the schema rejects on the next launch.
-          if (place.label === '') return;
-          set(({ places }) => ({ places: withRecentPlace(places, place) }));
+        addRecentPlace: ({ id }) => {
+          if (id) set(({ ids }) => ({ ids: withRecentId(ids, id) }));
         },
 
-        deleteRecentPlace: (place) =>
-          set(({ places }) => ({ places: withoutPlace(places, place) })),
+        deleteRecentPlace: (id) => set(({ ids }) => ({ ids: ids.filter((other) => other !== id) })),
       }),
       persistOptions,
     ),
@@ -48,4 +44,4 @@ export function createRecentPlacesStore() {
 
 export const useRecentPlacesStore = createRecentPlacesStore();
 
-export const useRecentPlaces = (): SavedPlace[] => useRecentPlacesStore((state) => state.places);
+export const useRecentPlaceIds = (): string[] => useRecentPlacesStore((state) => state.ids);

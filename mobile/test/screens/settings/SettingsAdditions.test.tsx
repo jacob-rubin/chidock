@@ -5,6 +5,7 @@ import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
 import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -18,8 +19,8 @@ jest.mock('expo-router', () => ({
 const commute: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 },
-  destination: { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 },
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 

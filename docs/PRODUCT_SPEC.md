@@ -29,7 +29,7 @@ The app answers one question for a Chicago commuter: where do I grab a Divvy bik
 
 The main flow is four screens: search, results, route, trip mode.
 
-1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
+1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Results and recent places are listed under a map that shows each one as a pin with the same number. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
 2. **Results.** The app picks two stations:
    - **Pickup:** the nearest station to the user with at least the minimum bike count (default 2).
    - **Dropoff:** the nearest station to the destination with at least the minimum open docks (default 2).
@@ -55,7 +55,7 @@ The main flow is four screens: search, results, route, trip mode.
 | Trip mode | One screen that follows the user through walk, ride, and walk, advancing automatically at each station | Live location on the full route, with the current leg's steps listed below. A leg completes within about 30 m of its station; if the user is in Apple Maps or the Divvy app, it advances when they return. Each leg's Navigate button opens Apple Maps in walking or cycling mode. No in-app voice guidance or rerouting in v1. |
 | Ride time estimate | Total trip time and ride-leg time | Ride leg comes from Apple Maps' cycling duration. |
 | Cost estimate | Estimated ride cost by rider type (member, single ride, day pass) and bike type (classic, e-bike) | User sets their rider type once. Prices come from Divvy's GBFS system\_pricing\_plans feed if Divvy publishes it, otherwise from a backend config with a "prices as of" date. Shown as approximate. |
-| Saved commutes | Named trips (e.g. "Home to Work") with fixed origin and destination | Stored on device. One tap re-runs the lookup with live data. Pickup is always chosen near the saved origin, even if the user opens it from somewhere else. |
+| Saved commutes | Named trips (e.g. "Home to Work") with fixed origin and destination | Stored on device as Apple Place IDs, or coordinates when the start was the rider's own location. One tap looks the places up again and re-runs the trip with live data. If Apple no longer finds a place, the rider saves the commute again. Settings shows only the commute's name. Pickup is always chosen near the saved origin, even if the user opens it from somewhere else. |
 
 ## Data and architecture
 
@@ -102,6 +102,7 @@ To see what the backend served at a given minute, take each station's newest Big
 **Identity and storage**
 
 - No accounts and no server-side user data. Saved commutes, recent places and settings stay on the phone.
+- The phone keeps Apple Place IDs and never Apple's place names, addresses or coordinates, because Apple's terms allow only temporary storage of its map data. An unfinished trip keeps its route until it ends or expires.
 - Cloud SQL stores only the latest station snapshot; BigQuery holds a permanent change history that shows what the backend served at almost any minute (a failed write can leave a gap).
 
 ## Constraints and risks

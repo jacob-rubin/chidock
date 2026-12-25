@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP, MAX_COMMUTES } from '@/constants';
+import { LOOP } from '@/constants';
 import { useSearchScene } from '@/hooks/map/useSearchScene';
 import { usePlaceList } from '@/hooks/usePlaceList';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
@@ -16,7 +16,7 @@ import {
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { validateName } from '@/utils/commutes/commuteName';
-import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
+import { saveProblem, useCommutesStore } from '@/stores/commutesStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
@@ -67,7 +67,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   // A keyboard blur can precede the result press. Keep its target until selection or field change.
   const [activeField, setActiveField] = useState<PlanField | null>(null);
   const [name, setName] = useState('');
-  const [limitReached, setLimitReached] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const list = usePlaceList(searching, position ?? LOOP);
@@ -89,6 +89,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     if (field === PlanField.To) {
       useRecentPlacesStore.getState().addRecentPlace(endpoint);
     }
+    setProblem(null);
     const next = { ...fields, [field]: { text: endpoint.label, endpoint } };
     setFields(next);
     setActiveField(null);
@@ -114,8 +115,8 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     const result = useCommutesStore.getState().addCommute({ name, origin: from, destination: to });
     if (result.ok) {
       router.back();
-    } else if (result.error === CommuteStoreError.Limit) {
-      setLimitReached(true);
+    } else {
+      setProblem(saveProblem(result.error));
     }
   };
 
@@ -196,13 +197,13 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
                     />
                   </View>
                 </SettingsSection>
-                {limitReached ? (
+                {problem ? (
                   <AppText
                     variant={TextVariant.Caption}
                     color={colors.danger}
                     className="mx-[16px] mt-[8px]"
                   >
-                    You can save up to {MAX_COMMUTES} commutes.
+                    {problem}
                   </AppText>
                 ) : null}
                 <View className="mt-[14px]">

@@ -38,6 +38,11 @@ const rechecked = [
   { ...fillsUp, docks: 0, meetsThreshold: false },
 ];
 
+const places = [
+  { id: 'I-NAVY-PIER', name: 'Navy Pier', address: null, ...NAVY_PIER },
+  { id: 'I-OHIO-BEACH', name: 'Ohio Street Beach', address: null, ...OHIO_STREET_BEACH },
+];
+
 export const api: ApiClient = {
   trip: async ({ to }) => (to.lat === OHIO_STREET_BEACH.lat ? fillsUpTrip : okTrip()),
   nearbyStations: async ({ mode }) => ({
@@ -49,10 +54,8 @@ export const api: ApiClient = {
     if (!station) throw new Error('Unknown stub station');
     return { station, snapshot: SNAPSHOT };
   },
-  searchPlaces: async () => [
-    { id: 'I-NAVY-PIER', name: 'Navy Pier', address: null, ...NAVY_PIER },
-    { id: null, name: 'Ohio Street Beach', address: null, ...OHIO_STREET_BEACH },
-  ],
+  searchPlaces: async () => places,
+  lookupPlaces: async (ids) => places.filter(({ id }) => ids.includes(id)),
   // Short enough that the app switches stations without asking.
   directions: async ({ from, to, mode }) => leg(mode, from, to, 400, 300),
 };

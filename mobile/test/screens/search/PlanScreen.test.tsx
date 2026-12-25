@@ -15,6 +15,7 @@ import { MAX_COMMUTES } from '@/constants';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { useMapScene } from '@/stores/mapStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
+import { SavedPlaceKind } from '@/types/savedPlace';
 import type { Commute } from '@/types/commuteTypes';
 import { MarkerKind } from '@/types/mapTypes';
 
@@ -27,21 +28,25 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 
-const home = { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 };
-const work = { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 };
-const library = { label: 'Library', detail: 'Pilsen', lat: 41.8579, lng: -87.6612 };
-const cafe = { label: 'Cafe', detail: 'Uptown', lat: 41.9654, lng: -87.6533 };
+const library = {
+  id: 'I-LIBRARY',
+  label: 'Library',
+  detail: 'Pilsen',
+  lat: 41.8579,
+  lng: -87.6612,
+};
+const cafe = { id: 'I-CAFE', label: 'Cafe', detail: 'Uptown', lat: 41.9654, lng: -87.6533 };
 
 const homeToWork: Commute = {
   id: 'c1',
   name: 'Home → Work',
-  origin: home,
-  destination: work,
+  origin: { kind: SavedPlaceKind.PlaceId, id: 'I-HOME' },
+  destination: { kind: SavedPlaceKind.PlaceId, id: 'I-WORK' },
   createdAt: '2026-11-27T12:00:00.000Z',
 };
 
 const unionStation: Place = {
-  id: null,
+  id: 'I-STATION',
   name: 'Union Station',
   address: '225 S Canal St',
   lat: 41.8786,
@@ -66,6 +71,7 @@ async function renderPlan(purpose?: string) {
     </QueryClientProvider>,
   );
   await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+  await act(async () => undefined);
 }
 
 const fromField = () => screen.getByLabelText('From');
@@ -80,11 +86,18 @@ beforeEach(() => {
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([unionStation]);
+  jest.spyOn(api, 'lookupPlaces').mockResolvedValue(
+    [library, cafe].map(({ label, detail, ...place }) => ({
+      ...place,
+      name: label,
+      address: detail,
+    })),
+  );
   permission('denied');
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
   useCommutesStore.setState({ commutes: [homeToWork] });
-  useRecentPlacesStore.setState({ places: [library, cafe] });
+  useRecentPlacesStore.setState({ ids: ['I-LIBRARY', 'I-CAFE'] });
 });
 
 afterEach(() => {
@@ -189,18 +202,14 @@ describe('Plan a ride', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));
     expect(fromField()).toHaveProp('value', 'Cafe');
-    expect(useRecentPlacesStore.getState().places).toEqual([library, cafe]);
+    expect(useRecentPlacesStore.getState().ids).toEqual(['I-LIBRARY', 'I-CAFE']);
 
     await fireEvent(toField(), 'focus');
     await fireEvent.changeText(toField(), 'Union');
     await wait(300);
     await fireEvent.press(await screen.findByRole('button', { name: 'Union Station' }));
 
-    expect(useRecentPlacesStore.getState().places.map(({ label }) => label)).toEqual([
-      'Union Station',
-      'Library',
-      'Cafe',
-    ]);
+    expect(useRecentPlacesStore.getState().ids).toEqual(['I-STATION', 'I-LIBRARY', 'I-CAFE']);
   });
 
   test('a suggestion and a recent place make a trip request and open results', async () => {
@@ -220,6 +229,7 @@ describe('Plan a ride', () => {
     expect(useJourney.getState().request).toEqual({
       origin: {
         kind: OriginKind.Place,
+        id: 'I-STATION',
         label: 'Union Station',
         detail: '225 S Canal St',
         lat: unionStation.lat,
@@ -272,10 +282,10 @@ describe('Add commute', () => {
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Morning');
     await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
     expect(useCommutesStore.getState().commutes[1]).toMatchObject({
-      origin: { label: unionStation.name, detail: unionStation.address },
-      destination: cafe,
+      origin: { kind: SavedPlaceKind.PlaceId, id: 'I-STATION' },
+      destination: { kind: SavedPlaceKind.PlaceId, id: 'I-CAFE' },
     });
-    expect(useRecentPlacesStore.getState().places).toEqual([cafe, library]);
+    expect(useRecentPlacesStore.getState().ids).toEqual(['I-CAFE', 'I-LIBRARY']);
   });
 
   test('leaves the space above the keyboard to the places while a field is active', async () => {
@@ -290,7 +300,7 @@ describe('Add commute', () => {
   });
 
   test('keeps the chosen start and destination on the map', async () => {
-    useRecentPlacesStore.setState({ places: [library, cafe] });
+    useRecentPlacesStore.setState({ ids: ['I-LIBRARY', 'I-CAFE'] });
     await renderPlan('commute');
     await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Library' }));
@@ -328,8 +338,8 @@ describe('Add commute', () => {
     expect(saved).toHaveLength(2);
     expect(saved[1]).toMatchObject({
       name: 'Work → Home',
-      origin: cafe,
-      destination: library,
+      origin: { kind: SavedPlaceKind.PlaceId, id: 'I-CAFE' },
+      destination: { kind: SavedPlaceKind.PlaceId, id: 'I-LIBRARY' },
     });
     expect(router.back).toHaveBeenCalledTimes(1);
   });

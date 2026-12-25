@@ -5,6 +5,7 @@ import { useMapBottomCover } from '@/hooks/map/useMapBottomCover';
 import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
+import { useOpenCommute } from '@/hooks/useOpenCommute';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
@@ -12,11 +13,8 @@ import { useCurrentPosition, useLocationPermission } from '@/stores/locationStor
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
-import { OriginKind } from '@/types/journeyTypes';
-import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { PlanPurpose } from '@/types/planTypes';
-import type { Commute } from '@/types/commuteTypes';
 import { layout } from '@/theme/layout';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { IconName } from '@/components/ui/Icon';
@@ -36,7 +34,7 @@ export function HomeScreen() {
   const { nearbyCenter, camera, recenter } = useMapCamera();
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
-  const setRequest = useJourney((state) => state.setRequest);
+  const { open: openCommute, opening } = useOpenCommute();
   const nearby = useNearbyStations(nearbyCenter);
 
   const stations = nearby.data?.stations ?? NO_STATIONS;
@@ -49,16 +47,13 @@ export function HomeScreen() {
     stale: snapshot?.stale ?? false,
     failed: failure !== null,
   });
-  const summary = summaryFor({ stations, position, minBikes, snapshot });
+  const summary = opening
+    ? { title: `Opening ${opening.name}…`, subtitle: 'Finding its places', showClock: false }
+    : summaryFor({ stations, position, minBikes, snapshot });
   const refetch = () => void nearby.refetch();
 
   const openSearch = () =>
     router.push(permission === LocationPermission.Granted ? '/search' : '/plan');
-
-  const openCommute = ({ id, origin, destination }: Commute) => {
-    setRequest({ origin: { kind: OriginKind.Commute, ...origin }, destination, commuteId: id });
-    router.push('/results');
-  };
 
   return (
     <View className="flex-1" pointerEvents="box-none">

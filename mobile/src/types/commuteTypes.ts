@@ -1,4 +1,5 @@
 import type { OriginKind } from './journeyTypes';
+import type { PlaceDetails } from './placeDetails';
 import type { SavedPlace } from './savedPlace';
 
 export enum CommuteNameError {
@@ -17,6 +18,6 @@ export interface Commute {
 
 export interface NewCommute {
   name: string;
-  origin: SavedPlace & { kind?: OriginKind };
-  destination: SavedPlace;
+  origin: PlaceDetails & { kind?: OriginKind };
+  destination: PlaceDetails;
 }

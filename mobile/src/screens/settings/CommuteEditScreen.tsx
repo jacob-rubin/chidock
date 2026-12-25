@@ -82,9 +82,6 @@ export function CommuteEditScreen() {
             </AppText>
           ) : null}
         </View>
-        <AppText variant={TextVariant.Secondary}>
-          {`${commute.origin.label} to ${commute.destination.label}`}
-        </AppText>
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
         <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
       </View>

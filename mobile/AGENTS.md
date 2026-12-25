@@ -39,10 +39,10 @@ Reuse `@chidock/shared/mobile` and the generated API types before adding a type.
 - **Shared app state** lives in Zustand. Read it through a store's selector hooks. Outside render, call actions with `getState()`. Do not add functions that only forward to an action.
 - **Screens** call their selectors, query hook and map scene hook directly. Do not wrap them in a hook used by one screen.
 - **Effects** list every dependency and clean up their timers, listeners and subscriptions. Lint only warns about a missing dependency.
-- **Saved data** uses AsyncStorage and is validated with Zod when read. Settings, commutes and recent places persist through their stores. A trip in progress persists through `useTripController`, and `useTripResume` reopens it. Journey, location and map state stay in memory.
+- **Saved data** uses AsyncStorage and is validated with Zod when read. Settings, commutes and recent places persist through their stores. A trip in progress persists through `useTripController`, and `useTripResume` reopens it. Never save Apple's place names, addresses or coordinates. Save a `SavedPlace` and look the details up again (TD-37). Journey, location and map state stay in memory.
 - **The journey** keeps the itinerary the rider chose. A query refresh must never change the route they are reading.
 - **Trip mode** changes only through `dispatchTrip`. The rules are pure functions in `utils/trip/tripMachine.ts`, and the controller runs the effects they return.
-- **The map** is one `MapCanvas`, mounted by the `(map)` layout. Screens describe markers, lines and camera through `usePublishedScene`, and only the current owner can clear the scene.
+- **The map** is one `MapCanvas`, mounted by the `(map)` layout. Screens describe markers, lines and camera through `usePublishedScene`, and only the current owner can clear the scene. Anything that hides the bottom of the map reports its height with `useMapBottomCover`, which keeps Apple's logo and legal link visible. Show Apple's place names and addresses only on screens drawn over the map.
 
 ## Building UI
 

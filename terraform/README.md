@@ -395,6 +395,29 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 gcloud scheduler jobs pause station-refresh-every-minute --location=us-central1 --project="$ROLL_PROJECT"
 ```
 
+### Production API alerts
+
+`terraform/prod/monitoring.tf` declares five alerts for the API. Dev has none of them. They use the same email channel as the refresh alerts, and each email lists the first steps to take.
+
+| Alert | Fires when | Reads |
+| --- | --- | --- |
+| API unreachable | `/health` fails from at least two locations for 10 minutes | Uptime check, every 5 minutes |
+| API errors | 5 responses with status 500 or 504, or 5 failed station reads, in 15 minutes | Cloud Run request count, and `snapshot_read_failed` logs |
+| API slow | 5 `/v1` requests take 5 seconds or more in 30 minutes | `request` logs |
+| Apple Maps failing | 5 responses with status 502 in 15 minutes | Cloud Run request count |
+| App Check rejecting requests | 20 responses with status 401 in 15 minutes | Cloud Run request count |
+
+The two API error counts are separate, so 3 of one and 3 of the other do not fire the alert. Status 503 is left out because the API also returns it when no usable station is near a trip.
+
+**Human steps: first apply**
+
+1. Confirm that prod uses Apple Maps, following the [Apple Maps runbook](../docs/runbooks/apple-maps.md). With the fake provider, the Apple Maps alert has nothing to watch.
+2. Run `terraform/scripts/apply.sh prod` and review the plan before approving it. This change creates one uptime check, two log metrics and five alert policies. Investigate anything else in the plan.
+3. If Google rejects **API errors** or **API slow** because it cannot find the new log metric, wait 10 minutes and apply again.
+4. In Cloud Monitoring, check that all five policies are enabled in prod and that dev has none of them.
+
+Nothing tests these alerts on purpose, so a quiet alert has not been proven to work. Two weeks after the App Store launch, compare the emails received with the request and error charts in Cloud Monitoring. Adjust limits that were too high or too low, and decide whether to add an alert for the Apple Maps daily quota.
+
 ## Verify
 
 `terraform/scripts/verify-env.sh <dev|prod>` is read-only and exits 0 only when all five checks pass. It reads environment outputs and fails invalid or missing outputs before any Google call. It prints check names, counts, and ages only.

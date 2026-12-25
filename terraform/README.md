@@ -411,10 +411,9 @@ The two API error counts are separate, so 3 of one and 3 of the other do not fir
 
 **Human steps: first apply**
 
-1. Confirm that prod uses Apple Maps, following the [Apple Maps runbook](../docs/runbooks/apple-maps.md). With the fake provider, the Apple Maps alert has nothing to watch.
-2. Run `terraform/scripts/apply.sh prod` and review the plan before approving it. This change creates one uptime check, two log metrics and five alert policies. Investigate anything else in the plan.
-3. If Google rejects **API errors** or **API slow** because it cannot find the new log metric, wait 10 minutes and apply again.
-4. In Cloud Monitoring, check that all five policies are enabled in prod and that dev has none of them.
+1. Run `terraform/scripts/apply.sh prod` and review the plan before approving it. This change creates one uptime check, two log metrics and five alert policies. Investigate anything else in the plan.
+2. If Google rejects **API errors** or **API slow** because it cannot find the new log metric, wait 10 minutes and apply again.
+3. In Cloud Monitoring, check that all five policies are enabled in prod and that dev has none of them.
 
 Nothing tests these alerts on purpose, so a quiet alert has not been proven to work. Two weeks after the App Store launch, compare the emails received with the request and error charts in Cloud Monitoring. Adjust limits that were too high or too low, and decide whether to add an alert for the Apple Maps daily quota.
 

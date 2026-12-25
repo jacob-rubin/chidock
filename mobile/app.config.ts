@@ -67,12 +67,14 @@ export function createAppConfig(
 ): ExpoConfig {
   const extra = resolveExtra(env);
   const isDevelopment = extra.appEnv === BuildAppEnv.Development;
+  const buildNumber = env.IOS_BUILD_NUMBER || '1';
 
   return {
     name: 'ChiDock',
     slug: 'chidock',
     scheme: 'chidock',
-    version: '0.1.0',
+    // Apple closes a version once it is approved, so every build gets its own.
+    version: `1.0.${buildNumber}`,
     icon: './assets/icon.png',
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
@@ -80,7 +82,7 @@ export function createAppConfig(
     platforms: ['ios'],
     ios: {
       bundleIdentifier: 'com.jacobrubin.chidock',
-      buildNumber: env.IOS_BUILD_NUMBER || '1',
+      buildNumber,
       supportsTablet: false,
       googleServicesFile: resolveGoogleServicesFile(env, fileExists),
       entitlements: {

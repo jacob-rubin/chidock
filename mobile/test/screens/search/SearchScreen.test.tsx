@@ -221,6 +221,27 @@ test('hides recent places when their lookup fails, and typing still works', asyn
   expect(recentIds()).toEqual(['I-LIBRARY', 'I-CAFE']);
 });
 
+test('waits for storage when Search opens before the recent places have loaded', async () => {
+  const { persist } = useRecentPlacesStore;
+  let finishLoading: () => void = () => undefined;
+  const hasHydrated = jest.spyOn(persist, 'hasHydrated').mockReturnValue(false);
+  jest.spyOn(persist, 'onFinishHydration').mockImplementation((listener) => {
+    finishLoading = () => listener(useRecentPlacesStore.getState());
+    return () => undefined;
+  });
+  useRecentPlacesStore.setState({ ids: [] });
+  await renderSearch();
+  expect(lookupPlaces).not.toHaveBeenCalled();
+
+  await act(async () => {
+    hasHydrated.mockReturnValue(true);
+    setRecent(library);
+    finishLoading();
+  });
+  expect(await screen.findByText('Library')).toBeOnTheScreen();
+  expect(lookupPlaces).toHaveBeenCalledTimes(1);
+});
+
 test('looks recent places up once per visit, even after deleting one', async () => {
   await renderSearch();
   await fireEvent.press(screen.getAllByRole('button', { name: 'Delete' })[0]!);

@@ -16,7 +16,13 @@ done
 [ "$FAILING_FLOW" = none ]`;
 // An installed Maestro here keeps the install script from downloading one.
 const MAESTRO = '.cache/chidock/maestro-2.14.0/bin/maestro';
-const FLOWS = ['dropoff-fills-up', 'end-trip-early', 'full-ride', 'reopen-during-ride'];
+const FLOWS = [
+  'dropoff-fills-up',
+  'end-trip-early',
+  'full-ride',
+  'reopen-during-ride',
+  'saved-places',
+];
 
 let bin: string;
 let failingFlow: string;

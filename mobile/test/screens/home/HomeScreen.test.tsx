@@ -430,6 +430,8 @@ describe('edge states', () => {
     expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
     expect(useMapScene.getState()).toMatchObject({ markers: [], dimmed: true });
     expect(screen.getByRole('button', { name: 'Where to?' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    expect(router.push).toHaveBeenCalledWith('/settings');
 
     nearbyStations.mockResolvedValue({ stations, snapshot });
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));

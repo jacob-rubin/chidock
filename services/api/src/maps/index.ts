@@ -5,7 +5,6 @@ import { AppleMapsProvider } from './apple/client.js';
 import { createSecretTextLoader, type SecretAccessClient } from './apple/secret.js';
 import { AppleTokenManager } from './apple/token.js';
 import { FakeMapsProvider } from './fake.js';
-import { DEFAULT_SEARCH_CACHE, withSearchCache } from './searchCache.js';
 import type { MapsProvider } from './types.js';
 
 export {
@@ -28,13 +27,12 @@ export function createMapsProvider(
   deps: MapsProviderDeps = {},
 ): MapsProvider {
   if (config.MAPS_PROVIDER === MapsProviderKind.Fake) {
-    return withSearchCache(new FakeMapsProvider(log), DEFAULT_SEARCH_CACHE);
+    return new FakeMapsProvider(log);
   }
   const tokens = new AppleTokenManager({
     teamId: config.APPLE_MAPS_TEAM_ID,
     keyId: config.APPLE_MAPS_KEY_ID,
     loadPrivateKey: createSecretTextLoader(config.APPLE_MAPS_KEY_SECRET, deps.createSecretClient),
   });
-  const apple = new AppleMapsProvider({ tokens, log });
-  return withSearchCache(apple, DEFAULT_SEARCH_CACHE);
+  return new AppleMapsProvider({ tokens, log });
 }

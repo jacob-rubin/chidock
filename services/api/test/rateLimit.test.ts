@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AUTH,
@@ -10,11 +12,19 @@ import {
 
 let t: TestApp | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await t?.app.close();
   t = undefined;
 });
 
 const LIMIT = 60;
+
+interface RateLimitStore {
+  prototype: { incr: (key: string, ...rest: unknown[]) => void };
+}
+const LocalStore = createRequire(import.meta.url)(
+  '@fastify/rate-limit/store/LocalStore.js',
+) as RateLimitStore;
 
 async function build(): Promise<TestApp> {
   t = await buildTestApp();
@@ -40,6 +50,27 @@ async function exhaust(app: TestApp['app'], forwardedFor: string): Promise<void>
 }
 
 describe('rate limiting', () => {
+  it('gives the store a keyed hash of the IP, with a new key for each server', async () => {
+    const incr = vi.spyOn(LocalStore.prototype, 'incr');
+    const keysFor = async (app: TestApp['app'], ip: string, url: string) => {
+      incr.mockClear();
+      await app.inject({ method: 'GET', url, headers: { ...AUTH, 'x-forwarded-for': ip } });
+      return incr.mock.calls.map(([key]) => key);
+    };
+    const { app } = await build();
+    const [key] = await keysFor(app, '198.51.100.1', '/v1/stations/1001');
+    expect(key).toMatch(/^[\w-]{43}$/);
+    // Place search counts against its own limit and the shared one.
+    expect(await keysFor(app, '198.51.100.1', '/v1/places/search?q=navy')).toEqual([key, key]);
+    expect(await keysFor(app, '198.51.100.2', '/v1/stations/1001')).not.toContain(key);
+
+    const restarted = await buildTestApp();
+    const afterRestart = await keysFor(restarted.app, '198.51.100.1', '/v1/stations/1001');
+    await restarted.app.close();
+    expect(afterRestart).toHaveLength(1);
+    expect(afterRestart).not.toContain(key);
+  });
+
   it('gives 429 RATE_LIMITED on the 61st /v1 request in a minute from one IP', async () => {
     const { app } = await build();
     await exhaust(app, '198.51.100.1');

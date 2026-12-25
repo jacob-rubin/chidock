@@ -101,6 +101,8 @@ export function createAppConfig(
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        // Stops App Check from also sending Google the device model and iOS version.
+        FirebaseDataCollectionDefaultEnabled: false,
         // Lets the simulator call a local API over http://localhost:8080.
         ...(isDevelopment ? { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } } : {}),
       },
@@ -121,7 +123,7 @@ export function createAppConfig(
         'expo-location',
         {
           locationWhenInUsePermission:
-            "ChiDock uses your location to find bikes near you and follow your trip. It's never stored or logged.",
+            "ChiDock uses your location to find bikes and docks, plan routes and follow your trip while the app is open. It is sent to ChiDock's server and Apple Maps.",
           locationAlwaysAndWhenInUsePermission: false,
           locationAlwaysPermission: false,
           motionUsagePermission: false,

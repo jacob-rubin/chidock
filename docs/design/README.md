@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Two exceptions: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Three exceptions: the unreachable-server screenshot hides the Settings button, which the app now always shows so riders can reach privacy and support. The screenshots also predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
 
 ## Files
 

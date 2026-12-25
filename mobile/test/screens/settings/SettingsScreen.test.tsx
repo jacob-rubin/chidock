@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Linking } from 'react-native';
 import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/services/supportService';
 import { useCommutesStore } from '@/stores/commutesStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
 import { DistanceUnit } from '@/types/distanceUnit';
@@ -159,6 +161,24 @@ test('toggles distance units between Miles and Kilometers and persists it', asyn
 
   await fireEvent.press(screen.getByRole('radio', { name: 'Miles' }));
   expect(useSettings.getState().distanceUnit).toBe(DistanceUnit.Imperial);
+});
+
+test('privacy and support work when the API fails', async () => {
+  jest.spyOn(api, 'nearbyStations').mockRejectedValue(new Error('offline'));
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await renderSettings();
+
+  expect(screen.getByText('Privacy and support')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "ChiDock sends your location and searches to its server and Apple Maps to find stations and plan routes. Our server doesn't keep them. Questions? Email jacob.rubin18@gmail.com.",
+    ),
+  ).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Privacy policy' }));
+  expect(openURL).toHaveBeenLastCalledWith(PRIVACY_POLICY_URL);
+  await fireEvent.press(screen.getByRole('button', { name: 'Get support' }));
+  expect(openURL).toHaveBeenLastCalledWith(SUPPORT_URL);
 });
 
 test('Done closes the sheet', async () => {

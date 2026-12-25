@@ -109,5 +109,7 @@ base64 -i mobile/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 TestFlight internal testing is the current scope. Before submitting to public App Store Review:
 
 1. Resolve the open product spec questions (App Store name/trademark check and Divvy branding permission for copy such as "Unlock in Divvy").
-2. Complete App Privacy declarations in App Store Connect (confirm "Data Not Collected" matches the shipped build).
-3. Remove `testFlightInternalTestingOnly` / set `submit_to_app_store` only when ready for App Review.
+2. Publish the privacy and support pages in [site/](../../site). In the GitHub repository, open **Settings -> Pages** and set the source to **GitHub Actions**. The `deploy-site` workflow publishes them on each merge to `main` that changes `site/**`. Check that both links in ChiDock's settings open.
+3. In App Store Connect, enter `https://jacob-rubin.github.io/chidock/privacy/` as the Privacy Policy URL and `https://jacob-rubin.github.io/chidock/support/` as the Support URL.
+4. Answer the App Privacy questions. "Data Not Collected" is accurate only when production runs an API without the search cache and with hashed rate-limit keys, and the shipped build has `FirebaseDataCollectionDefaultEnabled` set to false. On a real iPhone, confirm that stations load and that App Check requests have no `X-firebase-client` header.
+5. Remove `testFlightInternalTestingOnly` / set `submit_to_app_store` only when ready for App Review.

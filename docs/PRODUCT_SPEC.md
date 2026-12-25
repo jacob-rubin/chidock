@@ -74,7 +74,7 @@ The backend keeps the client thin: one call returns a full trip, and maps API ke
 - **Security:** Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API service verifies the App Check token on every request. It connects to Cloud SQL as a database user with SELECT only; only the refresh service's user can write. Both use Cloud Run's built-in Cloud SQL connection with IAM database authentication, so no database passwords are stored. The refresh service accepts only internal traffic and requires IAM auth, so only Cloud Scheduler's service account can call it, with an OIDC token. The refresh service's own account, `chidock-refresh`, is the only one that can write to the BigQuery history dataset. Simulator and development builds use App Check's debug provider, since App Attest only works on real devices.
 - **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, Cloud Scheduler, and the BigQuery history dataset, the closest Google Cloud region to Chicago.
 - **Monitoring:** Cloud Monitoring alerts when the refresh service returns errors several minutes in a row or when the newest `fetched_at` in snapshots is more than 5 minutes old (15 minutes in dev).
-- **Privacy:** the backend uses coordinates and destinations only to answer each request; they're never logged or stored.
+- **Privacy:** the backend uses coordinates, searches and destinations only to answer each request; they're never logged or stored. The privacy policy and support page are static pages hosted apart from the API. Settings links to both and stays available when the API fails.
 
 **Backend API (v1)**
 
@@ -85,7 +85,7 @@ The backend keeps the client thin: one call returns a full trip, and maps API ke
 | `GET /stations/nearby?lat=&lng=&mode=&min=` | Station lookup without routing; `mode` is pickup or dropoff | Nearest stations meeting the threshold, with live counts |
 | `GET /stations/{id}` | Re-check one station | Live bikes, docks, last-reported time |
 
-All endpoints live under `/v1/`. Every request carries an App Check token. Every station response includes the snapshot's age, and the app shows a "data may be outdated" banner when it's more than 10 minutes old. Search results are cached, and requests are rate-limited per IP.
+All endpoints live under `/v1/`. Every request carries an App Check token. Every station response includes the snapshot's age, and the app shows a "data may be outdated" banner when it's more than 10 minutes old. The server does not cache search results, and requests are rate-limited per IP.
 
 **Station data**
 
@@ -113,7 +113,7 @@ The backend keeps maps API keys off the phone, at the cost of running and paying
 | No unlock or reservation | GBFS is read-only, so a bike can be taken between lookup and arrival. | Threshold of N bikes adds buffer; handoff button opens the Divvy app. |
 | Availability changes during the trip | A dock that was open at lookup may fill by arrival. | Trip mode re-checks the dropoff with `GET /stations/{id}` when the ride leg starts and whenever the user returns to the app. If it has fallen below N, it looks up a new dropoff with `/stations/nearby`. |
 | Stale data | A station's report can lag or the station can go offline. | Show "updated X min ago"; skip stations that aren't renting/returning or whose last report is more than 60 minutes old. |
-| Backend uptime and maps quota | Search depends on the server being up, and heavy or abusive traffic could exhaust Apple Maps' daily quota, taking search down for everyone. | Start on a free or low-cost tier; show a clear error state if it's down; require App Check, rate-limit per IP, cache geocoding results, and track Apple Maps usage against its quota. |
+| Backend uptime and maps quota | Search depends on the server being up, and heavy or abusive traffic could exhaust Apple Maps' daily quota, taking search down for everyone. | Start on a free or low-cost tier; show a clear error state if it's down; require App Check, rate-limit per IP, and track Apple Maps usage against its quota. |
 | Divvy feed terms | Public data use is governed by Divvy's data license. | Review the license before publishing to app stores; don't use Divvy branding without permission. |
 
 ## Scope and open questions

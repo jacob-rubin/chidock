@@ -1,3 +1,5 @@
+import { createHmac, randomBytes } from 'node:crypto';
+
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
@@ -29,11 +31,14 @@ export const v1Routes: FastifyPluginAsyncZod<V1Options> = async (app, options) =
     };
   });
 
+  // The rate limiter keeps its keys after the window ends, so it never gets a readable IP.
+  const ipKeySecret = randomBytes(32);
   await app.register(rateLimit, {
     global: false,
     max: 60,
     timeWindow: '1 minute',
-    keyGenerator: (request) => request.ip,
+    keyGenerator: (request) =>
+      createHmac('sha256', ipKeySecret).update(request.ip).digest('base64url'),
     errorResponseBuilder: () => new ApiError(429, ErrorCode.RateLimited, 'Too many requests'),
   });
   // Rate limit before App Check so floods of bad tokens never reach verification.

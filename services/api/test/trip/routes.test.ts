@@ -2,7 +2,6 @@ import { SelectionWarning, type CompactStation } from '@chidock/shared';
 import { LOOP, makeSnapshot, offsetMeters } from '@chidock/shared/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { withSearchCache } from '../../src/maps/searchCache.js';
 import { FakeMapsProvider } from '../../src/maps/fake.js';
 import { MapsUpstreamError } from '../../src/maps/types.js';
 import {
@@ -201,11 +200,10 @@ describe('GET /v1/places/search', () => {
     );
   });
 
-  it('uses the Loop for an out-of-area search bias before caching', async () => {
+  it('uses the Loop for an out-of-area search bias', async () => {
     const { maps, search } = spyMaps();
-    await build({ maps: withSearchCache(maps, { max: 10, ttlMs: 60_000 }) });
+    await build({ maps });
     await get('/v1/places/search?q=navy&near=55.68,12.57');
-    await get('/v1/places/search?q=navy');
     expect(search).toHaveBeenCalledExactlyOnceWith('navy', LOOP);
   });
 
@@ -214,14 +212,6 @@ describe('GET /v1/places/search', () => {
     await build({ maps });
     await get('/v1/places/search?q=%20%20navy%20');
     expect(search).toHaveBeenCalledExactlyOnceWith('navy', LOOP);
-  });
-
-  it('serves a repeated query from the cache', async () => {
-    const { maps, search } = spyMaps();
-    await build({ maps: withSearchCache(maps, { max: 10, ttlMs: 60_000 }) });
-    expect((await get('/v1/places/search?q=Navy%20Pier')).statusCode).toBe(200);
-    expect((await get('/v1/places/search?q=%20navy%20%20PIER')).json().places).toHaveLength(1);
-    expect(search).toHaveBeenCalledTimes(1);
   });
 
   it.each([

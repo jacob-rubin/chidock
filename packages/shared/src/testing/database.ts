@@ -30,7 +30,11 @@ async function createRole(pool: pg.Pool, role: string): Promise<void> {
   try {
     await pool.query(`CREATE ROLE ${role} LOGIN PASSWORD 'dev'`);
   } catch (error) {
-    if ((error as { code?: string }).code !== '42710') throw error;
+    const { code, constraint } = error as pg.DatabaseError;
+    if (code === '42710') return;
+    // Concurrent CREATE ROLE calls can collide before PostgreSQL sees the existing role.
+    if (code === '23505' && constraint === 'pg_authid_rolname_index') return;
+    throw error;
   }
 }
 

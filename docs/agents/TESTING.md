@@ -32,7 +32,7 @@ Before installing, `node scripts/doctor.mjs` checks a fresh worktree without tri
 | Unit | `*/test/**/*.test.ts`, `e2e/test/unit/` | `pnpm test`, locally and in PR checks | Pure logic with fakes, including exact rate limits, malformed feeds, and failure paths |
 | Integration | `*/test/integration/` | `pnpm test:integration` against PostGIS in Docker | Schema, grants, writer transactions, and API SQL queries |
 | End-to-end | `e2e/test/deployed/` | Only deploy-dev.yml, after smoke | Deployed API serving current Cloud SQL data from scheduled refreshes |
-| iOS end-to-end | `mobile/.maestro/` | `pnpm e2e:ios` on a Mac, or the `ios-release` workflow in Codemagic, where a failure stops the release | The real app in a simulator with stubbed API responses. Covers a full ride, reopening the app, ending early and a dropoff that fills up |
+| iOS end-to-end | `mobile/.maestro/` | `pnpm e2e:ios` on a Mac, or both Codemagic workflows, where a failure stops the upload | The real app in a simulator with stubbed API responses. Covers a full ride, reopening the app, ending early and a dropoff that fills up |
 | Smoke | `services/api/scripts/smoke/` | Deployment verification in dev and prod | Health, App Check, and one request per endpoint |
 | Manual | `services/api/postman/` | `pnpm postman` or the Postman app, by a person | Hand checks against local or dev |
 

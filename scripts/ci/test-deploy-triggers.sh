@@ -91,21 +91,32 @@ has(
 
 assert.ok(fs.existsSync("codemagic.yaml"), "codemagic.yaml must exist");
 const codemagic = fs.readFileSync("codemagic.yaml", "utf8");
-const cmWorkflows = [...codemagic.matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]);
-assert.deepEqual(cmWorkflows, ["ios-release"], "one Codemagic workflow must test, build and release the app");
+const [definitions, workflows] = codemagic.split(/^workflows:$/m);
+assert.doesNotMatch(definitions, /triggering:|when:|publishing:/, "keep triggers and publishing workflow-specific");
+const cmWorkflows = [...workflows.matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]);
+assert.deepEqual(cmWorkflows, ["ios-testflight", "ios-release"]);
 assert.match(codemagic, /app_store_connect:\s*chidock_app_store_connect/);
 assert.match(codemagic, /distribution_type:\s*app_store/);
 assert.match(codemagic, /bundle_identifier:\s*com\.jacobrubin\.chidock/);
 assert.match(codemagic, /APP_ENV:\s*production/);
 assert.doesNotMatch(codemagic, /testFlightInternalTestingOnly/, "Apple rejects internal-only builds for the App Store");
-assert.match(codemagic, /submit_to_testflight:\s*false/);
-assert.match(codemagic, /submit_to_app_store:\s*true/);
-assert.match(codemagic, /cancel_previous_submissions:\s*true/);
-assert.match(codemagic, /release_type:\s*AFTER_APPROVAL/);
+const [testflight, release] = workflows.split("  ios-release:");
+assert.match(codemagic, /^  ios_build: &ios_build$/m);
+for (const workflow of [testflight, release]) {
+  assert.match(workflow, /^    <<: \*ios_build$/m);
+  assert.match(workflow, /publishing:\s+app_store_connect:\s+auth: integration/);
+  assert.match(workflow, /submit_to_testflight: false/);
+}
+assert.match(testflight, /submit_to_app_store: false/);
+assert.doesNotMatch(testflight, /cancel_previous_submissions|release_type|submit_to_app_store: true/);
+assert.doesNotMatch(release, /triggering:|when:/, "App Review must be manual");
+assert.match(release, /submit_to_app_store: true/);
+assert.match(release, /cancel_previous_submissions: true/);
+assert.match(release, /release_type: AFTER_APPROVAL/);
 assert.match(
-  codemagic,
+  testflight,
   /events:\n\s+- push\n\s+branch_patterns:\n\s+- pattern: main\n\s+include: true\n\s+source: true\n\s+cancel_previous_builds: true/,
-  "ios-release must run only on pushes to main",
+  "ios-testflight must run only on pushes to main",
 );
 
 // The end-to-end build has stubbed responses, so it runs before any production file exists.
@@ -128,7 +139,7 @@ assert.doesNotMatch(codemagic, /\|\| true/, "a failed build number lookup must s
 const releaseNotes = JSON.parse(fs.readFileSync("mobile/release_notes.json", "utf8"));
 assert.ok(releaseNotes.some(({ language, text }) => language === "en-US" && text), "App Store updates need en-US release notes");
 
-const cmIncludesMatch = codemagic.match(/changeset:\s*\n\s+includes:\n((?:\s+-\s+[^\n]+\n)+)/);
+const cmIncludesMatch = testflight.match(/changeset:\s*\n\s+includes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmIncludesMatch, "codemagic.yaml must define when.changeset.includes");
 const cmIncludes = [...cmIncludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
 for (const p of ["mobile/**", "packages/shared/**", "codemagic.yaml"]) {
@@ -138,7 +149,7 @@ for (const p of ["services/**", "terraform/**", "db/**", "e2e/**"]) {
   assert.ok(!cmIncludes.includes(p), `codemagic.yaml changeset.includes must not include ${p}`);
 }
 
-const cmExcludesMatch = codemagic.match(/excludes:\n((?:\s+-\s+[^\n]+\n)+)/);
+const cmExcludesMatch = testflight.match(/excludes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmExcludesMatch, "codemagic.yaml must define when.changeset.excludes");
 const cmExcludes = [...cmExcludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
 for (const p of ["**/*.md", "mobile/test/**", "mobile/e2e/**", "mobile/.maestro/**"]) {

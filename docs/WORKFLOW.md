@@ -35,7 +35,7 @@ The full check, the API check and `pnpm db:test` need Docker running. [Testing](
 
 ## What only you do
 
-- Merge PRs. Merging backend, shared package, CI or root `package.json` changes deploys to dev and then prod. Merging app or shared package changes sends a build to TestFlight and App Review, and Apple's approval publishes it.
+- Merge PRs. Merging backend, shared package, CI or root `package.json` changes deploys to dev and then prod. Merging app or shared package changes sends a build to TestFlight. During testing, start [the App Store workflow](runbooks/ios-release.md#routine-releases) manually when ready for review.
 - Apply Terraform, and handle secrets and accounts.
 - Do the checks listed as remaining in the [backend](exec-plans/README.md) and [iOS](exec-plans/frontend/README.md) plan indexes.
 - Review the command in `.codex/hooks.json` and its script. Trust new or changed hook definitions in Codex Settings → Hooks or CLI `/hooks`. In Claude Code, check `/hooks` for the Bash failure hook from `.claude/settings.json`. The skill works without either reminder.

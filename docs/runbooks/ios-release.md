@@ -1,6 +1,8 @@
 # iOS Release Runbook
 
-One **Codemagic** workflow, `ios-release` in [codemagic.yaml](../../codemagic.yaml), tests the iOS app, sends it to TestFlight and submits it to App Review on every merge to `main` that changes the app. Apple's approval publishes it. The Google Cloud backend has its own pipelines in GitHub Actions.
+[Codemagic](../../codemagic.yaml) builds ChiDock for internal TestFlight testing on eligible pushes to `main`. During testing, start the App Store workflow manually when ready for review. Both workflows use production signing, Firebase and the production API.
+
+**After testing.** Once ChiDock is ready for continuous delivery, move the filtered `main` push trigger from `ios-testflight` back to `ios-release` and update the [trigger tests](../../scripts/ci/test-deploy-triggers.sh). This will restore automatic submission to App Review with one build per eligible push.
 
 ## How the pipelines are separated
 
@@ -8,7 +10,8 @@ One **Codemagic** workflow, `ios-release` in [codemagic.yaml](../../codemagic.ya
 | --- | --- | --- | --- |
 | `deploy-dev.yml` | GitHub Actions | Push changing `services/**`, `packages/shared/**`, `db/**`, `e2e/**`, `scripts/ci/**`, `project.toml`, `package.json`, `tsconfig.base.json`, `.github/workflows/deploy-dev.yml`, or `.github/workflows/ci.yml` | Backend dev Cloud Run services (`chidock-api`, `chidock-refresh`) + smoke + e2e |
 | `deploy-dev.yml` (**Deploy Prod** job) | GitHub Actions | Runs after the **Deploy Dev** job passes | The same backend images to Cloud Run prod |
-| `ios-release` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md`, `mobile/test/**`, `mobile/e2e/**` and `mobile/.maestro/**`), plus manual builds in Codemagic UI | Production iOS `.ipa` pointing at the prod API (`https://chidock-api-ir3vkikfoq-uc.a.run.app`) to TestFlight internal testing, then App Review, then the App Store |
+| `ios-testflight` | Codemagic | Push changing `mobile/**`, `packages/shared/**`, or `codemagic.yaml` (excluding `**/*.md`, `mobile/test/**`, `mobile/e2e/**` and `mobile/.maestro/**`), plus manual builds in Codemagic UI | Internal TestFlight testing |
+| `ios-release` | Codemagic | Manual build only | New build submitted to App Review and published on approval |
 
 ## Prerequisites
 
@@ -84,21 +87,18 @@ base64 -i mobile/firebase/prod/GoogleService-Info.plist | tr -d '\n' | pbcopy
 4. Under **Settings -> Code signing identities**, set up signing for `ios_signing` in `codemagic.yaml`:
    - **iOS certificates -> Generate certificate**: type **Apple Distribution**, API key `chidock_app_store_connect`. Codemagic stores the private key; skip this if an Apple Distribution certificate is already uploaded.
    - Create an **App Store** provisioning profile for `com.jacobrubin.chidock` with that certificate (Apple Developer -> **Profiles**, or the App Store Connect API), then **iOS provisioning profiles -> Fetch profiles** and download it into Codemagic. The profile must list `com.apple.developer.devicecheck.appattest-environment`, so create it after App Attest is enabled.
-5. Click **Start new build**, choose branch `main` and workflow **`ios-release`**, and run an initial build to establish the Codemagic changeset baseline and upload build `1` to TestFlight. It is also submitted to App Review if the [App Store listing](#before-the-first-app-store-release) is complete.
+5. Click **Start new build**, select `main` and **iOS TestFlight**, then confirm the processed build reaches the internal group.
 
 ## Routine releases
 
-Merging is the release decision. No step after the merge waits for a person.
+Both workflows run type checks, unit tests and [end-to-end tests](../agents/TESTING.md) before building and uploading a signed IPA. A failure stops the build.
 
-1. The workflow runs the unit tests and the [end-to-end tests](../agents/TESTING.md). A failure stops the release.
-2. It builds the app and uploads it. Internal testers get it through TestFlight.
-3. Codemagic submits it to App Review. If an older version is still waiting or in review, that submission is cancelled and replaced. Frequent merges can therefore delay approval.
-4. Apple's approval publishes it.
+- **Test on an iPhone.** Merge an app change or select **Start new build → main → iOS TestFlight**. App Store Connect distributes the upload to the internal group automatically. Codemagic leaves `submit_to_testflight` off because that option requests external beta review. Test builds leave pending App Store submissions alone.
+- **Release to the App Store.** Wait for the TestFlight upload to finish processing so the workflows do not pick the same build number. Check that `main` still contains the revision you tested. Select **Start new build → main → iOS App Store release**. This creates a fresh build and submits it to App Review. It replaces any pending submission and publishes on approval.
 
 - **Versions:** Each build is version `1.0.<build number>`, because Apple closes a version once it is approved. To move to `1.1`, edit `version` in [mobile/app.config.ts](../../mobile/app.config.ts).
 - **Release notes:** Edit [mobile/release_notes.json](../../mobile/release_notes.json) in the pull request. The text appears in TestFlight and as **What's New** in the App Store. Do not use `<` or `>`.
 - **Test-only changes:** A merge that changes only tests does not start the workflow. The next app change runs them.
-- **Manual builds:** Starting `ios-release` from the Codemagic UI also submits to App Review. Manual runs ignore the `when.changeset` filters.
 - **Stop a release:** Before approval, cancel the submission in App Store Connect. After approval, merge a fix or a revert, because the App Store has no rollback.
 
 ## Troubleshooting
@@ -110,16 +110,16 @@ Merging is the release decision. No step after the merge waits for a person.
   4. Firebase App Check in the `chidock-prod-ef32` console shows **App Attest** registered for `1:651685054198:ios:e7ce4d5b1c7b482f26ced7`.
   5. `GOOGLE_SERVICE_INFO_PLIST_BASE64` in Codemagic belongs to `chidock-prod-ef32` (not dev or placeholder).
 - **Build fails on `GOOGLE_SERVICE_INFO_PLIST_BASE64` or `APP_STORE_APPLE_ID`:** Verify the `chidock_ios_prod` environment group exists in Codemagic and both variables are spelled exactly as in `codemagic.yaml`.
-- **The build passed but nothing was submitted:** Submission happens after the build, and Codemagic sends no notice if it fails. Read the post-processing log on the build page. A missing App Store listing field is the likely cause for a first release.
-- **No build triggered on push to `main`:** Confirm the commit modified at least one non-Markdown, non-test file under `mobile/**`, `packages/shared/**`, or `codemagic.yaml`. (Backend-only pushes intentionally skip Codemagic.)
+- **The manual App Store build passed but nothing was submitted:** Submission happens after the build, and Codemagic sends no notice if it fails. Read the post-processing log on the build page. A missing App Store listing field is the likely cause for a first release.
+- **No TestFlight build triggered on push to `main`:** Confirm the commit modified at least one non-Markdown, non-test file under `mobile/**`, `packages/shared/**`, or `codemagic.yaml`. (Backend-only pushes intentionally skip Codemagic.)
 
 ## Before the first App Store release
 
-Codemagic cannot complete the store listing. Until a person does, builds still reach TestFlight but submissions fail. Once the listing is complete, the next build is submitted and published on approval, so finish these first:
+Complete the listing in App Store Connect before starting `ios-release`. Internal testing can continue while you prepare it.
 
 1. Resolve the open product spec questions (App Store name/trademark check and Divvy branding permission for copy such as "Unlock in Divvy").
 2. Publish the privacy and support pages in [site/](../../site). GitHub Pages must use **GitHub Actions** as its source, under **Settings -> Pages**. The `deploy-site` workflow publishes them on each merge to `main` that changes `site/**`. Check that both links in ChiDock's settings open.
 3. Confirm on a real iPhone that a TestFlight build passes App Attest, completes a trip and sends App Check requests without an `X-firebase-client` header.
 4. Complete App Privacy in App Store Connect. "Data Not Collected" is accurate only when production runs an API without the search cache and with hashed rate-limit keys, and the build has `FirebaseDataCollectionDefaultEnabled` set to false.
 5. Add App Review contact details and notes. Explain how to plan a trip between two Chicago places, because a reviewer elsewhere sees no nearby stations.
-6. Complete the age rating, pricing, availability, description and screenshots. Enter `https://jacob-rubin.github.io/chidock/privacy/` as the Privacy Policy URL and `https://jacob-rubin.github.io/chidock/support/` as the Support URL. Do this last, because the next build is then submitted.
+6. Complete the age rating, pricing, availability, description and screenshots. Enter `https://jacob-rubin.github.io/chidock/privacy/` as the Privacy Policy URL and `https://jacob-rubin.github.io/chidock/support/` as the Support URL.

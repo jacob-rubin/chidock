@@ -1,29 +1,9 @@
-workflows:
-  ios-release:
-    name: iOS release
+definitions:
+  ios_build: &ios_build
     max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: chidock_app_store_connect
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - 'mobile/**'
-          - 'packages/shared/**'
-          - 'codemagic.yaml'
-        excludes:
-          - '**/*.md'
-          - 'mobile/test/**'
-          - 'mobile/e2e/**'
-          - 'mobile/.maestro/**'
     cache:
       cache_paths:
         - $HOME/.cache/chidock
@@ -111,6 +91,40 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+workflows:
+  ios-testflight:
+    <<: *ios_build
+    name: iOS TestFlight
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'mobile/**'
+          - 'packages/shared/**'
+          - 'codemagic.yaml'
+        excludes:
+          - '**/*.md'
+          - 'mobile/test/**'
+          - 'mobile/e2e/**'
+          - 'mobile/.maestro/**'
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Internal testers receive uploads automatically without external beta review.
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  ios-release:
+    <<: *ios_build
+    name: iOS App Store release
     publishing:
       app_store_connect:
         auth: integration

@@ -7,7 +7,7 @@
 **A Divvy companion app for navigating from place to place across Chicago.**
 
 [![CI](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml/badge.svg)](https://github.com/jacob-rubin/chidock/actions/workflows/ci.yml)
-[![Codemagic build status](https://api.codemagic.io/apps/6b234c618d16f12771e1ca5c/ios-release/status_badge.svg)](https://codemagic.io/app/6b234c618d16f12771e1ca5c/ios-release/latest_build)
+[![Codemagic build status](https://api.codemagic.io/apps/6b234c618d16f12771e1ca5c/ios-testflight/status_badge.svg)](https://codemagic.io/app/6b234c618d16f12771e1ca5c/ios-testflight/latest_build)
 ![iOS 26+](https://img.shields.io/badge/iOS-26%2B-1A73E8)
 ![Expo + Fastify](https://img.shields.io/badge/stack-Expo%20%2B%20Fastify-1C1F25)
 ![Google Cloud](https://img.shields.io/badge/cloud-Google%20Cloud-4285F4)
@@ -101,7 +101,7 @@ The iOS client stays thin and ships with **zero map API keys**. Every request go
 - **Strict service boundary** — Only the internal refresh service calls Divvy's [GBFS 2.3](https://gbfs.lyft.com/gbfs/2.3/chi/gbfs.json) feeds and writes to Postgres. The public API connects with a `SELECT`-only IAM database role and never calls Divvy on the request path.
 - **Fast, consistent spatial lookups** — Station rows are upserted atomically in a single statement, and API reads run in a repeatable-read transaction backed by a PostGIS GiST index so all instances serve the same snapshot in milliseconds.
 - **Change-only history** — After each refresh, stations whose bike/dock counts or renting/returning flags changed are streamed to BigQuery for debugging and analysis.
-- **Automated delivery** — Infrastructure lives in Terraform (`terraform/`). Merges to `main` build Cloud Buildpacks images, deploy and run E2E checks in dev, and automatically promote verified images to prod with rollback protection; iOS builds are tested, sent to TestFlight and submitted to the App Store by Codemagic.
+- **Automated delivery** — Infrastructure lives in Terraform (`terraform/`). Merges to `main` build Cloud Buildpacks images, deploy and run E2E checks in dev, and automatically promote verified images to prod with rollback protection; Codemagic sends iOS builds to TestFlight automatically. During testing, start App Store releases manually.
 
 ## Tech stack
 

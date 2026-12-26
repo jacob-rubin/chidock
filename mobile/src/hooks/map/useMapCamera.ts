@@ -2,6 +2,7 @@ import { haversineMeters, type LatLng } from '@chidock/shared/mobile';
 import { useEffect, useState } from 'react';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import {
+  useChicagoPosition,
   useCurrentPosition,
   useLocationPermission,
   useLocationStore,
@@ -71,9 +72,9 @@ function fallbackCamera(
 /** Home's map camera. Bike searches follow every reading, but the camera mostly stays put. */
 export function useMapCamera() {
   const permission = useLocationPermission();
-  const position = useCurrentPosition();
+  const position = useChicagoPosition();
   const isCached = useLocationStore((state) => state.isCached);
-  const isWaiting = useIsWaitingForLocation(permission, position);
+  const isWaiting = useIsWaitingForLocation(permission, useCurrentPosition());
   const fallback = fallbackCamera(permission, position, isWaiting);
 
   const [view, setView] = useState<RiderView | null>(null);

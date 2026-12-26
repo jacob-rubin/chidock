@@ -339,3 +339,15 @@ test('keeps the destination and asks for a start when permission is granted with
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
   expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);
 });
+
+test('asks a rider outside Chicago for a start and searches around the Loop', async () => {
+  grantLocation({ lat: LOOP.lat + 5, lng: LOOP.lng });
+  await renderSearch();
+  await type('union');
+  await wait(300);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Union Station' }));
+
+  expect(searchPlaces.mock.calls[0]![0].near).toEqual({ lat: 41.878, lng: -87.63 });
+  expect(useJourney.getState().request).toBeNull();
+  expect(screen.getByLabelText('To')).toHaveDisplayValue('Union Station');
+});

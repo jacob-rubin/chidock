@@ -11,7 +11,11 @@ import { openAppleMaps, TravelMode } from '@/services/appleMapsService';
 import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
-import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
+import {
+  useCurrentPosition,
+  useIsOutsideChicago,
+  useLocationPermission,
+} from '@/stores/locationStore';
 import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { colors } from '@/theme/colors';
@@ -66,6 +70,7 @@ function Results({ request }: ResultsProps) {
   const distanceUnit = useDistanceUnit();
   const position = useCurrentPosition();
   const permission = useLocationPermission();
+  const outsideChicago = useIsOutsideChicago();
   const plan = useTripPlan(request, minBikes, minDocks);
 
   const failure = plan.isError ? toApiFailure({ thrown: plan.error }) : null;
@@ -76,8 +81,13 @@ function Results({ request }: ResultsProps) {
   const stale = trip?.snapshot.stale ?? false;
   const refetch = () => void plan.refetch();
 
-  const searchAgain = () =>
-    router.push(permission === LocationPermission.Granted ? '/search' : '/plan');
+  const searchAgain = () => {
+    const canStartHere =
+      permission === LocationPermission.Granted &&
+      !outsideChicago &&
+      view?.kind !== ResultViewKind.OriginOutside;
+    router.push(canStartHere ? '/search' : '/plan');
+  };
 
   const seeRoute = (selected: Trip) => {
     useJourney.getState().selectTrip({ trip: selected, minBikes, minDocks, plannedAt: new Date() });

@@ -418,6 +418,21 @@ describe('outside the service area', () => {
     expect(router.push).toHaveBeenCalledWith('/plan');
   });
 
+  test('an outside current location asks for another start', async () => {
+    trip.mockResolvedValue(outsideTrip(TripOutcome.OriginOutsideServiceArea));
+    await renderResults(fromMyLocation());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search somewhere else' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('a rider outside Chicago searches again with a start', async () => {
+    grantLocation({ lat: LOOP.lat + 5, lng: LOOP.lng });
+    trip.mockResolvedValue(outsideTrip(TripOutcome.DestinationOutsideServiceArea));
+    await renderResults(homeToWorkCommute());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search somewhere else' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
   test('uses 1.5 km copy when distance units are set to metric', async () => {
     useSettings.setState({ distanceUnit: DistanceUnit.Metric });
     trip.mockResolvedValue(outsideTrip(TripOutcome.DestinationOutsideServiceArea));

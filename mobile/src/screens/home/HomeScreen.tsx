@@ -7,7 +7,11 @@ import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
-import { useCurrentPosition, useLocationPermission } from '@/stores/locationStore';
+import {
+  useChicagoPosition,
+  useIsOutsideChicago,
+  useLocationPermission,
+} from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
@@ -30,7 +34,8 @@ const NO_STATIONS: readonly Station[] = [];
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const permission = useLocationPermission();
-  const position = useCurrentPosition();
+  const position = useChicagoPosition();
+  const outsideChicago = useIsOutsideChicago();
   const { nearbyCenter, camera, recenter } = useMapCamera();
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
@@ -51,7 +56,7 @@ export function HomeScreen() {
   const refetch = () => void nearby.refetch();
 
   const openSearch = () =>
-    router.push(permission === LocationPermission.Granted ? '/search' : '/plan');
+    router.push(permission === LocationPermission.Granted && !outsideChicago ? '/search' : '/plan');
 
   const openCommute = ({ id, origin, destination }: Commute) => {
     setRequest({ origin: { kind: OriginKind.Commute, ...origin }, destination, commuteId: id });
@@ -73,6 +78,14 @@ export function HomeScreen() {
             onPress={() => router.push('/settings')}
           />
         </View>
+        {outsideChicago && !failure ? (
+          <Banner
+            tone={BannerTone.Info}
+            icon={IconName.Pin}
+            title="You're outside Chicago"
+            body="Showing bikes in the Loop. Pick a start and destination to plan a ride."
+          />
+        ) : null}
         {snapshot?.stale && !failure ? (
           <Banner
             tone={BannerTone.Warning}

@@ -2,6 +2,7 @@ import type { LatLng } from '@chidock/shared/mobile';
 import { create } from 'zustand';
 import { requestPermission } from '@/services/locationService';
 import { LocationPermission } from '@/types/locationPermission';
+import { isOutsideChicago } from '@/utils/geo/isOutsideChicago';
 
 interface LocationState {
   status: LocationPermission | null;
@@ -37,4 +38,15 @@ export function useCurrentPosition(): LatLng | null {
   return useLocationStore((state) =>
     state.status === LocationPermission.Granted ? state.position : null,
   );
+}
+
+export function useIsOutsideChicago(): boolean {
+  const position = useCurrentPosition();
+  return position !== null && isOutsideChicago(position);
+}
+
+/** The rider's position, or null outside Chicago, where screens act as if location were off. */
+export function useChicagoPosition(): LatLng | null {
+  const position = useCurrentPosition();
+  return position && !isOutsideChicago(position) ? position : null;
 }

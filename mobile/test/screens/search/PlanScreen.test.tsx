@@ -252,6 +252,21 @@ describe('Plan a ride', () => {
   });
 });
 
+test('a rider outside Chicago searches around the Loop, without distances', async () => {
+  permission('granted');
+  await renderPlan();
+  await act(async () =>
+    useLocationStore.setState({ position: { lat: 46.8781, lng: -87.6298 }, isCached: false }),
+  );
+  await fireEvent(fromField(), 'focus');
+  await fireEvent.changeText(fromField(), 'Union');
+  await wait(300);
+  await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
+
+  expect(searchPlaces.mock.calls.at(-1)![0].near).toEqual({ lat: 41.878, lng: -87.63 });
+  expect(screen.queryByText(/ mi$/)).toBeNull();
+});
+
 describe('Add commute', () => {
   test('keeps a starting suggestion selectable after keyboard blur and saves it', async () => {
     await renderPlan('commute');

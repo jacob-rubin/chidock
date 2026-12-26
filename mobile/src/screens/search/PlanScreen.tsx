@@ -9,7 +9,7 @@ import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import {
-  useCurrentPosition,
+  useChicagoPosition,
   useLocationPermission,
   useLocationStore,
 } from '@/stores/locationStore';
@@ -49,7 +49,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const insets = useSafeAreaInsets();
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
   const status = useLocationPermission();
-  const position = useCurrentPosition();
+  const position = useChicagoPosition();
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,

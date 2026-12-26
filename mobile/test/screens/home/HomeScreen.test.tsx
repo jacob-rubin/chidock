@@ -442,3 +442,46 @@ describe('edge states', () => {
     expect(useMapScene.getState().markers).toHaveLength(6);
   });
 });
+
+describe('outside Chicago', () => {
+  const AWAY = { lat: LOOP.lat + 5, lng: LOOP.lng };
+
+  test('shows the Loop with a notice and asks for a start', async () => {
+    grantLocation(AWAY);
+    await renderHome();
+
+    expect(await screen.findByText("You're outside Chicago")).toBeOnTheScreen();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    expectCenteredOn(LOOP);
+    expect(nearbyStations).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Locate me' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Where to?' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('has no notice in Chicago', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    expect(screen.queryByText("You're outside Chicago")).toBeNull();
+  });
+
+  test('a live fix in Chicago replaces a distant cached one', async () => {
+    grantLocation(AWAY);
+    await renderHome();
+    await screen.findByText("You're outside Chicago");
+    await reportPosition(NAVY_PIER);
+    expect(screen.queryByText("You're outside Chicago")).toBeNull();
+    expectCenteredOn(NAVY_PIER);
+  });
+
+  test('an unreachable API shows only the error card', async () => {
+    grantLocation(AWAY);
+    nearbyStations.mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
+    await renderHome();
+    expect(await screen.findByText("Can't reach ChiDock")).toBeOnTheScreen();
+    expect(screen.queryByText("You're outside Chicago")).toBeNull();
+  });
+});

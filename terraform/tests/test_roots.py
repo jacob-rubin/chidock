@@ -320,6 +320,21 @@ class EnvironmentRootsTest(unittest.TestCase):
                 self.assertEqual(outputs.get("refresh_interval_minutes", {}).get("value"), 5 if env == "dev" else 1)
                 self.assertEqual(outputs.get("snapshot_stale_after_seconds", {}).get("value"), 900 if env == "dev" else 300)
 
+    def test_api_alerts_exist_only_in_prod(self):
+        refresh_alerts = {"Refresh failing", "Station data stale"}
+        api_alerts = {"API unreachable", "API errors", "API slow", "Apple Maps failing", "App Check rejecting requests"}
+        for (env, run), (state, _) in self.scenarios.items():
+            with self.subTest(env=env, run=run):
+                policies = [values for address, values in state.items() if ".google_monitoring_alert_policy." in f".{address}"]
+                uptime_checks = [address for address in state if ".google_monitoring_uptime_check_config." in f".{address}"]
+                expected = refresh_alerts | api_alerts if env == "prod" else refresh_alerts
+                self.assertCountEqual([policy["display_name"] for policy in policies], expected)
+                self.assertEqual(len(uptime_checks), 1 if env == "prod" else 0)
+                channel = state["module.environment.module.monitoring.google_monitoring_notification_channel.email"]
+                for policy in policies:
+                    self.assertEqual(policy["project"], f"chidock-{env}-ef32")
+                    self.assertEqual(policy["notification_channels"], [channel["name"]])
+
     def test_apple_key_version_and_runtime_are_paired(self):
         address = "module.environment.module.apple_maps_key.google_secret_manager_secret_version.this"
         for (env, run), (state, _) in self.scenarios.items():

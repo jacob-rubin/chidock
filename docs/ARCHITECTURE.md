@@ -56,7 +56,7 @@ flowchart LR
 | **BigQuery** | Stores the station change history for debugging and analysis | `chidock.history` | Be written by any account but `chidock-refresh`; be read by the API |
 | **Secret Manager** | Holds the Apple Maps private key | Key material | Be accessed by the app or the refresh service |
 | **Cloud Scheduler** | Calls `POST /` with the scheduler's OIDC token | Schedule | Call the refresh service as any other identity |
-| **Cloud Monitoring** | Alerts on refresh failures and stale data | Alert policies | — |
+| **Cloud Monitoring** | Alerts on refresh failures and stale data in both environments, and on API problems in prod | Alert policies | Read coordinates, searches, destinations or full request URLs |
 
 Each workload signs in as its own IAM database user through Google's Node.js Cloud SQL connector. The API user has `SELECT` on `snapshots`; the refresh user has `SELECT, INSERT, UPDATE` on `snapshots`. Neither can delete rows. Deployment identities have no database access. The developer, `jacob.rubin18@gmail.com`, is the only human IAM superuser and signs in through the Cloud SQL Auth Proxy (see [terraform/README.md](../terraform/README.md#signing-in-to-cloud-sql-as-yourself)).
 
@@ -165,7 +165,7 @@ FROM (
 WHERE rn = 1;
 ```
 
-On-device storage contains saved commutes, recent places and settings. Places are stored as Apple Place IDs and looked up again when the rider opens them (TD-37). Nothing user-related is stored server-side.
+On-device storage contains saved commutes, recent places and settings. Places are stored as Apple Place IDs and looked up again when the rider opens them (TD-38). Nothing user-related is stored server-side.
 
 ## 7. Security, privacy, and failure handling
 
@@ -190,6 +190,8 @@ On-device storage contains saved commutes, recent places and settings. Places ar
 ## 8. Monitoring, cost, and operations
 
 Cloud Monitoring alerts when `chidock-refresh` returns more than two 5xx responses in the failure window, and when a recent `snapshot_written` event is absent. Dev refreshes every five minutes with a fifteen-minute stale threshold; prod refreshes every minute with a five-minute threshold. All runtime resources use `us-central1`. Request-based billing charges CPU only while a refresh request is running. At about three seconds a call, both environments stay inside Cloud Run's free tier, about $0–3 a month, compared with the job's one-minute minimum of about $44 a month in prod and $10 in dev.
+
+In prod only, Cloud Monitoring also alerts when the API is unreachable, returns errors, responds slowly, gets Apple Maps failures or rejects many App Check tokens. These alerts read Cloud Run's request counts, an uptime check on `/health` and two counts of API log events. See [production API alerts](../terraform/README.md#production-api-alerts) for limits and gaps.
 
 Each environment has one Enterprise-edition PostgreSQL 18 `db-f1-micro` instance, 10 GB SSD with automatic increase, daily backups at 08:00 UTC, and no point-in-time recovery. Dev disables deletion protection; prod enables it. The estimated monthly cost is about $7.67 for the instance, $1.70 for storage, under $0.50 for backups. BigQuery history costs a few dollars a year: streaming inserts bill each row as at least 1 KB at $0.05 per GB, and the monthly free tier covers 10 GiB of storage and 1 TiB of queries. The shared-core tier has no SLA; `db-g1-small` would cost about $26 monthly. The existing $25 budget remains.
 

@@ -73,6 +73,7 @@ The root `e2e/` package keeps testing the deployed API and does not change. Thes
 ## Decisions and evidence
 
 - Flows live in `mobile/.maestro/`, the folder name in [Expo's Maestro guide](https://docs.expo.dev/eas/workflows/examples/e2e-tests/). The runner and stubs stay in `mobile/e2e/`, because TypeScript skips folders that start with a dot. Tests run locally and on Codemagic. Owner decision, 2026-12-23.
+- The `ios-e2e` workflow moved into `ios-release`, where a failed flow stops the release. The Codemagic design above describes the earlier separate workflow. See TD-37. Owner decision, 2026-12-24.
 - Maestro Cloud was declined because of its monthly price. Expo's build service was left out because Codemagic already builds the app. Owner decision, 2026-12-23.
 - `ios-e2e` stays on the M2 Mac and starts automatically only on merges to `main`. A run takes about 21 minutes, mostly because that Mac has 8 GB of memory, which is too slow for pull requests. The M4 Mac needs billing turned on. Owner decision, 2026-12-24.
 - Stubbed responses inside the app replaced a local API with PostGIS, and one Maestro flow replaced a TypeScript runner that moved the simulator. The aim was less code to maintain. The cost is that this ride no longer sends HTTP requests. The backend smoke and deployed end-to-end tests are unchanged. Owner decision, 2026-12-23.

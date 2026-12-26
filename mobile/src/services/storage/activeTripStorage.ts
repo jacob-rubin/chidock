@@ -6,6 +6,7 @@ import {
   CheckStatus,
   HandoffTarget,
   NoticeKind,
+  RentalReturn,
   TripPhase,
   type ActiveTrip,
 } from '@/types/trip/tripTypes';
@@ -92,6 +93,7 @@ const activeTrip = z.object({
   startedAt: z.number(),
   arrivedAt: z.number().nullable(),
   pendingHandoff: z.enum(HandoffTarget).nullable(),
+  rentalReturn: z.enum(RentalReturn).nullable().default(null),
   nearPickup: z.boolean(),
   awaitingRideConfirmation: z.boolean(),
   checks: perStation(

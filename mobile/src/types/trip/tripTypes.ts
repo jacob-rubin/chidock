@@ -56,6 +56,11 @@ export interface StationCheck {
 
 export type PerStation<T> = Record<StationMode, T>;
 
+export enum RentalReturn {
+  Confirming = 'confirming',
+  Cancelled = 'cancelled',
+}
+
 export interface ActiveTrip {
   version: 1;
   request: JourneyRequest;
@@ -69,6 +74,7 @@ export interface ActiveTrip {
   startedAt: number;
   arrivedAt: number | null;
   pendingHandoff: HandoffTarget | null;
+  rentalReturn: RentalReturn | null;
   nearPickup: boolean;
   awaitingRideConfirmation: boolean;
   checks: PerStation<StationCheck | null>;
@@ -82,6 +88,7 @@ export enum TripEventType {
   PositionUpdated = 'position_updated',
   HandoffOpened = 'handoff_opened',
   HandoffFailed = 'handoff_failed',
+  RentalAnswered = 'rental_answered',
   Foregrounded = 'foregrounded',
   StationChecked = 'station_checked',
   StationBelowMinimum = 'station_below_minimum',
@@ -98,6 +105,7 @@ export type TripEvent =
   | { type: TripEventType.PositionUpdated; position: LatLng; at: number }
   | { type: TripEventType.HandoffOpened; target: HandoffTarget }
   | { type: TripEventType.HandoffFailed; target: HandoffTarget }
+  | { type: TripEventType.RentalAnswered; unlocked: boolean; at: number }
   | { type: TripEventType.Foregrounded; position: LatLng | null; at: number }
   | {
       type: TripEventType.StationChecked;

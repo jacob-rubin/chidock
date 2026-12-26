@@ -12,6 +12,7 @@ import type { DistanceUnit } from '@/types/distanceUnit';
 import {
   HandoffTarget,
   NoticeKind,
+  RentalReturn,
   TripEventType,
   TripPhase,
   type ActiveTrip,
@@ -248,6 +249,22 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   const insets = useSafeAreaInsets();
   const now = useClock();
   useTripScene(trip, position);
+
+  useEffect(() => {
+    if (trip.rentalReturn !== RentalReturn.Confirming) return;
+    const { session } = useTripStore.getState();
+    function answer(unlocked: boolean) {
+      if (useTripStore.getState().session !== session) return;
+      dispatchTrip({ type: TripEventType.RentalAnswered, unlocked, at: Date.now() });
+    }
+    Alert.alert('Did you unlock a bike?', undefined, [
+      { text: 'Cancel', style: 'cancel', onPress: () => answer(false) },
+      {
+        text: phase === TripPhase.Ride ? 'Continue Ride' : 'Start Ride',
+        onPress: () => answer(true),
+      },
+    ]);
+  }, [trip.rentalReturn, phase]);
 
   const index = legIndex[phase];
   const leg = trip.legs[index];

@@ -175,18 +175,20 @@ test.each([
   ['handles it and exits', "trap 'kill $!; exit 130' INT; sleep 60 & wait"],
 ])('Ctrl-C stops the run and cleans up when Maestro %s', async (_, wait) => {
   const pidFile = path.join(bin, 'maestro-pid');
+  const maestroPid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0);
   stub(MAESTRO, `echo $$ > '${pidFile}'; ${wait}`);
   // Ctrl-C signals the whole process group.
   const child = spawn('bash', [SCRIPT], { ...options(), detached: true });
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
-  while (child.exitCode === null && !fs.existsSync(pidFile)) {
+  while (child.exitCode === null && maestroPid() === 0) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   process.kill(-child.pid!, 'SIGINT');
 
   await closed;
   expect(child.exitCode).not.toBe(0);
-  expect(() => process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 0)).toThrow();
+  expect(maestroPid()).toBeGreaterThan(0);
+  expect(() => process.kill(maestroPid(), 0)).toThrow();
   expect(simulatorCalls()).toContain('simctl delete SIM-1');
   expect(leftovers()).toEqual([]);
 });

@@ -20,7 +20,7 @@ export enum MapsRequestOutcome {
 }
 
 export interface Place {
-  /** Apple's Place ID, the only place detail its terms let the app keep. Null when Apple gives none. */
+  /** Apple's Place ID, the only place detail its terms let the app save. */
   id: string | null;
   name: string;
   address: string | null;
@@ -46,7 +46,7 @@ export interface Directions {
 export interface MapsProvider {
   readonly name: MapsProviderKind;
   search(q: string, near: LatLng): Promise<Place[]>;
-  /** Current details for saved Place IDs, in the same order. IDs without a place are left out. */
+  /** IDs without a place are left out, so match answers by ID. */
   lookup(ids: readonly string[]): Promise<Place[]>;
   directions(from: LatLng, to: LatLng, transport: TransportType): Promise<Directions>;
 }

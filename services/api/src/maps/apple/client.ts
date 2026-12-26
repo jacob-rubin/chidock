@@ -50,7 +50,6 @@ const ApplePlaceSchema = z.object({
 
 type ApplePlace = z.output<typeof ApplePlaceSchema>;
 
-/** Search and Place ID lookup both answer with a list of places. */
 const PlacesResponseSchema = z.object({ results: z.array(ApplePlaceSchema).default([]) });
 
 const DirectionsResponseSchema = z.object({
@@ -77,7 +76,6 @@ const DirectionsResponseSchema = z.object({
 
 const coordinate = (point: LatLng): string => `${point.lat},${point.lng}`;
 
-/** An autocomplete result, which costs one more request to turn into a place with an ID. */
 interface Completion {
   completionUrl: string;
 }
@@ -159,10 +157,7 @@ export class AppleMapsProvider implements MapsProvider {
     return topCandidates(secondPass.filter(isPlace));
   }
 
-  /**
-   * Looks up only the completions the list still needs and drops the ones Apple can't place.
-   * A failed lookup stays a completion, so one bad answer can't fail the whole search.
-   */
+  /** A failed lookup stays a completion, so one bad answer can't fail the whole search. */
   private async lookUpTop(
     ranked: ReadonlyArray<Place | Completion>,
   ): Promise<Array<Place | Completion>> {

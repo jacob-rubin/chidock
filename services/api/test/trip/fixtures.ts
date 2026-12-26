@@ -36,7 +36,6 @@ export function tripStations(
 
 export const snapshotOf = (stations: CompactStation[]) => makeSnapshot(stations);
 
-/** The fake provider with spies on its methods. */
 export function spyMaps(): {
   maps: MapsProvider;
   search: MockInstance<MapsProvider['search']>;

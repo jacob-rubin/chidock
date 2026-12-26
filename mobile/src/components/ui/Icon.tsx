@@ -29,6 +29,8 @@ export enum IconName {
   Refresh = 'refresh',
   Warning = 'warning',
   CloudOff = 'cloudOff',
+  Privacy = 'privacy',
+  Support = 'support',
 }
 
 type IconElement =
@@ -47,7 +49,7 @@ const rect = (x: number, y: number, width: number, height: number, rx: number): 
   rx,
 });
 
-const iconElements: Record<IconName, readonly IconElement[]> = {
+const iconElements = {
   [IconName.Bike]: [
     circle(6, 16, 3.5),
     circle(18, 16, 3.5),
@@ -82,10 +84,10 @@ const iconElements: Record<IconName, readonly IconElement[]> = {
     path('M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z'),
     path('M4 4l16 16'),
   ],
-};
+} satisfies Partial<Record<IconName, readonly IconElement[]>>;
 
 export interface IconProps {
-  name: IconName;
+  name: keyof typeof iconElements;
   size?: number;
   color?: string;
   strokeWidth?: number;

@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openPrivacyPolicy } from '@/services/supportService';
 import { useLocationStore } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
-import { Button, ButtonKind } from '@/components/ui/Button';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 
 interface Feature {
-  icon: IconName;
+  icon: IconProps['name'];
   iconColor: string;
   backgroundClass: string;
   bold: string;
@@ -61,10 +62,15 @@ export function WelcomeScreen() {
   return (
     <View
       className="flex-1 justify-end px-[12px]"
-      style={{ paddingBottom: insets.bottom + layout.panelInset }}
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom + layout.panelInset }}
     >
-      <GlassSurface radius={layout.panelRadius}>
-        <View className="items-stretch gap-[12px] px-[24px] pb-[20px] pt-[32px]">
+      <GlassSurface radius={layout.panelRadius} className="shrink">
+        <ScrollView
+          className="grow-0"
+          style={{ borderRadius: layout.panelRadius }}
+          alwaysBounceVertical={false}
+          contentContainerClassName="items-stretch gap-[12px] px-[24px] pb-[20px] pt-[32px]"
+        >
           <View className="h-[72px] w-[72px] items-center justify-center self-center rounded-[20px] bg-accent">
             <Icon name={IconName.Bike} size={40} color={colors.white} />
           </View>
@@ -109,9 +115,16 @@ export function WelcomeScreen() {
             onPress={enterAddress}
           />
           <AppText variant={TextVariant.Caption} className="text-center leading-[17px]">
-            Your location is only used to find stations. It&apos;s never stored or logged.
+            ChiDock sends your location and searches to its server and Apple Maps to find stations
+            and plan routes. Our server doesn&apos;t keep them.
           </AppText>
-        </View>
+          <Button
+            kind={ButtonKind.Text}
+            size={ButtonSize.Compact}
+            label="Privacy policy"
+            onPress={() => void openPrivacyPolicy()}
+          />
+        </ScrollView>
       </GlassSurface>
     </View>
   );

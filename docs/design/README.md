@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Two exceptions: the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Three exceptions: the unreachable-server screenshot hides the Settings button, which the app now always shows so riders can reach privacy and support. The screenshots also predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
 
 ## Files
 
@@ -113,7 +113,9 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 
 ## Icons
 
-All icons are 24 × 24 line drawings: no fill, `currentColor` stroke 2.2–2.6 wide, round caps and joins, except **locate** and **bolt**, which are filled. FE-00 draws them with `react-native-svg` from these paths.
+SwiftUI controls use SF Symbols from [symbols.ts](../../mobile/src/components/ui/symbols.ts). Only icons rendered by [Icon](../../mobile/src/components/ui/Icon.tsx) need SVG paths.
+
+The SVG icons are 24 × 24 line drawings with no fill, `currentColor` stroke 2.2–2.6 wide, round caps and joins, except **locate** and **bolt**, which are filled. The app draws them with `react-native-svg` from these paths.
 
 | Name | SVG elements |
 | --- | --- |

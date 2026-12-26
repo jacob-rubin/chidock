@@ -33,4 +33,6 @@ export const symbols: Record<IconName, SymbolName> = {
   [IconName.Refresh]: 'arrow.clockwise',
   [IconName.Warning]: 'exclamationmark.triangle',
   [IconName.CloudOff]: 'icloud.slash',
+  [IconName.Privacy]: 'hand.raised',
+  [IconName.Support]: 'questionmark.circle',
 };

@@ -50,7 +50,7 @@ flowchart LR
 | Component | Does | Owns | Must not |
 | --- | --- | --- | --- |
 | **App** | Search, results, route map, trip mode; attaches App Check tokens | Saved commutes, recent places and settings on device | Hold maps keys; call Divvy or Apple Maps directly |
-| **API service** | Verifies App Check, selects stations through SQL, fetches directions, caches search results | Apple Maps token cache | Call Divvy; write station data; read or write BigQuery history; log coordinates or destinations |
+| **API service** | Verifies App Check, selects stations through SQL, fetches search results and directions | Apple Maps token cache | Call Divvy; write station data; read or write BigQuery history; log coordinates or destinations; keep searches or locations after answering |
 | **Refresh service** | Runs one refresh per scheduled request | Feed fetching and transactional writes | Accept requests from outside the project or from any identity but the scheduler; run longer than 50 seconds; retry within a run |
 | **Cloud SQL** | Stores current station rows | `snapshots`, PostGIS GiST index | Hold user data |
 | **BigQuery** | Stores the station change history for debugging and analysis | `chidock.history` | Be written by any account but `chidock-refresh`; be read by the API |
@@ -90,7 +90,7 @@ Other endpoints also require App Check. Station responses include snapshot age.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /v1/places/search?q=&near=` | Calls Apple Maps search and autocomplete, biased to Chicago. Results are cached. |
+| `GET /v1/places/search?q=&near=` | Calls Apple Maps search and autocomplete, biased to Chicago. The server does not cache results. |
 | `GET /v1/stations/nearby?lat=&lng=&mode=&min=` | Returns the nearest stations meeting the threshold for pickup or dropoff. |
 | `GET /v1/stations/{id}` | Returns current counts and last-reported time for one station. |
 | `GET /v1/directions?from=&to=&mode=` | Gets walking or cycling directions for one leg. Points must be at most 25 km apart. |
@@ -168,7 +168,7 @@ On-device storage contains saved commutes, recent places and settings. Nothing u
 
 ## 7. Security, privacy, and failure handling
 
-- Firebase App Check protects every `/v1/*` route; the API also enforces per-IP rate limits.
+- Firebase App Check protects every `/v1/*` route; the API also enforces per-IP rate limits. The limiter stores a keyed hash of each IP address, and the key changes when the server restarts.
 - IAM database authentication uses short-lived Google tokens. Connections are encrypted; the instance has a public IP with no authorized networks.
 - Only the built-in `postgres` user owns the tables. Its password is set interactively and never enters Terraform or the repository.
 - Apple Maps key material lives only in Secret Manager.

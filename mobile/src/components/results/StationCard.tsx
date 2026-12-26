@@ -4,11 +4,11 @@ import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 
 const modeStyles: Record<
   StationMode,
-  { icon: IconName; iconClass: string; textClass: string; text: string }
+  { icon: IconProps['name']; iconClass: string; textClass: string; text: string }
 > = {
   [StationMode.Pickup]: {
     icon: IconName.Bike,

@@ -7,7 +7,7 @@ import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
-import { IconName } from '@/components/ui/Icon';
+import { IconName, type IconProps } from '@/components/ui/Icon';
 import { midpoint, regionFor, toMapLatLng } from '@/utils/map/camera';
 import { CommuteOriginMarker } from './CommuteOriginMarker';
 import { DestinationMarker } from './DestinationMarker';
@@ -51,7 +51,7 @@ function markerView(marker: SceneMarker): ReactNode {
   }
 }
 
-const routeLabels: Record<RouteStyle, { icon?: IconName; color: string }> = {
+const routeLabels: Record<RouteStyle, { icon?: IconProps['name']; color: string }> = {
   [RouteStyle.Walk]: { color: colors.textPrimary },
   [RouteStyle.Ride]: { icon: IconName.Bike, color: colors.accentText },
 };

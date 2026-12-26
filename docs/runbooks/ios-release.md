@@ -118,6 +118,8 @@ Merging is the release decision. No step after the merge waits for a person.
 Codemagic cannot complete the store listing. Until a person does, builds still reach TestFlight but submissions fail. Once the listing is complete, the next build is submitted and published on approval, so finish these first:
 
 1. Resolve the open product spec questions (App Store name/trademark check and Divvy branding permission for copy such as "Unlock in Divvy").
-2. Confirm on a real iPhone that a TestFlight build passes App Attest and completes a trip.
-3. Complete App Privacy in App Store Connect (confirm "Data Not Collected" matches the shipped build), then the age rating, pricing, availability, description, screenshots, support URL and privacy policy URL.
-4. Add App Review contact details and notes. Explain how to plan a trip between two Chicago places, because a reviewer elsewhere sees no nearby stations.
+2. Publish the privacy and support pages in [site/](../../site). GitHub Pages must use **GitHub Actions** as its source, under **Settings -> Pages**. The `deploy-site` workflow publishes them on each merge to `main` that changes `site/**`. Check that both links in ChiDock's settings open.
+3. Confirm on a real iPhone that a TestFlight build passes App Attest, completes a trip and sends App Check requests without an `X-firebase-client` header.
+4. Complete App Privacy in App Store Connect. "Data Not Collected" is accurate only when production runs an API without the search cache and with hashed rate-limit keys, and the build has `FirebaseDataCollectionDefaultEnabled` set to false.
+5. Add App Review contact details and notes. Explain how to plan a trip between two Chicago places, because a reviewer elsewhere sees no nearby stations.
+6. Complete the age rating, pricing, availability, description and screenshots. Enter `https://jacob-rubin.github.io/chidock/privacy/` as the Privacy Policy URL and `https://jacob-rubin.github.io/chidock/support/` as the Support URL. Do this last, because the next build is then submitted.

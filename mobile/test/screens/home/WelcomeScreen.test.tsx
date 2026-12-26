@@ -4,8 +4,10 @@ import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library
 import type { ReactNode } from 'react';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
+import { Linking } from 'react-native';
 import { shouldShowWelcome, useLaunchRouting } from '@/hooks/useLaunchRouting';
 import { WelcomeScreen } from '@/screens/home/WelcomeScreen';
+import { PRIVACY_POLICY_URL } from '@/services/supportService';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { LocationPermission } from '@/types/locationPermission';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
@@ -92,8 +94,21 @@ describe('WelcomeScreen', () => {
     expect(screen.getByText('One tap')).toBeOnTheScreen();
     expect(screen.getByText('for the commutes you save', { exact: false })).toBeOnTheScreen();
     expect(
-      screen.getByText("Your location is only used to find stations. It's never stored or logged."),
+      screen.getByText(
+        "ChiDock sends your location and searches to its server and Apple Maps to find stations and plan routes. Our server doesn't keep them.",
+      ),
     ).toBeOnTheScreen();
+  });
+
+  test('links to the privacy policy before asking for location', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<WelcomeScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Privacy policy' }));
+
+    expect(openURL).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
+    expect(requestPermission).not.toHaveBeenCalled();
+    openURL.mockRestore();
   });
 
   test('"Use my location" marks the welcome seen, asks iOS, and closes', async () => {

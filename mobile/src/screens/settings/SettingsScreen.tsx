@@ -5,13 +5,16 @@ import { router } from 'expo-router';
 import { PlanPurpose } from '@/types/planTypes';
 import { AddCommuteRow } from '@/components/settings/AddCommuteRow';
 import { CommuteRow, EmptyCommutesRow } from '@/components/settings/CommuteRow';
+import { LinkRow } from '@/components/settings/LinkRow';
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
 import { GlassSheet } from '@/components/ui/GlassSurface';
+import { IconName } from '@/components/ui/Icon';
 import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
 import { UnitRow } from '@/components/settings/UnitRow';
 import { MAX_COMMUTES } from '@/constants';
+import { openPrivacyPolicy, openSupport, SUPPORT_EMAIL } from '@/services/supportService';
 import { useCommutes } from '@/stores/commutesStore';
 import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
@@ -94,6 +97,25 @@ export function SettingsScreen() {
           </Section>
           <Section title="Station data">
             <StationDataRow />
+          </Section>
+          <Section
+            title="Privacy and support"
+            footer={
+              <Text>
+                {`ChiDock sends your location and searches to its server and Apple Maps to find stations and plan routes. Our server doesn't keep them. Questions? Email ${SUPPORT_EMAIL}.`}
+              </Text>
+            }
+          >
+            <LinkRow
+              label="Privacy policy"
+              icon={IconName.Privacy}
+              onPress={() => void openPrivacyPolicy()}
+            />
+            <LinkRow
+              label="Get support"
+              icon={IconName.Support}
+              onPress={() => void openSupport()}
+            />
           </Section>
         </Form>
       </SwiftUIHost>

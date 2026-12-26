@@ -1,7 +1,7 @@
-import { IconName } from '@/components/ui/Icon';
+import { IconName, type IconProps } from '@/components/ui/Icon';
 import { StepRowIcon } from '@/types/trip/tripTypes';
 
-export const stepIcons: Record<StepRowIcon, IconName> = {
+export const stepIcons: Record<StepRowIcon, IconProps['name']> = {
   [StepRowIcon.TurnRight]: IconName.TurnRight,
   [StepRowIcon.TurnLeft]: IconName.TurnLeft,
   [StepRowIcon.Straight]: IconName.Straight,

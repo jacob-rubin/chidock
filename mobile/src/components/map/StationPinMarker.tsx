@@ -4,7 +4,7 @@ import { formatCount } from '@/utils/format';
 import { colors } from '@/theme/colors';
 import { glass } from '@/theme/glass';
 import { layout } from '@/theme/layout';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 import { MarkerTone, PillSide, type BikePill, type DockPill } from '@/types/mapTypes';
 import { CountPill } from './CountPill';
 import { StationCountMarker } from './StationCountMarker';
@@ -14,7 +14,7 @@ export type StationPinMarkerProps =
 
 const PIN_SIZE = 44;
 
-const modeStyles: Record<StationMode, { icon: IconName; pinClass: string }> = {
+const modeStyles: Record<StationMode, { icon: IconProps['name']; pinClass: string }> = {
   [StationMode.Pickup]: { icon: IconName.Bike, pinClass: 'bg-accent' },
   [StationMode.Dropoff]: { icon: IconName.Dock, pinClass: 'bg-dropoff' },
 };

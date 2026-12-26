@@ -142,6 +142,14 @@ describe('resolveGoogleServicesFile', () => {
 });
 
 describe('createAppConfig', () => {
+  test.each(['development', 'production'])(
+    'turns off Firebase data collection in %s builds',
+    (appEnv) => {
+      const config = createAppConfig({ APP_ENV: appEnv }, noFiles);
+      expect(config.ios?.infoPlist?.FirebaseDataCollectionDefaultEnabled).toBe(false);
+    },
+  );
+
   test('development builds may call a local API and carry the resolved extra', () => {
     const dev = createAppConfig({}, noFiles);
     expect(dev.ios?.infoPlist?.NSAppTransportSecurity).toEqual({ NSAllowsLocalNetworking: true });

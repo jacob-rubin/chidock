@@ -67,13 +67,11 @@ export function HomeScreen() {
       >
         <View className="flex-row gap-[10px]" pointerEvents="box-none">
           <SearchBar onPress={openSearch} />
-          {failure ? null : (
-            <IconButton
-              icon={IconName.Sliders}
-              accessibilityLabel="Settings"
-              onPress={() => router.push('/settings')}
-            />
-          )}
+          <IconButton
+            icon={IconName.Sliders}
+            accessibilityLabel="Settings"
+            onPress={() => router.push('/settings')}
+          />
         </View>
         {snapshot?.stale && !failure ? (
           <Banner

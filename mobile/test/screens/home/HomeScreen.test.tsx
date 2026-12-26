@@ -126,6 +126,29 @@ describe('commute chips', () => {
     });
   });
 
+  test('search again for an address saved as the words the rider typed', async () => {
+    jest.spyOn(api, 'lookupPlaces').mockResolvedValue([home]);
+    const address = { id: null, name: '1 Main St', address: 'Chicago', ...NAVY_PIER };
+    const searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([address]);
+    grantLocation(LOOP);
+    useCommutesStore.setState({
+      commutes: [
+        { ...homeToWork, destination: { kind: SavedPlaceKind.TypedAddress, text: '1 main st' } },
+      ],
+    });
+    await renderHome();
+    await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/results'));
+    expect(searchPlaces).toHaveBeenCalledWith({ query: '1 main st', near: LOOP });
+    expect(useJourney.getState().request?.destination).toEqual({
+      label: '1 Main St',
+      detail: 'Chicago',
+      typed: '1 main st',
+      ...NAVY_PIER,
+    });
+  });
+
   test('offer to try again when the lookup fails', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const lookupPlaces = jest

@@ -20,8 +20,13 @@ export function usePlaceList(text: string, near: LatLng) {
   // Placeholder data belongs to the previous query.
   const found = search.isEnabled && !search.isPlaceholderData ? search.data : undefined;
   const results = useMemo(
-    () => (found ? excludeRecentPlaces(found.map(toPlaceDetails), recent) : NO_PLACES),
-    [found, recent],
+    () =>
+      found
+        ? excludeRecentPlaces(found.map(toPlaceDetails), recent).map((place) =>
+            place.id ? place : { ...place, typed: text.trim() },
+          )
+        : NO_PLACES,
+    [found, recent, text],
   );
   const listed = useMemo(() => [...recent, ...results], [recent, results]);
 

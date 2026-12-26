@@ -1,4 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { PropsWithChildren } from 'react';
+import { api } from '@/services/api/client';
+import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import { router } from 'expo-router';
 import { useJourney } from '@/stores/journeyStore';
 import { SaveCommuteForm } from '@/components/commute/SaveCommuteForm';
@@ -17,6 +21,16 @@ jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID(),
 }));
+
+const client = new QueryClient({ defaultOptions: { mutations: { gcTime: Infinity } } });
+function Queries({ children }: PropsWithChildren) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+afterEach(() => {
+  client.clear();
+  jest.restoreAllMocks();
+});
 
 const onSaved = jest.fn();
 const onCancel = jest.fn();
@@ -41,6 +55,7 @@ describe('SaveCommuteForm', () => {
   test('shows the design copy and saves only a valid name', async () => {
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
+      { wrapper: Queries },
     );
 
     expect(screen.getByText('Save this trip as a commute')).toBeOnTheScreen();
@@ -67,6 +82,7 @@ describe('SaveCommuteForm', () => {
   test('saves "Home → Work" from the current location', async () => {
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
+      { wrapper: Queries },
     );
 
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Home → Work');
@@ -82,22 +98,59 @@ describe('SaveCommuteForm', () => {
     expect(onSaved).toHaveBeenCalledWith(commute?.id);
   });
 
-  test('explains when Apple gives a place no ID to save', async () => {
-    const destination = { label: '1 Main St', detail: 'Chicago', ...LOOP };
-    await render(
-      <SaveCommuteForm
-        request={{ ...fromMyLocation(), destination }}
-        onSaved={onSaved}
-        onCancel={onCancel}
-      />,
-    );
-    await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Morning ride');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
+  describe('with a street address', () => {
+    const address = { id: null, name: '1 Main St', address: 'Chicago', ...LOOP };
+    const request = {
+      ...fromMyLocation(),
+      destination: { label: '1 Main St', detail: 'Chicago', typed: '1 main st', ...LOOP },
+    };
+    const saveAs = async (name: string) => {
+      await render(<SaveCommuteForm request={request} onSaved={onSaved} onCancel={onCancel} />, {
+        wrapper: Queries,
+      });
+      await fireEvent.changeText(screen.getByLabelText('Commute name'), name);
+      await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
+    };
 
-    expect(
-      screen.getByText("Apple Maps can't save one of these places. Pick a landmark close to it."),
-    ).toBeOnTheScreen();
-    expect(onSaved).not.toHaveBeenCalled();
+    test('saves the typed words once they lead back to the same address', async () => {
+      const searchPlaces = jest.spyOn(api, 'searchPlaces').mockResolvedValue([address]);
+      await saveAs('Morning ride');
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(searchPlaces).toHaveBeenCalledWith({ query: '1 main st', near: LOOP });
+      expect(useCommutesStore.getState().commutes[0]?.destination).toEqual({
+        kind: SavedPlaceKind.TypedAddress,
+        text: '1 main st',
+      });
+    });
+
+    test.each([
+      ['another address comes first', [{ ...address, name: '1 Main Ave' }, address]],
+      ['nothing is found', []],
+    ])('asks for the full address when %s', async (_name, found) => {
+      jest.spyOn(api, 'searchPlaces').mockResolvedValue(found);
+      await saveAs('Morning ride');
+
+      expect(
+        await screen.findByText(
+          "What you typed doesn't lead back to this address. Tap + on the map to add the commute, and type the full address.",
+        ),
+      ).toBeOnTheScreen();
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(useCommutesStore.getState().commutes).toEqual([]);
+    });
+
+    test('says so when the address cannot be checked', async () => {
+      jest
+        .spyOn(api, 'searchPlaces')
+        .mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
+      await saveAs('Morning ride');
+
+      expect(
+        await screen.findByText("Couldn't check the address. Check your connection and try again."),
+      ).toBeOnTheScreen();
+      expect(onSaved).not.toHaveBeenCalled();
+    });
   });
 
   test('at the limit it says so and does not save', async () => {
@@ -106,6 +159,7 @@ describe('SaveCommuteForm', () => {
     });
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
+      { wrapper: Queries },
     );
 
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Home → Work');
@@ -119,6 +173,7 @@ describe('SaveCommuteForm', () => {
   test('"Not now" cancels', async () => {
     await render(
       <SaveCommuteForm request={fromMyLocation()} onSaved={onSaved} onCancel={onCancel} />,
+      { wrapper: Queries },
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     expect(onCancel).toHaveBeenCalled();
@@ -128,7 +183,7 @@ describe('SaveCommuteForm', () => {
 describe('save-commute sheet', () => {
   test('saving marks the journey as a commute and closes the sheet', async () => {
     useJourney.getState().setRequest(fromMyLocation());
-    await render(<SaveCommuteSheet />);
+    await render(<SaveCommuteSheet />, { wrapper: Queries });
 
     await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Home → Work');
     await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
@@ -141,7 +196,7 @@ describe('save-commute sheet', () => {
 
   test('"Not now" closes the sheet without saving', async () => {
     useJourney.getState().setRequest(fromMyLocation());
-    await render(<SaveCommuteSheet />);
+    await render(<SaveCommuteSheet />, { wrapper: Queries });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
 
@@ -152,7 +207,7 @@ describe('save-commute sheet', () => {
 
   test('Save commute is solid on the glass sheet', async () => {
     useJourney.getState().setRequest(fromMyLocation());
-    await render(<SaveCommuteSheet />);
+    await render(<SaveCommuteSheet />, { wrapper: Queries });
 
     expect(screen.getByRole('button', { name: 'Save commute' }).props.buttonStyle).toBe(
       'borderedProminent',

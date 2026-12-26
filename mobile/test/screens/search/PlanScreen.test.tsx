@@ -344,6 +344,35 @@ describe('Add commute', () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
+  test('asks for the full address when the typed words lead somewhere else', async () => {
+    const address: Place = { ...unionStation, id: null, name: '225 S Canal St' };
+    searchPlaces.mockResolvedValue([address]);
+    await renderPlan('commute');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cafe' }));
+    await fireEvent(toField(), 'focus');
+    await fireEvent.changeText(toField(), '225 s');
+    await wait(300);
+    await fireEvent.press(await screen.findByRole('button', { name: '225 S Canal St' }));
+    await fireEvent.changeText(screen.getByLabelText('Commute name'), 'Station');
+
+    searchPlaces.mockResolvedValue([{ ...address, name: '225 S State St' }]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
+    expect(
+      await screen.findByText(
+        "What you typed doesn't lead back to this address. Type the full address and choose it again.",
+      ),
+    ).toBeOnTheScreen();
+    expect(useCommutesStore.getState().commutes).toEqual([homeToWork]);
+
+    searchPlaces.mockResolvedValue([address]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save commute' }));
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(useCommutesStore.getState().commutes[1]?.destination).toEqual({
+      kind: SavedPlaceKind.TypedAddress,
+      text: '225 s',
+    });
+  });
+
   test('explains the limit of 10 commutes', async () => {
     useCommutesStore.setState({
       commutes: Array.from({ length: MAX_COMMUTES }, (_, i) => ({

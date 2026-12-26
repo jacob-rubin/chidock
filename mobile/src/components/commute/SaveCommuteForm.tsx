@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { type JourneyRequest } from '@/types/journeyTypes';
 import { validateName } from '@/utils/commutes/commuteName';
-import { saveProblem, useCommutesStore } from '@/stores/commutesStore';
+import { useSaveCommute } from '@/hooks/useSaveCommute';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
 import { Icon, IconName } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
+
+const RETYPE_HINT = 'Tap + on the map to add the commute, and type the full address.';
 
 export interface SaveCommuteFormProps {
   request: JourneyRequest;
@@ -19,17 +21,12 @@ export interface SaveCommuteFormProps {
 /** Names a planned trip and saves it as a commute; the route star and trip arrival use it. */
 export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormProps) {
   const [name, setName] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { save, saving, problem } = useSaveCommute({ retypeHint: RETYPE_HINT, onSaved });
   const valid = validateName(name) === null;
 
-  const save = () => {
+  const submit = () => {
     const { origin, destination } = request;
-    const result = useCommutesStore.getState().addCommute({ name, origin, destination });
-    if (result.ok) {
-      onSaved(result.commute.id);
-    } else {
-      setProblem(saveProblem(result.error));
-    }
+    save({ name, origin, destination });
   };
 
   return (
@@ -53,7 +50,7 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
             returnKey="done"
             value={name}
             onChangeText={setName}
-            onSubmit={() => valid && save()}
+            onSubmit={() => valid && !saving && submit()}
           />
         </View>
         <AppText variant={TextVariant.Caption}>
@@ -67,7 +64,7 @@ export function SaveCommuteForm({ request, onSaved, onCancel }: SaveCommuteFormP
         ) : null}
       </View>
       <View className="mt-[4px] gap-[4px]">
-        <Button label="Save commute" disabled={!valid} onPress={save} />
+        <Button label="Save commute" disabled={!valid || saving} onPress={submit} />
         <Button kind={ButtonKind.Text} label="Not now" onPress={onCancel} />
       </View>
     </View>

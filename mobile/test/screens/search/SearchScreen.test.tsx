@@ -429,6 +429,24 @@ test('choosing a place starts a journey from the current location', async () => 
   expect(recentIds()).toEqual(['I-STATION', 'I-LIBRARY', 'I-CAFE']);
 });
 
+test('remembers what the rider typed for an address without a Place ID', async () => {
+  const address: Place = { ...unionStation, id: null, name: '225 S Canal St', address: 'Chicago' };
+  searchPlaces.mockResolvedValue([address]);
+  await renderSearch();
+  await type(' 225 s canal ');
+  await wait(300);
+  await fireEvent.press(await screen.findByRole('button', { name: '225 S Canal St' }));
+
+  expect(useJourney.getState().request?.destination).toEqual({
+    label: '225 S Canal St',
+    detail: 'Chicago',
+    typed: '225 s canal',
+    lat: address.lat,
+    lng: address.lng,
+  });
+  expect(recentIds()).toEqual(['I-LIBRARY', 'I-CAFE']);
+});
+
 test('choosing a recent place uses its label and detail and moves it to the top', async () => {
   await renderSearch();
 

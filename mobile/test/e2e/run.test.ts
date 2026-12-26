@@ -22,6 +22,7 @@ const FLOWS = [
   'full-ride',
   'reopen-during-ride',
   'saved-places',
+  'typed-address',
 ];
 
 let bin: string;

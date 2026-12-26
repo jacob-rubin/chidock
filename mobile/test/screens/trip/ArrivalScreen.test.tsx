@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ArrivalScreen } from '@/screens/trip/ArrivalScreen';
@@ -32,8 +33,14 @@ async function showArrival(trip = arrived()) {
   useTripStore.getState().begin(trip);
   useJourney.getState().setRequest(trip.request);
   await saveActiveTrip(trip);
-  return render(<ArrivalScreen />);
+  return render(
+    <QueryClientProvider client={client}>
+      <ArrivalScreen />
+    </QueryClientProvider>,
+  );
 }
+
+const client = new QueryClient();
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -97,7 +104,11 @@ test('a trip that is already a commute offers Done', async () => {
 });
 
 test('without an arrived trip it returns home', async () => {
-  await render(<ArrivalScreen />);
+  await render(
+    <QueryClientProvider client={client}>
+      <ArrivalScreen />
+    </QueryClientProvider>,
+  );
   expect(mockRedirect).toHaveBeenCalledWith('/');
 
   mockRedirect.mockClear();

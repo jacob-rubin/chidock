@@ -1,0 +1,46 @@
+appId: com.jacobrubin.chidock
+---
+- setLocation:
+    latitude: 41.8781
+    longitude: -87.6298
+- launchApp:
+    clearState: true
+    permissions:
+      location: inuse
+- extendedWaitUntil:
+    visible: Locate me
+    timeout: 30000
+- tapOn: Add commute
+- tapOn: From
+- inputText: Navy
+- extendedWaitUntil:
+    visible: Results near Chicago
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: Navy Pier
+- tapOn: To
+- inputText: 600 e grand
+- extendedWaitUntil:
+    visible: 600 E Grand Ave
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 600 E Grand Ave
+- tapOn: Commute name
+- inputText: Pier visit
+- waitForAnimationToEnd
+- tapOn: Save commute
+- extendedWaitUntil:
+    visible: Where to?
+    timeout: 15000
+
+- stopApp
+- launchApp:
+    permissions:
+      location: inuse
+- extendedWaitUntil:
+    visible: Pier visit
+    timeout: 30000
+- tapOn: Pier visit
+- extendedWaitUntil:
+    visible: See route
+    timeout: 15000

@@ -144,6 +144,22 @@ test('persists no Apple names, addresses or coordinates', async () => {
   expect(raw).not.toMatch(/Union Station|West Loop|Navy Pier|Streeterville|41\.8|87\.6/);
 });
 
+test('persists only the typed words of an address without a Place ID', async () => {
+  const store = await loadStore();
+  const destination = {
+    label: '600 E Grand Ave',
+    detail: 'Streeterville',
+    typed: '600 e grand ave',
+    ...NAVY_PIER,
+  };
+  const commute = added(store.getState().addCommute({ ...homeToWork, destination }));
+
+  const raw = (await AsyncStorage.getItem(COMMUTES_KEY)) ?? '';
+  expect(raw).toContain('600 e grand ave');
+  expect(raw).not.toMatch(/600 E Grand Ave|Streeterville|41\.8|87\.6/);
+  expect((await loadStore()).getState().commutes).toEqual([commute]);
+});
+
 test('persists commutes so a rebuilt store reads them back', async () => {
   const first = await loadStore();
   const commute = added(first.getState().addCommute(homeToWork));

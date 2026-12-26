@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/constants';
 import { useSearchScene } from '@/hooks/map/useSearchScene';
 import { usePlaceList } from '@/hooks/usePlaceList';
+import { useSaveCommute } from '@/hooks/useSaveCommute';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
@@ -16,7 +17,6 @@ import {
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { GlassSurface } from '@/components/ui/GlassSurface';
 import { validateName } from '@/utils/commutes/commuteName';
-import { saveProblem, useCommutesStore } from '@/stores/commutesStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
@@ -67,7 +67,10 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   // A keyboard blur can precede the result press. Keep its target until selection or field change.
   const [activeField, setActiveField] = useState<PlanField | null>(null);
   const [name, setName] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { save, saving, problem, clearProblem } = useSaveCommute({
+    retypeHint: 'Type the full address and choose it again.',
+    onSaved: () => router.back(),
+  });
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const list = usePlaceList(searching, position ?? LOOP);
@@ -89,7 +92,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     if (field === PlanField.To) {
       useRecentPlacesStore.getState().addRecentPlace(endpoint);
     }
-    setProblem(null);
+    clearProblem();
     const next = { ...fields, [field]: { text: endpoint.label, endpoint } };
     setFields(next);
     setActiveField(null);
@@ -108,16 +111,8 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     }
   };
 
-  const save = () => {
-    if (!from || !to) {
-      return;
-    }
-    const result = useCommutesStore.getState().addCommute({ name, origin: from, destination: to });
-    if (result.ok) {
-      router.back();
-    } else {
-      setProblem(saveProblem(result.error));
-    }
+  const saveCommute = () => {
+    if (from && to) save({ name, origin: from, destination: to });
   };
 
   // While a field is active, the places need all the room the keyboard leaves.
@@ -207,7 +202,11 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
                   </AppText>
                 ) : null}
                 <View className="mt-[14px]">
-                  <Button label="Save commute" disabled={!canSave} onPress={save} />
+                  <Button
+                    label="Save commute"
+                    disabled={!canSave || saving}
+                    onPress={saveCommute}
+                  />
                 </View>
               </>
             ) : null}

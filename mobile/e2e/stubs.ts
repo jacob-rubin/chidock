@@ -43,6 +43,8 @@ const places = [
   { id: 'I-OHIO-BEACH', name: 'Ohio Street Beach', address: null, ...OHIO_STREET_BEACH },
 ];
 
+const address = { id: null, name: '600 E Grand Ave', address: null, ...NAVY_PIER };
+
 export const api: ApiClient = {
   trip: async ({ to }) => (to.lat === OHIO_STREET_BEACH.lat ? fillsUpTrip : okTrip()),
   nearbyStations: async ({ mode }) => ({
@@ -54,7 +56,7 @@ export const api: ApiClient = {
     if (!station) throw new Error('Unknown stub station');
     return { station, snapshot: SNAPSHOT };
   },
-  searchPlaces: async () => places,
+  searchPlaces: async ({ query }) => (/^\d/.test(query) ? [address] : places),
   lookupPlaces: async (ids) => places.filter(({ id }) => ids.includes(id)),
   // Short enough that the app switches stations without asking.
   directions: async ({ from, to, mode }) => leg(mode, from, to, 400, 300),

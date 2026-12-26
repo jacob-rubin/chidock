@@ -29,6 +29,19 @@ describe('buildCommute', () => {
     });
   });
 
+  test('saves the words the rider typed for an address without a Place ID', () => {
+    const { id: _id, ...address } = { ...pier, label: '600 E Grand Ave', typed: '600 E Grand Ave' };
+    const commute = buildCommute(
+      { name: 'Ride', origin: station, destination: address },
+      'c3',
+      CREATED,
+    );
+    expect(commute?.destination).toEqual({
+      kind: SavedPlaceKind.TypedAddress,
+      text: '600 E Grand Ave',
+    });
+  });
+
   test("saves coordinates only when they came from the phone's own location", () => {
     const origin = {
       kind: OriginKind.CurrentLocation,

@@ -2,10 +2,30 @@ import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { api } from '@/services/api/client';
+import { findTypedAddress } from '@/services/api/typedAddress';
 import { useJourney } from '@/stores/journeyStore';
 import type { Commute } from '@/types/commuteTypes';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
-import { placeIdsOf, restorePlace } from '@/utils/commutes/savedPlaces';
+import type { PlaceDetails } from '@/types/placeDetails';
+import { SavedPlaceKind, type SavedPlace } from '@/types/savedPlace';
+import { ownLocation, placeIdsOf, placeWithId } from '@/utils/commutes/savedPlaces';
+
+async function restorePlaces(places: readonly SavedPlace[]): Promise<Array<PlaceDetails | null>> {
+  const ids = placeIdsOf(places);
+  const found = ids.length > 0 ? await api.lookupPlaces(ids) : [];
+  return Promise.all(
+    places.map(async (place) => {
+      switch (place.kind) {
+        case SavedPlaceKind.PlaceId:
+          return placeWithId(place.id, found);
+        case SavedPlaceKind.TypedAddress:
+          return findTypedAddress(place.text);
+        case SavedPlaceKind.OwnLocation:
+          return ownLocation(place);
+      }
+    }),
+  );
+}
 
 /** Null when Apple no longer has one of the commute's places. */
 async function restoreRequest({
@@ -13,10 +33,7 @@ async function restoreRequest({
   origin,
   destination,
 }: Commute): Promise<JourneyRequest | null> {
-  const ids = placeIdsOf([origin, destination]);
-  const found = ids.length > 0 ? await api.lookupPlaces(ids) : [];
-  const from = restorePlace(origin, found);
-  const to = restorePlace(destination, found);
+  const [from, to] = await restorePlaces([origin, destination]);
   return from && to
     ? { origin: { kind: OriginKind.Commute, ...from }, destination: to, commuteId: id }
     : null;

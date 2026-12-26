@@ -8,11 +8,12 @@ export function placeIdsOf(places: readonly SavedPlace[]): string[] {
   return [...new Set(ids)];
 }
 
-/** The place's current details, or null when Apple no longer has it. */
-export function restorePlace(saved: SavedPlace, found: readonly Place[]): PlaceDetails | null {
-  if (saved.kind === SavedPlaceKind.OwnLocation) {
-    return { label: 'Start', detail: null, lat: saved.lat, lng: saved.lng };
-  }
-  const place = found.find(({ id }) => id === saved.id);
+export function ownLocation({ lat, lng }: { lat: number; lng: number }): PlaceDetails {
+  return { label: 'Start', detail: null, lat, lng };
+}
+
+/** Null when Apple no longer has the place. */
+export function placeWithId(id: string, found: readonly Place[]): PlaceDetails | null {
+  const place = found.find((candidate) => candidate.id === id);
   return place ? toPlaceDetails(place) : null;
 }

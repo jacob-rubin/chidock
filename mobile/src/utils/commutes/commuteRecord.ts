@@ -2,10 +2,11 @@ import type { Commute, NewCommute } from '@/types/commuteTypes';
 import { OriginKind } from '@/types/journeyTypes';
 import { SavedPlaceKind, type SavedPlace } from '@/types/savedPlace';
 
-function toSavedPlace({ id, kind, lat, lng }: NewCommute['origin']): SavedPlace | null {
+function toSavedPlace({ id, typed, kind, lat, lng }: NewCommute['origin']): SavedPlace | null {
   // The phone measured this location itself, so Apple's limits on its map data don't apply.
   if (kind === OriginKind.CurrentLocation) return { kind: SavedPlaceKind.OwnLocation, lat, lng };
-  return id ? { kind: SavedPlaceKind.PlaceId, id } : null;
+  if (id) return { kind: SavedPlaceKind.PlaceId, id };
+  return typed ? { kind: SavedPlaceKind.TypedAddress, text: typed } : null;
 }
 
 /** Null when a place has nothing the phone may keep. */

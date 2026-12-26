@@ -23,7 +23,7 @@ export function filterRecentPlaces(places: readonly PlaceDetails[], query: strin
 }
 
 /** Apple can give one place several IDs, so the name and distance count too. */
-function isSamePlace(a: PlaceDetails, b: PlaceDetails): boolean {
+export function isSamePlace(a: PlaceDetails, b: PlaceDetails): boolean {
   return (
     (a.id !== undefined && a.id === b.id) ||
     (a.label.toLowerCase() === b.label.toLowerCase() && haversineMeters(a, b) <= SAME_PLACE_METERS)

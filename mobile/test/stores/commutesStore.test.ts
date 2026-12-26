@@ -179,3 +179,12 @@ test.each([
   const store = await loadStore();
   expect(store.getState().commutes).toEqual([]);
 });
+
+test('reads legacy and identified endpoints together after restarting', async () => {
+  const first = await loadStore();
+  const destination = { ...homeToWork.destination, applePlaceId: 'opaque' };
+  const commute = added(first.getState().addCommute({ ...homeToWork, destination }));
+  const restored = (await loadStore()).getState().commutes;
+  expect(restored).toEqual([commute]);
+  expect(restored[0]?.destination.applePlaceId).toBe('opaque');
+});

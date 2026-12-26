@@ -46,6 +46,7 @@ const leg = z.object({
 });
 
 const place = z.object({
+  applePlaceId: z.string().optional(),
   label: z.string(),
   detail: z.string().nullable(),
   lat: z.number(),

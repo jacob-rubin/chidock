@@ -6,8 +6,8 @@ import type { SavedPlace } from '@/types/savedPlace';
 // Two places with the same label this close together are one place.
 const SAME_PLACE_METERS = 50;
 
-export function toSavedPlace({ name, address, lat, lng }: Place): SavedPlace {
-  return { label: name, detail: address, lat, lng };
+export function toSavedPlace({ name, address, lat, lng, applePlaceId }: Place): SavedPlace {
+  return { ...(applePlaceId && { applePlaceId }), label: name, detail: address, lat, lng };
 }
 
 export function filterRecentPlaces(places: readonly SavedPlace[], query: string): SavedPlace[] {

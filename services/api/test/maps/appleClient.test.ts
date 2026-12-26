@@ -210,13 +210,16 @@ describe('AppleMapsProvider.search', () => {
     const { maps, fetchMock } = setup(
       jsonResponse({ results: autocomplete }),
       jsonResponse({
-        results: [searchResult('First Unlocated', ['100 Main St', 'Chicago, IL'], p1)],
+        results: [
+          { id: 'opaque', ...searchResult('First Unlocated', ['100 Main St', 'Chicago, IL'], p1) },
+        ],
       }),
       jsonResponse({
         results: [searchResult('Third Unlocated', ['300 State St', 'Chicago, IL'], p3)],
       }),
     );
     const places = await maps.search('chi', LOOP);
+    expect(places[0]?.applePlaceId).toBe('opaque');
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(requestOf(fetchMock, 1).url.pathname).toBe('/v1/search');
     expect(requestOf(fetchMock, 1).params).toEqual({ q: 'first', metadata: 'm1', lang: 'en-US' });

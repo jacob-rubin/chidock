@@ -1,3 +1,5 @@
+import { toSavedPlace } from '@/utils/search/recentPlaces';
+import { savedPlaceSchema } from '@/types/savedPlace';
 import { buildCommute } from '@/utils/commutes/commuteRecord';
 import type { Commute, NewCommute } from '@/types/commuteTypes';
 import { OriginKind } from '@/types/journeyTypes';
@@ -39,4 +41,23 @@ describe('buildCommute', () => {
     expect(commute.origin).toEqual({ label: 'Start', detail: null, ...LOOP });
     expect(commute.destination).toEqual({ label: 'Navy Pier', detail: null, ...NAVY_PIER });
   });
+});
+
+test('retains Apple references through selection and validated storage', () => {
+  const result = {
+    name: homeToWork.destination.label,
+    address: null,
+    ...NAVY_PIER,
+    applePlaceId: 'opaque',
+  };
+  const endpoint = toSavedPlace(result);
+  expect(endpoint.applePlaceId).toBe('opaque');
+  const commute = buildCommute(
+    { ...homeToWork, origin: endpoint, destination: endpoint },
+    'id',
+    CREATED,
+  );
+  expect(commute.origin.applePlaceId).toBe('opaque');
+  expect(commute.destination.applePlaceId).toBe('opaque');
+  expect(savedPlaceSchema.parse(endpoint).applePlaceId).toBe('opaque');
 });

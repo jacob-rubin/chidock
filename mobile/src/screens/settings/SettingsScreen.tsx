@@ -1,3 +1,4 @@
+import { PlacePreview } from '@/components/map/PlacePreview';
 import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { Form, Section, Text } from '@expo/ui/swift-ui';
 import { scrollContentBackground } from '@expo/ui/swift-ui/modifiers';
@@ -31,6 +32,7 @@ export function SettingsScreen() {
   return (
     <GlassSheet>
       <SettingsHeader onDone={() => router.back()} />
+      <PlacePreview places={commutes.flatMap(({ origin, destination }) => [origin, destination])} />
       <SwiftUIHost style={{ flex: 1 }}>
         <Form modifiers={[scrollContentBackground('hidden')]}>
           <Section

@@ -19,6 +19,7 @@ export enum MapsRequestOutcome {
 }
 
 export interface Place {
+  applePlaceId?: string;
   name: string;
   address: string | null;
   lat: number;

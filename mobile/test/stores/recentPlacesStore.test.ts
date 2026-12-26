@@ -94,3 +94,12 @@ test('starts empty when the stored data is invalid', async () => {
 
   expect((await loadStore()).getState().places).toEqual([]);
 });
+
+test('reads legacy and identified recent places together after restarting', async () => {
+  const first = await loadStore();
+  const legacy = place('Station');
+  const identified = { ...place('Pier', NAVY_PIER), applePlaceId: 'opaque' };
+  first.getState().addRecentPlace(legacy);
+  first.getState().addRecentPlace(identified);
+  expect((await loadStore()).getState().places).toEqual([identified, legacy]);
+});

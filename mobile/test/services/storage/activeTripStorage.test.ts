@@ -95,3 +95,17 @@ test('a failed write is ignored', async () => {
 
   await expect(saveActiveTrip(trip())).resolves.toBeUndefined();
 });
+
+test('a resumed trip keeps its Place IDs so it can still be saved as a commute', async () => {
+  const saved = trip();
+  saved.request = {
+    ...saved.request,
+    origin: { ...saved.request.origin, applePlaceId: 'start' },
+    destination: { ...saved.request.destination, applePlaceId: 'end' },
+  };
+  await saveActiveTrip(saved);
+
+  const request = (await loadActiveTrip(T0 + HOUR))?.request;
+  expect(request?.origin.applePlaceId).toBe('start');
+  expect(request?.destination.applePlaceId).toBe('end');
+});

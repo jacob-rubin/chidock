@@ -529,6 +529,7 @@ export interface components {
             lng: number;
         };
         PlaceInput: {
+            applePlaceId?: string;
             name: string;
             address: string | null;
             lat: number;
@@ -610,6 +611,7 @@ export interface components {
             lng: number;
         };
         Place: {
+            applePlaceId?: string;
             name: string;
             address: string | null;
             lat: number;

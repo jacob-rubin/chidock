@@ -95,6 +95,7 @@ test('shows recent places instead of commute ends before typing and closes on Ca
   await renderSearch();
 
   expect(screen.getByText('Recent')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('map-marker')).toHaveLength(2);
   expect(screen.getByText('Library')).toBeOnTheScreen();
   expect(screen.getByText('Cafe')).toBeOnTheScreen();
   expect(screen.queryByText('Home')).toBeNull();
@@ -156,6 +157,10 @@ test('lists places with address and distance, and the footer', async () => {
 
   await waitFor(() => expect(screen.getByText('Union Station')).toBeOnTheScreen());
   expect(screen.getByText('Places')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('map-marker')).toHaveLength(2);
+  expect(screen.getAllByTestId('map-marker').map((marker) => marker.props.coordinate)).toEqual(
+    [unionStation, unionPark].map(({ lat, lng }) => ({ latitude: lat, longitude: lng })),
+  );
   expect(screen.getByText('225 S Canal St')).toBeOnTheScreen();
   expect(screen.getByText('0.5 mi')).toBeOnTheScreen();
   expect(screen.getByText('Union Park')).toBeOnTheScreen();
@@ -244,6 +249,7 @@ test('a new query shows Searching instead of the previous places', async () => {
   expect(screen.getByText('Searching…')).toBeOnTheScreen();
   expect(screen.queryByText('Union Station')).toBeNull();
   expect(screen.queryByText('Results near Chicago')).toBeNull();
+  expect(screen.queryByTestId('map-view')).toBeNull();
 
   await act(async () =>
     resolve([{ name: 'Millennium Park', address: null, lat: 41.88, lng: -87.62 }]),

@@ -19,8 +19,8 @@ export function useResultsScene({ request, trip, view, dimmed }: ResultsSceneInp
   const label = view?.commuteAway ? awayLabel(view.commuteAway, unit) : undefined;
 
   const markers = useMemo(
-    () => (dimmed ? [] : markersFor(request, trip, kind, label)),
-    [dimmed, request, trip, kind, label],
+    () => (dimmed ? [] : markersFor(request, trip, label)),
+    [dimmed, request, trip, label],
   );
   const routes = useMemo(() => (dimmed ? [] : routesFor(trip, kind)), [dimmed, trip, kind]);
 

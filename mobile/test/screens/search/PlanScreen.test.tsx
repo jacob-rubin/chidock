@@ -102,6 +102,7 @@ describe('Plan a ride', () => {
       }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Recent')).toBeOnTheScreen();
+    expect(screen.getAllByTestId('map-marker')).toHaveLength(2);
     expect(screen.queryByText('Home')).toBeNull();
     expect(
       screen.getByText(
@@ -262,6 +263,11 @@ describe('Add commute', () => {
     await fireEvent(fromField(), 'blur');
     await fireEvent.press(screen.getByRole('button', { name: 'Union Station' }));
     expect(fromField()).toHaveDisplayValue('Union Station');
+    expect(
+      screen
+        .getAllByTestId('map-marker')
+        .some((marker) => marker.props.title === unionStation.name),
+    ).toBe(true);
     await fireEvent(toField(), 'focus');
     expect(screen.queryByRole('button', { name: 'Union Station' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cafe' }));

@@ -1,3 +1,4 @@
+import { PlacePreview } from '@/components/map/PlacePreview';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
@@ -25,7 +26,7 @@ import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
-import { PlaceResults } from '@/components/search/PlaceResults';
+import { PlaceResults, searchResults } from '@/components/search/PlaceResults';
 import { PlanField, PlanPurpose } from '@/types/planTypes';
 
 const titles: Record<PlanPurpose, string> = {
@@ -75,6 +76,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const to = fields[PlanField.To].endpoint;
   const canSave = from !== null && to !== null && validateName(name) === null;
 
+  const results = searchResults(places, recent);
   const choose = (endpoint: JourneyEndpoint) => {
     const field = activeField ?? (from ? PlanField.To : PlanField.From);
     if (field === PlanField.To) {
@@ -112,11 +114,21 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
 
   return (
     <FullScreenBackground>
+      <View style={{ paddingTop: insets.top }}>
+        <PlacePreview
+          places={[
+            ...new Set(
+              [from, to, ...recent, ...results.visibleResults].filter((place) => place !== null),
+            ),
+          ]}
+        />
+      </View>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerClassName="gap-[14px] px-[16px]"
-        contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24 }}
       >
         <View className="mb-[4px] flex-row items-center justify-between">
           <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
@@ -156,7 +168,13 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           onBlur={(field) => setFocused((current) => (current === field ? null : current))}
         />
 
-        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
+        <PlaceResults
+          {...results}
+          places={places}
+          recent={recent}
+          from={position}
+          onChoose={choose}
+        />
 
         {purpose === PlanPurpose.Commute ? (
           <>

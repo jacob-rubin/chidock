@@ -46,6 +46,7 @@ const SearchResponseSchema = z.object({
   results: z
     .array(
       z.object({
+        id: z.string().optional(),
         name: z.string(),
         coordinate: LocationSchema,
         formattedAddressLines: z.array(z.string()).optional(),
@@ -103,6 +104,7 @@ function topCandidates<T extends Place | Completion>(candidates: readonly T[]): 
 
 function toSearchPlace(result: z.output<typeof SearchResponseSchema>['results'][number]): Place {
   return {
+    ...(result.id && { applePlaceId: result.id }),
     name: result.name,
     address: result.formattedAddressLines?.length ? result.formattedAddressLines.join(', ') : null,
     lat: result.coordinate.latitude,

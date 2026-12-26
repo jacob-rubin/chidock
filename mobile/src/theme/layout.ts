@@ -9,6 +9,7 @@ export const layout = {
   chipHeight: 40,
   stationPillWidth: STATION_PILL_WIDTH,
   stationPinHalfWidth: 22 + 8 + STATION_PILL_WIDTH, // Pin radius, gap and count pill.
+  mapAttributionHeight: 28,
   panelInset: 8,
   panelRadius: 42,
   cardRadius: 24,

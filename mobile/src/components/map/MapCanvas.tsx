@@ -1,7 +1,7 @@
 import { StationMode } from '@chidock/shared/mobile';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, type EdgePadding, type Region } from 'react-native-maps';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
@@ -20,11 +20,13 @@ import {
   type SceneCamera,
   type SceneMarker,
 } from '@/types/mapTypes';
-import { useMapScene } from '@/stores/mapStore';
+import { useMapOverlay, useMapScene } from '@/stores/mapStore';
 import { StationCountMarker } from './StationCountMarker';
 import { StationPinMarker } from './StationPinMarker';
 
 const CAMERA_ANIMATION_MS = 500;
+const MAP_MARGIN = 8;
+const ATTRIBUTION_GAP = 4;
 
 function markerView(marker: SceneMarker): ReactNode {
   switch (marker.kind) {
@@ -63,7 +65,24 @@ function startRegion(camera: SceneCamera): Region {
     : regionFor(midpoint(camera.points) ?? LOOP, DEFAULT_SPAN_METERS);
 }
 
-function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void {
+/** MapKit draws its logo and Legal link inside these margins. */
+function mapMargins(overlayHeight: number): EdgePadding {
+  const bottom = Math.max(MAP_MARGIN, overlayHeight + ATTRIBUTION_GAP);
+  return { top: MAP_MARGIN, right: MAP_MARGIN, bottom, left: MAP_MARGIN };
+}
+
+/** MapKit adds its margins to a fit's padding, so space under the overlay would count twice. */
+function fitPadding(padding: EdgePadding, overlayHeight: number): EdgePadding {
+  const alreadyClear = mapMargins(overlayHeight).bottom - MAP_MARGIN;
+  return { ...padding, bottom: Math.max(0, padding.bottom - alreadyClear) };
+}
+
+function applyCamera(
+  map: MapView,
+  camera: SceneCamera,
+  overlayHeight: number,
+  animated: boolean,
+): void {
   switch (camera.kind) {
     case CameraKind.Center:
       map.animateToRegion(
@@ -73,7 +92,7 @@ function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void
       return;
     case CameraKind.Fit:
       map.fitToCoordinates(camera.points.map(toMapLatLng), {
-        edgePadding: camera.padding,
+        edgePadding: fitPadding(camera.padding, overlayHeight),
         animated,
       });
   }
@@ -83,6 +102,7 @@ function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void
 export function MapCanvas() {
   const { markers, routes, camera, dimmed } = useMapScene();
   const granted = useLocationPermission() === LocationPermission.Granted;
+  const overlayHeight = useMapOverlay((state) => state.height);
   const map = useRef<MapView>(null);
 
   // Wait for a camera so the map never opens in the wrong place, then stay mounted without one.
@@ -91,13 +111,19 @@ export function MapCanvas() {
 
   // MapKit applies initialRegion as rendering starts, overwriting earlier camera commands.
   const [ready, setReady] = useState(false);
-  const moved = useRef(false);
+  const applied = useRef<SceneCamera | null>(null);
+  const movedByRider = useRef(false);
   useEffect(() => {
-    if (ready && camera && map.current) {
-      applyCamera(map.current, camera, moved.current);
-      moved.current = true;
+    if (!ready || !camera || !map.current) return;
+    const isNew = camera !== applied.current;
+    // Changing the margins shifts the map, so a fitted route needs fitting again.
+    const needsRefit = camera.kind === CameraKind.Fit && !movedByRider.current;
+    if (isNew || needsRefit) {
+      applyCamera(map.current, camera, overlayHeight, applied.current !== null);
+      applied.current = camera;
+      movedByRider.current = false;
     }
-  }, [camera, ready]);
+  }, [camera, overlayHeight, ready]);
 
   if (!firstCamera) return null;
 
@@ -108,12 +134,16 @@ export function MapCanvas() {
         style={StyleSheet.absoluteFill}
         initialRegion={startRegion(firstCamera)}
         onMapReady={() => setReady(true)}
+        onPanDrag={() => {
+          movedByRider.current = true;
+        }}
         userInterfaceStyle="dark"
         showsUserLocation={granted}
         showsCompass={false}
         showsPointsOfInterests={false}
         pitchEnabled={false}
         toolbarEnabled={false}
+        mapPadding={mapMargins(overlayHeight)}
       >
         {routes.map((route) => (
           <RouteLine key={route.id} style={route.style} state={route.state} points={route.points} />

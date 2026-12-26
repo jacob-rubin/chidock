@@ -17,3 +17,14 @@ export const useMapScene = create<MapSceneState>()((set) => ({
   resetScene: (owner) =>
     set((state) => (state.owner === owner ? { ...EMPTY_SCENE, owner: null } : state)),
 }));
+
+interface MapOverlayState {
+  height: number;
+  setHeight: (height: number) => void;
+}
+
+/** How far the current screen's bottom overlay reaches above the safe area. */
+export const useMapOverlay = create<MapOverlayState>()((set) => ({
+  height: 0,
+  setHeight: (height) => set({ height }),
+}));

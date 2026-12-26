@@ -16,7 +16,7 @@ import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { PlanPurpose } from '@/types/planTypes';
 import type { Commute } from '@/types/commuteTypes';
-import { layout } from '@/theme/layout';
+import { MapBottomOverlay } from '@/components/map/MapBottomOverlay';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { IconName } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
@@ -100,18 +100,14 @@ export function HomeScreen() {
           <ServerErrorCard failure={failure} onRetry={refetch} retrying={nearby.isFetching} />
         </View>
       ) : (
-        <View
-          className="absolute bottom-0 left-0 right-0 flex-row items-end gap-[10px] px-[16px]"
-          pointerEvents="box-none"
-          style={{ paddingBottom: insets.bottom + layout.panelInset }}
-        >
+        <MapBottomOverlay className="absolute bottom-0 left-0 right-0 flex-row items-end gap-[10px] px-[16px]">
           <View className="flex-1 flex-row" pointerEvents="box-none">
             {summary ? <SummaryPill {...summary} /> : null}
           </View>
           {position ? (
             <IconButton icon={IconName.Locate} accessibilityLabel="Locate me" onPress={recenter} />
           ) : null}
-        </View>
+        </MapBottomOverlay>
       )}
     </View>
   );

@@ -13,7 +13,7 @@ import {
   RouteState,
   RouteStyle,
 } from '@/types/mapTypes';
-import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { EMPTY_SCENE, useMapOverlay, useMapScene } from '@/stores/mapStore';
 import { layout } from '@/theme/layout';
 
 interface MockMap {
@@ -34,6 +34,7 @@ function centerOn(at: LatLng) {
 beforeEach(() => {
   jest.clearAllMocks();
   useLocationStore.setState(useLocationStore.getInitialState());
+  useMapOverlay.setState({ height: 0 });
   useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP) });
 });
 
@@ -223,4 +224,51 @@ test('opens on the route without sliding from the Loop when a trip is the first 
     edgePadding: padding,
     animated: false,
   });
+});
+
+test('keeps Apple attribution just above the bottom overlay without moving the camera', async () => {
+  await render(<MapCanvas />);
+  const map = screen.getByTestId('map-view');
+  await fireEvent(map, 'mapReady');
+  expect(map).toHaveProp('mapPadding', { top: 8, right: 8, bottom: 8, left: 8 });
+  jest.clearAllMocks();
+
+  await act(async () => useMapOverlay.setState({ height: 300 }));
+  expect(map).toHaveProp('mapPadding', { top: 8, right: 8, bottom: 304, left: 8 });
+  expect(latestMap().animateToRegion).not.toHaveBeenCalled();
+  expect(latestMap().fitToCoordinates).not.toHaveBeenCalled();
+});
+
+test('counts the space under the bottom overlay once when fitting a route', async () => {
+  useMapOverlay.setState({ height: 300 });
+  useMapScene.setState({
+    camera: { kind: CameraKind.Fit, points: [LOOP, NAVY_PIER], padding },
+  });
+  await render(<MapCanvas />);
+  await fireEvent(screen.getByTestId('map-view'), 'mapReady');
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledWith(expect.any(Array), {
+    edgePadding: { ...padding, bottom: 64 },
+    animated: false,
+  });
+});
+
+test('fits the route again once the panel height is known, until the rider moves the map', async () => {
+  useMapScene.setState({
+    camera: { kind: CameraKind.Fit, points: [LOOP, NAVY_PIER], padding },
+  });
+  await render(<MapCanvas />);
+  const map = screen.getByTestId('map-view');
+  await fireEvent(map, 'mapReady');
+  jest.clearAllMocks();
+
+  await act(async () => useMapOverlay.setState({ height: 300 }));
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledTimes(1);
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledWith(expect.any(Array), {
+    edgePadding: { ...padding, bottom: 64 },
+    animated: true,
+  });
+
+  await fireEvent(map, 'panDrag');
+  await act(async () => useMapOverlay.setState({ height: 200 }));
+  expect(latestMap().fitToCoordinates).toHaveBeenCalledTimes(1);
 });

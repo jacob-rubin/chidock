@@ -101,6 +101,12 @@ Merging is the release decision. No step after the merge waits for a person.
 - **Manual builds:** Starting `ios-release` from the Codemagic UI also submits to App Review. Manual runs ignore the `when.changeset` filters.
 - **Stop a release:** Before approval, cancel the submission in App Store Connect. After approval, merge a fix or a revert, because the App Store has no rollback.
 
+### Simulator build cache
+
+Codemagic caches npm downloads, the pnpm store, CocoaPods downloads, Maestro and Xcode compilation results. It also saves one unsigned simulator app without its JavaScript bundle. When the Expo iOS fingerprint, Xcode version and Mac architecture match, Expo repacks the app with the current JavaScript, assets and test stubs. A cache miss or a failed fingerprint or repack starts a native build.
+
+The signed release always starts with a clean Expo prebuild. Local `pnpm e2e:ios` runs keep their usual build behavior.
+
 ## Troubleshooting
 
 - **App shows `"Can't verify this app"` on TestFlight:** Check in order:

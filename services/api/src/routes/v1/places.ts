@@ -22,7 +22,7 @@ const SearchQuerySchema = z.object({
 
 const PlacesResponseSchema = z.object({ places: z.array(PlaceSchema) });
 
-/** 1 to 5 comma-separated IDs. Apple treats them as opaque, so only their length is checked. */
+/** Apple treats its IDs as opaque, so only their length is checked. */
 const PLACE_IDS_PATTERN = /^[^,]{1,200}(,[^,]{1,200}){0,4}$/;
 
 const LookupQuerySchema = z.object({

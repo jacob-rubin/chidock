@@ -129,6 +129,7 @@ function enterPhase(
   } else {
     next = {
       ...next,
+      rentalReturn: null,
       nearPickup: false,
       awaitingRideConfirmation: false,
       notice: next.notice?.kind === NoticeKind.RidingConfirmed ? null : next.notice,
@@ -148,11 +149,7 @@ function applyPosition(
   at: number,
   effects: TripEffect[],
 ): ActiveTrip {
-  if (
-    trip.phase === TripPhase.Arrived ||
-    trip.pendingHandoff === HandoffTarget.Divvy ||
-    trip.rentalReturn === RentalReturn.Confirming
-  ) {
+  if (trip.phase === TripPhase.Arrived) {
     return trip;
   }
   const within = (target: LatLng) =>
@@ -174,9 +171,11 @@ function applyPosition(
   let next = enterPhase(trip, target, at, effects);
   if (phaseIndex(next.phase) <= phaseIndex(TripPhase.Ride)) {
     const nearPickup = haversineMeters(position, point(next.pickup)) <= PICKUP_AREA_METERS;
-    const rentalReturn = nearPickup ? next.rentalReturn : null;
-    if (nearPickup !== next.nearPickup || rentalReturn !== next.rentalReturn) {
-      next = { ...next, nearPickup, rentalReturn };
+    if (nearPickup !== next.nearPickup) {
+      next = { ...next, nearPickup };
+    }
+    if (!nearPickup && next.rentalReturn === RentalReturn.Cancelled) {
+      next = { ...next, rentalReturn: null };
     }
   }
   return next;
@@ -199,10 +198,7 @@ function applyReplacement(
     ...trip,
     [stationKey[mode]]: replacement.station,
     legs,
-    rentalReturn:
-      mode === StationMode.Pickup && trip.rentalReturn === RentalReturn.Cancelled
-        ? null
-        : trip.rentalReturn,
+    rentalReturn: mode === StationMode.Pickup ? null : trip.rentalReturn,
     nearPickup: mode === StationMode.Pickup ? false : trip.nearPickup,
     awaitingRideConfirmation: mode === StationMode.Dropoff ? false : trip.awaitingRideConfirmation,
     replaced: { ...trip.replaced, [mode]: true },
@@ -282,38 +278,32 @@ function reduce(trip: ActiveTrip, event: TripEvent, effects: TripEffect[]): Acti
     case TripEventType.HandoffFailed:
       return trip.pendingHandoff === event.target ? { ...trip, pendingHandoff: null } : trip;
 
-    case TripEventType.RentalAnswered: {
-      if (trip.rentalReturn !== RentalReturn.Confirming) return trip;
-      if (event.unlocked) {
-        const next = enterPhase(trip, TripPhase.Ride, event.at, effects);
-        addEffect(effects, {
-          kind: TripEffectKind.Recheck,
-          mode: StationMode.Dropoff,
-          manual: false,
-        });
-        return { ...next, rentalReturn: null, awaitingRideConfirmation: true, nearPickup: true };
+    case TripEventType.UnlockCancelled:
+      if (trip.phase !== TripPhase.Ride || trip.rentalReturn !== RentalReturn.Cancellable) {
+        return trip;
       }
-      const walking = trip.phase === TripPhase.WalkToPickup;
-      addEffect(effects, {
-        kind: TripEffectKind.Recheck,
-        mode: walking ? StationMode.Pickup : StationMode.Dropoff,
-        manual: false,
-      });
-      return { ...trip, rentalReturn: walking ? RentalReturn.Cancelled : null };
-    }
+      addEffect(effects, { kind: TripEffectKind.Recheck, mode: StationMode.Pickup, manual: false });
+      return {
+        ...trip,
+        phase: TripPhase.WalkToPickup,
+        rentalReturn: RentalReturn.Cancelled,
+        awaitingRideConfirmation: false,
+        notice: null,
+      };
 
     case TripEventType.Foregrounded: {
-      if (trip.rentalReturn === RentalReturn.Confirming) return trip;
       let next: ActiveTrip = trip.pendingHandoff ? { ...trip, pendingHandoff: null } : trip;
-      if (
+      const fromDivvy =
         trip.pendingHandoff === HandoffTarget.Divvy &&
-        phaseIndex(trip.phase) <= phaseIndex(TripPhase.Ride)
-      ) {
-        return {
+        phaseIndex(trip.phase) <= phaseIndex(TripPhase.Ride);
+      if (fromDivvy) {
+        // Coming back from Divvy is taken as an unlock; the shortcut stays for a retry.
+        next = enterPhase(next, TripPhase.Ride, event.at, effects);
+        next = {
           ...next,
-          rentalReturn: RentalReturn.Confirming,
-          awaitingRideConfirmation: false,
-          notice: trip.notice?.kind === NoticeKind.RidingConfirmed ? null : trip.notice,
+          rentalReturn: RentalReturn.Cancellable,
+          awaitingRideConfirmation: true,
+          nearPickup: true,
         };
       }
       if (event.position) {

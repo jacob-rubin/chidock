@@ -35,7 +35,7 @@ import { dispatchTrip, startTripFromJourney, useTripController } from '@/hooks/u
 import { useTripScene } from '@/hooks/map/useTripScene';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone, type BannerProps } from '@/components/ui/Banner';
-import { Button, ButtonKind } from '@/components/ui/Button';
+import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
@@ -250,22 +250,6 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
   const now = useClock();
   useTripScene(trip, position);
 
-  useEffect(() => {
-    if (trip.rentalReturn !== RentalReturn.Confirming) return;
-    const { session } = useTripStore.getState();
-    function answer(unlocked: boolean) {
-      if (useTripStore.getState().session !== session) return;
-      dispatchTrip({ type: TripEventType.RentalAnswered, unlocked, at: Date.now() });
-    }
-    Alert.alert('Did you unlock a bike?', undefined, [
-      { text: 'Cancel', style: 'cancel', onPress: () => answer(false) },
-      {
-        text: phase === TripPhase.Ride ? 'Continue Ride' : 'Start Ride',
-        onPress: () => answer(true),
-      },
-    ]);
-  }, [trip.rentalReturn, phase]);
-
   const index = legIndex[phase];
   const leg = trip.legs[index];
   const progress = useMemo(() => legProgress(leg, position), [leg, position]);
@@ -378,6 +362,14 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
             onPress={secondary.onPress}
           />
         </View>
+        {trip.rentalReturn === RentalReturn.Cancellable ? (
+          <Button
+            kind={ButtonKind.Text}
+            size={ButtonSize.Compact}
+            label="Cancel unlock"
+            onPress={() => dispatchTrip({ type: TripEventType.UnlockCancelled })}
+          />
+        ) : null}
       </Panel>
     </View>
   );

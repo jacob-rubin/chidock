@@ -4,6 +4,7 @@ import {
   CheckStatus,
   HandoffTarget,
   NoticeKind,
+  RentalReturn,
   TripEffectKind,
   TripEventType,
   TripPhase,
@@ -231,45 +232,11 @@ test('arrives within 30 m of the destination', () => {
   expect(reduceTrip(result.trip, at(LOOP)).trip).toBe(result.trip);
 });
 
-const answerRental = (unlocked: boolean): TripEvent => ({
-  type: TripEventType.RentalAnswered,
-  unlocked,
-  at: T0 + 61_000,
-});
-
-test('waits for an answer before advancing, even with fresh pickup positions', () => {
-  const openedTrip = run(begin(), opened(HandoffTarget.Divvy), at(PICKUP_AT)).trip;
-  expect(openedTrip.phase).toBe(TripPhase.WalkToPickup);
-  const returned = run(openedTrip, back(PICKUP_AT), at(PICKUP_AT), back(PICKUP_AT));
-  expect(returned.trip.phase).toBe(TripPhase.WalkToPickup);
-  expect(returned.effects).toEqual([]);
-
-  const cancelled = reduceTrip(returned.trip, answerRental(false));
-  expect(cancelled.effects).toEqual([recheck(StationMode.Pickup), persist]);
-  const waiting = run(cancelled.trip, at(PICKUP_AT), back(PICKUP_AT)).trip;
-  expect(waiting.phase).toBe(TripPhase.WalkToPickup);
-  expect(waiting.awaitingRideConfirmation).toBe(false);
-  expect(run(waiting, opened(HandoffTarget.Divvy), back(), answerRental(true)).trip.phase).toBe(
-    TripPhase.Ride,
-  );
-});
-
-test('leaving the pickup area after cancelling restores normal arrival on the next approach', () => {
-  const cancelled = run(
-    begin(),
-    opened(HandoffTarget.Divvy),
-    back(PICKUP_AT),
-    answerRental(false),
-  ).trip;
-  const away = run(cancelled, at(north(PICKUP_AT, 100))).trip;
-  expect(run(away, at(PICKUP_AT)).trip.phase).toBe(TripPhase.Ride);
-});
-
-test('starts the ride only after confirming an unlock', () => {
+test('starts the ride on return from Divvy', () => {
   const trip = run(begin(), opened(HandoffTarget.Divvy)).trip;
   expect(trip).toMatchObject({ pendingHandoff: HandoffTarget.Divvy });
 
-  const result = run(trip, back(), answerRental(true));
+  const result = reduceTrip(trip, back());
 
   expect(result.trip).toMatchObject({
     phase: TripPhase.Ride,
@@ -281,18 +248,72 @@ test('starts the ride only after confirming an unlock', () => {
 });
 
 test('a return from Divvy after reaching the pickup still confirms the ride', () => {
-  const result = run(riding(), opened(HandoffTarget.Divvy), back(PICKUP_AT), answerRental(true));
+  const result = run(riding(), opened(HandoffTarget.Divvy), back(PICKUP_AT));
 
   expect(result.trip).toMatchObject({ phase: TripPhase.Ride, awaitingRideConfirmation: true });
   expect(result.effects).toEqual([recheck(StationMode.Dropoff), persist]);
 });
 
-test('cancelling a retry during Ride keeps Ride without confirming an unlock', () => {
-  const result = run(riding(), opened(HandoffTarget.Divvy), back(), answerRental(false));
-  expect(result.trip.phase).toBe(TripPhase.Ride);
-  expect(result.trip.nearPickup).toBe(true);
-  expect(result.trip.awaitingRideConfirmation).toBe(false);
-  expect(result.effects).toEqual([recheck(StationMode.Dropoff), persist]);
+const cancelUnlock: TripEvent = { type: TripEventType.UnlockCancelled };
+
+test('cancelling an unlock returns to the pickup and waits there for a retry', () => {
+  const returned = run(begin(), opened(HandoffTarget.Divvy), back(PICKUP_AT)).trip;
+  expect(returned.phase).toBe(TripPhase.Ride);
+
+  const cancelled = reduceTrip(returned, cancelUnlock);
+  expect(cancelled.trip).toMatchObject({
+    phase: TripPhase.WalkToPickup,
+    awaitingRideConfirmation: false,
+    notice: null,
+  });
+  expect(cancelled.effects).toEqual([recheck(StationMode.Pickup), persist]);
+
+  const waiting = run(cancelled.trip, at(PICKUP_AT), back(PICKUP_AT)).trip;
+  expect(waiting.phase).toBe(TripPhase.WalkToPickup);
+
+  const retried = run(waiting, opened(HandoffTarget.Divvy), back(PICKUP_AT)).trip;
+  expect(retried).toMatchObject({
+    phase: TripPhase.Ride,
+    rentalReturn: RentalReturn.Cancellable,
+  });
+});
+
+test('cancelling after the ride was confirmed clears the riding notice', () => {
+  const confirmed = run(
+    begin(),
+    opened(HandoffTarget.Divvy),
+    back(),
+    checked(StationMode.Dropoff, dropoffStation()),
+  ).trip;
+  expect(confirmed.notice).toEqual({ kind: NoticeKind.RidingConfirmed });
+
+  expect(run(confirmed, cancelUnlock).trip.notice).toBeNull();
+});
+
+test('an unlock opened far from the pickup can still be cancelled', () => {
+  const far = north(PICKUP_AT, 200);
+  const returned = run(begin(), opened(HandoffTarget.Divvy), back(far), at(far)).trip;
+  expect(returned.rentalReturn).toBe(RentalReturn.Cancellable);
+
+  const cancelled = run(returned, cancelUnlock, at(far)).trip;
+  expect(cancelled.phase).toBe(TripPhase.WalkToPickup);
+  expect(run(cancelled, at(PICKUP_AT)).trip.phase).toBe(TripPhase.Ride);
+});
+
+test('leaving the pickup area after cancelling restores normal arrival', () => {
+  const cancelled = run(begin(), opened(HandoffTarget.Divvy), back(PICKUP_AT), cancelUnlock).trip;
+  const away = run(cancelled, at(north(PICKUP_AT, 100))).trip;
+
+  expect(run(away, at(PICKUP_AT)).trip.phase).toBe(TripPhase.Ride);
+});
+
+test('an unlock cannot be cancelled without a scanner return or after the ride', () => {
+  const arrivedAtPickup = riding();
+  expect(reduceTrip(arrivedAtPickup, cancelUnlock).trip).toBe(arrivedAtPickup);
+
+  const docked = run(begin(), opened(HandoffTarget.Divvy), back(), at(DROPOFF_AT)).trip;
+  expect(docked).toMatchObject({ phase: TripPhase.WalkToDestination, rentalReturn: null });
+  expect(reduceTrip(docked, cancelUnlock).trip).toBe(docked);
 });
 
 test('keeps the unlock shortcut near the pickup until the rider is 60 m away', () => {
@@ -317,7 +338,7 @@ test('re-checks the dropoff on every return during the ride', () => {
 });
 
 test('confirms riding after the dropoff check', () => {
-  const trip = run(begin(), opened(HandoffTarget.Divvy), back(), answerRental(true)).trip;
+  const trip = run(begin(), opened(HandoffTarget.Divvy), back()).trip;
 
   const result = reduceTrip(trip, checked(StationMode.Dropoff, dropoffStation({ docks: 7 })));
 
@@ -331,7 +352,7 @@ test('confirms riding after the dropoff check', () => {
 });
 
 test('a stale snapshot marks the check without confirming the dock', () => {
-  const trip = run(begin(), opened(HandoffTarget.Divvy), back(), answerRental(true)).trip;
+  const trip = run(begin(), opened(HandoffTarget.Divvy), back()).trip;
 
   const result = reduceTrip(trip, checked(StationMode.Dropoff, dropoffStation(), true));
 

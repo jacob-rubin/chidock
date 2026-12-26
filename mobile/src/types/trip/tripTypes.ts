@@ -57,7 +57,7 @@ export interface StationCheck {
 export type PerStation<T> = Record<StationMode, T>;
 
 export enum RentalReturn {
-  Confirming = 'confirming',
+  Cancellable = 'cancellable',
   Cancelled = 'cancelled',
 }
 
@@ -88,7 +88,7 @@ export enum TripEventType {
   PositionUpdated = 'position_updated',
   HandoffOpened = 'handoff_opened',
   HandoffFailed = 'handoff_failed',
-  RentalAnswered = 'rental_answered',
+  UnlockCancelled = 'unlock_cancelled',
   Foregrounded = 'foregrounded',
   StationChecked = 'station_checked',
   StationBelowMinimum = 'station_below_minimum',
@@ -105,7 +105,7 @@ export type TripEvent =
   | { type: TripEventType.PositionUpdated; position: LatLng; at: number }
   | { type: TripEventType.HandoffOpened; target: HandoffTarget }
   | { type: TripEventType.HandoffFailed; target: HandoffTarget }
-  | { type: TripEventType.RentalAnswered; unlocked: boolean; at: number }
+  | { type: TripEventType.UnlockCancelled }
   | { type: TripEventType.Foregrounded; position: LatLng | null; at: number }
   | {
       type: TripEventType.StationChecked;

@@ -123,6 +123,7 @@ The service runs on Google's Functions Framework and answers only `POST /`: `204
 stateDiagram-v2
     [*] --> WalkToPickup: Start trip
     WalkToPickup --> Ride: within 30 m of pickup, or user returns from Apple Maps or Divvy app
+    Ride --> WalkToPickup: user taps Cancel unlock after returning from the Divvy app
     Ride --> WalkToDestination: within 30 m of dropoff, or user returns from Apple Maps
     WalkToDestination --> [*]: arrived
 

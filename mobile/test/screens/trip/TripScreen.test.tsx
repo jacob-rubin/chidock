@@ -242,52 +242,7 @@ test('a cached position does not move the trip forward', async () => {
   expect(screen.getByText('LEG 1 OF 3 · WALK TO PICKUP')).toBeOnTheScreen();
 });
 
-async function confirmUnlock() {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await returnToApp();
-  const buttons = alert.mock.calls.at(-1)?.[2];
-  expect(buttons?.map(({ text }) => text)).toEqual(['Cancel', 'Start Ride']);
-  await act(async () => buttons?.[1]?.onPress?.());
-}
-
-test('cancelling at pickup keeps the trip active and allows a retry', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  plan();
-  await render(<TripScreen />);
-  await fireEvent.press(screen.getByRole('button', { name: /Unlock/ }));
-  await returnToApp();
-  expect(alert).toHaveBeenCalledTimes(1);
-  const buttons = alert.mock.calls[0]?.[2];
-  expect(buttons?.[0]).toMatchObject({ text: 'Cancel', style: 'cancel' });
-  await act(async () => buttons?.[0]?.onPress?.());
-  await moveTo(PICKUP_AT);
-  await returnToApp();
-  expect(alert).toHaveBeenCalledTimes(1);
-  expect(useTripStore.getState().trip?.phase).toBe(TripPhase.WalkToPickup);
-  expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
-  expect(screen.getByRole('button', { name: 'End trip' })).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: /Unlock/ }));
-  await confirmUnlock();
-  expect(useTripStore.getState().trip?.phase).toBe(TripPhase.Ride);
-});
-
-test('a retry during Ride asks once and Cancel keeps the riding leg', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await startRiding();
-  await moveTo(PICKUP_AT);
-  await fireEvent.press(screen.getByRole('button', { name: /Unlock/ }));
-  await returnToApp();
-  await returnToApp();
-  expect(alert).toHaveBeenCalledTimes(1);
-  const buttons = alert.mock.calls[0]?.[2];
-  expect(buttons?.[1]?.text).toBe('Continue Ride');
-  await act(async () => buttons?.[0]?.onPress?.());
-  expect(useTripStore.getState().trip?.phase).toBe(TripPhase.Ride);
-  expect(screen.getByRole('button', { name: /Unlock/ })).toBeOnTheScreen();
-  expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
-});
-
-test('confirming the unlock starts the ride, confirms the dock, and keeps the unlock button', async () => {
+test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and keeps the unlock button', async () => {
   plan();
   await render(<TripScreen />);
   await moveTo(north(PICKUP_AT, 45));
@@ -295,7 +250,7 @@ test('confirming the unlock starts the ride, confirms the dock, and keeps the un
   await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
   expect(Linking.openURL).toHaveBeenCalledWith('https://chi.lft.to/lastmile_qr_scan');
 
-  await confirmUnlock();
+  await returnToApp();
 
   await waitFor(() => expect(screen.getByText("Welcome back — you're riding")).toBeOnTheScreen());
   expect(
@@ -311,6 +266,37 @@ test('confirming the unlock starts the ride, confirms the dock, and keeps the un
   await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
   expect(Linking.openURL).toHaveBeenCalledTimes(2);
   expect(Linking.openURL).toHaveBeenLastCalledWith('https://chi.lft.to/lastmile_qr_scan');
+});
+
+test('Cancel unlock appears after a scanner return, goes back to the pickup, and allows a retry', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  plan();
+  await render(<TripScreen />);
+  expect(screen.queryByRole('button', { name: 'Cancel unlock' })).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+  await returnToApp();
+  expect(alert).not.toHaveBeenCalled();
+  expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'End trip' })).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel unlock' }));
+  await moveTo(PICKUP_AT);
+  expect(screen.getByText('LEG 1 OF 3 · WALK TO PICKUP')).toBeOnTheScreen();
+  expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel unlock' })).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+  await returnToApp();
+  expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
+});
+
+test('returning from Apple Maps does not offer Cancel unlock', async () => {
+  await startRiding();
+  await fireEvent.press(screen.getByRole('button', { name: 'Navigate by bike' }));
+  await returnToApp();
+
+  expect(screen.queryByRole('button', { name: 'Cancel unlock' })).toBeNull();
 });
 
 test('Navigate opens Apple Maps walking to the pickup, then cycling to the dropoff', async () => {
@@ -501,7 +487,6 @@ test.each([
   expect(useTripStore.getState().trip?.pendingHandoff).toBeNull();
   expect(alert).toHaveBeenCalledWith("Couldn't open " + app, expect.stringContaining('try again'));
   await returnToApp();
-  expect(alert).toHaveBeenCalledTimes(1);
   expect(useTripStore.getState().trip?.phase).toBe(TripPhase.WalkToPickup);
   expect(screen.getByRole('button', { name: button })).toBeOnTheScreen();
 });
@@ -512,7 +497,7 @@ test.each(['failed', 'stale'])(
     plan();
     await render(<TripScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
-    await confirmUnlock();
+    await returnToApp();
     expect(screen.getByText("Welcome back — you're riding")).toBeOnTheScreen();
 
     if (status === 'failed') {

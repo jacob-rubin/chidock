@@ -53,7 +53,6 @@ test('"Add commute" opens the commute planner', async () => {
   await renderSettings();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Add commute' }));
-  // Settings sits above the map, so it has to close before Plan can show on it.
   expect(router.dismissTo).toHaveBeenCalledWith({
     pathname: '/plan',
     params: { purpose: 'commute' },

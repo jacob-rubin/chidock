@@ -40,7 +40,6 @@ interface FieldState {
   endpoint: JourneyEndpoint | null;
 }
 
-// The title and both fields, so pins stay below them.
 const FIELDS_HEIGHT = 180;
 const PIN_CLEARANCE = 24;
 
@@ -106,7 +105,6 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
         destination,
         commuteId: null,
       });
-      // Goes back to Results when Plan was opened from there, and replaces Plan otherwise.
       router.dismissTo('/results');
     }
   };
@@ -115,7 +113,6 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     if (from && to) save({ name, origin: from, destination: to });
   };
 
-  // While a field is active, the places need all the room the keyboard leaves.
   const choosing = activeField !== null;
   const showName = purpose === PlanPurpose.Commute && !choosing;
   const hasContent =

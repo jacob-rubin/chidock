@@ -17,7 +17,7 @@ import {
 import { layout } from '@/theme/layout';
 import { destinationMarker, originMarker, polylinePoints } from '@/utils/map/tripMarkers';
 
-// Room for the top bar. MapCanvas already keeps the map's bottom edge above the panel.
+// MapCanvas already keeps the map's bottom edge above the panel.
 const FIT_PADDING: EdgePadding = {
   top: 140,
   right: 70,

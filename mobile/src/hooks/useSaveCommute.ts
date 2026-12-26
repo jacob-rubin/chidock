@@ -10,7 +10,6 @@ import { isSamePlace } from '@/utils/search/recentPlaces';
 const CHECK_FAILED = "Couldn't check the address. Check your connection and try again.";
 
 export interface SaveCommuteOptions {
-  /** How the rider can enter the address again from this screen. */
   retypeHint: string;
   onSaved: (commuteId: string) => void;
 }
@@ -28,7 +27,6 @@ async function leadBackToThemselves(addresses: readonly PlaceDetails[]): Promise
   return (await Promise.all(checks)).every(Boolean);
 }
 
-/** Saves a commute after checking that any typed address will find the same place next time. */
 export function useSaveCommute({ retypeHint, onSaved }: SaveCommuteOptions) {
   const [problem, setProblem] = useState<string | null>(null);
   const { mutate, isPending } = useMutation({ mutationFn: leadBackToThemselves });

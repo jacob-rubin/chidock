@@ -5,7 +5,6 @@ import { layout } from '@/theme/layout';
 import { CameraKind, MarkerKind, type SceneCamera, type SceneMarker } from '@/types/mapTypes';
 
 export interface SearchSceneInput {
-  /** In the order they are listed. */
   places: readonly LatLng[];
   origin: LatLng | null;
   destination: LatLng | null;
@@ -32,7 +31,6 @@ export function searchMarkers({ places, origin, destination }: SearchSceneInput)
   return markers;
 }
 
-/** Shows the listed places, or else what the rider has chosen, or else where they are. */
 export function searchCamera(
   { places, origin, destination, position }: SearchSceneInput,
   topPadding: number,

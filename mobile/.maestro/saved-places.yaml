@@ -1,4 +1,3 @@
-# The rider saves a trip as a commute, closes the app and opens the commute and a recent place again.
 appId: com.jacobrubin.chidock
 ---
 - runFlow:
@@ -15,7 +14,6 @@ appId: com.jacobrubin.chidock
     visible: Where to?
     timeout: 15000
 
-# A recent place returns with its name after a restart.
 - stopApp
 - launchApp:
     permissions:
@@ -34,7 +32,6 @@ appId: com.jacobrubin.chidock
     timeout: 15000
 - tapOn: See route
 
-# So does a saved commute.
 - tapOn: Save as commute
 - tapOn: Commute name
 - inputText: Pier ride

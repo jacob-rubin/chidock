@@ -6,10 +6,7 @@ import { useMapBottomCover } from '@/hooks/map/useMapBottomCover';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { layout } from '@/theme/layout';
 
-/**
- * The scrolling list under the map. It sits on the keyboard and leaves the rest to the map.
- * Render it even with nothing to show, so it hears the keyboard open.
- */
+/** Render it even with nothing to show, or it misses the keyboard opening. */
 export function SearchPanel({ children }: { children: ReactNode | null }) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();

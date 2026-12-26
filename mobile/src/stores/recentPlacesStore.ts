@@ -8,12 +8,11 @@ import { withRecentId } from '@/utils/search/recentPlaces';
 export const RECENT_PLACES_KEY = 'chidock.recentPlaces.v2';
 
 interface RecentPlacesData {
-  /** Apple Place IDs, newest first. Apple doesn't allow keeping the names or locations. */
+  /** Apple doesn't allow saving the names or locations. */
   ids: string[];
 }
 
 export interface RecentPlacesState extends RecentPlacesData {
-  /** Does nothing for a place without an ID, because there is nothing to look up later. */
   addRecentPlace: (place: PlaceDetails) => void;
   deleteRecentPlace: (id: string) => void;
 }

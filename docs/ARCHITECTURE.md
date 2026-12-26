@@ -165,7 +165,7 @@ FROM (
 WHERE rn = 1;
 ```
 
-On-device storage contains saved commutes, recent places and settings. Places are stored as Apple Place IDs and looked up again when the rider opens them (TD-38). Nothing user-related is stored server-side.
+On-device storage contains saved commutes, recent places and settings. Places are stored as Apple Place IDs, the rider's own location or the address they typed, and looked up again when the rider opens them (TD-38). Nothing user-related is stored server-side.
 
 ## 7. Security, privacy, and failure handling
 

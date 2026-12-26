@@ -17,7 +17,6 @@ import { SearchPanel } from '@/components/search/SearchPanel';
 import { layout } from '@/theme/layout';
 import { PlanScreen } from './PlanScreen';
 
-// Keeps the top pins below the search field.
 const PIN_CLEARANCE = 32;
 
 export function SearchScreen() {
@@ -52,7 +51,6 @@ function DestinationSearch({
     useJourney
       .getState()
       .setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });
-    // Goes back to Results when Search was opened from there, and replaces Search otherwise.
     router.dismissTo('/results');
   };
 

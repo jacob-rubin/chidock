@@ -14,7 +14,6 @@ export const COMMUTES_KEY = 'chidock.commutes.v2';
 export enum CommuteStoreError {
   Limit = 'limit',
   NotFound = 'not_found',
-  /** A place has neither a Place ID nor typed words, so there is nothing the phone may keep. */
   UnsavablePlace = 'unsavable_place',
 }
 
@@ -24,7 +23,6 @@ const saveProblems: Partial<Record<CommuteNameError | CommuteStoreError, string>
     "One of these places can't be saved. Search for it again and choose it from the list.",
 };
 
-/** What to tell the rider when a commute can't be saved. Name errors only disable the button. */
 export const saveProblem = (error: CommuteNameError | CommuteStoreError): string | null =>
   saveProblems[error] ?? null;
 

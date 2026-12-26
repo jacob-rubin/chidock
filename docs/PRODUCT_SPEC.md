@@ -55,7 +55,7 @@ The main flow is four screens: search, results, route, trip mode.
 | Trip mode | One screen that follows the user through walk, ride, and walk, advancing automatically at each station | Live location on the full route, with the current leg's steps listed below. A leg completes within about 30 m of its station; if the user is in Apple Maps or the Divvy app, it advances when they return. Each leg's Navigate button opens Apple Maps in walking or cycling mode. No in-app voice guidance or rerouting in v1. |
 | Ride time estimate | Total trip time and ride-leg time | Ride leg comes from Apple Maps' cycling duration. |
 | Cost estimate | Estimated ride cost by rider type (member, single ride, day pass) and bike type (classic, e-bike) | User sets their rider type once. Prices come from Divvy's GBFS system\_pricing\_plans feed if Divvy publishes it, otherwise from a backend config with a "prices as of" date. Shown as approximate. |
-| Saved commutes | Named trips (e.g. "Home to Work") with fixed origin and destination | Stored on device as Apple Place IDs, or coordinates when the start was the rider's own location. One tap looks the places up again and re-runs the trip with live data. If Apple no longer finds a place, the rider saves the commute again. Settings shows only the commute's name. Pickup is always chosen near the saved origin, even if the user opens it from somewhere else. |
+| Saved commutes | Named trips (e.g. "Home to Work") with fixed origin and destination | Stored on device as Apple Place IDs, coordinates when the start was the rider's own location, or the words the rider typed when Apple gives an address no Place ID. A typed address is saved only if searching those words finds the same place again. Otherwise ChiDock asks for the full address. One tap looks the places up again and re-runs the trip with live data. If Apple no longer finds a place, the rider saves the commute again. Settings shows only the commute's name. Pickup is always chosen near the saved origin, even if the user opens it from somewhere else. |
 
 ## Data and architecture
 
@@ -102,7 +102,7 @@ To see what the backend served at a given minute, take each station's newest Big
 **Identity and storage**
 
 - No accounts and no server-side user data. Saved commutes, recent places and settings stay on the phone.
-- The phone keeps Apple Place IDs and never Apple's place names, addresses or coordinates, because Apple's terms allow only temporary storage of its map data. An unfinished trip keeps its route until it ends or expires.
+- Saved commutes and recent places keep Apple Place IDs or the rider's own location or typed words. They never keep Apple's place names, addresses or coordinates, because Apple's terms allow only temporary storage of its map data. Places without a Place ID, such as many street addresses, don't appear in recent places. An unfinished trip keeps its route until it ends or expires.
 - Cloud SQL stores only the latest station snapshot; BigQuery holds a permanent change history that shows what the backend served at almost any minute (a failed write can leave a gap).
 
 ## Constraints and risks

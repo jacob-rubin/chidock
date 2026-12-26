@@ -15,7 +15,7 @@ appId: com.jacobrubin.chidock
 - tapOn: Where to?
 - tapOn: Search for a place
 - inputText: ${QUERY}
-# Maestro hides the keyboard while it types. The list moves up when the keyboard returns.
+# Maestro hides the keyboard while it types, and a tap misses if the list is still moving when it returns.
 - extendedWaitUntil:
     visible: Results near Chicago
     timeout: 15000

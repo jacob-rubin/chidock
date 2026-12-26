@@ -76,7 +76,6 @@ const recentStation: PlaceDetails = {
   lng: unionStation.lng,
 };
 
-/** Saves the places as recents and makes Apple's lookup return them. */
 function setRecent(...places: PlaceDetails[]) {
   useRecentPlacesStore.setState({ ids: places.map(({ id }) => id!) });
   lookupPlaces.mockImplementation(async (ids) =>

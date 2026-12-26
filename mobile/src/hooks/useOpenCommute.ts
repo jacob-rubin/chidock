@@ -27,7 +27,6 @@ async function restorePlaces(places: readonly SavedPlace[]): Promise<Array<Place
   );
 }
 
-/** Null when Apple no longer has one of the commute's places. */
 async function restoreRequest({
   id,
   origin,
@@ -39,7 +38,6 @@ async function restoreRequest({
     : null;
 }
 
-/** Looks a commute's places up again and opens its results. */
 export function useOpenCommute() {
   const { mutate, isPending, variables } = useMutation({ mutationFn: restoreRequest });
 

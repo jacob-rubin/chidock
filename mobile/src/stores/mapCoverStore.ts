@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 
 interface MapCoverState {
-  /** How far each panel reaches up from the bottom of the screen, in points. */
   covers: ReadonlyMap<symbol, number>;
   cover: (owner: symbol, height: number) => void;
   uncover: (owner: symbol) => void;

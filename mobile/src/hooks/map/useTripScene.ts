@@ -18,7 +18,7 @@ import { usePublishedScene } from './usePublishedScene';
 
 const FOLLOW_SPAN_METERS = 600;
 const CAMERA_INTERVAL_MS = 2_000;
-// Room for the maneuver banner. MapCanvas already keeps the map's bottom edge above the panel.
+// MapCanvas already keeps the map's bottom edge above the panel.
 const bottom = layout.fitGapAbovePanel;
 const TRIP_PADDING: EdgePadding = { top: 160, right: 60, bottom, left: 60 };
 const ARRIVAL_PADDING: EdgePadding = { top: 120, right: 70, bottom, left: 70 };

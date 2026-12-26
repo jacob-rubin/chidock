@@ -29,7 +29,7 @@ export interface ApiClient {
     q: { mode: StationMode; min: number },
   ): Promise<{ station: Station; snapshot: SnapshotMeta }>;
   searchPlaces(q: { query: string; near: LatLng }): Promise<Place[]>;
-  /** Current details for up to 5 Place IDs. IDs that no longer have a place are left out. */
+  /** IDs without a place are left out, so match answers by ID. */
   lookupPlaces(ids: readonly string[]): Promise<Place[]>;
   directions(q: { from: LatLng; to: LatLng; mode: LegKind }): Promise<TripLeg>;
 }

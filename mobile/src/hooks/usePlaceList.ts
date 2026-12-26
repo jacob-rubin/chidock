@@ -11,7 +11,6 @@ import {
 
 const NO_PLACES: PlaceDetails[] = [];
 
-/** What Search and Plan list for the typed text. The map numbers `listed` in the same order. */
 export function usePlaceList(text: string, near: LatLng) {
   const search = usePlaceSearch(text, near);
   const saved = useRecentPlaces();

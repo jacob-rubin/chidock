@@ -90,7 +90,7 @@ export function MapCanvas() {
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
 
-  // Apple's logo and legal link sit inside this padding. MapKit adds the safe area itself.
+  // Apple's logo and legal link must stay inside this padding, and MapKit adds the safe area itself.
   const coveredBottom = useCoveredBottom();
   const { bottom: safeBottom } = useSafeAreaInsets();
   const mapPadding = useMemo(
@@ -105,8 +105,7 @@ export function MapCanvas() {
   // MapKit applies initialRegion as rendering starts, overwriting earlier camera commands.
   const [ready, setReady] = useState(false);
   const moved = useRef(false);
-  // Only a fitted camera depends on how much of the map a panel hides. Refitting a centered one
-  // would undo the rider's own panning.
+  // Refitting a centered camera would undo the rider's own panning.
   const fittedAbove = camera?.kind === CameraKind.Fit ? coveredBottom : null;
   useEffect(() => {
     if (ready && camera && map.current) {

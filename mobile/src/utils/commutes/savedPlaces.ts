@@ -12,7 +12,6 @@ export function ownLocation({ lat, lng }: { lat: number; lng: number }): PlaceDe
   return { label: 'Start', detail: null, lat, lng };
 }
 
-/** Null when Apple no longer has the place. */
 export function placeWithId(id: string, found: readonly Place[]): PlaceDetails | null {
   const place = found.find((candidate) => candidate.id === id);
   return place ? toPlaceDetails(place) : null;

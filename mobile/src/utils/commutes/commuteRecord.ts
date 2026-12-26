@@ -9,7 +9,6 @@ function toSavedPlace({ id, typed, kind, lat, lng }: NewCommute['origin']): Save
   return typed ? { kind: SavedPlaceKind.TypedAddress, text: typed } : null;
 }
 
-/** Null when a place has nothing the phone may keep. */
 export function buildCommute(
   { name, origin, destination }: NewCommute,
   id: string,

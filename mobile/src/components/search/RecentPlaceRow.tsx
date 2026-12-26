@@ -37,7 +37,6 @@ const numberCircle = [
 ];
 
 interface RecentPlaceRowProps {
-  /** Matches the place's pin on the map. */
   number: number;
   place: PlaceDetails;
   from: LatLng | null;

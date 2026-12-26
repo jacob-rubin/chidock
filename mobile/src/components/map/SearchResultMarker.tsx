@@ -2,7 +2,6 @@ import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { glass } from '@/theme/glass';
 
-/** A listed place, numbered like its row. */
 export function SearchResultMarker({ number }: { number: number }) {
   return (
     <View

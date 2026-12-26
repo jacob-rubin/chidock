@@ -178,7 +178,7 @@ test('"Start trip" opens the first walk, rechecks the pickup, and saves the trip
 
   expect(screen.getByText('LEG 1 OF 3 · WALK TO PICKUP')).toBeOnTheScreen();
   expect(screen.getByText('Clinton St & Monroe St')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Unlock in Divvy' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Open rental app' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
   await waitFor(() =>
     expect(screen.getByText('8 bikes · re-checked just now · 3 min away')).toBeOnTheScreen(),
@@ -220,7 +220,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 20));
 
   expect(screen.getByText('LEG 2 OF 3 · RIDE TO DROPOFF')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Unlock in Divvy' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Open rental app' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
   await waitFor(() =>
     expect(api.station).toHaveBeenCalledWith('dropoff-1', { mode: StationMode.Dropoff, min: 2 }),
@@ -228,7 +228,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
 
   await moveTo(north(PICKUP_AT, 100));
 
-  expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Open rental app' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
 });
@@ -247,7 +247,7 @@ test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and
   await render(<TripScreen />);
   await moveTo(north(PICKUP_AT, 45));
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Open rental app' }));
   expect(Linking.openURL).toHaveBeenCalledWith('https://chi.lft.to/lastmile_qr_scan');
 
   await returnToApp();
@@ -263,7 +263,7 @@ test('unlocking opens Divvy; coming back starts the ride, confirms the dock, and
   await fireEvent.press(screen.getByRole('button', { name: 'OK' }));
   expect(screen.queryByText("Welcome back — you're riding")).toBeNull();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Open rental app' }));
   expect(Linking.openURL).toHaveBeenCalledTimes(2);
   expect(Linking.openURL).toHaveBeenLastCalledWith('https://chi.lft.to/lastmile_qr_scan');
 });
@@ -444,7 +444,7 @@ test('a new trip checks the same pickup independently and ignores the earlier an
 });
 
 test.each([
-  ['Unlock in Divvy', 'Divvy'],
+  ['Open rental app', 'the rental app'],
   ['Navigate', 'Apple Maps'],
 ])('failed %s keeps the walk active on the next return', async (button, app) => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -465,7 +465,7 @@ test.each(['failed', 'stale'])(
   async (status) => {
     plan();
     await render(<TripScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Unlock in Divvy' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Open rental app' }));
     await returnToApp();
     expect(screen.getByText("Welcome back — you're riding")).toBeOnTheScreen();
 

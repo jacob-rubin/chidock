@@ -42,5 +42,5 @@ appId: com.jacobrubin.chidock
     timeout: 30000
 - tapOn: Pier visit
 - extendedWaitUntil:
-    visible: See route
+    visible: See route from Navy Pier
     timeout: 15000

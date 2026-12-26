@@ -1,14 +1,14 @@
 import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { Icon, type IconProps } from '@/components/ui/Icon';
 
 export const COUNT_PILL_HEIGHT = 32;
 
 export interface CountPillProps {
   text: string;
   color: string;
-  icon?: IconName;
+  icon?: IconProps['name'];
 }
 
 /** The glass pill used for station counts and leg times on the map. */

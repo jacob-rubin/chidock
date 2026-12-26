@@ -10,10 +10,10 @@ import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 
 interface Feature {
-  icon: IconName;
+  icon: IconProps['name'];
   iconColor: string;
   backgroundClass: string;
   bold: string;

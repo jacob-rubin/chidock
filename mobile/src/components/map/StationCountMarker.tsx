@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 import { MarkerTone } from '@/types/mapTypes';
 import { BikeKind, bikeCountItems, formatBikeSummary } from '@/utils/format';
 
@@ -16,7 +16,7 @@ const HEIGHT = 32;
 
 const pillClass = 'h-[32px] flex-row items-center gap-[6px] px-[10px]';
 
-const bikeIcons: Record<BikeKind, IconName> = {
+const bikeIcons: Record<BikeKind, IconProps['name']> = {
   [BikeKind.Classic]: IconName.Bike,
   [BikeKind.Electric]: IconName.Bolt,
 };

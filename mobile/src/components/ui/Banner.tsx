@@ -5,7 +5,7 @@ import { TextVariant } from '@/theme/type';
 import { AppText } from './AppText';
 import { Button, ButtonKind, ButtonSize } from './Button';
 import { GlassSurface } from './GlassSurface';
-import { Icon, type IconName } from './Icon';
+import { Icon, type IconName, type IconProps } from './Icon';
 import { PanelIconButton } from './PanelIconButton';
 
 export enum BannerTone {
@@ -17,7 +17,7 @@ export enum BannerTone {
 
 export interface BannerProps {
   tone: BannerTone;
-  icon: IconName;
+  icon: IconProps['name'];
   title: string;
   body?: string;
   actionLabel?: string;

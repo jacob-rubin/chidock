@@ -1,8 +1,8 @@
 import { render } from '@testing-library/react-native';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 import { symbols } from '@/components/ui/symbols';
 
-test.each([
+test.each<[IconProps['name'], number]>([
   [IconName.Bike, 3],
   [IconName.Bolt, 1],
   [IconName.Locate, 1],

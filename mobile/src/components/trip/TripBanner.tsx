@@ -4,7 +4,7 @@ import { layout } from '@/theme/layout';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { GlassSurface } from '@/components/ui/GlassSurface';
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { Icon, type IconProps } from '@/components/ui/Icon';
 
 export enum TripBannerTone {
   Maneuver = 'maneuver',
@@ -18,7 +18,7 @@ const tileClass: Record<TripBannerTone, string> = {
 
 export interface TripBannerProps {
   tone: TripBannerTone;
-  icon: IconName;
+  icon: IconProps['name'];
   title: string;
   subtitle: string;
 }

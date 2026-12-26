@@ -5,10 +5,10 @@ import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
-import { Icon, IconName } from '@/components/ui/Icon';
+import { Icon, IconName, type IconProps } from '@/components/ui/Icon';
 import type { LegRow } from '@/utils/route/legRows';
 
-const kindStyles: Record<LegKind, { icon: IconName; backgroundClass: string }> = {
+const kindStyles: Record<LegKind, { icon: IconProps['name']; backgroundClass: string }> = {
   [LegKind.Walk]: { icon: IconName.Walk, backgroundClass: 'bg-fillControl' },
   [LegKind.Ride]: { icon: IconName.Bike, backgroundClass: 'bg-accent' },
 };

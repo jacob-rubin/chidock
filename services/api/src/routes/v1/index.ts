@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
-import rateLimit from '@fastify/rate-limit';
+import rateLimit, { normalizeIP } from '@fastify/rate-limit';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import { appCheckHook, type AppCheckVerifier } from '../../appCheck.js';
@@ -38,7 +38,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1Options> = async (app, options) =
     max: 60,
     timeWindow: '1 minute',
     keyGenerator: (request) =>
-      createHmac('sha256', ipKeySecret).update(request.ip).digest('base64url'),
+      createHmac('sha256', ipKeySecret).update(normalizeIP(request.ip)).digest('base64url'),
     errorResponseBuilder: () => new ApiError(429, ErrorCode.RateLimited, 'Too many requests'),
   });
   // Rate limit before App Check so floods of bad tokens never reach verification.

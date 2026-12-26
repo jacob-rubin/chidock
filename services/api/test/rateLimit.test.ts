@@ -79,6 +79,19 @@ describe('rate limiting', () => {
     expect(res.headers['retry-after']).toBeDefined();
   });
 
+  it('shares a limit between an IPv4 address and its IPv4-mapped IPv6 form', async () => {
+    const { app } = await build();
+    await exhaust(app, '198.51.100.1');
+    expect((await getStation(app, '::ffff:198.51.100.1')).statusCode).toBe(429);
+  });
+
+  it('shares a limit within an IPv6 /64 and keeps other /64s separate', async () => {
+    const { app } = await build();
+    await exhaust(app, '2001:db8::1');
+    expect((await getStation(app, '2001:db8::2')).statusCode).toBe(429);
+    expect((await getStation(app, '2001:db8:0:1::1')).statusCode).toBe(200);
+  });
+
   it('keys on the last X-Forwarded-For hop, which Cloud Run appends', async () => {
     const { app } = await build();
     await exhaust(app, '203.0.113.7, 198.51.100.1');

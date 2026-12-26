@@ -1,10 +1,10 @@
 import { colors } from '@/theme/colors';
-import type { IconName } from '@/components/ui/Icon';
+import type { IconProps } from '@/components/ui/Icon';
 import { CountPill } from './CountPill';
 
 export interface LegTimeLabelProps {
   text: string;
-  icon?: IconName;
+  icon?: IconProps['name'];
   color?: string;
 }
 

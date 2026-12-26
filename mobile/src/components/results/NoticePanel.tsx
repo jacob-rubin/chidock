@@ -3,7 +3,7 @@ import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind } from '@/components/ui/Button';
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { Icon, type IconName, type IconProps } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 
 export interface NoticeAction {
@@ -13,7 +13,7 @@ export interface NoticeAction {
 }
 
 export interface NoticePanelProps {
-  icon: IconName;
+  icon: IconProps['name'];
   title: string;
   subtitle?: string;
   body?: string;

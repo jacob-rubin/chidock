@@ -88,10 +88,11 @@ export function LabeledContent({ label, children }: PropsWithChildren<{ label: s
 
 export function Button({
   label,
+  systemImage,
   onPress,
   modifiers,
   children,
-}: PropsWithChildren<Modified & { label?: string; onPress?: () => void }>) {
+}: PropsWithChildren<Modified & { label?: string; systemImage?: string; onPress?: () => void }>) {
   const disabled = argument<boolean>(modifiers, 'disabled') ?? false;
   const selected = argument<string[]>(modifiers, 'accessibilityAddTraits')?.includes('isSelected');
   return (
@@ -106,6 +107,7 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
     >
+      {systemImage ? <Image systemName={systemImage} /> : null}
       {label ? <NativeText>{label}</NativeText> : children}
     </Pressable>
   );

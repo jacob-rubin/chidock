@@ -169,6 +169,8 @@ test('privacy and support work when the API fails', async () => {
   await renderSettings();
 
   expect(screen.getByText('Privacy and support')).toBeOnTheScreen();
+  expect(screen.getByTestId('symbol-hand.raised')).toBeOnTheScreen();
+  expect(screen.getByTestId('symbol-questionmark.circle')).toBeOnTheScreen();
   expect(
     screen.getByText(
       "ChiDock sends your location and searches to its server and Apple Maps to find stations and plan routes. Our server doesn't keep them. Questions? Email jacob.rubin18@gmail.com.",

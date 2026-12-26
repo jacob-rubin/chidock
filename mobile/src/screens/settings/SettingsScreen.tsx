@@ -8,6 +8,7 @@ import { CommuteRow, EmptyCommutesRow } from '@/components/settings/CommuteRow';
 import { LinkRow } from '@/components/settings/LinkRow';
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
 import { GlassSheet } from '@/components/ui/GlassSurface';
+import { IconName } from '@/components/ui/Icon';
 import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
@@ -107,12 +108,12 @@ export function SettingsScreen() {
           >
             <LinkRow
               label="Privacy policy"
-              systemImage="hand.raised"
+              icon={IconName.Privacy}
               onPress={() => void openPrivacyPolicy()}
             />
             <LinkRow
               label="Get support"
-              systemImage="questionmark.circle"
+              icon={IconName.Support}
               onPress={() => void openSupport()}
             />
           </Section>

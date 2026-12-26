@@ -144,6 +144,8 @@ All icons are 24 × 24 line drawings: no fill, `currentColor` stroke 2.2–2.6 w
 | `refresh` | `M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5` |
 | `warning` | `M12 4l9 16H3z`, `M12 10v4M12 17v.5` |
 | `cloudOff` | `M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z`, `M4 4l16 16` |
+| `privacy` | `M7 14V7.5a1.5 1.5 0 0 1 3 0V11M10 11V5a1.5 1.5 0 0 1 3 0v6M13 11V6a1.5 1.5 0 0 1 3 0v6M16 12V9a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4.3 14a1.5 1.5 0 0 1 2.5-1.6L7 14` |
+| `support` | `circle(12,12,r9)`, `M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5v.5` |
 
 The app icon in the first-launch screen is a white bike icon on a rounded `accent` square; FE-07 turns it into the App Store icon.
 

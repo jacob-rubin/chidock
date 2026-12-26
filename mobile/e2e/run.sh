@@ -8,6 +8,7 @@
 #   pnpm e2e:ios --headless                Run without showing the simulator, as Codemagic does
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source e2e/app-cache.sh
 
 # A production value in the shell must not reach a build with stubs.
 export APP_ENV=development
@@ -54,12 +55,6 @@ build_app() {
   if [[ ! -d ios/ChiDock.xcworkspace ]]; then
     pnpm exec expo prebuild --platform ios
   fi
-
-  # The Metro config adds the stubs. The API address is unreachable, so a missing stub
-  # cannot call a real API. Skipping .env files keeps a developer's debug token out.
-  export EXPO_OVERRIDE_METRO_CONFIG=$PWD/e2e/metro.config.js
-  export API_BASE_URL=http://e2e.invalid
-  export EXPO_NO_DOTENV=1
 
   if ! xcodebuild build -quiet \
     -workspace ios/ChiDock.xcworkspace \
@@ -135,7 +130,12 @@ main() {
 
   start_simulator
   if [[ $skip_build == false ]]; then
-    build_app
+    # Both build paths need stubs and an unreachable API if a stub is missing.
+    export EXPO_OVERRIDE_METRO_CONFIG=$PWD/e2e/metro.config.js
+    export API_BASE_URL=http://e2e.invalid
+    export EXPO_NO_DOTENV=1
+
+    prepare_app
   fi
   install_app
   if [[ $headless == false ]]; then

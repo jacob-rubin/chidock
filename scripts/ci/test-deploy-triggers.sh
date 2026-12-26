@@ -132,7 +132,12 @@ assert.deepEqual(cmSteps, [
   "Build release IPA",
   "Add the release notes",
 ]);
-assert.match(codemagic, /pnpm e2e:ios --headless/);
+const cachePaths = codemagic.match(/cache_paths:\n((?: +-[^\n]+\n)+)/)?.[1] ?? "";
+for (const path of ["$HOME/.cache/chidock", "$HOME/.npm/_cacache", "$HOME/Library/Caches/CocoaPods"]) {
+  assert.ok(cachePaths.split("\n").some(line => line.trim() === "- " + path), `Missing Codemagic cache for ${path}`);
+}
+assert.ok(codemagic.includes(`export pnpm_config_store_dir="$HOME/.cache/chidock/pnpm"`));
+assert.ok(codemagic.includes(`CHIDOCK_E2E_CACHE="$HOME/.cache/chidock/e2e-ios" pnpm e2e:ios --headless`));
 assert.match(codemagic, /expo prebuild --platform ios --clean/, "the release must not reuse the end-to-end project");
 assert.doesNotMatch(codemagic, /\|\| true/, "a failed build number lookup must stop the release");
 

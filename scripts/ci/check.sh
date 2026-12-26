@@ -23,5 +23,6 @@ fi
 bash scripts/ci/test-deployed-e2e.sh
 bash scripts/ci/test-deploy-dev.sh
 bash scripts/ci/test-deploy-triggers.sh
+bash scripts/ci/test-ios-app-cache.sh
 bash terraform/scripts/test-apply.sh
 bash terraform/scripts/test-verify-env.sh

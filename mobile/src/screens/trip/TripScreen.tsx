@@ -138,7 +138,7 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
   void open().catch(() => {
     if (useTripStore.getState().session !== session) return;
     dispatchTrip({ type: TripEventType.HandoffFailed, target });
-    const app = target === HandoffTarget.Divvy ? 'Divvy' : 'Apple Maps';
+    const app = target === HandoffTarget.Divvy ? 'the rental app' : 'Apple Maps';
     Alert.alert(`Couldn't open ${app}`, 'Your trip is still active. Tap the button to try again.');
   });
 }
@@ -147,7 +147,7 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
   const showUnlock =
     phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
   const unlock: Action = {
-    label: 'Unlock in Divvy',
+    label: 'Open rental app',
     icon: IconName.Unlock,
     onPress: () => openHandoff(HandoffTarget.Divvy, openDivvy),
   };

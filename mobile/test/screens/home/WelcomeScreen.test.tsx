@@ -84,7 +84,9 @@ describe('WelcomeScreen', () => {
     await render(<WelcomeScreen />);
 
     expect(screen.getByText('ChiDock')).toBeOnTheScreen();
-    expect(screen.getByText('Find bikes and open docks across Chicago.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Your independent guide to bikes and open docks in Chicago.'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('The nearest station with bikes')).toBeOnTheScreen();
     expect(
       screen.getByText(', skipping empty or offline ones', { exact: false }),

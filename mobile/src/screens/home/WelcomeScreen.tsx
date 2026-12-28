@@ -85,7 +85,7 @@ export function WelcomeScreen() {
             color={colors.textSecondary}
             className="text-center leading-[21px]"
           >
-            Find bikes and open docks across Chicago.
+            Your independent guide to bikes and open docks in Chicago.
           </AppText>
           <View className="mb-[8px] mt-[4px] gap-[14px]">
             {features.map((feature) => (

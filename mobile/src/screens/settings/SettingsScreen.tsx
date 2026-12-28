@@ -117,6 +117,12 @@ export function SettingsScreen() {
               onPress={() => void openSupport()}
             />
           </Section>
+          <Section title="Navigation notice">
+            <Text>
+              YOUR USE OF THIS REAL TIME ROUTE GUIDANCE APPLICATION IS AT YOUR SOLE RISK. LOCATION
+              DATA MAY NOT BE ACCURATE.
+            </Text>
+          </Section>
         </Form>
       </SwiftUIHost>
     </GlassSheet>

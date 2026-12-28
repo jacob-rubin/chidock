@@ -3,6 +3,7 @@ import { TripOutcome } from '@/services/api/types';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 
 export const LOOP = { lat: 41.8781, lng: -87.6298 };
+export const OUTSIDE_CHICAGO = { lat: LOOP.lat + 5, lng: LOOP.lng };
 export const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 export const PICKUP_AT = { lat: 41.8807, lng: -87.6411 };
 export const DROPOFF_AT = { lat: 41.8899, lng: -87.6343 };

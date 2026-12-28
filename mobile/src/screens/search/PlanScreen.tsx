@@ -8,11 +8,7 @@ import { filterRecentPlaces } from '@/utils/search/recentPlaces';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
-import {
-  useChicagoPosition,
-  useLocationPermission,
-  useLocationStore,
-} from '@/stores/locationStore';
+import { useChicagoLocation, useLocationStore } from '@/stores/locationStore';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { validateName } from '@/utils/commutes/commuteName';
@@ -48,8 +44,7 @@ function toPurpose(value: string | undefined): PlanPurpose {
 export function PlanScreen({ initialDestination }: { initialDestination?: JourneyEndpoint }) {
   const insets = useSafeAreaInsets();
   const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
-  const status = useLocationPermission();
-  const position = useChicagoPosition();
+  const { permission, position } = useChicagoLocation();
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,
@@ -68,8 +63,8 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
   const recent = filterRecentPlaces(useRecentPlaces(), searching);
 
   const locationOff =
-    purpose === PlanPurpose.Ride && status !== null && status !== LocationPermission.Granted
-      ? status
+    purpose === PlanPurpose.Ride && permission !== null && permission !== LocationPermission.Granted
+      ? permission
       : null;
   const from = fields[PlanField.From].endpoint;
   const to = fields[PlanField.To].endpoint;

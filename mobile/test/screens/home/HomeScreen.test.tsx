@@ -9,7 +9,8 @@ import { api } from '@/services/api/client';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { HomeScreen } from '@/screens/home/HomeScreen';
-import { LOOP, NAVY_PIER } from '@/test/fixtures/trip';
+import { LOOP, NAVY_PIER, OUTSIDE_CHICAGO } from '@/test/fixtures/trip';
+import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { denyLocation, grantLocation, locationAt } from '@/test/helpers/location';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { OriginKind } from '@/types/journeyTypes';
@@ -444,16 +445,15 @@ describe('edge states', () => {
 });
 
 describe('outside Chicago', () => {
-  const AWAY = { lat: LOOP.lat + 5, lng: LOOP.lng };
-
   test('shows the Loop with a notice and asks for a start', async () => {
-    grantLocation(AWAY);
+    grantLocation(OUTSIDE_CHICAGO);
     await renderHome();
 
     expect(await screen.findByText("You're outside Chicago")).toBeOnTheScreen();
     await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
     expectCenteredOn(LOOP);
     expect(nearbyStations).toHaveBeenCalledTimes(1);
+    expect(nearbyStations).toHaveBeenCalledWith(expect.objectContaining({ at: roundLatLng(LOOP) }));
     expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Locate me' })).toBeNull();
 
@@ -469,7 +469,7 @@ describe('outside Chicago', () => {
   });
 
   test('a live fix in Chicago replaces a distant cached one', async () => {
-    grantLocation(AWAY);
+    grantLocation(OUTSIDE_CHICAGO);
     await renderHome();
     await screen.findByText("You're outside Chicago");
     await reportPosition(NAVY_PIER);
@@ -477,8 +477,21 @@ describe('outside Chicago', () => {
     expectCenteredOn(NAVY_PIER);
   });
 
+  test('keeps the Loop markers without counting them near a new location', async () => {
+    grantLocation(OUTSIDE_CHICAGO);
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    nearbyStations.mockImplementationOnce(() => new Promise(() => undefined));
+
+    await reportPosition(NAVY_PIER);
+
+    expect(nearbyStations).toHaveBeenCalledTimes(2);
+    expect(useMapScene.getState().markers).toHaveLength(6);
+    expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
+  });
+
   test('an unreachable API shows only the error card', async () => {
-    grantLocation(AWAY);
+    grantLocation(OUTSIDE_CHICAGO);
     nearbyStations.mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
     await renderHome();
     expect(await screen.findByText("Can't reach ChiDock")).toBeOnTheScreen();

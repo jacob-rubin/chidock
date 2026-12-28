@@ -7,17 +7,12 @@ import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
-import {
-  useChicagoPosition,
-  useIsOutsideChicago,
-  useLocationPermission,
-} from '@/stores/locationStore';
+import { useChicagoLocation } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
-import { LocationPermission } from '@/types/locationPermission';
 import { PlanPurpose } from '@/types/planTypes';
 import type { Commute } from '@/types/commuteTypes';
 import { layout } from '@/theme/layout';
@@ -33,10 +28,9 @@ const NO_STATIONS: readonly Station[] = [];
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const permission = useLocationPermission();
-  const position = useChicagoPosition();
-  const outsideChicago = useIsOutsideChicago();
-  const { nearbyCenter, camera, recenter } = useMapCamera();
+  const location = useChicagoLocation();
+  const { position, outsideChicago, canUseLocation } = location;
+  const { nearbyCenter, camera, recenter } = useMapCamera(location);
   const minBikes = useSettings((state) => state.minBikes);
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
@@ -52,11 +46,12 @@ export function HomeScreen() {
     stale: snapshot?.stale ?? false,
     failed: failure !== null,
   });
-  const summary = summaryFor({ stations, position, minBikes, snapshot });
+  const summary = nearby.isPlaceholderData
+    ? null
+    : summaryFor({ stations, position, minBikes, snapshot });
   const refetch = () => void nearby.refetch();
 
-  const openSearch = () =>
-    router.push(permission === LocationPermission.Granted && !outsideChicago ? '/search' : '/plan');
+  const openSearch = () => router.push(canUseLocation ? '/search' : '/plan');
 
   const openCommute = ({ id, origin, destination }: Commute) => {
     setRequest({ origin: { kind: OriginKind.Commute, ...origin }, destination, commuteId: id });

@@ -1,11 +1,11 @@
 import { LabeledContent, Text } from '@expo/ui/swift-ui';
 import { LOOP } from '@/constants';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
-import { useChicagoPosition } from '@/stores/locationStore';
+import { useChicagoLocation } from '@/stores/locationStore';
 import { formatAge } from '@/utils/format';
 
 export function StationDataRow() {
-  const position = useChicagoPosition();
+  const { position } = useChicagoLocation();
   const { data } = useNearbyStations(position ?? LOOP);
 
   return (

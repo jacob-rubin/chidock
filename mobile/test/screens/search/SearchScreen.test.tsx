@@ -9,6 +9,8 @@ import type { Place } from '@/services/api/types';
 import { OriginKind } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { grantLocation } from '@/test/helpers/location';
+import { LOOP, OUTSIDE_CHICAGO } from '@/test/fixtures/trip';
+import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { SearchScreen } from '@/screens/search/SearchScreen';
@@ -24,8 +26,6 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
   router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
 }));
-
-const LOOP = { lat: 41.8781, lng: -87.6298 };
 
 const homeToWork: Commute = {
   id: 'c1',
@@ -341,13 +341,13 @@ test('keeps the destination and asks for a start when permission is granted with
 });
 
 test('asks a rider outside Chicago for a start and searches around the Loop', async () => {
-  grantLocation({ lat: LOOP.lat + 5, lng: LOOP.lng });
+  grantLocation(OUTSIDE_CHICAGO);
   await renderSearch();
   await type('union');
   await wait(300);
   await fireEvent.press(await screen.findByRole('button', { name: 'Union Station' }));
 
-  expect(searchPlaces.mock.calls[0]![0].near).toEqual({ lat: 41.878, lng: -87.63 });
+  expect(searchPlaces).toHaveBeenCalledWith(expect.objectContaining({ near: roundLatLng(LOOP) }));
   expect(useJourney.getState().request).toBeNull();
   expect(screen.getByLabelText('To')).toHaveDisplayValue('Union Station');
 });

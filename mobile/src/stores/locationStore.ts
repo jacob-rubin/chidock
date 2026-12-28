@@ -40,13 +40,21 @@ export function useCurrentPosition(): LatLng | null {
   );
 }
 
-export function useIsOutsideChicago(): boolean {
-  const position = useCurrentPosition();
-  return position !== null && isOutsideChicago(position);
+export interface ChicagoLocation {
+  permission: LocationPermission | null;
+  position: LatLng | null;
+  outsideChicago: boolean;
+  canUseLocation: boolean;
 }
 
-/** The rider's position, or null outside Chicago, where screens act as if location were off. */
-export function useChicagoPosition(): LatLng | null {
-  const position = useCurrentPosition();
-  return position && !isOutsideChicago(position) ? position : null;
+export function useChicagoLocation(): ChicagoLocation {
+  const permission = useLocationPermission();
+  const currentPosition = useCurrentPosition();
+  const outsideChicago = currentPosition !== null && isOutsideChicago(currentPosition);
+  return {
+    permission,
+    position: outsideChicago ? null : currentPosition,
+    outsideChicago,
+    canUseLocation: permission === LocationPermission.Granted && !outsideChicago,
+  };
 }

@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOOP } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
-import { useCurrentPosition } from '@/stores/locationStore';
+import { useChicagoLocation } from '@/stores/locationStore';
 import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { useJourney } from '@/stores/journeyStore';
@@ -32,7 +32,7 @@ function DestinationSearch({
 }) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const position = useCurrentPosition();
+  const { position } = useChicagoLocation();
   const places = usePlaceSearch(text, position ?? LOOP);
   const recent = filterRecentPlaces(useRecentPlaces(), text);
 

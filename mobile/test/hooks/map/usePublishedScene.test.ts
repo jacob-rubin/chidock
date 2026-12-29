@@ -4,7 +4,7 @@ import { useMapCamera } from '@/hooks/map/useMapCamera';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useRouteScene } from '@/hooks/map/useRouteScene';
 import type { Station } from '@/services/api/types';
-import { useLocationStore } from '@/stores/locationStore';
+import { useChicagoLocation, useLocationStore } from '@/stores/locationStore';
 import { useMapScene } from '@/stores/mapStore';
 import { LOOP, fromMyLocation, okTrip, pickupStation } from '@/test/fixtures/trip';
 import { LocationPermission } from '@/types/locationPermission';
@@ -16,7 +16,8 @@ beforeEach(() => {
 });
 
 function useHomeMap(stations: Station[]) {
-  const { camera, recenter } = useMapCamera();
+  const location = useChicagoLocation();
+  const { camera, recenter } = useMapCamera(location);
   useHomeScene({ stations, camera, minBikes: 2, stale: false, failed: false });
   return recenter;
 }

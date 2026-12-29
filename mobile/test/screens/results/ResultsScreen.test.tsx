@@ -32,6 +32,7 @@ import {
   LOOP,
   NAVY_PIER,
   okTrip,
+  OUTSIDE_CHICAGO,
   outsideTrip,
   PICKUP_AT,
   pickupStation,
@@ -323,6 +324,14 @@ describe('commute opened away from its start', () => {
     await waitFor(() => expect(screen.queryByText('Pickup is near Home,')).toBeNull());
   });
 
+  test('outside Chicago a saved commute offers the route without a GPS start', async () => {
+    grantLocation(OUTSIDE_CHICAGO);
+    await renderResults(homeToWorkCommute());
+
+    expect(await screen.findByRole('button', { name: /See route/ })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start from my location instead' })).toBeNull();
+  });
+
   test('within 400 m it reads like any other trip', async () => {
     grantLocation({ lat: LOOP.lat - 300 / METERS_PER_DEGREE_LAT, lng: LOOP.lng });
     await renderResults(homeToWorkCommute());
@@ -415,6 +424,21 @@ describe('outside the service area', () => {
     );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Search somewhere else' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('an outside current location asks for another start', async () => {
+    trip.mockResolvedValue(outsideTrip(TripOutcome.OriginOutsideServiceArea));
+    await renderResults(fromMyLocation());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search somewhere else' }));
+    expect(router.push).toHaveBeenCalledWith('/plan');
+  });
+
+  test('a rider outside Chicago searches again with a start', async () => {
+    grantLocation(OUTSIDE_CHICAGO);
+    trip.mockResolvedValue(outsideTrip(TripOutcome.DestinationOutsideServiceArea));
+    await renderResults(homeToWorkCommute());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Search somewhere else' }));
     expect(router.push).toHaveBeenCalledWith('/plan');
   });
 

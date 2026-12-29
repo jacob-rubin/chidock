@@ -42,6 +42,7 @@ The main flow is four screens: search, results, route, trip mode.
 - No station meets the threshold within a 5-minute walk (about 400 m): show the best available station with a low-availability warning.
 - Pickup and dropoff resolve to the same station: suggest walking instead.
 - Location permission denied: ask the user for a starting address.
+- User more than 50 km from the Loop: show the Loop with a notice and ask for a starting address, as when location is off.
 - Backend unreachable: show an error state with a retry button. v1 has no offline fallback.
 - Destination outside the Divvy service area (no station within about 1.5 km of it): say so instead of routing to a distant station.
 - Station snapshot more than 10 minutes old (refresh service failing): show a "data may be outdated" banner.

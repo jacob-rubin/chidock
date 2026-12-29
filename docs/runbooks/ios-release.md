@@ -95,6 +95,10 @@ Codemagic runs type checks and unit tests before building and uploading a signed
 - **Release notes:** Edit [mobile/release_notes.json](../../mobile/release_notes.json) in the pull request. The text appears in TestFlight and as **What's New** in the App Store. Do not use `<` or `>`.
 - **Test-only changes:** A merge that changes only tests does not start the workflow. The next app change runs the unit tests.
 
+### Dependency cache
+
+Codemagic caches npm downloads, the pnpm store and CocoaPods downloads. The signed TestFlight build starts with a clean Expo prebuild.
+
 ## Troubleshooting
 
 - **App shows `"Can't verify this app"` on TestFlight:** Check in order:
@@ -134,7 +138,7 @@ Keep the existing TestFlight trigger. To restore the manual release workflow, ap
         release_type: AFTER_APPROVAL
 ```
 
-1. Restore Java 17 in the `ios_build` environment. Add a script that runs `pnpm e2e:ios --headless` after unit tests and before decoding the production Firebase plist. This keeps the simulator build on the placeholder plist.
+1. Restore Java 17 in the `ios_build` environment. To reuse matching simulator builds, run `CHIDOCK_E2E_CACHE="$HOME/.cache/chidock/e2e-ios" pnpm e2e:ios --headless` after unit tests and before decoding the production Firebase plist. This keeps the simulator build on the placeholder plist.
 2. Update the [trigger tests](../../scripts/ci/test-deploy-triggers.sh) to expect both workflows and the end-to-end step. Check that only TestFlight has a push trigger and only `ios-release` submits to App Review. Run `bash scripts/ci/test-deploy-triggers.sh` and `pnpm check --changed`.
 3. After merge, wait for the TestFlight upload to finish processing so the two builds use different build numbers. Test the app on an iPhone and confirm `main` still points to the revision you tested.
 4. In Codemagic, select **Start new build → main → iOS App Store release**. This creates a new build, **replaces any pending submission** and publishes automatically on approval. Check the post-processing log to confirm submission. If it fails, check the listing for missing fields.

@@ -123,6 +123,11 @@ assert.deepEqual(cmSteps, [
   "Build release IPA",
   "Add the release notes",
 ]);
+const cachePaths = codemagic.match(/cache_paths:\n((?: +-[^\n]+\n)+)/)?.[1] ?? "";
+for (const path of ["$HOME/.cache/chidock", "$HOME/.npm/_cacache", "$HOME/Library/Caches/CocoaPods"]) {
+  assert.ok(cachePaths.split("\n").some(line => line.trim() === "- " + path), `Missing Codemagic cache for ${path}`);
+}
+assert.ok(codemagic.includes(`export pnpm_config_store_dir="$HOME/.cache/chidock/pnpm"`));
 assert.doesNotMatch(codemagic, /e2e:ios|mobile\/e2e\/run\.sh/, "iOS end-to-end tests run locally");
 assert.match(codemagic, /expo prebuild --platform ios --clean/);
 assert.doesNotMatch(codemagic, /\|\| true/, "a failed build number lookup must stop the release");

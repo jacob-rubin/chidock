@@ -229,7 +229,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
   await moveTo(north(PICKUP_AT, 100));
 
   expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Navigate by bike' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
 });
 
@@ -279,7 +279,7 @@ test('Navigate opens Apple Maps walking to the pickup, then cycling to the dropo
 
   await moveTo(PICKUP_AT);
   await moveTo(north(PICKUP_AT, 100));
-  await fireEvent.press(screen.getByRole('button', { name: 'Navigate by bike' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Navigate' }));
   expect(Linking.openURL).toHaveBeenLastCalledWith(
     'https://maps.apple.com/directions?destination=41.889900%2C-87.634300&mode=cycling',
   );

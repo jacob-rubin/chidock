@@ -154,7 +154,7 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
   const navigate: Action =
     phase === TripPhase.Ride
       ? {
-          label: showUnlock ? 'Navigate' : 'Navigate by bike',
+          label: 'Navigate',
           icon: IconName.Locate,
           onPress: () =>
             openHandoff(HandoffTarget.AppleMaps, () =>

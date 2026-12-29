@@ -91,40 +91,31 @@ has(
 
 assert.ok(fs.existsSync("codemagic.yaml"), "codemagic.yaml must exist");
 const codemagic = fs.readFileSync("codemagic.yaml", "utf8");
-const [definitions, workflows] = codemagic.split(/^workflows:$/m);
+const [definitions, testflight] = codemagic.split(/^workflows:$/m);
 assert.doesNotMatch(definitions, /triggering:|when:|publishing:/, "keep triggers and publishing workflow-specific");
-const cmWorkflows = [...workflows.matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]);
-assert.deepEqual(cmWorkflows, ["ios-testflight", "ios-release"]);
+const cmWorkflows = [...testflight.matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]);
+assert.deepEqual(cmWorkflows, ["ios-testflight"]);
 assert.match(codemagic, /app_store_connect:\s*chidock_app_store_connect/);
 assert.match(codemagic, /distribution_type:\s*app_store/);
 assert.match(codemagic, /bundle_identifier:\s*com\.jacobrubin\.chidock/);
 assert.match(codemagic, /APP_ENV:\s*production/);
 assert.doesNotMatch(codemagic, /testFlightInternalTestingOnly/, "Apple rejects internal-only builds for the App Store");
-const [testflight, release] = workflows.split("  ios-release:");
 assert.match(codemagic, /^  ios_build: &ios_build$/m);
-for (const workflow of [testflight, release]) {
-  assert.match(workflow, /^    <<: \*ios_build$/m);
-  assert.match(workflow, /publishing:\s+app_store_connect:\s+auth: integration/);
-  assert.match(workflow, /submit_to_testflight: false/);
-}
+assert.match(testflight, /^    <<: \*ios_build$/m);
+assert.match(testflight, /publishing:\s+app_store_connect:\s+auth: integration/);
+assert.match(testflight, /submit_to_testflight: false/);
 assert.match(testflight, /submit_to_app_store: false/);
 assert.doesNotMatch(testflight, /cancel_previous_submissions|release_type|submit_to_app_store: true/);
-assert.doesNotMatch(release, /triggering:|when:/, "App Review must be manual");
-assert.match(release, /submit_to_app_store: true/);
-assert.match(release, /cancel_previous_submissions: true/);
-assert.match(release, /release_type: AFTER_APPROVAL/);
 assert.match(
   testflight,
   /events:\n\s+- push\n\s+branch_patterns:\n\s+- pattern: main\n\s+include: true\n\s+source: true\n\s+cancel_previous_builds: true/,
   "ios-testflight must run only on pushes to main",
 );
 
-// The end-to-end build has stubbed responses, so it runs before any production file exists.
 const cmSteps = [...codemagic.matchAll(/^      - name: (.*)$/gm)].map((m) => m[1]);
 assert.deepEqual(cmSteps, [
   "Install pnpm and workspace dependencies",
   "Run mobile typecheck and unit tests",
-  "Run the end-to-end tests",
   "Decode production Firebase plist",
   "Resolve next build number",
   "Generate iOS project with Expo prebuild",
@@ -137,8 +128,8 @@ for (const path of ["$HOME/.cache/chidock", "$HOME/.npm/_cacache", "$HOME/Librar
   assert.ok(cachePaths.split("\n").some(line => line.trim() === "- " + path), `Missing Codemagic cache for ${path}`);
 }
 assert.ok(codemagic.includes(`export pnpm_config_store_dir="$HOME/.cache/chidock/pnpm"`));
-assert.ok(codemagic.includes(`CHIDOCK_E2E_CACHE="$HOME/.cache/chidock/e2e-ios" pnpm e2e:ios --headless`));
-assert.match(codemagic, /expo prebuild --platform ios --clean/, "the release must not reuse the end-to-end project");
+assert.doesNotMatch(codemagic, /e2e:ios|mobile\/e2e\/run\.sh/, "iOS end-to-end tests run locally");
+assert.match(codemagic, /expo prebuild --platform ios --clean/);
 assert.doesNotMatch(codemagic, /\|\| true/, "a failed build number lookup must stop the release");
 
 const releaseNotes = JSON.parse(fs.readFileSync("mobile/release_notes.json", "utf8"));

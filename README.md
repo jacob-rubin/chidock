@@ -101,7 +101,7 @@ The iOS client stays thin and ships with **zero map API keys**. Every request go
 - **Strict service boundary** — Only the internal refresh service calls Divvy's [GBFS 2.3](https://gbfs.lyft.com/gbfs/2.3/chi/gbfs.json) feeds and writes to Postgres. The public API connects with a `SELECT`-only IAM database role and never calls Divvy on the request path.
 - **Fast, consistent spatial lookups** — Station rows are upserted atomically in a single statement, and API reads run in a repeatable-read transaction backed by a PostGIS GiST index so all instances serve the same snapshot in milliseconds.
 - **Change-only history** — After each refresh, stations whose bike/dock counts or renting/returning flags changed are streamed to BigQuery for debugging and analysis.
-- **Automated delivery** — Infrastructure lives in Terraform (`terraform/`). Merges to `main` build Cloud Buildpacks images, deploy and run E2E checks in dev, and automatically promote verified images to prod with rollback protection; Codemagic sends iOS builds to TestFlight automatically. During testing, start App Store releases manually.
+- **Automated delivery** — Infrastructure lives in Terraform (`terraform/`). Merges to `main` build Cloud Buildpacks images, deploy and run E2E checks in dev, and automatically promote verified images to prod with rollback protection. Codemagic sends iOS builds to internal TestFlight testers. [App Store releases](docs/runbooks/ios-release.md#restore-app-store-releases) are paused.
 
 ## Tech stack
 

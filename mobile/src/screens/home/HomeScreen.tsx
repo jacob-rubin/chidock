@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMapCamera } from '@/hooks/map/useMapCamera';
+import { useMapPadding } from '@/hooks/map/useMapPadding';
 import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
@@ -28,6 +29,7 @@ const NO_STATIONS: readonly Station[] = [];
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const reserveMapBottom = useMapPadding(insets.bottom + layout.panelInset);
   const location = useChicagoLocation();
   const { position, outsideChicago, canUseLocation } = location;
   const { nearbyCenter, camera, recenter } = useMapCamera(location);
@@ -109,9 +111,11 @@ export function HomeScreen() {
         </View>
       ) : (
         <View
-          className="absolute bottom-0 left-0 right-0 flex-row items-end gap-[10px] px-[16px]"
+          testID="home-bottom-controls"
+          className="absolute left-0 right-0 flex-row items-end gap-[10px] px-[16px]"
           pointerEvents="box-none"
-          style={{ paddingBottom: insets.bottom + layout.panelInset }}
+          style={{ bottom: insets.bottom + layout.panelInset }}
+          onLayout={reserveMapBottom}
         >
           <View className="flex-1 flex-row" pointerEvents="box-none">
             {summary ? <SummaryPill {...summary} /> : null}

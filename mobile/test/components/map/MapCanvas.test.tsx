@@ -2,6 +2,7 @@ import type { LatLng } from '@chidock/shared/mobile';
 import { useLocationStore } from '@/stores/locationStore';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { MapCanvas } from '@/components/map/MapCanvas';
@@ -34,7 +35,7 @@ function centerOn(at: LatLng) {
 beforeEach(() => {
   jest.clearAllMocks();
   useLocationStore.setState(useLocationStore.getInitialState());
-  useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP) });
+  useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP), bottomInset: 0 });
 });
 
 test('draws a dark Apple Map without compass, pitch, or toolbar', async () => {
@@ -222,5 +223,42 @@ test('opens on the route without sliding from the Loop when a trip is the first 
   expect(latestMap().fitToCoordinates).toHaveBeenCalledWith(expect.any(Array), {
     edgePadding: padding,
     animated: false,
+  });
+});
+
+test('keeps the Apple Maps logo and Legal link above the bottom overlay', async () => {
+  await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 59, right: 0, bottom: 34, left: 0 }}>
+      <MapCanvas />
+    </SafeAreaInsetsContext.Provider>,
+  );
+  const mapPadding = () => screen.getByTestId('map-view').props.mapPadding;
+  expect(mapPadding()).toEqual({ top: 0, right: 16, bottom: 0, left: 16 });
+
+  await act(async () => useMapScene.setState({ bottomInset: 200 }));
+  expect(mapPadding()).toEqual({ top: 0, right: 16, bottom: 174, left: 16 });
+
+  await act(async () => useMapScene.setState({ dimmed: true }));
+  expect(mapPadding().bottom).toBe(0);
+});
+
+test('fits routes above the overlay without padding twice and leaves a centered camera alone', async () => {
+  await render(<MapCanvas />);
+  await fireEvent(screen.getByTestId('map-view'), 'mapReady');
+  await act(async () => useMapScene.setState({ bottomInset: 200 }));
+  expect(latestMap().animateToRegion).toHaveBeenCalledTimes(1);
+
+  await act(async () =>
+    useMapScene.setState({ camera: { kind: CameraKind.Fit, points: [LOOP, NAVY_PIER], padding } }),
+  );
+  expect(latestMap().fitToCoordinates).toHaveBeenLastCalledWith(expect.any(Array), {
+    edgePadding: { ...padding, bottom: 152 },
+    animated: true,
+  });
+
+  await act(async () => useMapScene.setState({ bottomInset: 300 }));
+  expect(latestMap().fitToCoordinates).toHaveBeenLastCalledWith(expect.any(Array), {
+    edgePadding: { ...padding, bottom: 52 },
+    animated: true,
   });
 });

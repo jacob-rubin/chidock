@@ -11,6 +11,7 @@ Last reviewed 2026-12-23.
 - **`listen EPERM` or `connect EPERM 127.0.0.1`** Some service tests open local ports. In a sandbox that blocks them, run `pnpm check` with loopback and Docker access from the first try. (2026-12-23)
 - **Database checks stop after unit tests** Run `pnpm run doctor api` with Docker access. If Docker Desktop is stopped, `docker desktop start` starts it before rerunning the checks. (2026-12-23)
 - **`pnpm exec` starts an install and fails** In a sandbox without network access this can also remove installed packages. Run `pnpm install --frozen-lockfile` with network access, then call the tool from `node_modules/.bin`. (2026-12-24)
+- **Doctor reports Node below 24** A Linux sandbox may ship an older Node without nvm. Unpack the Node 24 Linux tarball from nodejs.org into a user directory, put its `bin` first on `PATH` for each command, then run `pnpm install --frozen-lockfile`. (2026-12-27)
 
 ## Shell
 

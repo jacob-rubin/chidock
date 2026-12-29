@@ -189,3 +189,15 @@ test('Done closes the sheet', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(router.back).toHaveBeenCalledTimes(1);
 });
+
+test('shows the navigation notice offline in Settings', async () => {
+  jest.spyOn(api, 'nearbyStations').mockRejectedValue(new Error('offline'));
+  await renderSettings();
+
+  expect(screen.getByText('Navigation notice')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      'YOUR USE OF THIS REAL TIME ROUTE GUIDANCE APPLICATION IS AT YOUR SOLE RISK. LOCATION DATA MAY NOT BE ACCURATE.',
+    ),
+  ).toBeOnTheScreen();
+});

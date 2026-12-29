@@ -2,6 +2,7 @@ import { StationMode } from '@chidock/shared/mobile';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
 import { useLocationPermission } from '@/stores/locationStore';
@@ -25,6 +26,8 @@ import { StationCountMarker } from './StationCountMarker';
 import { StationPinMarker } from './StationPinMarker';
 
 const CAMERA_ANIMATION_MS = 500;
+const ATTRIBUTION_GAP = 8;
+const MIN_FIT_PADDING = 32;
 
 function markerView(marker: SceneMarker): ReactNode {
   switch (marker.kind) {
@@ -63,7 +66,12 @@ function startRegion(camera: SceneCamera): Region {
     : regionFor(midpoint(camera.points) ?? LOOP, DEFAULT_SPAN_METERS);
 }
 
-function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void {
+function applyCamera(
+  map: MapView,
+  camera: SceneCamera,
+  animated: boolean,
+  mapBottom: number,
+): void {
   switch (camera.kind) {
     case CameraKind.Center:
       map.animateToRegion(
@@ -73,7 +81,11 @@ function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void
       return;
     case CameraKind.Fit:
       map.fitToCoordinates(camera.points.map(toMapLatLng), {
-        edgePadding: camera.padding,
+        // MapKit adds edgePadding on top of mapPadding, so drop what mapPadding already reserves.
+        edgePadding: {
+          ...camera.padding,
+          bottom: Math.max(MIN_FIT_PADDING, camera.padding.bottom - mapBottom),
+        },
         animated,
       });
   }
@@ -81,9 +93,16 @@ function applyCamera(map: MapView, camera: SceneCamera, animated: boolean): void
 
 /** The one map under every (map) screen; it draws whatever the current scene describes. */
 export function MapCanvas() {
-  const { markers, routes, camera, dimmed } = useMapScene();
+  const { markers, routes, camera, dimmed, bottomInset } = useMapScene();
+  const insets = useSafeAreaInsets();
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
+
+  // UIKit already adds the safe area to the map's layout margins.
+  const mapBottom =
+    dimmed || !bottomInset ? 0 : Math.max(0, bottomInset + ATTRIBUTION_GAP - insets.bottom);
+  // Centered cameras ignore the padding, so only fitted cameras refit when it changes.
+  const fitBottom = camera?.kind === CameraKind.Fit ? mapBottom : 0;
 
   // Wait for a camera so the map never opens in the wrong place, then stay mounted without one.
   const [firstCamera, setFirstCamera] = useState<SceneCamera | null>(null);
@@ -94,10 +113,10 @@ export function MapCanvas() {
   const moved = useRef(false);
   useEffect(() => {
     if (ready && camera && map.current) {
-      applyCamera(map.current, camera, moved.current);
+      applyCamera(map.current, camera, moved.current, fitBottom);
       moved.current = true;
     }
-  }, [camera, ready]);
+  }, [camera, ready, fitBottom]);
 
   if (!firstCamera) return null;
 
@@ -108,6 +127,7 @@ export function MapCanvas() {
         style={StyleSheet.absoluteFill}
         initialRegion={startRegion(firstCamera)}
         onMapReady={() => setReady(true)}
+        mapPadding={{ top: 0, right: 16, bottom: mapBottom, left: 16 }}
         userInterfaceStyle="dark"
         showsUserLocation={granted}
         showsCompass={false}

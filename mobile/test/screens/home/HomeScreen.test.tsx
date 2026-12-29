@@ -84,7 +84,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   nearbyStations = jest.spyOn(api, 'nearbyStations').mockResolvedValue({ stations, snapshot });
   useLocationStore.setState(useLocationStore.getInitialState());
-  useMapScene.setState(EMPTY_SCENE);
+  useMapScene.setState({ ...EMPTY_SCENE, bottomInset: 0 });
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
   useCommutesStore.setState({ commutes: [] });
@@ -93,6 +93,13 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   jest.restoreAllMocks();
+});
+
+test('reserves the map bottom under the summary pill and locate button', async () => {
+  await renderHome();
+  const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 44 } } };
+  await fireEvent(screen.getByTestId('home-bottom-controls'), 'layout', layout);
+  expect(useMapScene.getState().bottomInset).toBe(52);
 });
 
 describe('commute chips', () => {

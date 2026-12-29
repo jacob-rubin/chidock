@@ -29,3 +29,8 @@ test('publish replaces the scene and only the current owner can clear it', () =>
   useMapScene.getState().resetScene(owner);
   expect(useMapScene.getState()).toMatchObject(EMPTY_SCENE);
 });
+
+test('setBottomInset records how much of the map bottom an overlay covers', () => {
+  useMapScene.getState().setBottomInset(180);
+  expect(useMapScene.getState().bottomInset).toBe(180);
+});

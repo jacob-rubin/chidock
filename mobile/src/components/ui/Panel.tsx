@@ -1,16 +1,14 @@
 import { View, type ViewProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMapPadding } from '@/hooks/map/useMapPadding';
 import { layout } from '@/theme/layout';
 import { GlassSurface } from './GlassSurface';
 
-export function Panel({ children, className, style, ...props }: ViewProps) {
-  const insets = useSafeAreaInsets();
-
+export function Panel({ children, className, onLayout, ...props }: ViewProps) {
   return (
     <View
       {...props}
-      className={`absolute left-panel right-panel ${className ?? ''}`}
-      style={[{ bottom: layout.panelInset + insets.bottom }, style]}
+      className={`absolute bottom-panel left-panel right-panel ${className ?? ''}`}
+      onLayout={useMapPadding(layout.panelInset, onLayout)}
     >
       <GlassSurface radius={layout.panelRadius}>
         <View className="gap-[10px] px-[14px] pb-[16px] pt-[10px]">{children}</View>

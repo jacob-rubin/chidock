@@ -34,7 +34,7 @@ import { dispatchTrip, startTripFromJourney, useTripController } from '@/hooks/u
 import { useTripScene } from '@/hooks/map/useTripScene';
 import { AppText } from '@/components/ui/AppText';
 import { Banner, BannerTone, type BannerProps } from '@/components/ui/Banner';
-import { Button, ButtonKind, type ButtonProps } from '@/components/ui/Button';
+import { Button, ButtonKind } from '@/components/ui/Button';
 import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
@@ -54,7 +54,12 @@ const legIndex: Record<LegPhase, 0 | 1 | 2> = {
 // Re-renders "re-checked 2 min ago" and arrival clocks while the rider stands still.
 const CLOCK_TICK_MS = 15_000;
 
-type Action = Pick<ButtonProps, 'label' | 'singleLine' | 'icon' | 'onPress' | 'disabled'>;
+interface Action {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+  disabled?: boolean;
+}
 
 function point({ lat, lng }: LatLng): LatLng {
   return { lat, lng };
@@ -150,7 +155,6 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
     phase === TripPhase.Ride
       ? {
           label: 'Navigate',
-          singleLine: !showUnlock,
           icon: IconName.Locate,
           onPress: () =>
             openHandoff(HandoffTarget.AppleMaps, () =>
@@ -347,9 +351,15 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
         <StepList rows={stepWindow(rows, current)} />
         <View className="flex-row gap-[10px]">
           <View className="flex-1">
-            <Button {...primary} />
+            <Button label={primary.label} icon={primary.icon} onPress={primary.onPress} />
           </View>
-          <Button kind={ButtonKind.Secondary} {...secondary} />
+          <Button
+            kind={ButtonKind.Secondary}
+            label={secondary.label}
+            icon={secondary.icon}
+            disabled={secondary.disabled}
+            onPress={secondary.onPress}
+          />
         </View>
       </Panel>
     </View>

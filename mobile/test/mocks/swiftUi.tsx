@@ -60,15 +60,7 @@ export function Host({ children, style }: Pick<ViewProps, 'children' | 'style'>)
 
 export function Text({ children, modifiers }: PropsWithChildren<Modified>) {
   const maxWidth = argument<{ maxWidth?: number }>(modifiers, 'frame')?.maxWidth;
-  return (
-    <NativeText
-      style={{ maxWidth }}
-      numberOfLines={argument<number>(modifiers, 'lineLimit')}
-      minimumFontScale={argument<number>(modifiers, 'minimumScaleFactor')}
-    >
-      {children}
-    </NativeText>
-  );
+  return <NativeText style={{ maxWidth }}>{children}</NativeText>;
 }
 
 export function Section({

@@ -230,8 +230,6 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
 
   expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
-  expect(screen.getByText('Navigate')).toHaveProp('numberOfLines', 1);
-  expect(screen.getByText('Navigate')).toHaveProp('minimumFontScale', 0.75);
   expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
 });
 

@@ -8,6 +8,8 @@ import {
   disabled as disabledModifier,
   font,
   frame,
+  lineLimit,
+  minimumScaleFactor,
   shapes,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
@@ -35,6 +37,7 @@ export interface ButtonProps {
   /** Stretches across the parent; large primary buttons do by default. */
   fill?: boolean;
   label: string;
+  singleLine?: boolean;
   icon?: IconName;
   trailingIcon?: IconName;
   onPress: () => void;
@@ -77,6 +80,7 @@ export function Button({
   size = ButtonSize.Large,
   fill = kind === ButtonKind.Primary && size === ButtonSize.Large,
   label,
+  singleLine = false,
   icon,
   trailingIcon,
   onPress,
@@ -88,6 +92,9 @@ export function Button({
   const style = insideGlass ? (kindStyle.insideGlass ?? kindStyle.style) : kindStyle.style;
   const { control, textStyle, borderlessHeight } = sizeStyles[size];
   const labelFont = font({ textStyle, weight: 'semibold' });
+  const labelModifiers = singleLine
+    ? [labelFont, lineLimit(1), minimumScaleFactor(0.75)]
+    : [labelFont];
   const borderless = style === 'borderless';
 
   return (
@@ -117,7 +124,7 @@ export function Button({
           ]}
         >
           {icon ? <Image systemName={symbols[icon]} modifiers={[labelFont]} /> : null}
-          <Text modifiers={[labelFont]}>{label}</Text>
+          <Text modifiers={labelModifiers}>{label}</Text>
           {trailingIcon ? (
             <Image systemName={symbols[trailingIcon]} modifiers={[labelFont]} />
           ) : null}

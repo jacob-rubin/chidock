@@ -6,7 +6,6 @@ import { DistanceUnit } from '@/types/distanceUnit';
 import { CompassDirection } from '@/utils/geo/compassDirection';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { layout } from '@/theme/layout';
-import { DEFAULT_SPAN_METERS } from '@/constants';
 import {
   CameraKind,
   MarkerKind,
@@ -103,15 +102,12 @@ function stationMarkers(trip: Trip): SceneMarker[] {
 export function markersFor(
   request: JourneyRequest,
   trip: Trip | null,
-  kind: ResultViewKind | null,
   label: string | undefined,
 ): SceneMarker[] {
   const origin = originMarker(request, label);
-  const outside =
-    kind === ResultViewKind.DestinationOutside || kind === ResultViewKind.OriginOutside;
   return [
     ...(trip ? stationMarkers(trip) : []),
-    ...(outside ? [] : [destinationMarker(request)]),
+    destinationMarker(request),
     ...(origin ? [origin] : []),
   ];
 }
@@ -137,11 +133,7 @@ export function cameraFor(
   switch (kind) {
     case ResultViewKind.DestinationOutside:
     case ResultViewKind.OriginOutside:
-      return {
-        kind: CameraKind.Center,
-        at: point(request.origin),
-        spanMeters: DEFAULT_SPAN_METERS,
-      };
+      return fit([request.origin, request.destination]);
     case ResultViewKind.WalkInstead:
       return fit([...(trip?.legs.flatMap(polylinePoints) ?? []), request.destination]);
     case ResultViewKind.Ready:

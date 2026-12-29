@@ -1,6 +1,7 @@
+import { PlacePreview } from '@/components/map/PlacePreview';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { CommuteNameError } from '@/types/commuteTypes';
 import { validateName } from '@/utils/commutes/commuteName';
 import { useCommute, useCommutesStore } from '@/stores/commutesStore';
@@ -57,7 +58,12 @@ export function CommuteEditScreen() {
 
   return (
     <GlassSheet>
-      <View className="gap-[16px] px-[16px] pt-[28px]">
+      <PlacePreview places={[commute.origin, commute.destination]} />
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="gap-[16px] px-[16px] py-[28px]"
+      >
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
           Edit commute
         </AppText>
@@ -87,7 +93,7 @@ export function CommuteEditScreen() {
         </AppText>
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
         <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
-      </View>
+      </ScrollView>
     </GlassSheet>
   );
 }

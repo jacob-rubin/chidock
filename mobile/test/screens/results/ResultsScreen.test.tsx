@@ -380,10 +380,14 @@ describe('outside the service area', () => {
         "This destination is outside the bike-share service area. There's no station within 0.9 mi of it, so there's nowhere to dock.",
       ),
     ).toBeOnTheScreen();
-    expect(useMapScene.getState().camera).toEqual({
-      kind: CameraKind.Center,
-      at: LOOP,
-      spanMeters: 1200,
+    expect(useMapScene.getState().camera).toMatchObject({
+      kind: CameraKind.Fit,
+      points: [LOOP, NAVY_PIER],
+    });
+    expect(useMapScene.getState().markers).toContainEqual({
+      kind: MarkerKind.Destination,
+      id: 'destination',
+      at: NAVY_PIER,
     });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Get directions in Apple Maps' }));

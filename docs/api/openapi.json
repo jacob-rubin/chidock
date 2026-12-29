@@ -163,6 +163,9 @@
       "PlaceInput": {
         "type": "object",
         "properties": {
+          "applePlaceId": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -507,6 +510,9 @@
       "Place": {
         "type": "object",
         "properties": {
+          "applePlaceId": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },

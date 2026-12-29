@@ -13,23 +13,33 @@ import { MessageRow } from './MessageRow';
 import { PLACE_ROW_TEXT_INSET, PlaceRow } from './PlaceRow';
 import { RecentPlaces } from './RecentPlaces';
 
-export interface PlaceResultsProps {
-  places: UseQueryResult<Place[]>;
-  recent: readonly SavedPlace[];
-  from: LatLng | null;
-  onChoose: (place: SavedPlace) => void;
-}
-
-export function PlaceResults({ places, recent, from, onChoose }: PlaceResultsProps) {
+export function searchResults(places: UseQueryResult<Place[]>, recent: readonly SavedPlace[]) {
   // Placeholder data belongs to the previous query.
   const results =
     places.isEnabled && places.isSuccess && !places.isPlaceholderData
       ? places.data.map(toSavedPlace)
       : [];
   const visibleResults = excludeRecentPlaces(results, recent);
+  return { visibleResults, allResultsInRecent: results.length > 0 && visibleResults.length === 0 };
+}
+
+export interface PlaceResultsProps extends ReturnType<typeof searchResults> {
+  places: UseQueryResult<Place[]>;
+  recent: readonly SavedPlace[];
+  from: LatLng | null;
+  onChoose: (place: SavedPlace) => void;
+}
+
+export function PlaceResults({
+  places,
+  recent,
+  from,
+  onChoose,
+  visibleResults,
+  allResultsInRecent,
+}: PlaceResultsProps) {
   const recentSection = <RecentPlaces places={recent} from={from} onChoose={onChoose} />;
 
-  const allResultsInRecent = results.length > 0 && visibleResults.length === 0;
   if (!places.isEnabled || allResultsInRecent) {
     return recentSection;
   }

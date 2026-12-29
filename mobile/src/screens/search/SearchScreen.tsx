@@ -1,3 +1,4 @@
+import { PlacePreview } from '@/components/map/PlacePreview';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -12,7 +13,7 @@ import type { JourneyEndpoint } from '@/types/journeyTypes';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
 import { filterRecentPlaces } from '@/utils/search/recentPlaces';
-import { PlaceResults } from '@/components/search/PlaceResults';
+import { PlaceResults, searchResults } from '@/components/search/PlaceResults';
 import { SearchField } from '@/components/search/SearchField';
 import { PlanScreen } from './PlanScreen';
 
@@ -36,6 +37,7 @@ function DestinationSearch({
   const places = usePlaceSearch(text, position ?? LOOP);
   const recent = filterRecentPlaces(useRecentPlaces(), text);
 
+  const results = searchResults(places, recent);
   const choose = (destination: JourneyEndpoint) => {
     useRecentPlacesStore.getState().addRecentPlace(destination);
     if (!position) {
@@ -63,13 +65,21 @@ function DestinationSearch({
           onPress={() => router.back()}
         />
       </View>
+      <PlacePreview places={[...recent, ...results.visibleResults]} />
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerClassName="px-[16px]"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
+        <PlaceResults
+          {...results}
+          places={places}
+          recent={recent}
+          from={position}
+          onChoose={choose}
+        />
       </ScrollView>
     </FullScreenBackground>
   );

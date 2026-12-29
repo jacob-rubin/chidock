@@ -2,8 +2,8 @@ import type { Commute, NewCommute } from '@/types/commuteTypes';
 import { OriginKind } from '@/types/journeyTypes';
 import type { SavedPlace } from '@/types/savedPlace';
 
-function savedPlace({ detail, lat, lng }: SavedPlace, label: string): SavedPlace {
-  return { label, detail, lat, lng };
+function savedPlace({ detail, lat, lng, applePlaceId }: SavedPlace, label: string): SavedPlace {
+  return { ...(applePlaceId && { applePlaceId }), label, detail, lat, lng };
 }
 
 export function buildCommute(

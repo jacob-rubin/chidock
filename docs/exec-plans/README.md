@@ -27,3 +27,4 @@ PR numbers identify changes on main. The project owner owns pending checks unles
 | [EP-18](EP-18-bigquery-history.md) | BigQuery station history | merged (#52, #53) | Verify history rows, station names and schema reruns in dev and prod before migration sign-off. |
 | [EP-19](EP-19-automatic-prod-delivery.md) | Automatic production delivery | merged (#73, #77) | Record the first linked dev and prod run before delivery sign-off. |
 | [EP-20](EP-20-agent-workflow.md) | Simplify agent instructions and planning | active | Review and merge the workflow changes, then check normal delivery before closing EP-20. |
+| [EP-21](EP-21-maps-data-compliance.md) | Maps data compliance | active | Device acceptance blocks release |

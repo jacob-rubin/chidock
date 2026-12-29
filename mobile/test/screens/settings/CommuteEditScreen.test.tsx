@@ -37,6 +37,7 @@ const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 test('shows the commute with its name prefilled and Save disabled until it changes', async () => {
   await render(<CommuteEditScreen />);
+  expect(screen.getAllByTestId('map-marker')).toHaveLength(2);
 
   expect(screen.getByText('Edit commute')).toBeOnTheScreen();
   expect(nameField()).toHaveDisplayValue('Home → Work');

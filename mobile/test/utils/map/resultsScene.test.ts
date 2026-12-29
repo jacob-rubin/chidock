@@ -1,6 +1,5 @@
 import { dropoffStation, fromMyLocation, okTrip, pickupStation } from '@/test/fixtures/trip';
 import { MarkerKind, PillSide } from '@/types/mapTypes';
-import { ResultViewKind } from '@/utils/results/resultView';
 import { markersFor } from '@/utils/map/resultsScene';
 
 const PICKUP = { lat: 41.88, lng: -87.64 };
@@ -15,7 +14,7 @@ test.each([
   'keeps the station pills off each other when the dropoff is %s',
   (_, dropoffAt, pickupSide, dropoffSide) => {
     const trip = okTrip({ pickup: pickupStation(PICKUP), dropoff: dropoffStation(dropoffAt) });
-    const markers = markersFor(fromMyLocation(), trip, ResultViewKind.Ready, undefined);
+    const markers = markersFor(fromMyLocation(), trip, undefined);
 
     expect(markers).toContainEqual(
       expect.objectContaining({

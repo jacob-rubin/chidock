@@ -6,6 +6,8 @@ Read this before writing code. Formatting and lint rules are enforced by `pnpm l
 
 Put readability first. Choose clear names and straightforward steps over short or clever code, and give each function one job.
 
+Before handoff, review the diff for confusing names and single-use wrappers that only forward arguments. Rename or inline them where that makes the flow easier to follow.
+
 Put meaningful rules and calculations in pure functions, which use only their arguments and return a result without changing anything else. Pass in the current time, position and settings. Let screens, hooks and services read state, call the function and act on the result.
 
 - Extract a rule when it has branches worth testing or more than one caller.

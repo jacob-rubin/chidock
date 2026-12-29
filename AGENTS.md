@@ -12,6 +12,7 @@ ChiDock helps Chicago riders find a Divvy bike and an open dock. See [docs](docs
 
 ## Before editing
 
+- Start with the smallest change that meets the request. Check the [product spec](docs/PRODUCT_SPEC.md) and accepted decisions before adding a fallback, setting or new flow.
 - Read [style](docs/agents/STYLE.md), [testing](docs/agents/TESTING.md) and relevant accepted [decisions](docs/TECHNICAL_DECISIONS.md) before coding. Reuse types from `@chidock/shared`.
 - Follow [mobile instructions](mobile/AGENTS.md) for iOS and [Terraform instructions](terraform/AGENTS.md) for infrastructure. Never hand-edit generated iOS files or add Terraform toggles.
 - Read the [Git guide](docs/agents/GIT.md) before branching, changing scope or opening a PR.
@@ -21,3 +22,5 @@ ChiDock helps Chicago riders find a Divvy bike and an open dock. See [docs](docs
 ## Verification
 
 Prove a focused test fails for the intended reason before each behavior change. Start refactors with green tests. Use `pnpm check --changed` from the repo root for affected checks or `pnpm check` for the full suite. Diagnose setup with `pnpm run doctor`. See [testing](docs/agents/TESTING.md) for scope and prerequisites. Report evidence once, including skipped checks and why.
+
+When explaining a branch, compare it with main, walk through the affected flow in order and link the files that implement each step.

@@ -1,7 +1,4 @@
-import { haversineMeters, NEAR_RADIUS_METERS, type LatLng } from '@chidock/shared/mobile';
 import { SelectionWarning, TripOutcome, type Trip } from '@/services/api/types';
-import { compassDirection, type CompassDirection } from '@/utils/geo/compassDirection';
-import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 
 export enum ResultViewKind {
   Ready = 'ready',
@@ -11,15 +8,8 @@ export enum ResultViewKind {
   OriginOutside = 'origin_outside',
 }
 
-export interface CommuteAway {
-  distanceMeters: number;
-  /** From the commute's start toward the rider. */
-  direction: CompassDirection;
-}
-
 export interface ResultView {
   kind: ResultViewKind;
-  commuteAway: CommuteAway | null;
 }
 
 export interface WarningContext {
@@ -41,27 +31,8 @@ const kindByOutcome: Record<TripOutcome, (trip: Trip) => ResultViewKind> = {
   [TripOutcome.OriginOutsideServiceArea]: () => ResultViewKind.OriginOutside,
 };
 
-// Within a 5-minute walk the rider can still walk to the commute's pickup as planned.
-function commuteAwayFrom(request: JourneyRequest, position: LatLng | null): CommuteAway | null {
-  if (request.origin.kind !== OriginKind.Commute || !position) {
-    return null;
-  }
-  const distanceMeters = haversineMeters(request.origin, position);
-  if (distanceMeters <= NEAR_RADIUS_METERS) {
-    return null;
-  }
-  return { distanceMeters, direction: compassDirection(request.origin, position) };
-}
-
-export function resultViewFor(
-  trip: Trip,
-  request: JourneyRequest,
-  position: LatLng | null,
-): ResultView {
-  return {
-    kind: kindByOutcome[trip.outcome as TripOutcome](trip),
-    commuteAway: commuteAwayFrom(request, position),
-  };
+export function resultViewFor(trip: Trip): ResultView {
+  return { kind: kindByOutcome[trip.outcome as TripOutcome](trip) };
 }
 
 // LOW_AVAILABILITY_*: the best station within 400 m is below the minimum.

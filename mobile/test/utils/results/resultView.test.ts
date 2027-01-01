@@ -1,21 +1,6 @@
-import { haversineMeters } from '@chidock/shared/mobile';
 import { SelectionWarning, TripOutcome } from '@/services/api/types';
-import { CompassDirection } from '@/utils/geo/compassDirection';
 import { ResultViewKind, resultViewFor, warningCopy } from '@/utils/results/resultView';
-import {
-  fromMyLocation,
-  homeToWorkCommute,
-  LOOP,
-  okTrip,
-  outsideTrip,
-  walkInsteadTrip,
-} from '@/test/fixtures/trip';
-
-const METERS_PER_DEGREE_LAT = 111_320;
-const south = (meters: number) => ({
-  lat: LOOP.lat - meters / METERS_PER_DEGREE_LAT,
-  lng: LOOP.lng,
-});
+import { okTrip, outsideTrip, walkInsteadTrip } from '@/test/fixtures/trip';
 
 describe('resultViewFor', () => {
   test.each([
@@ -42,27 +27,7 @@ describe('resultViewFor', () => {
       ResultViewKind.OriginOutside,
     ],
   ])('%s', (_name, trip, kind) => {
-    expect(resultViewFor(trip, fromMyLocation(), LOOP)).toEqual({ kind, commuteAway: null });
-  });
-
-  test('a commute opened within 400 m of its start is not away', () => {
-    expect(resultViewFor(okTrip(), homeToWorkCommute(), south(300)).commuteAway).toBeNull();
-  });
-
-  test('a commute opened 3.1 km south of its start says how far and which way', () => {
-    const position = south(3100);
-    const { commuteAway } = resultViewFor(okTrip(), homeToWorkCommute(), position);
-
-    expect(commuteAway).toEqual({
-      distanceMeters: haversineMeters(LOOP, position),
-      direction: CompassDirection.South,
-    });
-    expect(commuteAway?.distanceMeters).toBeCloseTo(3100, -1);
-  });
-
-  test('without a position, or for a trip that is not a commute, nothing is away', () => {
-    expect(resultViewFor(okTrip(), homeToWorkCommute(), null).commuteAway).toBeNull();
-    expect(resultViewFor(okTrip(), fromMyLocation(LOOP), south(3100)).commuteAway).toBeNull();
+    expect((resultViewFor as (t: typeof trip) => unknown)(trip)).toEqual({ kind });
   });
 });
 

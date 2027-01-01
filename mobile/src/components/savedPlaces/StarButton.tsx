@@ -10,14 +10,12 @@ export interface StarButtonProps {
   onPress: () => void;
 }
 
-/** Saves the trip as a commute; filled and inert once it is one. */
 export function StarButton({ saved, onPress }: StarButtonProps) {
   return (
     <GlassButton
       height={SIZE}
       width={SIZE}
-      accessibilityLabel={saved ? 'Saved commute' : 'Save as commute'}
-      disabled={saved}
+      accessibilityLabel={saved ? 'Remove saved place' : 'Save place'}
       selected={saved}
       onPress={onPress}
     >

@@ -40,7 +40,7 @@ const features: readonly Feature[] = [
     iconColor: colors.textPrimary,
     backgroundClass: 'bg-fillControl',
     bold: 'One tap',
-    rest: ' for the commutes you save',
+    rest: ' for the places you save',
   },
 ];
 

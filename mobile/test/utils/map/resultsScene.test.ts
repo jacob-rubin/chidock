@@ -15,7 +15,7 @@ test.each([
   'keeps the station pills off each other when the dropoff is %s',
   (_, dropoffAt, pickupSide, dropoffSide) => {
     const trip = okTrip({ pickup: pickupStation(PICKUP), dropoff: dropoffStation(dropoffAt) });
-    const markers = markersFor(fromMyLocation(), trip, ResultViewKind.Ready, undefined);
+    const markers = markersFor(fromMyLocation(), trip, ResultViewKind.Ready);
 
     expect(markers).toContainEqual(
       expect.objectContaining({

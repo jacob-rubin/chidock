@@ -1,11 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { render, screen, waitFor } from '@testing-library/react-native';
 import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
-import { MAX_COMMUTES } from '@/constants';
-import { useCommutesStore } from '@/stores/commutesStore';
-import type { Commute } from '@/types/commuteTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -14,14 +10,6 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useIsFocused: () => true,
 }));
-
-const commute: Commute = {
-  id: 'c1',
-  name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 },
-  destination: { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 },
-  createdAt: '2026-11-27T12:00:00.000Z',
-};
 
 let nearbyStations: jest.SpiedFunction<typeof api.nearbyStations>;
 let client: QueryClient;
@@ -40,31 +28,11 @@ beforeEach(() => {
   nearbyStations = jest
     .spyOn(api, 'nearbyStations')
     .mockImplementation(() => new Promise(() => undefined));
-  useCommutesStore.setState({ commutes: [commute] });
 });
 
 afterEach(() => {
   client.clear();
   jest.restoreAllMocks();
-});
-
-test('"Add commute" opens the commute planner', async () => {
-  await renderSettings();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Add commute' }));
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/plan', params: { purpose: 'commute' } });
-});
-
-test('"Add commute" is disabled at the limit', async () => {
-  useCommutesStore.setState({
-    commutes: Array.from({ length: MAX_COMMUTES }, (_, i) => ({ ...commute, id: `c${i}` })),
-  });
-  await renderSettings();
-
-  const add = screen.getByRole('button', { name: 'Add commute' });
-  expect(add).toBeDisabled();
-  await fireEvent.press(add);
-  expect(router.push).not.toHaveBeenCalled();
 });
 
 test('"Station data" shows the refresh cadence and the data age', async () => {

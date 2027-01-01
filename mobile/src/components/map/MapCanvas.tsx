@@ -10,7 +10,7 @@ import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
 import { IconName, type IconProps } from '@/components/ui/Icon';
 import { midpoint, regionFor, toMapLatLng } from '@/utils/map/camera';
-import { CommuteOriginMarker } from './CommuteOriginMarker';
+import { OriginMarker } from './OriginMarker';
 import { DestinationMarker } from './DestinationMarker';
 import { LegTimeLabel } from './LegTimeLabel';
 import { RouteLine } from './RouteLine';
@@ -49,8 +49,8 @@ function markerView(marker: SceneMarker): ReactNode {
       return <StationPinMarker mode={StationMode.Dropoff} pill={marker.pill} />;
     case MarkerKind.Destination:
       return <DestinationMarker />;
-    case MarkerKind.CommuteOrigin:
-      return <CommuteOriginMarker label={marker.label} />;
+    case MarkerKind.Origin:
+      return <OriginMarker />;
   }
 }
 

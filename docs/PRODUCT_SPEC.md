@@ -16,7 +16,7 @@ The app answers one question for a Chicago commuter: where do I grab a Divvy bik
 
 - Get from "where am I going" to a usable pickup and dropoff pair in under 10 seconds.
 - Avoid sending someone to an empty station or a full dock.
-- Make repeat commutes one tap.
+- Make repeat destinations one tap.
 
 **Non-goals (v1)**
 
@@ -29,13 +29,13 @@ The app answers one question for a Chicago commuter: where do I grab a Divvy bik
 
 The main flow is four screens: search, results, route, trip mode.
 
-1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
+1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved places pinned below it once any exist. They type a destination, tap a recent one in search, or tap a saved place. Search and Plan a ride show the last five destinations picked in either of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved places don't add to the list.
 2. **Results.** The app picks two stations:
    - **Pickup:** the nearest station to the user with at least the minimum bike count (default 2).
    - **Dropoff:** the nearest station to the destination with at least the minimum open docks (default 2).
-   - Each card shows station name, walking distance, live bike/dock counts, and when the data was last updated.
-3. **Route.** A map shows three legs: walk to pickup, ride to dropoff, walk to destination, with total trip time. A "Start trip" button enters trip mode.
-4. **Trip mode.** One screen follows the user through all three legs: the full route on the map with their live location, the current leg highlighted, and that leg's steps below. It advances to the next leg when they reach the pickup or dropoff station. Each leg has a "Navigate" button that opens Apple Maps for that leg, and at the pickup an "Unlock in Divvy" button opens the Divvy/Lyft app. A "Save this trip" option stores it as a commute.
+   - Each card shows station name, walking distance, live bike/dock counts, and when the data was last updated. A one-tap star button next to "See route" saves or removes the destination as a saved place.
+3. **Route.** A map shows three legs: walk to pickup, ride to dropoff, walk to destination, with total trip time. A "Start trip" button enters trip mode, alongside the same one-tap star button to save or remove the destination.
+4. **Trip mode.** One screen follows the user through all three legs: the full route on the map with their live location, the current leg highlighted, and that leg's steps below. It advances to the next leg when they reach the pickup or dropoff station. Each leg has a "Navigate" button that opens Apple Maps for that leg, and at the pickup an "Unlock in Divvy" button opens the Divvy/Lyft app. Arriving shows the trip summary and a "Done" button.
 
 **Edge cases**
 
@@ -56,7 +56,7 @@ The main flow is four screens: search, results, route, trip mode.
 | Trip mode | One screen that follows the user through walk, ride, and walk, advancing automatically at each station | Live location on the full route, with the current leg's steps listed below. A leg completes within about 30 m of its station; if the user is in Apple Maps or the Divvy app, it advances when they return. Each leg's Navigate button opens Apple Maps in walking or cycling mode. No in-app voice guidance or rerouting in v1. |
 | Ride time estimate | Total trip time and ride-leg time | Ride leg comes from Apple Maps' cycling duration. |
 | Cost estimate | Estimated ride cost by rider type (member, single ride, day pass) and bike type (classic, e-bike) | User sets their rider type once. Prices come from Divvy's GBFS system\_pricing\_plans feed if Divvy publishes it, otherwise from a backend config with a "prices as of" date. Shown as approximate. |
-| Saved commutes | Named trips (e.g. "Home to Work") with fixed origin and destination | Stored on device. One tap re-runs the lookup with live data. Pickup is always chosen near the saved origin, even if the user opens it from somewhere else. |
+| Saved places | Named destinations (e.g. "Home", "Work") | Stored on device (up to 10). Saved or removed in one tap via the star button on Results and Route, and renamed or deleted in Settings. One tap on Home starts from the user's current Chicago location with live data (or opens Plan a ride with the destination pre-filled when location is off or outside Chicago). |
 
 ## Data and architecture
 
@@ -70,7 +70,7 @@ The backend keeps the client thin: one call returns a full trip, and maps API ke
 
 - **App:** React Native, iOS first. Maps render with native Apple Maps through react-native-maps.
 - **Backend:** the API, a public Cloud Run service on Google Cloud. Station data comes from a separate Cloud Run internal-only service that Cloud Scheduler calls every minute. In dev, Cloud Scheduler calls it every five minutes instead, and the stale-data alert waits 15 minutes.
-- **Storage:** Cloud SQL for PostgreSQL, with the PostGIS extension, holds one table, snapshots, with one row per station holding its latest state. Station history goes to BigQuery: a table that gets a row only when a station's counts or flags change, kept permanently for now. The smallest shared-core instance (db-f1-micro, about $8 a month plus a 10 GB disk) is enough for v1; Cloud SQL has no free tier. Local development runs the postgis/postgis Docker image so queries match production. No user data is stored server-side; saved commutes and recent places stay on the phone.
+- **Storage:** Cloud SQL for PostgreSQL, with the PostGIS extension, holds one table, snapshots, with one row per station holding its latest state. Station history goes to BigQuery: a table that gets a row only when a station's counts or flags change, kept permanently for now. The smallest shared-core instance (db-f1-micro, about $8 a month plus a 10 GB disk) is enough for v1; Cloud SQL has no free tier. Local development runs the postgis/postgis Docker image so queries match production. No user data is stored server-side; saved places and recent places stay on the phone.
 - **Maps:** Apple Maps Server API for search, autocomplete, geocoding, and walking and cycling directions, called only from the backend. The API service signs Apple Maps access tokens with a private Maps key kept in Secret Manager and caches each token until it expires.
 - **Security:** Firebase App Check (App Attest on iOS) on the existing Google Cloud project. The API service verifies the App Check token on every request. It connects to Cloud SQL as a database user with SELECT only; only the refresh service's user can write. Both use Cloud Run's built-in Cloud SQL connection with IAM database authentication, so no database passwords are stored. The refresh service accepts only internal traffic and requires IAM auth, so only Cloud Scheduler's service account can call it, with an OIDC token. The refresh service's own account, `chidock-refresh`, is the only one that can write to the BigQuery history dataset. Simulator and development builds use App Check's debug provider, since App Attest only works on real devices.
 - **Region:** `us-central1` (Iowa) for Cloud Run, Cloud SQL, Cloud Scheduler, and the BigQuery history dataset, the closest Google Cloud region to Chicago.
@@ -102,7 +102,7 @@ To see what the backend served at a given minute, take each station's newest Big
 
 **Identity and storage**
 
-- No accounts and no server-side user data. Saved commutes, recent places and settings stay on the phone.
+- No accounts and no server-side user data. Saved places, recent places and settings stay on the phone.
 - Cloud SQL stores only the latest station snapshot; BigQuery holds a permanent change history that shows what the backend served at almost any minute (a failed write can leave a gap).
 
 ## Constraints and risks
@@ -119,7 +119,7 @@ The backend keeps maps API keys off the phone, at the cost of running and paying
 
 ## Scope and open questions
 
-v1 ships the API service and refresh service with the core lookup, route map, trip mode, and saved commutes; cost estimates and alerts follow in v1.1.
+v1 ships the API service and refresh service with the core lookup, route map, trip mode, and saved places; cost estimates and alerts follow in v1.1.
 
 **v1 (MVP)**
 
@@ -127,13 +127,13 @@ v1 ships the API service and refresh service with the core lookup, route map, tr
 - Destination search and station selection with threshold N
 - Walk + bike + walk route map with time estimate
 - Trip mode with per-leg handoff to Apple Maps
-- Saved commutes on device
+- Saved places on device
 - Handoff to the Divvy app
 - Firebase App Check on every request
 
 **v1.1**
 
-- Pre-departure alerts for saved commutes. Needs its own design (device registration, a scheduler, server push, and storage) before it's built.
+- Pre-departure alerts (a separate "remind me" or scheduled-commute feature). Needs its own design (device registration, a scheduler, server push, and storage) before it's built.
 - Cost estimate by rider and bike type
 - Backup dropoff station on the results card
 - Suggest walking when it's about as fast as walk + ride + walk

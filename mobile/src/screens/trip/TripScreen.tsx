@@ -1,5 +1,5 @@
 import { haversineMeters, StationMode, type LatLng } from '@chidock/shared/mobile';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -143,7 +143,7 @@ function openHandoff(target: HandoffTarget, open: () => Promise<void>) {
   });
 }
 
-function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
+function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action | null] {
   const showUnlock =
     phase === TripPhase.WalkToPickup || (phase === TripPhase.Ride && trip.nearPickup);
   const unlock: Action = {
@@ -174,14 +174,7 @@ function tripActions(trip: ActiveTrip, phase: LegPhase): [Action, Action] {
               }),
             ),
         };
-  const saved = trip.request.commuteId !== null;
-  const save: Action = {
-    label: saved ? 'Saved' : 'Save trip',
-    icon: saved ? IconName.Check : IconName.Star,
-    disabled: saved,
-    onPress: () => router.push('/save-commute'),
-  };
-  return showUnlock ? [unlock, navigate] : [navigate, save];
+  return showUnlock ? [unlock, navigate] : [navigate, null];
 }
 
 function legHeader(
@@ -353,13 +346,15 @@ function Trip({ trip, phase }: { trip: ActiveTrip; phase: LegPhase }) {
           <View className="flex-1">
             <Button label={primary.label} icon={primary.icon} onPress={primary.onPress} />
           </View>
-          <Button
-            kind={ButtonKind.Secondary}
-            label={secondary.label}
-            icon={secondary.icon}
-            disabled={secondary.disabled}
-            onPress={secondary.onPress}
-          />
+          {secondary ? (
+            <Button
+              kind={ButtonKind.Secondary}
+              label={secondary.label}
+              icon={secondary.icon}
+              disabled={secondary.disabled}
+              onPress={secondary.onPress}
+            />
+          ) : null}
         </View>
       </Panel>
     </View>

@@ -2,9 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, type AlertButton } from 'react-native';
-import CommuteEditScreen from '@/app/commute/[id]';
-import { useCommutesStore } from '@/stores/commutesStore';
-import type { Commute } from '@/types/commuteTypes';
+import SavedPlaceEditScreen from '@/app/saved-place/[id]';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -14,55 +14,53 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
 }));
 
-const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
-const homeToWork: Commute = {
-  id: 'c1',
-  name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
-  createdAt: '2026-11-27T12:00:00.000Z',
+const savedWork: SavedDestination = {
+  id: 'sp-1',
+  name: 'Work',
+  place: { label: '433 W Van Buren St', detail: 'River North', ...NAVY_PIER },
+  createdAt: '2026-12-31T12:00:00.000Z',
 };
 
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  useCommutesStore.setState({ commutes: [homeToWork] });
-  jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'c1' });
+  useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'sp-1' });
 });
 
-const nameField = () => screen.getByLabelText('Commute name');
+const nameField = () => screen.getByLabelText('Saved place name');
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
-test('shows the commute with its name prefilled and Save disabled until it changes', async () => {
-  await render(<CommuteEditScreen />);
+test('shows the saved place with its name prefilled and Save disabled until it changes', async () => {
+  await render(<SavedPlaceEditScreen />);
 
-  expect(screen.getByText('Edit commute')).toBeOnTheScreen();
-  expect(nameField()).toHaveDisplayValue('Home → Work');
-  expect(screen.getByText('Home to Work')).toBeOnTheScreen();
+  expect(screen.getByText('Edit saved place')).toBeOnTheScreen();
+  expect(nameField()).toHaveDisplayValue('Work');
+  expect(screen.getByText('433 W Van Buren St · River North')).toBeOnTheScreen();
   expect(saveButton()).toBeDisabled();
 });
 
 test('saves a new name and closes', async () => {
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
-  await fireEvent.changeText(nameField(), '  Weekday ride ');
+  await fireEvent.changeText(nameField(), '  Office ');
   expect(saveButton()).toBeEnabled();
   await fireEvent.press(saveButton());
 
-  expect(useCommutesStore.getState().commutes[0]?.name).toBe('Weekday ride');
+  expect(useSavedPlacesStore.getState().savedPlaces[0]?.name).toBe('Office');
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
 test('Save is solid on the glass sheet', async () => {
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
   expect(saveButton().props.buttonStyle).toBe('borderedProminent');
 });
 
 test('an empty name disables Save and says "Enter a name"', async () => {
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
   await fireEvent.changeText(nameField(), '   ');
 
@@ -71,7 +69,7 @@ test('an empty name disables Save and says "Enter a name"', async () => {
 });
 
 test('a name over 40 characters disables Save', async () => {
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
   await fireEvent.changeText(nameField(), 'a'.repeat(41));
 
@@ -79,31 +77,31 @@ test('a name over 40 characters disables Save', async () => {
   expect(saveButton()).toBeDisabled();
 });
 
-test('deletes the commute after confirming, then closes', async () => {
+test('deletes the saved place after confirming, then closes', async () => {
   const alert = jest.spyOn(Alert, 'alert');
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Delete commute' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete saved place' }));
 
   expect(alert).toHaveBeenCalledTimes(1);
   const [title, , buttons] = alert.mock.calls[0] ?? [];
-  expect(title).toBe('Delete Home → Work?');
+  expect(title).toBe('Delete Work?');
   expect(buttons?.map(({ text, style }: AlertButton) => [text, style])).toEqual([
     ['Cancel', 'cancel'],
     ['Delete', 'destructive'],
   ]);
-  expect(useCommutesStore.getState().commutes).toHaveLength(1);
+  expect(useSavedPlacesStore.getState().savedPlaces).toHaveLength(1);
 
   const destructive = buttons?.find(({ style }: AlertButton) => style === 'destructive');
   await act(async () => destructive?.onPress?.());
 
-  expect(useCommutesStore.getState().commutes).toEqual([]);
+  expect(useSavedPlacesStore.getState().savedPlaces).toEqual([]);
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
-test('an unknown commute closes the sheet', async () => {
+test('an unknown saved place closes the sheet', async () => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'missing' });
-  await render(<CommuteEditScreen />);
+  await render(<SavedPlaceEditScreen />);
 
   expect(router.back).toHaveBeenCalledTimes(1);
 });

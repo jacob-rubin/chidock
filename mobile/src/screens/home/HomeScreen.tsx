@@ -7,21 +7,20 @@ import { useHomeScene } from '@/hooks/map/useHomeScene';
 import { useNearbyStations } from '@/hooks/queries/useNearbyStations';
 import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
-import { useCommutes } from '@/stores/commutesStore';
+import { useSavedPlaces } from '@/stores/savedPlacesStore';
 import { useChicagoLocation } from '@/stores/locationStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
-import { OriginKind } from '@/types/journeyTypes';
+import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { useJourney } from '@/stores/journeyStore';
-import { PlanPurpose } from '@/types/planTypes';
-import type { Commute } from '@/types/commuteTypes';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 import { layout } from '@/theme/layout';
 import { Banner, BannerTone } from '@/components/ui/Banner';
 import { IconName } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { ServerErrorCard } from '@/components/ui/ServerErrorCard';
-import { CommuteChips } from '@/components/home/CommuteChips';
+import { SavedPlaceChips } from '@/components/home/SavedPlaceChips';
 import { SearchBar } from '@/components/home/SearchBar';
 import { SummaryPill } from '@/components/home/SummaryPill';
 
@@ -34,7 +33,7 @@ export function HomeScreen() {
   const { position, outsideChicago, canUseLocation } = location;
   const { nearbyCenter, camera, recenter } = useMapCamera(location);
   const minBikes = useSettings((state) => state.minBikes);
-  const commutes = useCommutes();
+  const savedPlaces = useSavedPlaces();
   const setRequest = useJourney((state) => state.setRequest);
   const nearby = useNearbyStations(nearbyCenter);
 
@@ -55,8 +54,12 @@ export function HomeScreen() {
 
   const openSearch = () => router.push(canUseLocation ? '/search' : '/plan');
 
-  const openCommute = ({ id, origin, destination }: Commute) => {
-    setRequest({ origin: { kind: OriginKind.Commute, ...origin }, destination, commuteId: id });
+  const openSavedPlace = (savedPlace: SavedDestination) => {
+    if (!position) {
+      router.push({ pathname: '/plan', params: { savedPlaceId: savedPlace.id } });
+      return;
+    }
+    setRequest({ origin: currentLocationOrigin(position), destination: savedPlace.place });
     router.push('/results');
   };
 
@@ -94,15 +97,7 @@ export function HomeScreen() {
             onAction={refetch}
           />
         ) : null}
-        {failure ? null : (
-          <CommuteChips
-            commutes={commutes}
-            onOpen={openCommute}
-            onAdd={() =>
-              router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
-            }
-          />
-        )}
+        {failure ? null : <SavedPlaceChips savedPlaces={savedPlaces} onOpen={openSavedPlace} />}
       </View>
 
       {failure ? (

@@ -18,10 +18,11 @@ import { useJourney } from '@/stores/journeyStore';
 
 import { CameraKind, MarkerKind, MarkerTone } from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
-import { MAX_COMMUTE_NAME_LENGTH, MAX_COMMUTES } from '@/constants';
-import { useCommutesStore } from '@/stores/commutesStore';
+import { MAX_SAVED_PLACE_NAME_LENGTH } from '@/constants';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
+import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
-import type { Commute } from '@/types/commuteTypes';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -31,12 +32,11 @@ jest.mock('expo-router', () => ({
   useIsFocused: jest.fn(() => true),
 }));
 
-const homeToWork: Commute = {
-  id: 'c1',
-  name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
-  createdAt: '2026-11-27T12:00:00.000Z',
+const savedWork: SavedDestination = {
+  id: 'sp-1',
+  name: 'Work',
+  place: { label: '433 W Van Buren St', detail: 'River North', ...NAVY_PIER },
+  createdAt: '2026-12-31T12:00:00.000Z',
 };
 
 function station(id: string, bikes: number, step: number, ebikes = 0): Station {
@@ -88,7 +88,8 @@ beforeEach(() => {
   useMapScene.setState({ ...EMPTY_SCENE, bottomInset: 0 });
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
-  useCommutesStore.setState({ commutes: [] });
+  useSavedPlacesStore.setState({ savedPlaces: [] });
+  useRecentPlacesStore.setState({ places: [] });
 });
 
 afterEach(() => {
@@ -103,43 +104,69 @@ test('reserves the map bottom under the summary pill and locate button', async (
   expect(useMapScene.getState().bottomInset).toBe(52);
 });
 
-describe('commute chips', () => {
-  test('render saved commutes and open results for one', async () => {
+describe('saved place chips', () => {
+  test('renders no chips and no "+" button when empty', async () => {
     grantLocation(LOOP);
-    useCommutesStore.setState({ commutes: [homeToWork] });
     await renderHome();
 
+    expect(screen.queryByRole('button', { name: 'Add commute' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add saved place' })).toBeNull();
+    expect(screen.queryByTestId('symbol-plus')).toBeNull();
+  });
+
+  test('opens results from current location when in Chicago without adding to recent places', async () => {
+    grantLocation(LOOP);
+    useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
+    await renderHome();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Locate me' })).toBeOnTheScreen(),
+    );
+
     expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
+    expect(screen.queryByTestId('symbol-plus')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
 
     expect(useJourney.getState().request).toEqual({
-      origin: { kind: OriginKind.Commute, ...homeToWork.origin },
-      destination: homeToWork.destination,
-      commuteId: 'c1',
+      origin: { kind: OriginKind.CurrentLocation, label: 'My location', detail: null, ...LOOP },
+      destination: savedWork.place,
     });
+    expect(useRecentPlacesStore.getState().places).toEqual([]);
     expect(router.push).toHaveBeenCalledWith('/results');
   });
 
-  test('"+" adds a commute until the limit', async () => {
+  test('opens Plan a ride pre-filled with the saved place when location is off', async () => {
+    denyLocation();
+    useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
     await renderHome();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add commute' }));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/plan', params: { purpose: 'commute' } });
+    await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
 
-    await act(async () =>
-      useCommutesStore.setState({
-        commutes: Array.from({ length: MAX_COMMUTES }, (_, i) => ({
-          ...homeToWork,
-          id: `c${i}`,
-          name: `Commute ${i}`,
-        })),
-      }),
-    );
-    expect(screen.queryByRole('button', { name: 'Add commute' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+
+    expect(useJourney.getState().request).toBeNull();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/plan',
+      params: { savedPlaceId: savedWork.id },
+    });
   });
 
-  test('limit the width of a long commute name', async () => {
-    const name = 'x'.repeat(MAX_COMMUTE_NAME_LENGTH);
-    useCommutesStore.setState({ commutes: [{ ...homeToWork, name }] });
+  test('opens Plan a ride pre-filled with the saved place when outside Chicago', async () => {
+    grantLocation(OUTSIDE_CHICAGO);
+    useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
+    await renderHome();
+    await screen.findByText("You're outside Chicago");
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+
+    expect(useJourney.getState().request).toBeNull();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/plan',
+      params: { savedPlaceId: savedWork.id },
+    });
+  });
+
+  test('limits the width of a long saved place name', async () => {
+    const name = 'x'.repeat(MAX_SAVED_PLACE_NAME_LENGTH);
+    useSavedPlacesStore.setState({ savedPlaces: [{ ...savedWork, name }] });
     await renderHome();
 
     expect(screen.getByText(name)).toHaveStyle({ maxWidth: 220 });
@@ -429,12 +456,12 @@ describe('edge states', () => {
 
   test('an unreachable API dims the map and offers to try again', async () => {
     grantLocation(LOOP);
-    useCommutesStore.setState({ commutes: [homeToWork] });
+    useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
     nearbyStations.mockRejectedValue(new ApiFailure(ApiFailureKind.Offline, null, null));
     await renderHome();
 
     await waitFor(() => expect(screen.getByText("Can't reach ChiDock")).toBeOnTheScreen());
-    expect(screen.queryByRole('button', { name: 'Home → Work' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Work' })).toBeNull();
     expect(screen.queryByText(/stations? with bikes nearby/)).toBeNull();
     expect(useMapScene.getState()).toMatchObject({ markers: [], dimmed: true });
     expect(screen.getByRole('button', { name: 'Where to?' })).toBeOnTheScreen();

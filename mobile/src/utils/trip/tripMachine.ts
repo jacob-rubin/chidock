@@ -83,7 +83,7 @@ export function startTrip(
   }
   return {
     trip: {
-      version: 1,
+      version: 2,
       request,
       minBikes,
       minDocks,
@@ -349,9 +349,6 @@ function reduce(trip: ActiveTrip, event: TripEvent, effects: TripEffect[]): Acti
           : trip.kept;
       return { ...trip, notice: null, kept };
     }
-
-    case TripEventType.CommuteSaved:
-      return { ...trip, request: { ...trip.request, commuteId: event.commuteId } };
 
     case TripEventType.Ended:
       addEffect(effects, { kind: TripEffectKind.Ended });

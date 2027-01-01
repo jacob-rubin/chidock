@@ -17,7 +17,8 @@ import { Panel } from '@/components/ui/Panel';
 import { LegList } from '@/components/route/LegList';
 import { legRows, type LegRow } from '@/utils/route/legRows';
 import { useRouteScene } from '@/hooks/map/useRouteScene';
-import { StarButton } from '@/components/route/StarButton';
+import { useSavedPlaceToggle } from '@/hooks/useSavedPlaceToggle';
+import { StarButton } from '@/components/savedPlaces/StarButton';
 
 const travelModes: Record<LegKind, TravelMode> = {
   [LegKind.Walk]: TravelMode.Walking,
@@ -37,10 +38,14 @@ function Route({ request, selected }: { request: JourneyRequest; selected: Selec
   const { trip, plannedAt } = selected;
   const permission = useLocationPermission();
   const distanceUnit = useDistanceUnit();
-  // Saving from the star sets the journey's commuteId.
+  const { saved, destinationLabel, toggle } = useSavedPlaceToggle(request.destination);
   useRouteScene(trip, request);
 
-  const { rows, arrival } = legRows(trip, request, plannedAt, distanceUnit);
+  const displayRequest: JourneyRequest = {
+    ...request,
+    destination: { ...request.destination, label: destinationLabel },
+  };
+  const { rows, arrival } = legRows(trip, displayRequest, plannedAt, distanceUnit);
   const locationOff =
     permission === LocationPermission.Denied || permission === LocationPermission.Undetermined;
 
@@ -82,10 +87,7 @@ function Route({ request, selected }: { request: JourneyRequest; selected: Selec
               />
             )}
           </View>
-          <StarButton
-            saved={request.commuteId !== null}
-            onPress={() => router.push('/save-commute')}
-          />
+          <StarButton saved={saved} onPress={toggle} />
         </View>
       </Panel>
     </View>

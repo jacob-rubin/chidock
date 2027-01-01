@@ -42,9 +42,7 @@ function DestinationSearch({
       onMissingPosition(destination);
       return;
     }
-    useJourney
-      .getState()
-      .setRequest({ origin: currentLocationOrigin(position), destination, commuteId: null });
+    useJourney.getState().setRequest({ origin: currentLocationOrigin(position), destination });
     // Search is a modal over the map. navigate() changes the map underneath and leaves this sheet up.
     router.dismissTo('/results');
   };

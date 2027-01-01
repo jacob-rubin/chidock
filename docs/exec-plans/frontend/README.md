@@ -18,3 +18,4 @@ PR numbers identify changes on main. The project owner owns pending checks unles
 | [FE-09](FE-09-mobile-architecture.md) | Finish the mobile architecture migration | merged (#61, #74) | Confirm rebuilt client, simulator walkthrough and native control behavior before UI sign-off. |
 | [FE-10](FE-10-ios-end-to-end-tests.md) | iOS end-to-end tests | active | — |
 | [FE-11](FE-11-explore-chicago.md) | Explore Chicago | active | Check the banner in the simulator. Verify remote and local iPhone flows, live services and review notes before submission. |
+| [FE-12](FE-12-saved-places.md) | Saved places | active | Verify Results/Route star toggle, Home chips, Settings rename/delete, `pnpm e2e:ios` and TestFlight device flows before sign-off. |

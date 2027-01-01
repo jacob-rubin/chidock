@@ -4,16 +4,19 @@ import { useJourney } from '@/stores/journeyStore';
 
 const LOOP = { lat: 41.8781, lng: -87.6298 };
 
-const request: JourneyRequest = {
+const request = {
   origin: currentLocationOrigin(LOOP),
   destination: { label: 'Navy Pier', detail: '600 E Grand Ave', lat: 41.8917, lng: -87.6086 },
-  commuteId: null,
-};
+} as JourneyRequest;
 
 beforeEach(() => useJourney.getState().clear());
 
 test('starts empty', () => {
   expect(useJourney.getState().request).toBeNull();
+});
+
+test('OriginKind only allows current location and typed places', () => {
+  expect(Object.values(OriginKind)).toEqual(['current_location', 'place']);
 });
 
 test('setRequest stores the request and clear removes it', () => {
@@ -33,22 +36,15 @@ test('replacing the request clears the selected itinerary', () => {
     minDocks: 2,
     plannedAt: new Date('2026-11-26T14:32:00Z'),
   });
-  useJourney.getState().setRequest({ ...request, commuteId: 'next' });
+  useJourney.getState().setRequest({
+    ...request,
+    destination: { ...request.destination, label: 'Work' },
+  });
   expect(useJourney.getState().selectedTrip).toBeNull();
 });
 
-test('saving a commute keeps the selected itinerary', () => {
-  const selected = {
-    trip: { outcome: 'ok' } as never,
-    minBikes: 2,
-    minDocks: 2,
-    plannedAt: new Date('2026-11-26T14:32:00Z'),
-  };
-  useJourney.getState().setRequest(request);
-  useJourney.getState().selectTrip(selected);
-  useJourney.getState().associateCommute('c9');
-  expect(useJourney.getState().request?.commuteId).toBe('c9');
-  expect(useJourney.getState().selectedTrip).toEqual(selected);
+test('does not expose associateCommute', () => {
+  expect('associateCommute' in useJourney.getState()).toBe(false);
 });
 
 test('the current-location origin is "My location" with no detail', () => {

@@ -2,7 +2,7 @@ import { useLocationStore } from '@/stores/locationStore';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
@@ -10,11 +10,11 @@ import { LocationBinder } from '@/test/helpers/LocationBinder';
 import { CameraKind, MarkerKind, RouteState, RouteStyle } from '@/types/mapTypes';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { RouteScreen } from '@/screens/route/RouteScreen';
-import { useCommutesStore } from '@/stores/commutesStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import {
   DROPOFF_AT,
   fromMyLocation,
-  homeToWorkCommute,
+  fromTypedPlace,
   LOOP,
   NAVY_PIER,
   okTrip,
@@ -25,6 +25,9 @@ import { denyLocation, grantLocation } from '@/test/helpers/location';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID(),
+}));
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
@@ -53,11 +56,16 @@ async function renderRoute(request: JourneyRequest | null = fromMyLocation()) {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   useLocationStore.setState(useLocationStore.getInitialState());
   grantLocation(LOOP);
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
-  useCommutesStore.setState({ commutes: [] });
+  useSavedPlacesStore.setState({ savedPlaces: [] });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 test('without a selected trip it returns home', async () => {
@@ -119,41 +127,70 @@ test('draws the walk, ride, and walk with leg times and fits the camera to them'
   });
 });
 
-test('"Start trip" opens trip mode; the star opens the save sheet; back goes back', async () => {
+test('"Start trip" opens trip mode; the star toggles saving in one tap; back goes back', async () => {
   await renderRoute();
   await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
 
   await fireEvent.press(screen.getByRole('button', { name: 'Start trip' }));
   expect(router.push).toHaveBeenCalledWith('/trip');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Save as commute' }));
-  expect(router.push).toHaveBeenCalledWith('/save-commute');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save place' }));
+  expect(useSavedPlacesStore.getState().savedPlaces).toHaveLength(1);
+  expect(router.push).toHaveBeenCalledTimes(1);
+
+  const filledStar = screen.getByRole('button', { name: 'Remove saved place' });
+  expect(filledStar).toBeEnabled();
+  expect(filledStar).toBeSelected();
+
+  await fireEvent.press(filledStar);
+  expect(useSavedPlacesStore.getState().savedPlaces).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Save place' })).not.toBeSelected();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.back).toHaveBeenCalled();
 });
 
-test('a saved commute shows a filled, disabled star', async () => {
-  await renderRoute(homeToWorkCommute());
+test('a typed-in start shows an origin marker, and a saved destination uses its custom name', async () => {
+  useSavedPlacesStore.setState({
+    savedPlaces: [
+      {
+        id: 'sp-1',
+        name: 'Office',
+        place: { label: '600 E Grand Ave', detail: 'Streeterville', ...NAVY_PIER },
+        createdAt: '2026-12-31T12:00:00.000Z',
+      },
+    ],
+  });
+  await renderRoute(fromTypedPlace());
 
-  const star = screen.getByRole('button', { name: 'Saved commute' });
-  expect(star).toBeDisabled();
-  expect(star).toBeSelected();
+  expect(screen.getByText('Office')).toBeOnTheScreen();
+  expect(screen.getByText('Walk to Office')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Remove saved place' })).toBeSelected();
   expect(useMapScene.getState().markers).toEqual([
     { kind: MarkerKind.Pickup, id: 'pickup-1', at: PICKUP_AT },
     { kind: MarkerKind.Dropoff, id: 'dropoff-1', at: DROPOFF_AT },
     { kind: MarkerKind.Destination, id: 'destination', at: NAVY_PIER },
-    { kind: MarkerKind.CommuteOrigin, id: 'origin', at: LOOP },
+    { kind: MarkerKind.Origin, id: 'origin', at: LOOP },
   ]);
 });
 
-test('the star fills once the journey is saved as a commute', async () => {
+test('alerts when tapping an unfilled star at the 10-place limit', async () => {
+  useSavedPlacesStore.setState({
+    savedPlaces: Array.from({ length: 10 }, (_, i) => ({
+      id: `sp-${i}`,
+      name: `Spot ${i}`,
+      place: { label: `Spot ${i}`, detail: null, lat: 41.8 + i * 0.01, lng: -87.7 },
+      createdAt: '2026-12-31T12:00:00.000Z',
+    })),
+  });
   await renderRoute();
-  expect(screen.getByRole('button', { name: 'Save as commute' })).toBeEnabled();
 
-  await act(async () => useJourney.getState().associateCommute('c9'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save place' }));
 
-  expect(screen.getByRole('button', { name: 'Saved commute' })).toBeDisabled();
+  expect(Alert.alert).toHaveBeenCalledWith(
+    'Saved places full',
+    'You can save up to 10 places. Remove one in Settings to add another.',
+  );
 });
 
 test('without location, trip mode is off and each leg opens in Apple Maps', async () => {
@@ -161,7 +198,6 @@ test('without location, trip mode is off and each leg opens in Apple Maps', asyn
   await renderRoute({
     origin: { kind: OriginKind.Place, label: 'Union Station', detail: null, ...LOOP },
     destination: fromMyLocation().destination,
-    commuteId: null,
   });
 
   await waitFor(() =>

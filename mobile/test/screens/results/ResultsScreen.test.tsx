@@ -2,7 +2,7 @@ import { useLocationStore } from '@/stores/locationStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { api } from '@/services/api/client';
 import { ApiErrorCode, SelectionWarning, TripOutcome, type Trip } from '@/services/api/types';
 import { ApiFailure, ApiFailureKind } from '@/services/api/errors';
@@ -21,14 +21,14 @@ import {
 import { layout } from '@/theme/layout';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
 import { ResultsScreen } from '@/screens/results/ResultsScreen';
-import { useCommutesStore } from '@/stores/commutesStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settingsStore';
 import { DistanceUnit } from '@/types/distanceUnit';
 import {
   dropoffStation,
   DROPOFF_AT,
   fromMyLocation,
-  homeToWorkCommute,
+  fromTypedPlace,
   LOOP,
   NAVY_PIER,
   okTrip,
@@ -44,6 +44,9 @@ import { denyLocation, grantLocation } from '@/test/helpers/location';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID(),
+}));
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
@@ -84,12 +87,13 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   trip = jest.spyOn(api, 'trip').mockResolvedValue(liveTrip());
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   useLocationStore.setState(useLocationStore.getInitialState());
   grantLocation(LOOP);
   useMapScene.setState(EMPTY_SCENE);
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
-  useCommutesStore.setState({ commutes: [] });
+  useSavedPlacesStore.setState({ savedPlaces: [] });
 });
 
 afterEach(() => {
@@ -219,8 +223,73 @@ describe('ready', () => {
   });
 });
 
+describe('saved places star toggle', () => {
+  test('one-tap star saves immediately under the destination name and unstarring removes it', async () => {
+    await renderResults(fromMyLocation());
+    await waitFor(() => expect(screen.getByText('Clinton St & Monroe St')).toBeOnTheScreen());
+
+    const saveButton = screen.getByRole('button', { name: 'Save place' });
+    expect(saveButton).not.toBeSelected();
+    await fireEvent.press(saveButton);
+
+    expect(useSavedPlacesStore.getState().savedPlaces).toHaveLength(1);
+    expect(useSavedPlacesStore.getState().savedPlaces[0]?.name).toBe('Work');
+    const removeButton = screen.getByRole('button', { name: 'Remove saved place' });
+    expect(removeButton).toBeEnabled();
+    expect(removeButton).toBeSelected();
+
+    await fireEvent.press(removeButton);
+    expect(useSavedPlacesStore.getState().savedPlaces).toEqual([]);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save place' })).not.toBeSelected();
+  });
+
+  test('uses the custom saved name in the top bar, title, and dropoff walk when searching a saved address', async () => {
+    useSavedPlacesStore.setState({
+      savedPlaces: [
+        {
+          id: 'sp-1',
+          name: 'Office',
+          place: { label: '600 E Grand Ave', detail: 'Streeterville', ...NAVY_PIER },
+          createdAt: '2026-12-31T12:00:00.000Z',
+        },
+      ],
+    });
+    await renderResults({
+      origin: fromMyLocation().origin,
+      destination: { label: 'Navy Pier', detail: 'Streeterville', ...NAVY_PIER },
+    });
+
+    await waitFor(() => expect(screen.getByText('Clinton St & Monroe St')).toBeOnTheScreen());
+    expect(screen.getAllByText('Office')).toHaveLength(2);
+    expect(screen.getByText('2 min walk to Office · 0.1 mi')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Remove saved place' })).toBeSelected();
+  });
+
+  test('alerts when tapping an unfilled star at the 10-place limit', async () => {
+    useSavedPlacesStore.setState({
+      savedPlaces: Array.from({ length: 10 }, (_, i) => ({
+        id: `sp-${i}`,
+        name: `Spot ${i}`,
+        place: { label: `Spot ${i}`, detail: null, lat: 41.8 + i * 0.01, lng: -87.7 },
+        createdAt: '2026-12-31T12:00:00.000Z',
+      })),
+    });
+    await renderResults(fromMyLocation());
+    await waitFor(() => expect(screen.getByText('Clinton St & Monroe St')).toBeOnTheScreen());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save place' }));
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Saved places full',
+      'You can save up to 10 places. Remove one in Settings to add another.',
+    );
+    expect(useSavedPlacesStore.getState().savedPlaces).toHaveLength(10);
+  });
+});
+
 describe('warnings', () => {
-  test('few bikes: the banner, the warned pickup card, and a dotted walk to it', async () => {
+  test('few bikes: the banner, the warned pickup card, star toggle, and a dotted walk to it', async () => {
     trip.mockResolvedValue(
       liveTrip({
         pickup: pickupStation({
@@ -242,6 +311,7 @@ describe('warnings', () => {
     expect(screen.getByText('bike')).toBeOnTheScreen();
     expect(screen.queryByText('DROPOFF')).toBeNull();
     expect(screen.getByRole('button', { name: 'See route anyway' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Save place' })).toBeOnTheScreen();
 
     const { markers, routes } = useMapScene.getState();
     expect(markers[0]).toEqual({
@@ -267,78 +337,6 @@ describe('warnings', () => {
     expect(screen.getByText('Few open docks near Work.')).toBeOnTheScreen();
     expect(screen.getByText('PICKUP')).toBeOnTheScreen();
     expect(screen.getByText('DROPOFF')).toBeOnTheScreen();
-  });
-});
-
-describe('commute opened away from its start', () => {
-  const METERS_PER_DEGREE_LAT = 111_320;
-  const away = { lat: LOOP.lat - 3100 / METERS_PER_DEGREE_LAT, lng: LOOP.lng };
-
-  beforeEach(() => {
-    grantLocation(away);
-    useCommutesStore.setState({
-      commutes: [
-        {
-          id: 'c1',
-          name: 'Home → Work',
-          origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-          destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
-          createdAt: '2026-11-27T12:00:00.000Z',
-        },
-      ],
-    });
-  });
-
-  test('says the pickup is near Home and how far away the rider is', async () => {
-    await renderResults(homeToWorkCommute());
-
-    await waitFor(() => expect(screen.getByText('Pickup is near Home,')).toBeOnTheScreen());
-    expect(screen.getByText("where this commute starts. You're 1.9 mi away.")).toBeOnTheScreen();
-    expect(screen.getByText('Home → Work')).toBeOnTheScreen();
-    expect(screen.getByText('· saved commute')).toBeOnTheScreen();
-    expect(screen.getByText('PICKUP NEAR HOME')).toBeOnTheScreen();
-    expect(screen.getByLabelText('pin')).toBeOnTheScreen();
-    expect(screen.getByText('3 min walk from Home · updated 40 s ago')).toBeOnTheScreen();
-    expect(screen.queryByText('2 min walk to Work · 0.1 mi')).toBeNull();
-    expect(screen.getByRole('button', { name: 'See route from Home' })).toBeOnTheScreen();
-    expect(useMapScene.getState().markers).toContainEqual({
-      kind: MarkerKind.CommuteOrigin,
-      id: 'origin',
-      at: LOOP,
-      label: "↓ You're 1.9 mi south",
-    });
-  });
-
-  test('"Start from my location instead" keeps the commute and asks again from here', async () => {
-    await renderResults(homeToWorkCommute());
-    await waitFor(() => expect(screen.getByText('Pickup is near Home,')).toBeOnTheScreen());
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Start from my location instead' }));
-
-    expect(useJourney.getState().request).toEqual({
-      origin: { kind: OriginKind.CurrentLocation, label: 'My location', detail: null, ...away },
-      destination: homeToWorkCommute().destination,
-      commuteId: 'c1',
-    });
-    await waitFor(() => expect(trip).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText('Pickup is near Home,')).toBeNull());
-  });
-
-  test('outside Chicago a saved commute offers the route without a GPS start', async () => {
-    grantLocation(OUTSIDE_CHICAGO);
-    await renderResults(homeToWorkCommute());
-
-    expect(await screen.findByRole('button', { name: /See route/ })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Start from my location instead' })).toBeNull();
-  });
-
-  test('within 400 m it reads like any other trip', async () => {
-    grantLocation({ lat: LOOP.lat - 300 / METERS_PER_DEGREE_LAT, lng: LOOP.lng });
-    await renderResults(homeToWorkCommute());
-
-    await waitFor(() => expect(screen.getByText('3 min walk · 0.1 mi')).toBeOnTheScreen());
-    expect(screen.queryByText('Pickup is near Home,')).toBeNull();
-    expect(screen.getByRole('button', { name: 'See route' })).toBeOnTheScreen();
   });
 });
 
@@ -407,7 +405,6 @@ describe('outside the service area', () => {
         lng: -87.95,
       },
       destination: { label: 'Work', detail: 'Navy Pier', ...NAVY_PIER },
-      commuteId: null,
     });
 
     await waitFor(() => expect(screen.getByText('No stations near your start')).toBeOnTheScreen());
@@ -437,7 +434,7 @@ describe('outside the service area', () => {
   test('a rider outside Chicago searches again with a start', async () => {
     grantLocation(OUTSIDE_CHICAGO);
     trip.mockResolvedValue(outsideTrip(TripOutcome.DestinationOutsideServiceArea));
-    await renderResults(homeToWorkCommute());
+    await renderResults(fromTypedPlace());
     await fireEvent.press(await screen.findByRole('button', { name: 'Search somewhere else' }));
     expect(router.push).toHaveBeenCalledWith('/plan');
   });

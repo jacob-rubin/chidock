@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { CommuteNameError } from '@/types/commuteTypes';
-import { validateName } from '@/utils/commutes/commuteName';
-import { useCommute, useCommutesStore } from '@/stores/commutesStore';
+import { SavedPlaceNameError } from '@/types/savedPlaceTypes';
+import { savedPlaceSubtitle, validateSavedPlaceName } from '@/utils/savedPlaces/savedPlaceName';
+import { useSavedPlace, useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { useHydrated } from '@/hooks/useHydrated';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
@@ -12,46 +12,46 @@ import { Button, ButtonKind } from '@/components/ui/Button';
 import { GlassSheet } from '@/components/ui/GlassSurface';
 import { TextField } from '@/components/ui/TextField';
 
-const nameErrorCopy: Record<CommuteNameError, string> = {
-  [CommuteNameError.Empty]: 'Enter a name',
-  [CommuteNameError.TooLong]: 'Use 40 characters or fewer',
+const nameErrorCopy: Record<SavedPlaceNameError, string> = {
+  [SavedPlaceNameError.Empty]: 'Enter a name',
+  [SavedPlaceNameError.TooLong]: 'Use 40 characters or fewer',
 };
 
-export function CommuteEditScreen() {
+export function SavedPlaceEditScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  const commute = useCommute(id);
-  const hydrated = useHydrated(useCommutesStore);
+  const savedPlace = useSavedPlace(id);
+  const hydrated = useHydrated(useSavedPlacesStore);
   // Null until the rider types, so the field shows the name once storage has loaded.
   const [edited, setEdited] = useState<string | null>(null);
 
-  // Covers an unknown ID and a commute that was just deleted.
+  // Covers an unknown ID and a saved place that was just deleted.
   useEffect(() => {
-    if (hydrated && !commute) {
+    if (hydrated && !savedPlace) {
       router.back();
     }
-  }, [hydrated, commute]);
+  }, [hydrated, savedPlace]);
 
-  if (!commute) {
+  if (!savedPlace) {
     return null;
   }
 
-  const draft = edited ?? commute.name;
-  const error = validateName(draft);
-  const unchanged = draft.trim() === commute.name;
+  const draft = edited ?? savedPlace.name;
+  const error = validateSavedPlaceName(draft);
+  const unchanged = draft.trim() === savedPlace.name;
 
   const save = () => {
-    if (useCommutesStore.getState().renameCommute(commute.id, draft).ok) {
+    if (useSavedPlacesStore.getState().renameSavedPlace(savedPlace.id, draft).ok) {
       router.back();
     }
   };
 
   const confirmDelete = () =>
-    Alert.alert(`Delete ${commute.name}?`, undefined, [
+    Alert.alert(`Delete ${savedPlace.name}?`, undefined, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => useCommutesStore.getState().deleteCommute(commute.id),
+        onPress: () => useSavedPlacesStore.getState().deleteSavedPlace(savedPlace.id),
       },
     ]);
 
@@ -59,7 +59,7 @@ export function CommuteEditScreen() {
     <GlassSheet>
       <View className="gap-[16px] px-[16px] pt-[28px]">
         <AppText variant={TextVariant.SheetTitle} accessibilityRole="header">
-          Edit commute
+          Edit saved place
         </AppText>
         <View className="gap-[8px]">
           <AppText variant={TextVariant.Overline} color={colors.textSecondary}>
@@ -67,7 +67,7 @@ export function CommuteEditScreen() {
           </AppText>
           <View className="rounded-[16px] bg-fillControl px-[16px]">
             <TextField
-              accessibilityLabel="Commute name"
+              accessibilityLabel="Saved place name"
               autoCapitalize="words"
               height={50}
               returnKey="done"
@@ -82,11 +82,9 @@ export function CommuteEditScreen() {
             </AppText>
           ) : null}
         </View>
-        <AppText variant={TextVariant.Secondary}>
-          {`${commute.origin.label} to ${commute.destination.label}`}
-        </AppText>
+        <AppText variant={TextVariant.Secondary}>{savedPlaceSubtitle(savedPlace)}</AppText>
         <Button label="Save" disabled={error !== null || unchanged} onPress={save} />
-        <Button kind={ButtonKind.Destructive} label="Delete commute" onPress={confirmDelete} />
+        <Button kind={ButtonKind.Destructive} label="Delete saved place" onPress={confirmDelete} />
       </View>
     </GlassSheet>
   );

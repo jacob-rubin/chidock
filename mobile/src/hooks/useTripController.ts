@@ -7,6 +7,7 @@ import { clearActiveTrip, saveActiveTrip } from '@/services/storage/activeTripSt
 import { recheckStation } from '@/services/trip/stationRecheck';
 import { useJourney } from '@/stores/journeyStore';
 import { useLocationStore } from '@/stores/locationStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { useFollowingRider, useTripStore } from '@/stores/tripStore';
 import {
   TripEffectKind,
@@ -14,6 +15,7 @@ import {
   type TripEffect,
   type TripEvent,
 } from '@/types/trip/tripTypes';
+import { destinationWithSavedName } from '@/utils/savedPlaces/savedPlaceMatch';
 import { startTrip } from '@/utils/trip/tripMachine';
 
 /** A location older than this (such as iOS's cached last position) never moves the trip on. */
@@ -90,7 +92,12 @@ export function startTripFromJourney(): boolean {
     return true;
   }
   const { request, selectedTrip } = useJourney.getState();
-  const started = request && selectedTrip ? startTrip(selectedTrip, request, Date.now()) : null;
+  const savedPlaces = useSavedPlacesStore.getState().savedPlaces;
+  const resolvedRequest = request
+    ? { ...request, destination: destinationWithSavedName(request.destination, savedPlaces) }
+    : null;
+  const started =
+    resolvedRequest && selectedTrip ? startTrip(selectedTrip, resolvedRequest, Date.now()) : null;
   if (!started) {
     return false;
   }
@@ -99,13 +106,12 @@ export function startTripFromJourney(): boolean {
   return true;
 }
 
-/** Feeds fresh positions, returns to the app, and saved commutes into the active trip. */
+/** Feeds fresh positions and returns to the app into the active trip. */
 export function useTripController(): LatLng | null {
   const guidancePosition = useTripStore((state) => state.guidancePosition);
   const following = useFollowingRider();
   const position = useLocationStore((state) => state.position);
   const locatedAt = useLocationStore((state) => state.locatedAt);
-  const commuteId = useJourney((state) => state.request?.commuteId ?? null);
 
   useEffect(() => {
     if (following && position && isFresh(locatedAt)) {
@@ -129,13 +135,6 @@ export function useTripController(): LatLng | null {
     });
     return () => subscription.remove();
   }, []);
-
-  // The save sheet records the commute on the journey; keep it with the trip for a relaunch.
-  useEffect(() => {
-    if (commuteId && useTripStore.getState().trip?.request.commuteId !== commuteId) {
-      dispatchTrip({ type: TripEventType.CommuteSaved, commuteId });
-    }
-  }, [commuteId]);
 
   return guidancePosition;
 }

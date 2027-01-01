@@ -36,11 +36,6 @@ const fullScreen: NativeStackNavigationOptions = {
   animation: 'slide_from_bottom',
 };
 
-const fitSheet: NativeStackNavigationOptions = {
-  ...formSheet,
-  sheetAllowedDetents: 'fitToContents',
-};
-
 export default function RootLayout() {
   useLocationTracking();
   useTripResume();
@@ -60,8 +55,7 @@ export default function RootLayout() {
           <Stack.Screen name="search" options={fullScreen} />
           <Stack.Screen name="plan" options={fullScreen} />
           <Stack.Screen name="settings" options={formSheet} />
-          <Stack.Screen name="commute/[id]" options={formSheet} />
-          <Stack.Screen name="save-commute" options={fitSheet} />
+          <Stack.Screen name="saved-place/[id]" options={formSheet} />
         </Stack>
       </QueryProvider>
     </SafeAreaProvider>

@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { getAppCheckToken, initAppCheck } from '@/services/app-check/appCheck';
 import { getAppConfig } from '@/config/runtimeConfig';
+import { useAppUpdates } from '@/hooks/useAppUpdates';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { useTripResume } from '@/hooks/useTripResume';
 import { colors } from '@/theme/colors';
@@ -42,6 +43,7 @@ const fitSheet: NativeStackNavigationOptions = {
 };
 
 export default function RootLayout() {
+  useAppUpdates();
   useLocationTracking();
   useTripResume();
   return (

@@ -69,6 +69,33 @@ jest.mock('expo-glass-effect', () => {
   return { GlassView: View };
 });
 
+jest.mock('expo-updates', () => ({
+  isEnabled: false,
+  useUpdates: jest.fn(() => ({
+    currentlyRunning: {
+      isEmbeddedLaunch: true,
+      isEmergencyLaunch: false,
+      emergencyLaunchReason: null,
+    },
+    isStartupProcedureRunning: false,
+    isUpdateAvailable: false,
+    isUpdatePending: false,
+    isChecking: false,
+    isDownloading: false,
+    isRestarting: false,
+    restartCount: 0,
+  })),
+  checkForUpdateAsync: jest.fn(async () => ({
+    isAvailable: false,
+    isRollBackToEmbedded: false,
+  })),
+  fetchUpdateAsync: jest.fn(async () => ({
+    isNew: false,
+    isRollBackToEmbedded: false,
+  })),
+  reloadAsync: jest.fn(async () => undefined),
+}));
+
 // Jest does not run Metro, so compile Tailwind once and hand the rules to NativeWind.
 // Register the views we style.
 const { cssInterop } = require('nativewind') as typeof import('nativewind');

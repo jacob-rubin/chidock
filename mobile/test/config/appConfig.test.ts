@@ -165,6 +165,23 @@ describe('createAppConfig', () => {
     expect(dev.ios?.googleServicesFile).toBe('./firebase/placeholder/GoogleService-Info.plist');
   });
 
+  test('uses the fingerprint runtime version policy for OTA updates', () => {
+    expect(config.runtimeVersion).toEqual({ policy: 'fingerprint' });
+  });
+
+  test('disables OTA updates in development builds even when EAS_PROJECT_ID is set', () => {
+    const dev = createAppConfig(
+      { APP_ENV: 'development', EAS_PROJECT_ID: '11111111-2222-3333-4444-555555555555' },
+      noFiles,
+    );
+    expect(dev.updates).toEqual({
+      enabled: false,
+      checkAutomatically: 'NEVER',
+      fallbackToCacheTimeout: 0,
+    });
+    expect(dev.extra?.eas).toBeUndefined();
+  });
+
   test('production builds disallow local networking and use the production App Attest entitlement', () => {
     const prod = createAppConfig(
       { APP_ENV: 'production', API_BASE_URL: 'https://x.test', IOS_BUILD_NUMBER: '42' },
@@ -188,10 +205,39 @@ describe('createAppConfig', () => {
         },
       ],
     });
+    expect(prod.updates).toEqual({
+      enabled: false,
+      checkAutomatically: 'NEVER',
+      fallbackToCacheTimeout: 0,
+    });
     expect(prod.extra).toEqual({
       appEnv: 'production',
       apiBaseUrl: 'https://x.test',
       appCheckDebugToken: null,
+    });
+  });
+
+  test('production builds with EAS_PROJECT_ID enable EAS Update on the production channel', () => {
+    const projectId = '11111111-2222-3333-4444-555555555555';
+    const prod = createAppConfig(
+      { APP_ENV: 'production', EAS_PROJECT_ID: projectId, IOS_BUILD_NUMBER: '42' },
+      noFiles,
+    );
+    expect(prod.runtimeVersion).toEqual({ policy: 'fingerprint' });
+    expect(prod.updates).toEqual({
+      enabled: true,
+      url: `https://u.expo.dev/${projectId}`,
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 5000,
+      requestHeaders: {
+        'expo-channel-name': 'production',
+      },
+    });
+    expect(prod.extra).toEqual({
+      appEnv: 'production',
+      apiBaseUrl: PROD_API_URL,
+      appCheckDebugToken: null,
+      eas: { projectId },
     });
   });
 });

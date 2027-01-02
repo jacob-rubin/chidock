@@ -73,6 +73,10 @@ definitions:
       - name: Generate iOS project with Expo prebuild
         script: |
           set -euo pipefail
+          if [ -z "${EAS_PROJECT_ID:-}" ]; then
+            echo "EAS_PROJECT_ID is required in the chidock_ios_prod group" >&2
+            exit 1
+          fi
           pnpm --filter @chidock/mobile exec expo prebuild --platform ios --clean
           echo "export NODE_BINARY=$(command -v node)" > "$CM_BUILD_DIR/mobile/ios/.xcode.env.local"
       - name: Configure Xcode code signing profiles
@@ -107,8 +111,12 @@ workflows:
     when:
       changeset:
         includes:
-          - 'mobile/**'
-          - 'packages/shared/**'
+          - 'mobile/app.config.ts'
+          - 'mobile/package.json'
+          - 'mobile/assets/**'
+          - 'mobile/fingerprint.config.js'
+          - 'mobile/plugins/**'
+          - 'mobile/release_notes.json'
           - 'codemagic.yaml'
         excludes:
           - '**/*.md'

@@ -129,6 +129,7 @@ for (const path of ["$HOME/.cache/chidock", "$HOME/.npm/_cacache", "$HOME/Librar
 }
 assert.ok(codemagic.includes(`export pnpm_config_store_dir="$HOME/.cache/chidock/pnpm"`));
 assert.doesNotMatch(codemagic, /e2e:ios|mobile\/e2e\/run\.sh/, "iOS end-to-end tests run locally");
+assert.match(codemagic, /EAS_PROJECT_ID/, "codemagic.yaml must require EAS_PROJECT_ID before prebuild");
 assert.match(codemagic, /expo prebuild --platform ios --clean/);
 assert.doesNotMatch(codemagic, /\|\| true/, "a failed build number lookup must stop the release");
 
@@ -138,10 +139,18 @@ assert.ok(releaseNotes.some(({ language, text }) => language === "en-US" && text
 const cmIncludesMatch = testflight.match(/changeset:\s*\n\s+includes:\n((?:\s+-\s+[^\n]+\n)+)/);
 assert.ok(cmIncludesMatch, "codemagic.yaml must define when.changeset.includes");
 const cmIncludes = [...cmIncludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
-for (const p of ["mobile/**", "packages/shared/**", "codemagic.yaml"]) {
+for (const p of [
+  "mobile/app.config.ts",
+  "mobile/package.json",
+  "mobile/assets/**",
+  "mobile/fingerprint.config.js",
+  "mobile/plugins/**",
+  "mobile/release_notes.json",
+  "codemagic.yaml",
+]) {
   assert.ok(cmIncludes.includes(p), `codemagic.yaml changeset.includes must include ${p}`);
 }
-for (const p of ["services/**", "terraform/**", "db/**", "e2e/**"]) {
+for (const p of ["mobile/**", "packages/shared/**", "services/**", "terraform/**", "db/**", "e2e/**"]) {
   assert.ok(!cmIncludes.includes(p), `codemagic.yaml changeset.includes must not include ${p}`);
 }
 
@@ -151,6 +160,39 @@ const cmExcludes = [...cmExcludesMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\
 for (const p of ["**/*.md", "mobile/test/**", "mobile/e2e/**", "mobile/.maestro/**"]) {
   assert.ok(cmExcludes.includes(p), `codemagic.yaml changeset.excludes must include ${p}`);
 }
+
+assert.ok(fs.existsSync(".github/workflows/deploy-ota.yml"), "deploy-ota.yml must exist");
+const deployOta = fs.readFileSync(".github/workflows/deploy-ota.yml", "utf8");
+assert.match(deployOta, /on:\s*\n\s+push:\s*\n\s+branches:\s*\[main\]/);
+assert.match(deployOta, /^\s+workflow_dispatch:/m);
+const otaPathsMatch = deployOta.match(/^\s+paths:\n((?:\s+-\s+[^\n]+\n)+)/m);
+assert.ok(otaPathsMatch, "deploy-ota.yml must define on.push.paths");
+const otaPaths = [...otaPathsMatch[1].matchAll(/-\s+["\x27]?([^"\x27\n]+)["\x27]?/g)].map((m) => m[1]);
+for (const p of [
+  "mobile/**",
+  "packages/shared/**",
+  ".github/workflows/deploy-ota.yml",
+  "!**/*.md",
+  "!mobile/test/**",
+  "!mobile/e2e/**",
+  "!mobile/.maestro/**",
+]) {
+  assert.ok(otaPaths.includes(p), `deploy-ota.yml paths must include ${p}`);
+}
+for (const p of ["services/**", "terraform/**", "db/**", "e2e/**", "codemagic.yaml"]) {
+  assert.ok(!otaPaths.includes(p), `deploy-ota.yml paths must not include ${p}`);
+}
+assert.equal(group(deployOta), "deploy-ota", "deploy-ota.yml must serialize updates with a concurrency group");
+assert.match(deployOta, /cancel-in-progress:\s*false/);
+assert.match(deployOta, /APP_ENV:\s*production/);
+assert.match(deployOta, /EAS_PROJECT_ID:\s*\$\{\{\s*vars\.EAS_PROJECT_ID\s*\}\}/);
+assert.match(deployOta, /EXPO_TOKEN:\s*\$\{\{\s*secrets\.EXPO_TOKEN\s*\}\}/);
+assert.match(deployOta, /pnpm --filter @chidock\/mobile typecheck/);
+assert.match(deployOta, /pnpm --filter @chidock\/mobile test/);
+assert.match(deployOta, /--channel production/);
+assert.match(deployOta, /--environment production/);
+assert.match(deployOta, /--platform ios/);
+assert.match(deployOta, /--non-interactive/);
 
 const projectToml = fs.readFileSync("project.toml", "utf8");
 assert.match(projectToml, /"\/codemagic\.yaml"/);

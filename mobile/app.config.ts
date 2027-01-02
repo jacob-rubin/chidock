@@ -60,6 +60,36 @@ export function resolveGoogleServicesFile(
   return fileExists(envFile) ? envFile : PLACEHOLDER_GOOGLE_SERVICES_FILE;
 }
 
+const EAS_UPDATE_CHANNEL = 'production';
+const OTA_LAUNCH_WAIT_MS = 5000;
+
+function resolveEasProjectId(appEnv: BuildAppEnv, env: BuildEnv): string | null {
+  if (appEnv !== BuildAppEnv.Production) {
+    return null;
+  }
+  const projectId = env.EAS_PROJECT_ID?.trim();
+  return projectId ? projectId : null;
+}
+
+function resolveUpdatesConfig(easProjectId: string | null): NonNullable<ExpoConfig['updates']> {
+  if (!easProjectId) {
+    return {
+      enabled: false,
+      checkAutomatically: 'NEVER',
+      fallbackToCacheTimeout: 0,
+    };
+  }
+  return {
+    enabled: true,
+    url: `https://u.expo.dev/${easProjectId}`,
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: OTA_LAUNCH_WAIT_MS,
+    requestHeaders: {
+      'expo-channel-name': EAS_UPDATE_CHANNEL,
+    },
+  };
+}
+
 export function createAppConfig(
   env: BuildEnv,
   fileExists: (relativePath: string) => boolean,
@@ -67,17 +97,20 @@ export function createAppConfig(
   const extra = resolveExtra(env);
   const isDevelopment = extra.appEnv === BuildAppEnv.Development;
   const buildNumber = env.IOS_BUILD_NUMBER || '1';
+  const easProjectId = resolveEasProjectId(extra.appEnv, env);
 
   return {
     name: 'ChiDock',
     slug: 'chidock',
     scheme: 'chidock',
     version: `1.0.${buildNumber}`,
+    runtimeVersion: { policy: 'fingerprint' },
     icon: './assets/icon.png',
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
     backgroundColor: '#1C1F25',
     platforms: ['ios'],
+    updates: resolveUpdatesConfig(easProjectId),
     ios: {
       bundleIdentifier: 'com.jacobrubin.chidock',
       buildNumber,
@@ -133,7 +166,10 @@ export function createAppConfig(
     experiments: {
       typedRoutes: true,
     },
-    extra: { ...extra },
+    extra: {
+      ...extra,
+      ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+    },
   };
 }
 

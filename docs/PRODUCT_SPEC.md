@@ -29,7 +29,7 @@ The app answers one question for a Chicago commuter: where do I grab a Divvy bik
 
 The main flow is four screens: search, results, route, trip mode.
 
-1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
+1. **Search.** The user opens the app to a map centered on their location, with a search bar and saved commutes pinned below it. Nearby stations show live bike counts. Tapping a station opens a read-only preview with the station name and classic, e-bike, and open-dock counts; tapping another station switches the preview, and Close or a tap on the map dismisses it. They type a destination, tap a recent one in search, or tap a saved commute. Search, Plan a ride and Add commute show the last five destinations picked in any of them, and filter them as the user types. Sliding a recent place deletes it. Starting points and saved commutes don't add to the list.
 2. **Results.** The app picks two stations:
    - **Pickup:** the nearest station to the user with at least the minimum bike count (default 2).
    - **Dropoff:** the nearest station to the destination with at least the minimum open docks (default 2).
@@ -125,6 +125,7 @@ v1 ships the API service and refresh service with the core lookup, route map, tr
 
 - API service (`/trip`, `/places/search`, and `/stations` endpoints) and the station refresh service
 - Destination search and station selection with threshold N
+- Home map station preview with classic, e-bike, and open-dock counts
 - Walk + bike + walk route map with time estimate
 - Trip mode with per-leg handoff to Apple Maps
 - Saved commutes on device

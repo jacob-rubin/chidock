@@ -34,3 +34,11 @@ test('setBottomInset records how much of the map bottom an overlay covers', () =
   useMapScene.getState().setBottomInset(180);
   expect(useMapScene.getState().bottomInset).toBe(180);
 });
+
+test('resetting the scene clears the selected nearby station', () => {
+  const owner = Symbol('scene');
+  useMapScene.getState().publish(owner, EMPTY_SCENE);
+  useMapScene.getState().selectNearbyStation('s1');
+  useMapScene.getState().resetScene(owner);
+  expect(useMapScene.getState().selectedNearbyStationId).toBeNull();
+});

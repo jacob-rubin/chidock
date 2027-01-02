@@ -7,7 +7,7 @@ The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [.
 - `chidock-ios-design.html`: the original design board (20 dark-mode iPhone screens at 390 × 844 points). It is a self-unpacking bundle; open it in Chrome or Safari to see every screen side by side. Fonts embedded in it are Google Fonts files under the SIL Open Font License, as its header comment states.
 - `screens/*.png`: one 390 × 844 screenshot per screen, rendered from the board with headless Chrome. Plans cite these files; agents can read them directly.
 
-The board labels every screen "dark". There is no light design, so the app ships dark only (TD-23 in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md)). The board's maps are illustrations; the app uses native Apple Maps in dark mode.
+The board labels every screen "dark". There is no light design, so the app ships dark only (TD-23 in [../TECHNICAL_DECISIONS.md](../TECHNICAL_DECISIONS.md)). The board's maps are illustrations; the app uses native Apple Maps in dark mode. The board has no Home station-preview screenshot; tapping a nearby station opens a glass bottom sheet with the station name and classic, e-bike, and open-dock counts, replacing the summary pill and Locate button until Close or a map tap.
 
 ## Screens
 
@@ -104,7 +104,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText`. The two pills face each other, or open outward when the dropoff is mostly east of the pickup |
 | Commute start | White pin on a 32-point `accent` circle with a 3-point white border |
 | Destination | Dark pin on a 32-point `textPrimary` circle with a 3-point `inkRaised` border |
-| Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale |
+| Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale. Tapping a pill opens the Home station preview sheet |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |
 | Walking legs | `textMuted` dots: line 5 wide, dash pattern 0 / 9, round caps |
 | Route stop rings | 10-point circles: pickup ring `accentText` on `#2C2C2E`, dropoff ring `dropoffRoute` |

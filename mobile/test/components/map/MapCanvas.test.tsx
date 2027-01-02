@@ -35,7 +35,12 @@ function centerOn(at: LatLng) {
 beforeEach(() => {
   jest.clearAllMocks();
   useLocationStore.setState(useLocationStore.getInitialState());
-  useMapScene.setState({ ...EMPTY_SCENE, camera: centerOn(LOOP), bottomInset: 0 });
+  useMapScene.setState({
+    ...EMPTY_SCENE,
+    camera: centerOn(LOOP),
+    bottomInset: 0,
+    selectedNearbyStationId: null,
+  });
 });
 
 test('draws a dark Apple Map without compass, pitch, or toolbar', async () => {
@@ -240,6 +245,58 @@ test('keeps the Apple Maps logo and Legal link above the bottom overlay', async 
 
   await act(async () => useMapScene.setState({ dimmed: true }));
   expect(mapPadding().bottom).toBe(0);
+});
+
+test('pressing a nearby station selects it', async () => {
+  useMapScene.setState({
+    markers: [
+      {
+        kind: MarkerKind.NearbyStation,
+        id: 's1',
+        at: LOOP,
+        count: 8,
+        ebikes: 3,
+        tone: MarkerTone.Normal,
+      },
+    ],
+  });
+  await render(<MapCanvas />);
+
+  await fireEvent.press(screen.getByTestId('map-marker'));
+
+  expect(useMapScene.getState().selectedNearbyStationId).toBe('s1');
+});
+
+test('pressing the map clears the selected nearby station', async () => {
+  useMapScene.setState({
+    markers: [
+      {
+        kind: MarkerKind.NearbyStation,
+        id: 's1',
+        at: LOOP,
+        count: 8,
+        ebikes: 3,
+        tone: MarkerTone.Normal,
+      },
+    ],
+    selectedNearbyStationId: 's1',
+  });
+  await render(<MapCanvas />);
+
+  await fireEvent.press(screen.getByTestId('map-view'));
+
+  expect(useMapScene.getState().selectedNearbyStationId).toBeNull();
+});
+
+test('pressing a pickup pin does not select a nearby station', async () => {
+  useMapScene.setState({
+    markers: [{ kind: MarkerKind.Pickup, id: 'p1', at: LOOP }],
+  });
+  await render(<MapCanvas />);
+
+  await fireEvent.press(screen.getByTestId('map-marker'));
+
+  expect(useMapScene.getState().selectedNearbyStationId).toBeNull();
 });
 
 test('fits routes above the overlay without padding twice and leaves a centered camera alone', async () => {

@@ -85,7 +85,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   nearbyStations = jest.spyOn(api, 'nearbyStations').mockResolvedValue({ stations, snapshot });
   useLocationStore.setState(useLocationStore.getInitialState());
-  useMapScene.setState({ ...EMPTY_SCENE, bottomInset: 0 });
+  useMapScene.setState({ ...EMPTY_SCENE, bottomInset: 0, selectedNearbyStationId: null });
   useJourney.getState().clear();
   useSettings.setState(DEFAULT_SETTINGS);
   useCommutesStore.setState({ commutes: [] });
@@ -404,6 +404,91 @@ describe('map scene and summary', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('station preview', () => {
+  test('selecting a nearby station shows its name and counts and hides Home chrome', async () => {
+    grantLocation(LOOP);
+    useSettings.setState({ minBikes: 3 });
+    await renderHome();
+    await waitFor(() => expect(screen.getByText('5 stations with bikes nearby')).toBeOnTheScreen());
+
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's0' }));
+
+    expect(screen.getByText('Station s0')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 classic')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 e-bike')).toBeOnTheScreen();
+    expect(screen.getByLabelText('18 open docks')).toBeOnTheScreen();
+    expect(screen.queryByText('5 stations with bikes nearby')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Locate me' })).toBeNull();
+  });
+
+  test('Close restores the summary pill and Locate button', async () => {
+    grantLocation(LOOP);
+    useSettings.setState({ minBikes: 3 });
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's0' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByText('Station s0')).toBeNull();
+    expect(screen.getByText('5 stations with bikes nearby')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Locate me' })).toBeOnTheScreen();
+    expect(useMapScene.getState().selectedNearbyStationId).toBeNull();
+  });
+
+  test('selecting another station switches the preview', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's0' }));
+
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's1' }));
+
+    expect(screen.queryByText('Station s0')).toBeNull();
+    expect(screen.getByText('Station s1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('5 classic')).toBeOnTheScreen();
+    expect(screen.getByLabelText('0 e-bike')).toBeOnTheScreen();
+    expect(screen.getByLabelText('15 open docks')).toBeOnTheScreen();
+  });
+
+  test('a nearby refresh updates the open preview counts', async () => {
+    grantLocation(LOOP);
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's0' }));
+    nearbyStations.mockResolvedValue({
+      stations: [station('s0', 9, 0, 4), ...stations.slice(1)],
+      snapshot,
+    });
+
+    await act(async () => {
+      await client.refetchQueries();
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('5 classic')).toBeOnTheScreen());
+    expect(screen.getByLabelText('4 e-bike')).toBeOnTheScreen();
+    expect(screen.getByLabelText('11 open docks')).toBeOnTheScreen();
+    expect(screen.getByText('Station s0')).toBeOnTheScreen();
+  });
+
+  test('closes the preview when the selected station leaves the nearby list', async () => {
+    grantLocation(LOOP);
+    useSettings.setState({ minBikes: 3 });
+    await renderHome();
+    await waitFor(() => expect(useMapScene.getState().markers).toHaveLength(6));
+    await act(async () => useMapScene.setState({ selectedNearbyStationId: 's0' }));
+    nearbyStations.mockResolvedValue({ stations: stations.slice(1), snapshot });
+
+    await act(async () => {
+      await client.refetchQueries();
+    });
+
+    await waitFor(() => expect(screen.queryByText('Station s0')).toBeNull());
+    expect(screen.getByText('5 stations with bikes nearby')).toBeOnTheScreen();
+    expect(useMapScene.getState().selectedNearbyStationId).toBeNull();
   });
 });
 

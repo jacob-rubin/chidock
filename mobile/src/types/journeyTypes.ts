@@ -4,7 +4,6 @@ import type { SavedPlace } from './savedPlace';
 export enum OriginKind {
   CurrentLocation = 'current_location',
   Place = 'place',
-  Commute = 'commute',
 }
 
 export type JourneyEndpoint = SavedPlace;
@@ -12,7 +11,6 @@ export type JourneyEndpoint = SavedPlace;
 export interface JourneyRequest {
   origin: JourneyEndpoint & { kind: OriginKind };
   destination: JourneyEndpoint;
-  commuteId: string | null;
 }
 
 export interface SelectedTrip {

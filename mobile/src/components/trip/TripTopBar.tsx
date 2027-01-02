@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
-import { useCommute } from '@/stores/commutesStore';
+import type { JourneyRequest } from '@/types/journeyTypes';
+import { useSavedPlaceAt } from '@/stores/savedPlacesStore';
 import { colors } from '@/theme/colors';
 import { layout } from '@/theme/layout';
 import { AppText } from '@/components/ui/AppText';
@@ -14,11 +14,11 @@ export interface TripTopBarProps {
   onBack: () => void;
 }
 
-/** "My location → Work", or "Home → Work · saved commute" for a commute. */
+/** "My location → Work", using the saved place's custom name when matched. */
 export function TripTopBar({ request, onBack }: TripTopBarProps) {
   const insets = useSafeAreaInsets();
-  const commute = useCommute(request.commuteId ?? '');
-  const commuteName = request.origin.kind === OriginKind.Commute ? commute?.name : undefined;
+  const savedPlace = useSavedPlaceAt(request.destination);
+  const destinationLabel = savedPlace?.name ?? request.destination.label;
 
   return (
     <View
@@ -29,26 +29,13 @@ export function TripTopBar({ request, onBack }: TripTopBarProps) {
       <IconButton icon={IconName.Back} size={50} accessibilityLabel="Back" onPress={onBack} />
       <GlassSurface radius={layout.topBarHeight / 2} className="h-[50px] flex-1 justify-center">
         <View className="flex-row items-center gap-[8px] px-[18px]">
-          {commuteName ? (
-            <>
-              <AppText numberOfLines={1} className="shrink font-semibold">
-                {commuteName}
-              </AppText>
-              <AppText color={colors.textSecondary} numberOfLines={1} className="shrink">
-                · saved commute
-              </AppText>
-            </>
-          ) : (
-            <>
-              <AppText color={colors.textSecondary} numberOfLines={1} className="shrink">
-                {request.origin.label}
-              </AppText>
-              <Icon name={IconName.ArrowRight} size={14} color={colors.textSecondary} />
-              <AppText numberOfLines={1} className="shrink font-semibold">
-                {request.destination.label}
-              </AppText>
-            </>
-          )}
+          <AppText color={colors.textSecondary} numberOfLines={1} className="shrink">
+            {request.origin.label}
+          </AppText>
+          <Icon name={IconName.ArrowRight} size={14} color={colors.textSecondary} />
+          <AppText numberOfLines={1} className="shrink font-semibold">
+            {destinationLabel}
+          </AppText>
         </View>
       </GlassSurface>
     </View>

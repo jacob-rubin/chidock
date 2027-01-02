@@ -2,9 +2,7 @@ import { MAX_THRESHOLD, MIN_THRESHOLD } from '@chidock/shared/mobile';
 import { Form, Section, Text } from '@expo/ui/swift-ui';
 import { scrollContentBackground } from '@expo/ui/swift-ui/modifiers';
 import { router } from 'expo-router';
-import { PlanPurpose } from '@/types/planTypes';
-import { AddCommuteRow } from '@/components/settings/AddCommuteRow';
-import { CommuteRow, EmptyCommutesRow } from '@/components/settings/CommuteRow';
+import { EmptySavedPlacesRow, SavedPlaceRow } from '@/components/settings/SavedPlaceRow';
 import { LinkRow } from '@/components/settings/LinkRow';
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
 import { GlassSheet } from '@/components/ui/GlassSurface';
@@ -13,9 +11,8 @@ import { SwiftUIHost } from '@/components/ui/SwiftUIHost';
 import { StationDataRow } from '@/components/settings/StationDataRow';
 import { StepperRow } from '@/components/settings/StepperRow';
 import { UnitRow } from '@/components/settings/UnitRow';
-import { MAX_COMMUTES } from '@/constants';
 import { openPrivacyPolicy, openSupport, SUPPORT_EMAIL } from '@/services/supportService';
-import { useCommutes } from '@/stores/commutesStore';
+import { useSavedPlaces } from '@/stores/savedPlacesStore';
 import { useDistanceUnit, useSettings } from '@/stores/settingsStore';
 import { colors } from '@/theme/colors';
 
@@ -26,7 +23,7 @@ export function SettingsScreen() {
   const setMinBikes = useSettings((state) => state.setMinBikes);
   const setMinDocks = useSettings((state) => state.setMinDocks);
   const setDistanceUnit = useSettings((state) => state.setDistanceUnit);
-  const commutes = useCommutes();
+  const savedPlaces = useSavedPlaces();
 
   return (
     <GlassSheet>
@@ -67,33 +64,20 @@ export function SettingsScreen() {
           >
             <UnitRow value={distanceUnit} onChange={setDistanceUnit} />
           </Section>
-          <Section
-            title="Saved commutes"
-            footer={
-              <Text>
-                Saved on this iPhone only. Pickup is always chosen near the commute&apos;s start.
-              </Text>
-            }
-          >
-            {commutes.length > 0 ? (
-              commutes.map((commute) => (
-                <CommuteRow
-                  key={commute.id}
-                  commute={commute}
+          <Section title="Saved places" footer={<Text>Saved on this iPhone only.</Text>}>
+            {savedPlaces.length > 0 ? (
+              savedPlaces.map((savedPlace) => (
+                <SavedPlaceRow
+                  key={savedPlace.id}
+                  savedPlace={savedPlace}
                   onPress={() =>
-                    router.push({ pathname: '/commute/[id]', params: { id: commute.id } })
+                    router.push({ pathname: '/saved-place/[id]', params: { id: savedPlace.id } })
                   }
                 />
               ))
             ) : (
-              <EmptyCommutesRow />
+              <EmptySavedPlacesRow />
             )}
-            <AddCommuteRow
-              disabled={commutes.length >= MAX_COMMUTES}
-              onPress={() =>
-                router.push({ pathname: '/plan', params: { purpose: PlanPurpose.Commute } })
-              }
-            />
           </Section>
           <Section title="Station data">
             <StationDataRow />

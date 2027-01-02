@@ -32,7 +32,7 @@ pnpm install
 pnpm ios
 ```
 
-`pnpm ios` generates the native project, installs CocoaPods dependencies, builds the app, installs it in an iOS simulator, and launches it. Home shows a dark map with nearby station counts, a glass **Where to?** bar, saved commutes, and location and settings controls.
+`pnpm ios` generates the native project, installs CocoaPods dependencies, builds the app, installs it in an iOS simulator, and launches it. Home shows a dark map with nearby station counts, a glass **Where to?** bar, saved places, and location and settings controls.
 
 To check only that the native project builds, without launching a simulator:
 

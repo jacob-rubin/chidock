@@ -168,7 +168,7 @@ test('starts on the walk to the pickup and rechecks the pickup', () => {
   );
 
   expect(started?.trip).toMatchObject({
-    version: 1,
+    version: 2,
     phase: TripPhase.WalkToPickup,
     minBikes: 3,
     minDocks: 2,
@@ -465,11 +465,8 @@ test('leaving the first walk drops a pickup proposal', () => {
   expect(run(proposed, at(PICKUP_AT)).trip.notice).toBeNull();
 });
 
-test('saving the commute records it on the trip', () => {
-  const result = reduceTrip(begin(), { type: TripEventType.CommuteSaved, commuteId: 'c9' });
-
-  expect(result.trip.request.commuteId).toBe('c9');
-  expect(result.effects).toEqual([persist]);
+test('does not include a commute_saved event', () => {
+  expect(Object.values(TripEventType)).not.toContain('commute_saved');
 });
 
 test('persists after handoffs and dismissals; ending asks to end', () => {

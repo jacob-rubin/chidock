@@ -77,11 +77,10 @@ const notice = z.discriminatedUnion('kind', [
 ]);
 
 const activeTrip = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   request: z.object({
     origin: place.extend({ kind: z.enum(OriginKind) }),
     destination: place,
-    commuteId: z.string().nullable(),
   }),
   minBikes: z.number().int(),
   minDocks: z.number().int(),

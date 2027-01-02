@@ -1,6 +1,6 @@
 import { StationMode } from '@chidock/shared/mobile';
 import { render, screen, within } from '@testing-library/react-native';
-import { CommuteOriginMarker } from '@/components/map/CommuteOriginMarker';
+import { OriginMarker } from '@/components/map/OriginMarker';
 import { DestinationMarker } from '@/components/map/DestinationMarker';
 import { LegTimeLabel } from '@/components/map/LegTimeLabel';
 import { MarkerTone, PillSide } from '@/types/mapTypes';
@@ -146,13 +146,11 @@ test('LegTimeLabel shows its text and icon', async () => {
   expect(screen.getByLabelText('bike')).toBeOnTheScreen();
 });
 
-test('CommuteOriginMarker is an accent circle with an optional pill beside it', async () => {
-  await render(<CommuteOriginMarker label="You're 3.1 km south" />);
+test('OriginMarker is an accent circle with a pin', async () => {
+  await render(<OriginMarker />);
 
-  expect(screen.getByTestId('commute-origin-marker').parent).toHaveProp('collapsable', false);
-  expect(screen.getByTestId('commute-origin-marker')).toHaveStyle({
+  expect(screen.getByTestId('origin-marker')).toHaveStyle({
     backgroundColor: colors.accent,
   });
   expect(screen.getByLabelText('pin')).toBeOnTheScreen();
-  expect(screen.getByText("You're 3.1 km south")).toBeOnTheScreen();
 });

@@ -9,32 +9,32 @@ import {
   lineLimit,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
-import { CommuteSymbol } from '@/components/commute/CommuteSymbol';
+import { SavedPlaceSymbol } from '@/components/savedPlaces/SavedPlaceSymbol';
 import { colors } from '@/theme/colors';
-import { commuteSubtitle } from '@/utils/commutes/commuteName';
-import type { Commute } from '@/types/commuteTypes';
+import { savedPlaceSubtitle } from '@/utils/savedPlaces/savedPlaceName';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 
-export interface CommuteRowProps {
-  commute: Commute;
+export interface SavedPlaceRowProps {
+  savedPlace: SavedDestination;
   onPress: () => void;
 }
 
-export function CommuteRow({ commute, onPress }: CommuteRowProps) {
-  const subtitle = commuteSubtitle(commute);
+export function SavedPlaceRow({ savedPlace, onPress }: SavedPlaceRowProps) {
+  const subtitle = savedPlaceSubtitle(savedPlace);
 
   return (
     <Button
       onPress={onPress}
       modifiers={[
         buttonStyle('plain'),
-        accessibilityLabel(commute.name),
+        accessibilityLabel(savedPlace.name),
         accessibilityValue(subtitle),
       ]}
     >
       <HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
-        <CommuteSymbol size={30} />
+        <SavedPlaceSymbol size={30} />
         <VStack alignment="leading" spacing={2}>
-          <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1)]}>{commute.name}</Text>
+          <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1)]}>{savedPlace.name}</Text>
           <Text
             modifiers={[
               font({ textStyle: 'subheadline' }),
@@ -52,6 +52,10 @@ export function CommuteRow({ commute, onPress }: CommuteRowProps) {
   );
 }
 
-export function EmptyCommutesRow() {
-  return <Text modifiers={[foregroundStyle(colors.textSecondary)]}>No saved commutes yet</Text>;
+export function EmptySavedPlacesRow() {
+  return (
+    <Text modifiers={[foregroundStyle(colors.textSecondary)]}>
+      No saved places yet. Star a destination on Results or Route to save it here.
+    </Text>
+  );
 }

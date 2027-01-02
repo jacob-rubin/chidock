@@ -118,14 +118,12 @@ export function fromMyLocation(at = LOOP): JourneyRequest {
   return {
     origin: { kind: OriginKind.CurrentLocation, label: 'My location', detail: null, ...at },
     destination: WORK,
-    commuteId: null,
   };
 }
 
-export function homeToWorkCommute(): JourneyRequest {
+export function fromTypedPlace(at = LOOP): JourneyRequest {
   return {
-    origin: { kind: OriginKind.Commute, label: 'Home', detail: 'West Loop', ...LOOP },
+    origin: { kind: OriginKind.Place, label: 'Union Station', detail: 'West Loop', ...at },
     destination: WORK,
-    commuteId: 'c1',
   };
 }

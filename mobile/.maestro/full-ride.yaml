@@ -32,7 +32,7 @@ appId: com.jacobrubin.chidock
 - extendedWaitUntil:
     visible: You've arrived
     timeout: 15000
-- tapOn: Not now
+- tapOn: Done
 - extendedWaitUntil:
     visible: Where to?
     timeout: 15000

@@ -2,32 +2,24 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LOOP, MAX_COMMUTES } from '@/constants';
+import { LOOP } from '@/constants';
 import { usePlaceSearch } from '@/hooks/queries/usePlaceSearch';
 import { filterRecentPlaces } from '@/utils/search/recentPlaces';
 import { OriginKind, type JourneyEndpoint } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { useChicagoLocation, useLocationStore } from '@/stores/locationStore';
-import { SettingsSection } from '@/components/ui/SettingsSection';
 import { FullScreenBackground } from '@/components/ui/FullScreenBackground';
-import { validateName } from '@/utils/commutes/commuteName';
-import { CommuteStoreError, useCommutesStore } from '@/stores/commutesStore';
+import { useSavedPlace } from '@/stores/savedPlacesStore';
 import { useRecentPlaces, useRecentPlacesStore } from '@/stores/recentPlacesStore';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
 import { Button, ButtonKind, ButtonSize } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
 import { EndpointFields } from '@/components/search/EndpointFields';
 import { LocationOffCard } from '@/components/search/LocationOffCard';
 import { PlaceResults } from '@/components/search/PlaceResults';
-import { PlanField, PlanPurpose } from '@/types/planTypes';
-
-const titles: Record<PlanPurpose, string> = {
-  [PlanPurpose.Ride]: 'Plan a ride',
-  [PlanPurpose.Commute]: 'Add commute',
-};
+import { PlanField } from '@/types/planTypes';
 
 interface FieldState {
   text: string;
@@ -36,39 +28,34 @@ interface FieldState {
 
 const EMPTY_FIELD: FieldState = { text: '', endpoint: null };
 
-function toPurpose(value: string | undefined): PlanPurpose {
-  return value === PlanPurpose.Commute ? PlanPurpose.Commute : PlanPurpose.Ride;
-}
-
-/** Start and destination by hand: a ride without location, or a new saved commute. */
+/** Start and destination by hand when live Chicago location isn't available. */
 export function PlanScreen({ initialDestination }: { initialDestination?: JourneyEndpoint }) {
   const insets = useSafeAreaInsets();
-  const purpose = toPurpose(useLocalSearchParams<{ purpose?: string }>().purpose);
+  const { savedPlaceId } = useLocalSearchParams<{ savedPlaceId?: string }>();
+  const savedPlace = useSavedPlace(savedPlaceId ?? '');
+  const prefilled: FieldState | null = initialDestination
+    ? { text: initialDestination.label, endpoint: initialDestination }
+    : savedPlace
+      ? { text: savedPlace.name, endpoint: savedPlace.place }
+      : null;
+
   const { permission, position } = useChicagoLocation();
 
   const [fields, setFields] = useState<Record<PlanField, FieldState>>({
     [PlanField.From]: EMPTY_FIELD,
-    [PlanField.To]: initialDestination
-      ? { text: initialDestination.label, endpoint: initialDestination }
-      : EMPTY_FIELD,
+    [PlanField.To]: prefilled ?? EMPTY_FIELD,
   });
   const [focused, setFocused] = useState<PlanField | null>(null);
   // A keyboard blur can precede the result press. Keep its target until selection or field change.
   const [activeField, setActiveField] = useState<PlanField | null>(null);
-  const [name, setName] = useState('');
-  const [limitReached, setLimitReached] = useState(false);
 
   const searching = activeField && !fields[activeField].endpoint ? fields[activeField].text : '';
   const places = usePlaceSearch(searching, position ?? LOOP);
   const recent = filterRecentPlaces(useRecentPlaces(), searching);
 
   const locationOff =
-    purpose === PlanPurpose.Ride && permission !== null && permission !== LocationPermission.Granted
-      ? permission
-      : null;
+    permission !== null && permission !== LocationPermission.Granted ? permission : null;
   const from = fields[PlanField.From].endpoint;
-  const to = fields[PlanField.To].endpoint;
-  const canSave = from !== null && to !== null && validateName(name) === null;
 
   const choose = (endpoint: JourneyEndpoint) => {
     const field = activeField ?? (from ? PlanField.To : PlanField.From);
@@ -82,26 +69,13 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
     Keyboard.dismiss();
     const origin = next[PlanField.From].endpoint;
     const destination = next[PlanField.To].endpoint;
-    if (purpose === PlanPurpose.Ride && origin && destination) {
+    if (origin && destination) {
       useJourney.getState().setRequest({
         origin: { kind: OriginKind.Place, ...origin },
         destination,
-        commuteId: null,
       });
       // Plan is a modal over the map. navigate() changes the map underneath and leaves this sheet up.
       router.dismissTo('/results');
-    }
-  };
-
-  const save = () => {
-    if (!from || !to) {
-      return;
-    }
-    const result = useCommutesStore.getState().addCommute({ name, origin: from, destination: to });
-    if (result.ok) {
-      router.back();
-    } else if (result.error === CommuteStoreError.Limit) {
-      setLimitReached(true);
     }
   };
 
@@ -115,7 +89,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
       >
         <View className="mb-[4px] flex-row items-center justify-between">
           <AppText variant={TextVariant.LargeTitle} accessibilityRole="header">
-            {titles[purpose]}
+            Plan a ride
           </AppText>
           <Button
             kind={ButtonKind.Text}
@@ -132,7 +106,7 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
           />
         ) : null}
 
-        {initialDestination && !locationOff && !from ? (
+        {prefilled && !locationOff && !from ? (
           <AppText variant={TextVariant.BodySmall} color={colors.textSecondary}>
             Enter a starting point to plan your ride.
           </AppText>
@@ -152,33 +126,6 @@ export function PlanScreen({ initialDestination }: { initialDestination?: Journe
         />
 
         <PlaceResults places={places} recent={recent} from={position} onChoose={choose} />
-
-        {purpose === PlanPurpose.Commute ? (
-          <>
-            <SettingsSection title="Name">
-              <View className="px-[16px]">
-                <TextField
-                  accessibilityLabel="Commute name"
-                  autoCapitalize="words"
-                  height={52}
-                  placeholder="Home → Work"
-                  returnKey="done"
-                  value={name}
-                  onFocus={() => setActiveField(null)}
-                  onChangeText={setName}
-                />
-              </View>
-            </SettingsSection>
-            {limitReached ? (
-              <AppText variant={TextVariant.Caption} color={colors.danger} className="mx-[16px]">
-                You can save up to {MAX_COMMUTES} commutes.
-              </AppText>
-            ) : null}
-            <View className="mt-[8px]">
-              <Button label="Save commute" disabled={!canSave} onPress={save} />
-            </View>
-          </>
-        ) : null}
 
         {locationOff ? (
           <AppText variant={TextVariant.Caption} className="mx-[16px]">

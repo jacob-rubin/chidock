@@ -8,7 +8,7 @@ import {
 } from '@/services/storage/activeTripStorage';
 import { CheckStatus, NoticeKind, TripPhase, type ActiveTrip } from '@/types/trip/tripTypes';
 import { startTrip } from '@/utils/trip/tripMachine';
-import { dropoffStation, homeToWorkCommute, okTrip } from '@/test/fixtures/trip';
+import { dropoffStation, fromTypedPlace, okTrip } from '@/test/fixtures/trip';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -20,7 +20,7 @@ const HOUR = 3_600_000;
 function trip(overrides: Partial<ActiveTrip> = {}): ActiveTrip {
   const started = startTrip(
     { trip: okTrip(), minBikes: 2, minDocks: 2, plannedAt: new Date(T0) },
-    homeToWorkCommute(),
+    fromTypedPlace(),
     T0,
   );
   return { ...started!.trip, ...overrides };
@@ -57,7 +57,8 @@ test('nothing saved loads as null', async () => {
 
 test.each([
   ['bad JSON', '{'],
-  ['data that fails the schema', JSON.stringify({ version: 1, phase: 'flying' })],
+  ['data that fails the schema', JSON.stringify({ version: 2, phase: 'flying' })],
+  ['a legacy version 1 trip', JSON.stringify({ ...trip(), version: 1 })],
 ])('%s loads as null and is deleted', async (_name, raw) => {
   await AsyncStorage.setItem(ACTIVE_TRIP_KEY, raw);
 

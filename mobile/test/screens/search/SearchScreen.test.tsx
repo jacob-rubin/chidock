@@ -14,9 +14,9 @@ import { roundLatLng } from '@/utils/geo/roundLatLng';
 import { LocationBinder } from '@/test/helpers/LocationBinder';
 
 import { SearchScreen } from '@/screens/search/SearchScreen';
-import { useCommutesStore } from '@/stores/commutesStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { useRecentPlacesStore } from '@/stores/recentPlacesStore';
-import type { Commute } from '@/types/commuteTypes';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 import type { SavedPlace } from '@/types/savedPlace';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -27,12 +27,11 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() },
 }));
 
-const homeToWork: Commute = {
-  id: 'c1',
-  name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', lat: 41.8826, lng: -87.6476 },
-  destination: { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 },
-  createdAt: '2026-11-27T12:00:00.000Z',
+const savedWork: SavedDestination = {
+  id: 'sp-1',
+  name: 'Work',
+  place: { label: 'Work', detail: 'River North', lat: 41.8925, lng: -87.6341 },
+  createdAt: '2026-12-31T12:00:00.000Z',
 };
 
 const unionStation: Place = {
@@ -81,7 +80,7 @@ beforeEach(() => {
   grantLocation(LOOP);
   useLocationStore.setState(useLocationStore.getInitialState());
   useJourney.getState().clear();
-  useCommutesStore.setState({ commutes: [homeToWork] });
+  useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
   useRecentPlacesStore.setState({ places: [library, cafe] });
 });
 
@@ -91,13 +90,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('shows recent places instead of commute ends before typing and closes on Cancel', async () => {
+test('shows recent places instead of saved places before typing and closes on Cancel', async () => {
   await renderSearch();
 
   expect(screen.getByText('Recent')).toBeOnTheScreen();
   expect(screen.getByText('Library')).toBeOnTheScreen();
   expect(screen.getByText('Cafe')).toBeOnTheScreen();
-  expect(screen.queryByText('Home')).toBeNull();
   expect(screen.queryByText('Work')).toBeNull();
   expect(screen.queryByText('Places')).toBeNull();
 
@@ -296,7 +294,6 @@ test('choosing a place starts a journey from the current location', async () => 
       lat: unionStation.lat,
       lng: unionStation.lng,
     },
-    commuteId: null,
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
   expect(router.navigate).not.toHaveBeenCalled();
@@ -334,7 +331,6 @@ test('keeps the destination and asks for a start when permission is granted with
       lat: unionStation.lat,
       lng: unionStation.lng,
     },
-    commuteId: null,
   });
   expect(router.dismissTo).toHaveBeenCalledWith('/results');
   expect(useRecentPlacesStore.getState().places).toEqual([recentStation, library, cafe]);

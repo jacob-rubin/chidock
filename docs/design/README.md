@@ -1,6 +1,6 @@
 # ChiDock iOS design
 
-The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Three exceptions: the unreachable-server screenshot hides the Settings button, which the app now always shows so riders can reach privacy and support. The screenshots also predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills, and they predate recent places, which replace the saved places lists in search, Plan a ride and Add commute.
+The approved visual design for the ChiDock iOS app. The frontend ExecPlans in [../exec-plans/frontend/](../exec-plans/frontend/README.md) build these screens; when a plan and a screenshot disagree on behavior, the plan wins, and when they disagree on appearance, the screenshot wins. Four exceptions: the unreachable-server screenshot hides the Settings button, which the app now always shows so riders can reach privacy and support; the screenshots predate the classic and e-bike split, so [Map markers](#map-styling) wins for station count pills; they predate recent places, which replace the saved places lists in search and Plan a ride; and [FE-12](../exec-plans/frontend/FE-12-saved-places.md) replaces fixed-origin commutes with destination-only **Saved places** (no `+` chip on Home, one-tap star toggle on Results and Route, no `02b` commute-away screen, clean `Done`-only Arrival, and no Add row in Settings).
 
 ## Files
 
@@ -88,7 +88,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 
 - Top controls start 58 points from the top of the 844-point frame (status bar plus 4), with 16-point side margins and 10-point gaps.
 - Search bar: 54 high, radius 27. Results and route top bar: 50 high, radius 25, with a 50-point round back button. Round icon buttons beside the search bar: 54.
-- Commute chips: 40 high, radius 20, 15 / 600 text, white pin on a 24-point `fillControl` circle. Saved commute rows use the same pin on a 30-point circle.
+- Saved place chips: 40 high, radius 20, 15 / 600 text, white pin on a 24-point `fillControl` circle. Saved place rows in Settings use the same pin on a 30-point circle.
 - Bottom panels: inset 8 from the sides and bottom, radius 42, padding 10 / 14 / 16, 10-point gaps. Cards inside panels: `fillCard`, radius 24, padding 12 / 14.
 - Primary button: 54 high, radius 27, `accent` fill, white 17 / 600 label, optional 18-point leading icon. Secondary button: same size on `fillControl`. Text button: `accentText` 16 / 600.
 - Close button: 32-point circle on `fillControl`. Station icon in a card: 42-point circle.
@@ -102,7 +102,7 @@ The board uses the iOS system font (SF Pro); the app uses React Native's default
 | User location | Native iOS location puck (the board draws a 22-point `accent` dot with a 3.5-point white border) |
 | Pickup station | 44-point `accent` circle, 3-point white border, white bike icon; the nearby-station pill in `accentText` beside it |
 | Dropoff station | 44-point `dropoff` circle, 3-point white border, white dock icon; glass count pill "6 docks" in `dropoffText`. The two pills face each other, or open outward when the dropoff is mostly east of the pickup |
-| Commute start | White pin on a 32-point `accent` circle with a 3-point white border |
+| Typed start | White pin on a 32-point `accent` circle with a 3-point white border |
 | Destination | Dark pin on a 32-point `textPrimary` circle with a 3-point `inkRaised` border |
 | Nearby station (home map) | Glass pill with a bike icon for classic bikes and a bolt icon for e-bikes, each with its count, in `accentText`, omitting any zero type when bikes are available; `textTertiary` when below the minimum or when data is stale; `warningMarker` fill for a low-availability pickup; an empty station (0 bikes) is a hollow pill with a 1.5-point dashed gray outline and a bike icon with `textTertiary` "0", even when data is stale |
 | Ride leg | `ink` line 12 wide under an `accentText` line 7 wide, round caps and joins |

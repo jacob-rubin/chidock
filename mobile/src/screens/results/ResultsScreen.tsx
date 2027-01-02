@@ -4,11 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useResultsScene } from '@/hooks/map/useResultsScene';
 import { useTripPlan } from '@/hooks/queries/useTripPlan';
+import { useSavedPlaceToggle } from '@/hooks/useSavedPlaceToggle';
 import { ApiFailureKind, toApiFailure } from '@/services/api/errors';
 import type { Trip } from '@/services/api/types';
 import { formatAge, formatClock, formatDistance, formatMinutes } from '@/utils/format';
 import { openAppleMaps, TravelMode } from '@/services/appleMapsService';
-import { currentLocationOrigin } from '@/utils/journey/currentLocationOrigin';
 import { OriginKind, type JourneyRequest } from '@/types/journeyTypes';
 import { useJourney } from '@/stores/journeyStore';
 import { useChicagoLocation } from '@/stores/locationStore';
@@ -63,12 +63,13 @@ function Results({ request }: ResultsProps) {
   const minBikes = useSettings((state) => state.minBikes);
   const minDocks = useSettings((state) => state.minDocks);
   const distanceUnit = useDistanceUnit();
-  const { position, canUseLocation } = useChicagoLocation();
+  const { canUseLocation } = useChicagoLocation();
+  const { saved, destinationLabel, toggle } = useSavedPlaceToggle(request.destination);
   const plan = useTripPlan(request, minBikes, minDocks);
 
   const failure = plan.isError ? toApiFailure({ thrown: plan.error }) : null;
   const trip = failure ? null : (plan.data ?? null);
-  const view = trip ? resultViewFor(trip, request, position) : null;
+  const view = trip ? resultViewFor(trip) : null;
   const unreachable = failure !== null && failure.kind !== ApiFailureKind.NoUsableStation;
   useResultsScene({ request, trip, view, dimmed: unreachable });
   const stale = trip?.snapshot.stale ?? false;
@@ -89,16 +90,6 @@ function Results({ request }: ResultsProps) {
     useJourney.getState().clear();
   };
 
-  const startHere = () => {
-    if (position) {
-      useJourney.getState().setRequest({
-        origin: currentLocationOrigin(position),
-        destination: request.destination,
-        commuteId: request.commuteId,
-      });
-    }
-  };
-
   const openDirections = () => void openAppleMaps(directionsRequest(request));
 
   const panelFor = (loaded: Trip, loadedView: ResultView): ReactNode => {
@@ -106,15 +97,16 @@ function Results({ request }: ResultsProps) {
     const stations = () => (
       <StationsPanel
         trip={loaded}
-        request={request}
+        destinationLabel={destinationLabel}
         view={loadedView}
         minBikes={minBikes}
         minDocks={minDocks}
         stale={stale}
         now={now}
+        saved={saved}
+        onToggleSave={toggle}
         onSeeRoute={() => seeRoute(loaded)}
         onClose={close}
-        onStartHere={startHere}
       />
     );
     const panels: Record<ResultViewKind, () => ReactNode> = {
@@ -140,7 +132,7 @@ function Results({ request }: ResultsProps) {
         <NoticePanel
           icon={IconName.PinOff}
           title="No stations out there"
-          subtitle={withDetail(request.destination)}
+          subtitle={withDetail({ label: destinationLabel, detail: request.destination.detail })}
           body={`This destination is outside the bike-share service area. There's no station within ${formatDistance(SERVICE_AREA_RADIUS_METERS, distanceUnit)} of it, so there's nowhere to dock.`}
           primary={{ label: 'Search somewhere else', icon: IconName.Search, onPress: searchAgain }}
           secondary={{ label: 'Get directions in Apple Maps', onPress: openDirections }}

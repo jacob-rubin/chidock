@@ -11,6 +11,7 @@ import { TripScreen } from '@/screens/trip/TripScreen';
 import { useJourney } from '@/stores/journeyStore';
 import { useLocationStore } from '@/stores/locationStore';
 import { EMPTY_SCENE, useMapScene } from '@/stores/mapStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { useTripStore } from '@/stores/tripStore';
 import { LocationPermission } from '@/types/locationPermission';
 import { CameraKind, RouteState } from '@/types/mapTypes';
@@ -230,7 +231,7 @@ test('reaching the pickup starts the ride and keeps the unlock shortcut until th
 
   expect(screen.queryByRole('button', { name: 'Unlock in Divvy' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Save trip' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Save trip' })).toBeNull();
 });
 
 test('a cached position does not move the trip forward', async () => {
@@ -383,19 +384,22 @@ test('arriving opens the arrival screen', async () => {
   expect(useTripStore.getState().trip?.phase).toBe(TripPhase.Arrived);
 });
 
-test('"Save trip" opens the save sheet, and a saved commute stays with the trip', async () => {
-  useJourney.getState().setRequest(fromMyLocation());
-  useTripStore.getState().begin(activeTrip({ phase: TripPhase.Ride }));
+test('starting a trip to a saved place uses its custom name for the final walk', async () => {
+  useSavedPlacesStore.setState({
+    savedPlaces: [
+      {
+        id: 'sp-1',
+        name: 'Office',
+        place: { label: '600 E Grand Ave', detail: 'Streeterville', ...NAVY_PIER },
+        createdAt: '2026-12-31T12:00:00.000Z',
+      },
+    ],
+  });
+  plan();
   await render(<TripScreen />);
-  await moveTo(north(PICKUP_AT, 300));
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Save trip' }));
-  expect(router.push).toHaveBeenCalledWith('/save-commute');
-
-  await act(async () => useJourney.getState().associateCommute('c9'));
-
-  expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled();
-  expect(useTripStore.getState().trip?.request.commuteId).toBe('c9');
+  expect(useTripStore.getState().trip?.request.destination.label).toBe('Office');
+  useSavedPlacesStore.setState({ savedPlaces: [] });
 });
 
 test('closing asks first; ending deletes the saved trip and goes home', async () => {

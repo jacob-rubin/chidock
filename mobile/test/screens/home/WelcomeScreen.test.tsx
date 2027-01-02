@@ -92,7 +92,7 @@ describe('WelcomeScreen', () => {
     expect(screen.getByText('An open dock')).toBeOnTheScreen();
     expect(screen.getByText("near where you're going", { exact: false })).toBeOnTheScreen();
     expect(screen.getByText('One tap')).toBeOnTheScreen();
-    expect(screen.getByText('for the commutes you save', { exact: false })).toBeOnTheScreen();
+    expect(screen.getByText('for the places you save', { exact: false })).toBeOnTheScreen();
     expect(
       screen.getByText(
         "ChiDock sends your location and searches to its server and Apple Maps to find stations and plan routes. Our server doesn't keep them.",

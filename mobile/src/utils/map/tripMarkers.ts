@@ -19,15 +19,14 @@ export function destinationMarker({ destination }: JourneyRequest): SceneMarker 
   };
 }
 
-/** Where a commute or typed-in start begins; none when the trip starts at the rider. */
-export function originMarker({ origin }: JourneyRequest, label?: string): SceneMarker | null {
+/** Where a typed-in start begins; none when the trip starts at the rider. */
+export function originMarker({ origin }: JourneyRequest): SceneMarker | null {
   if (origin.kind === OriginKind.CurrentLocation) {
     return null;
   }
   return {
-    kind: MarkerKind.CommuteOrigin,
+    kind: MarkerKind.Origin,
     id: 'origin',
     at: point(origin),
-    ...(label ? { label } : {}),
   };
 }

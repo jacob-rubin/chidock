@@ -1,9 +1,6 @@
 import type { LatLng } from '@chidock/shared/mobile';
 import type { EdgePadding } from 'react-native-maps';
 import { LegKind, SelectionWarning, type Trip, type TripLeg } from '@/services/api/types';
-import { formatDistance } from '@/utils/format';
-import { DistanceUnit } from '@/types/distanceUnit';
-import { CompassDirection } from '@/utils/geo/compassDirection';
 import type { JourneyRequest } from '@/types/journeyTypes';
 import { layout } from '@/theme/layout';
 import { DEFAULT_SPAN_METERS } from '@/constants';
@@ -19,7 +16,7 @@ import {
   type SceneRoute,
 } from '@/types/mapTypes';
 import { destinationMarker, originMarker, polylinePoints } from '@/utils/map/tripMarkers';
-import { ResultViewKind, type CommuteAway } from '@/utils/results/resultView';
+import { ResultViewKind } from '@/utils/results/resultView';
 
 // Room for the top bar above and the results panel below.
 const FIT_PADDING: EdgePadding = { top: 140, right: 70, bottom: 420, left: 70 };
@@ -30,18 +27,6 @@ const STATION_PADDING: EdgePadding = {
   left: layout.stationPinHalfWidth,
 };
 const NO_ROUTES: SceneRoute[] = [];
-
-// The scene's commute-origin pill holds text only, so the arrow toward the rider is a glyph.
-const arrows: Record<CompassDirection, string> = {
-  [CompassDirection.North]: '↑',
-  [CompassDirection.Northeast]: '↗',
-  [CompassDirection.East]: '→',
-  [CompassDirection.Southeast]: '↘',
-  [CompassDirection.South]: '↓',
-  [CompassDirection.Southwest]: '↙',
-  [CompassDirection.West]: '←',
-  [CompassDirection.Northwest]: '↖',
-};
 
 const pickupWarnings = new Set<string>([
   SelectionWarning.LowAvailabilityPickup,
@@ -58,10 +43,6 @@ function walkRoute(leg: TripLeg, index: number, state = RouteState.Active): Scen
 
 function point({ lat, lng }: LatLng): LatLng {
   return { lat, lng };
-}
-
-export function awayLabel({ distanceMeters, direction }: CommuteAway, unit: DistanceUnit): string {
-  return `${arrows[direction]} You're ${formatDistance(distanceMeters, unit)} ${direction}`;
 }
 
 function isMostlyEast(from: LatLng, to: LatLng): boolean {
@@ -104,9 +85,8 @@ export function markersFor(
   request: JourneyRequest,
   trip: Trip | null,
   kind: ResultViewKind | null,
-  label: string | undefined,
 ): SceneMarker[] {
-  const origin = originMarker(request, label);
+  const origin = originMarker(request);
   const outside =
     kind === ResultViewKind.DestinationOutside || kind === ResultViewKind.OriginOutside;
   return [

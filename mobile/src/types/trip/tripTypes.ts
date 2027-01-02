@@ -57,7 +57,7 @@ export interface StationCheck {
 export type PerStation<T> = Record<StationMode, T>;
 
 export interface ActiveTrip {
-  version: 1;
+  version: 2;
   request: JourneyRequest;
   minBikes: number;
   minDocks: number;
@@ -90,7 +90,6 @@ export enum TripEventType {
   ProposalAccepted = 'proposal_accepted',
   ProposalDeclined = 'proposal_declined',
   NoticeDismissed = 'notice_dismissed',
-  CommuteSaved = 'commute_saved',
   Ended = 'ended',
 }
 
@@ -124,7 +123,6 @@ export type TripEvent =
   | { type: TripEventType.ProposalAccepted; at: number }
   | { type: TripEventType.ProposalDeclined }
   | { type: TripEventType.NoticeDismissed }
-  | { type: TripEventType.CommuteSaved; commuteId: string }
   | { type: TripEventType.Ended };
 
 export enum TripEffectKind {

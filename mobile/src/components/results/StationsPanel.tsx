@@ -2,7 +2,6 @@ import { View } from 'react-native';
 import { SelectionWarning, StationMode, type Station, type Trip } from '@/services/api/types';
 import { useDistanceUnit } from '@/stores/settingsStore';
 import { formatClock, formatDistance, formatMinutes } from '@/utils/format';
-import type { JourneyRequest } from '@/types/journeyTypes';
 import { colors } from '@/theme/colors';
 import { TextVariant } from '@/theme/type';
 import { AppText } from '@/components/ui/AppText';
@@ -11,7 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { IconName } from '@/components/ui/Icon';
 import { Panel } from '@/components/ui/Panel';
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
-import { reportAge, stationCardLines } from '@/utils/results/stationCardLines';
+import { StarButton } from '@/components/savedPlaces/StarButton';
+import { stationCardLines } from '@/utils/results/stationCardLines';
 import { StationCard } from './StationCard';
 import { ResultViewKind, warningCopy, type ResultView } from '@/utils/results/resultView';
 
@@ -29,53 +29,51 @@ const overlines: Record<StationMode, string> = {
 
 export interface StationsPanelProps {
   trip: Trip;
-  request: JourneyRequest;
+  destinationLabel: string;
   view: ResultView;
   minBikes: number;
   minDocks: number;
   stale: boolean;
   now: Date;
+  saved: boolean;
+  onToggleSave: () => void;
   onSeeRoute: () => void;
   onClose: () => void;
-  onStartHere: () => void;
 }
 
-/** Ready, warning, and commute-away results: the pickup and dropoff cards. */
+/** Ready and warning results: the pickup and dropoff cards. */
 export function StationsPanel({
   trip,
-  request,
+  destinationLabel,
   view,
   minBikes,
   minDocks,
   stale,
   now,
+  saved,
+  onToggleSave,
   onSeeRoute,
   onClose,
-  onStartHere,
 }: StationsPanelProps) {
   const unit = useDistanceUnit();
-  const { origin, destination } = request;
   const warnings = trip.warnings as SelectionWarning[];
   const warnedModes = new Set(warnings.map((warning) => warningModes[warning]));
   const warning = view.kind === ResultViewKind.Warning;
-  const away = view.commuteAway;
-  const plain = !warning && !away;
+  const plain = !warning;
   const firstWalk = trip.legs[0];
   const lastWalk = trip.legs[trip.legs.length - 1];
 
-  const card = (mode: StationMode, station: Station, walkLine: string | null, compact = false) => {
+  const card = (mode: StationMode, station: Station, walkLine: string | null) => {
     const lines = stationCardLines(station, mode, now);
     const warned = warnedModes.has(mode);
     const countColor = stale ? colors.textTertiary : warned ? colors.warning : undefined;
     return (
       <StationCard
         mode={mode}
-        overline={
-          mode === StationMode.Pickup && away ? `Pickup near ${origin.label}` : overlines[mode]
-        }
+        overline={overlines[mode]}
         name={station.name}
         walkLine={walkLine}
-        detail={compact ? null : lines.detail}
+        detail={lines.detail}
         count={lines.count}
         unit={lines.unit}
         countColor={countColor}
@@ -84,25 +82,16 @@ export function StationsPanel({
     );
   };
 
-  const pickupWalk = (station: Station) => {
-    if (!firstWalk) {
-      return null;
-    }
-    return away
-      ? `${formatMinutes(firstWalk.durationSeconds)} walk from ${origin.label} · ${reportAge(station, now)}`
-      : `${formatMinutes(firstWalk.durationSeconds)} walk · ${formatDistance(firstWalk.distanceMeters, unit)}`;
-  };
+  const pickupWalk = firstWalk
+    ? `${formatMinutes(firstWalk.durationSeconds)} walk · ${formatDistance(firstWalk.distanceMeters, unit)}`
+    : null;
 
   const dropoffWalk = lastWalk
-    ? `${formatMinutes(lastWalk.durationSeconds)} walk to ${destination.label} · ${formatDistance(lastWalk.distanceMeters, unit)}`
+    ? `${formatMinutes(lastWalk.durationSeconds)} walk to ${destinationLabel} · ${formatDistance(lastWalk.distanceMeters, unit)}`
     : null;
 
   const arrival = formatClock(new Date(now.getTime() + trip.totals.durationSeconds * 1000));
-  const routeLabel = warning
-    ? 'See route anyway'
-    : away
-      ? `See route from ${origin.label}`
-      : 'See route';
+  const routeLabel = warning ? 'See route anyway' : 'See route';
 
   return (
     <Panel>
@@ -110,7 +99,7 @@ export function StationsPanel({
         <View className="flex-row items-start gap-[12px] px-[6px] pt-[10px]">
           <View className="flex-1 gap-[2px]">
             <AppText variant={TextVariant.SheetTitle} accessibilityRole="header" numberOfLines={1}>
-              {destination.label}
+              {destinationLabel}
             </AppText>
             <AppText variant={TextVariant.Secondary}>
               {`${formatMinutes(trip.totals.durationSeconds)} by bike · arrive ${arrival}`}
@@ -119,21 +108,11 @@ export function StationsPanel({
           <PanelIconButton icon={IconName.Close} accessibilityLabel="Close" onPress={onClose} />
         </View>
       ) : null}
-      {away ? (
-        <Banner
-          tone={BannerTone.Info}
-          icon={IconName.Pin}
-          title={`Pickup is near ${origin.label},`}
-          body={`where this commute starts. You're ${formatDistance(away.distanceMeters, unit)} away.`}
-          linkLabel="Start from my location instead"
-          onLink={onStartHere}
-        />
-      ) : null}
       {warnings.map((item) => {
         const { lead, rest } = warningCopy(item, {
           minBikes,
           minDocks,
-          destinationLabel: destination.label,
+          destinationLabel,
         });
         return (
           <Banner
@@ -146,16 +125,21 @@ export function StationsPanel({
         );
       })}
       {trip.pickup && (!warning || warnedModes.has(StationMode.Pickup))
-        ? card(StationMode.Pickup, trip.pickup, pickupWalk(trip.pickup))
+        ? card(StationMode.Pickup, trip.pickup, pickupWalk)
         : null}
       {trip.dropoff && (!warning || warnedModes.has(StationMode.Dropoff))
-        ? card(StationMode.Dropoff, trip.dropoff, away ? null : dropoffWalk, Boolean(away))
+        ? card(StationMode.Dropoff, trip.dropoff, dropoffWalk)
         : null}
-      <Button
-        label={routeLabel}
-        trailingIcon={plain ? IconName.Chevron : undefined}
-        onPress={onSeeRoute}
-      />
+      <View className="flex-row items-center gap-[10px]">
+        <View className="flex-1">
+          <Button
+            label={routeLabel}
+            trailingIcon={plain ? IconName.Chevron : undefined}
+            onPress={onSeeRoute}
+          />
+        </View>
+        <StarButton saved={saved} onPress={onToggleSave} />
+      </View>
     </Panel>
   );
 }

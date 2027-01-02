@@ -6,7 +6,7 @@ export enum MarkerKind {
   Pickup = 'pickup',
   Dropoff = 'dropoff',
   Destination = 'destination',
-  CommuteOrigin = 'commute_origin',
+  Origin = 'origin',
 }
 
 export enum MarkerTone {
@@ -55,8 +55,7 @@ export type SceneMarker = { id: string; at: LatLng } & (
   | { kind: MarkerKind.Pickup; pill?: BikePill }
   | { kind: MarkerKind.Dropoff; pill?: DockPill }
   | { kind: MarkerKind.Destination }
-  /** The label is text in a glass pill beside the marker. */
-  | { kind: MarkerKind.CommuteOrigin; label?: string }
+  | { kind: MarkerKind.Origin }
 );
 
 export interface SceneRoute {

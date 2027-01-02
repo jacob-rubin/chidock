@@ -6,10 +6,10 @@ import { Linking } from 'react-native';
 import SettingsScreen from '@/app/settings';
 import { api } from '@/services/api/client';
 import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/services/supportService';
-import { useCommutesStore } from '@/stores/commutesStore';
+import { useSavedPlacesStore } from '@/stores/savedPlacesStore';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, useSettings } from '@/stores/settingsStore';
 import { DistanceUnit } from '@/types/distanceUnit';
-import type { Commute } from '@/types/commuteTypes';
+import type { SavedDestination } from '@/types/savedPlaceTypes';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -19,15 +19,13 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 
-const LOOP = { lat: 41.8781, lng: -87.6298 };
 const NAVY_PIER = { lat: 41.8917, lng: -87.6086 };
 
-const homeToWork: Commute = {
-  id: 'c1',
-  name: 'Home → Work',
-  origin: { label: 'Home', detail: 'West Loop', ...LOOP },
-  destination: { label: 'Work', detail: 'River North', ...NAVY_PIER },
-  createdAt: '2026-11-27T12:00:00.000Z',
+const savedWork: SavedDestination = {
+  id: 'sp-1',
+  name: 'Work',
+  place: { label: '433 W Van Buren St', detail: 'River North', ...NAVY_PIER },
+  createdAt: '2026-12-31T12:00:00.000Z',
 };
 
 let client: QueryClient;
@@ -46,7 +44,7 @@ beforeEach(async () => {
   jest.spyOn(api, 'nearbyStations').mockImplementation(() => new Promise(() => undefined));
   await AsyncStorage.clear();
   useSettings.setState(DEFAULT_SETTINGS);
-  useCommutesStore.setState({ commutes: [] });
+  useSavedPlacesStore.setState({ savedPlaces: [] });
 });
 
 afterEach(() => {
@@ -81,12 +79,10 @@ test('shows the title, both minimums, and the design copy', async () => {
       "Counts classic bikes and e-bikes. Stations that aren't renting or returning, or haven't reported in 60 minutes, are always skipped.",
     ),
   ).toBeOnTheScreen();
-  expect(screen.getByText('Saved commutes')).toBeOnTheScreen();
-  expect(
-    screen.getByText(
-      "Saved on this iPhone only. Pickup is always chosen near the commute's start.",
-    ),
-  ).toBeOnTheScreen();
+  expect(screen.getByText('Saved places')).toBeOnTheScreen();
+  expect(screen.getByText('Saved on this iPhone only.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Add commute' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add saved place' })).toBeNull();
 });
 
 test('"+" raises minimum bikes to 3 and persists it', async () => {
@@ -123,23 +119,34 @@ test('"+" is disabled at 20', async () => {
   expect(screen.getByRole('button', { name: 'Decrease minimum bikes' })).toBeEnabled();
 });
 
-test('lists saved commutes with their subtitle and opens one on press', async () => {
-  useCommutesStore.setState({ commutes: [homeToWork] });
+test('lists saved places with their subtitle and opens one on press', async () => {
+  useSavedPlacesStore.setState({ savedPlaces: [savedWork] });
   await renderSettings();
 
   expect(screen.getByTestId('symbol-mappin.and.ellipse')).toBeOnTheScreen();
-  expect(screen.getByText('Home → Work')).toBeOnTheScreen();
-  expect(screen.getByText('West Loop to River North')).toBeOnTheScreen();
-  expect(screen.queryByText('No saved commutes yet')).toBeNull();
+  expect(screen.getByText('Work')).toBeOnTheScreen();
+  expect(screen.getByText('433 W Van Buren St · River North')).toBeOnTheScreen();
+  expect(
+    screen.queryByText(
+      'No saved places yet. Star a destination on Results or Route to save it here.',
+    ),
+  ).toBeNull();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Home → Work' }));
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/commute/[id]', params: { id: 'c1' } });
+  await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/saved-place/[id]',
+    params: { id: 'sp-1' },
+  });
 });
 
-test('shows an empty row with no saved commutes', async () => {
+test('shows a star hint when there are no saved places', async () => {
   await renderSettings();
 
-  expect(screen.getByText('No saved commutes yet')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      'No saved places yet. Star a destination on Results or Route to save it here.',
+    ),
+  ).toBeOnTheScreen();
 });
 
 test('toggles distance units between Miles and Kilometers and persists it', async () => {

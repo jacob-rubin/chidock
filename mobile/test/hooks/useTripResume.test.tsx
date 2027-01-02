@@ -9,7 +9,7 @@ import { useJourney } from '@/stores/journeyStore';
 import { useTripStore } from '@/stores/tripStore';
 import { HandoffTarget, TripPhase } from '@/types/trip/tripTypes';
 import { activeTrip } from '@/test/fixtures/activeTrip';
-import { dropoffStation, homeToWorkCommute, SNAPSHOT } from '@/test/fixtures/trip';
+import { dropoffStation, fromTypedPlace, SNAPSHOT } from '@/test/fixtures/trip';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -33,7 +33,7 @@ afterEach(() => jest.restoreAllMocks());
 test('reopens a saved trip, restores the journey, and catches up as a return from Divvy', async () => {
   const saved = activeTrip(
     { pendingHandoff: HandoffTarget.Divvy, startedAt: Date.now() - 600_000 },
-    homeToWorkCommute(),
+    fromTypedPlace(),
   );
   await saveActiveTrip(saved);
 
@@ -44,7 +44,7 @@ test('reopens a saved trip, restores the journey, and catches up as a return fro
     phase: TripPhase.Ride,
     pendingHandoff: null,
   });
-  expect(useJourney.getState().request).toEqual(homeToWorkCommute());
+  expect(useJourney.getState().request).toEqual(fromTypedPlace());
   await waitFor(() =>
     expect(api.station).toHaveBeenCalledWith('dropoff-1', { mode: StationMode.Dropoff, min: 2 }),
   );

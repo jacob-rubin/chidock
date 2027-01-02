@@ -1,7 +1,7 @@
 import { StationMode } from '@chidock/shared/mobile';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, type MapPressEvent, type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_SPAN_METERS, LOOP } from '@/constants';
 import { LocationPermission } from '@/types/locationPermission';
@@ -97,6 +97,7 @@ export function MapCanvas() {
   const insets = useSafeAreaInsets();
   const granted = useLocationPermission() === LocationPermission.Granted;
   const map = useRef<MapView>(null);
+  const ignoreMapPress = useRef(false);
 
   // UIKit already adds the safe area to the map's layout margins.
   const mapBottom =
@@ -134,6 +135,13 @@ export function MapCanvas() {
         showsPointsOfInterests={false}
         pitchEnabled={false}
         toolbarEnabled={false}
+        onPress={(event: MapPressEvent) => {
+          if (ignoreMapPress.current || event.nativeEvent.action === 'marker-press') {
+            ignoreMapPress.current = false;
+            return;
+          }
+          useMapScene.getState().clearNearbyStation();
+        }}
       >
         {routes.map((route) => (
           <RouteLine key={route.id} style={route.style} state={route.state} points={route.points} />
@@ -155,6 +163,17 @@ export function MapCanvas() {
             key={`${marker.kind}-${marker.id}`}
             coordinate={toMapLatLng(marker.at)}
             anchor={{ x: 0.5, y: 0.5 }}
+            onPress={
+              marker.kind === MarkerKind.NearbyStation
+                ? () => {
+                    ignoreMapPress.current = true;
+                    useMapScene.getState().selectNearbyStation(marker.id);
+                    setTimeout(() => {
+                      ignoreMapPress.current = false;
+                    }, 50);
+                  }
+                : undefined
+            }
           >
             {markerView(marker)}
           </Marker>

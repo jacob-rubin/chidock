@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMapCamera } from '@/hooks/map/useMapCamera';
@@ -9,6 +10,7 @@ import { toApiFailure } from '@/services/api/errors';
 import type { Station } from '@/services/api/types';
 import { useCommutes } from '@/stores/commutesStore';
 import { useChicagoLocation } from '@/stores/locationStore';
+import { useMapScene } from '@/stores/mapStore';
 import { useSettings } from '@/stores/settingsStore';
 import { summaryFor } from '@/utils/home/homeLogic';
 import { formatAge } from '@/utils/format';
@@ -23,6 +25,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { ServerErrorCard } from '@/components/ui/ServerErrorCard';
 import { CommuteChips } from '@/components/home/CommuteChips';
 import { SearchBar } from '@/components/home/SearchBar';
+import { StationPreviewPanel } from '@/components/home/StationPreviewPanel';
 import { SummaryPill } from '@/components/home/SummaryPill';
 
 const NO_STATIONS: readonly Station[] = [];
@@ -37,10 +40,21 @@ export function HomeScreen() {
   const commutes = useCommutes();
   const setRequest = useJourney((state) => state.setRequest);
   const nearby = useNearbyStations(nearbyCenter);
+  const focused = useIsFocused();
+  const selectedNearbyStationId = useMapScene((state) => state.selectedNearbyStationId);
 
   const stations = nearby.data?.stations ?? NO_STATIONS;
   const snapshot = nearby.data?.snapshot ?? null;
   const failure = nearby.isError ? toApiFailure({ thrown: nearby.error }) : null;
+  const selectedStation =
+    stations.find((station) => station.id === selectedNearbyStationId) ?? null;
+
+  useEffect(() => {
+    if (!focused || failure || (selectedNearbyStationId && !selectedStation)) {
+      useMapScene.getState().clearNearbyStation();
+    }
+  }, [focused, failure, selectedNearbyStationId, selectedStation]);
+
   useHomeScene({
     stations,
     camera,
@@ -109,6 +123,11 @@ export function HomeScreen() {
         <View className="flex-1 justify-center px-[24px]" pointerEvents="box-none">
           <ServerErrorCard failure={failure} onRetry={refetch} retrying={nearby.isFetching} />
         </View>
+      ) : selectedStation ? (
+        <StationPreviewPanel
+          station={selectedStation}
+          onClose={() => useMapScene.getState().clearNearbyStation()}
+        />
       ) : (
         <View
           testID="home-bottom-controls"
